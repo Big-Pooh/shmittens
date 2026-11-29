@@ -10,6 +10,14 @@
   - Frostwhisker: bullets start slow, then skate fast.
   - Mount Flexmore: summit winds blow the bullets up and down.
 - Bosses are unchanged. Twists switch off after two game overs on a planet.
+- **Balance pass** (from a human playtest):
+  - Spells no longer clear the whole screen. They only erase the bullets they touch, and only the bomb (X) clears everything.
+  - The circle burst is smaller.
+  - Spell charges cost 15 cheese (was 10).
+  - Batteries come every 24 on-beat hits in a row (was 5), yarn every 32 (was 15) and FEVER every 24 (was 16).
+  - The laser grows less with gun level, and mashing off-beat does less damage than playing on the beat.
+  - Bosses no longer get tougher as your gun levels up.
+  - The tutorial gives you a spell charge for popping the practice mice.
 
 ## 0.11.0 (in progress)
 - Mech redesigned: PAWFRAME MK-IX (beam rifle + beam saber). Sparse, key-tuned meows (toggle in Settings).
