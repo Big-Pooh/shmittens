@@ -603,19 +603,24 @@ func elite_every() -> int:
 
 # PLANET TWISTS (see scripts/planet_twists.gd): the active planet rule, "" = none.
 signal twist_changed(id: String)
-var twist = ""
-var twist_flow = 0           # SEWER CURRENT / SUMMIT WINDS: +1 down, -1 up, 0 none
-var twist_double = false     # DOUBLE TIME: this bar is a double-time bar
-var twist_double_next = false   # DOUBLE TIME: the next bar is one (HUD warning)
+var twist: String = ""
+var twist_flow: int = 0           # SEWER CURRENT / SUMMIT WINDS: +1 down, -1 up, 0 calm
+var twist_flip_soon = false       # the flow changes on the next bar (HUD warning)
+var twist_double = false          # DOUBLE TIME: this bar is a double-time bar
+var twist_double_next = false     # DOUBLE TIME: the next bar is one (HUD warning)
+var planet_game_overs = 0         # game overs on planet_game_overs_level (twist beginner care)
+var planet_game_overs_level = -1
+var _flex_ping_frame = -1         # GAINS DAY: one ping per frame however many mice flex
 
 func set_twist(id: String):
 	if id == twist:
 		return
 	twist = id
 	twist_flow = 0
+	twist_flip_soon = false
 	twist_double = false
 	twist_double_next = false
-	if id == "current" or id == "winds":
+	if PlanetTwists.has_flow(id):
 		twist_flow = 1
 	twist_changed.emit(id)
 
@@ -908,5 +913,8 @@ func lose_life() -> int:
 		mech_parts_changed.emit(mech_parts)
 	if lives == 0 and not is_game_over:
 		is_game_over = true
+		# planet twists' beginner care counts game overs on THIS planet (not the carried assist)
+		planet_game_overs = planet_game_overs + 1 if planet_game_overs_level == level else 1
+		planet_game_overs_level = level
 		game_over.emit()
 	return lives

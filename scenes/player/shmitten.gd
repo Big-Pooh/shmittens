@@ -225,7 +225,7 @@ func _physics_process(delta):
 		return
 	move(delta)
 	# DRAINIA's SEWER CURRENT (PlanetTwists): the flow pushes the cat up or down during waves
-	if Game.twist == "current" and not Game.dancing and not Game.safe_phase:
+	if Game.twist == "current" and not Game.dancing and not Game.safe_phase and not Game.drawing:
 		position.y += Game.twist_flow * PlanetTwists.CURRENT_SPEED * delta
 	# keep the cat on screen
 	position = position.clamp(Game.SCREEN.position + SCREEN_MARGIN, Game.SCREEN.end - SCREEN_MARGIN)

@@ -523,6 +523,7 @@ func _update_twist_chip():
 	if twist_label.text != text:
 		twist_label.text = text
 	if Game.twist == "double_time" and Game.twist_double:
-		twist_label.modulate = Color(1.0, 0.5 + 0.5 * Conductor.frame_phase, 1.0)   # pulses on the off-beats
+		# flashes on every 8th (beat and off-beat), fading in between
+		twist_label.modulate = Color(1.0, 0.5 + 0.5 * fmod(Conductor.frame_phase * 2.0, 1.0), 1.0)
 	elif twist_label.modulate != Color.WHITE:
 		twist_label.modulate = Color.WHITE

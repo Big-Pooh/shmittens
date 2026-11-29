@@ -29,7 +29,7 @@ func _behave(delta):
 
 
 func on_beat(n: int):
-	if marching:
+	if marching and not offbeat_repeat:
 		step()
 	if should_fire(n):
 		fire_shot(_aim_at_cat())

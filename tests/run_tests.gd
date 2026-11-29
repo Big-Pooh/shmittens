@@ -2298,8 +2298,11 @@ func Boss_names_ok() -> bool:
 func _twist_tests():
 	await _start_main()
 	var runner = main.level_runner
+	var conductor = root.get_node("Conductor")
 	var PT = load("res://scripts/planet_twists.gd")
 	game.assist = 0
+	game.planet_game_overs = 0
+	game.planet_game_overs_level = -1
 	# every planet has its own twist, with a name and a banner
 	var ids = {}
 	for l in Levels.LEVELS:
@@ -2307,14 +2310,22 @@ func _twist_tests():
 		if PT.TWISTS.has(id) and PT.TWISTS[id].banner != "":
 			ids[id] = true
 	check(ids.size() == Levels.LEVELS.size(), "every planet has a distinct twist with a banner")
-	# it switches on at wave 3 (not before), not in Endless, not after two game overs
+	# it switches on at wave 3 (not before), not in Endless, not after two game overs on the planet
+	game.level = 1
 	check(PT.for_wave(Levels.LEVELS[1], 1) == "" and PT.for_wave(Levels.LEVELS[1], 2) == "current", "twists switch on at the 3rd wave")
 	game.endless_mode = true
 	check(PT.for_wave(Levels.LEVELS[1], 4) == "", "no twists in Endless")
 	game.endless_mode = false
-	game.assist = 2
-	check(PT.for_wave(Levels.LEVELS[1], 4) == "", "no twist for a player on their second game over (beginner care)")
+	game.assist = 2   # e.g. assist carried over from the previous planet
+	check(PT.for_wave(Levels.LEVELS[1], 4) == "current", "carried-over assist alone doesn't switch the twist off")
 	game.assist = 0
+	game.planet_game_overs_level = 1
+	game.planet_game_overs = 2
+	check(PT.for_wave(Levels.LEVELS[1], 4) == "", "no twist after two game overs on this planet (beginner care)")
+	game.planet_game_overs_level = 0
+	check(PT.for_wave(Levels.LEVELS[1], 4) == "current", "game overs on another planet don't count")
+	game.planet_game_overs = 0
+	game.planet_game_overs_level = -1
 	# the level runner turns it on with a banner and a chip, and off at the boss warning
 	runner.level_index = 1
 	runner.state = runner.State.WAVES
@@ -2337,16 +2348,28 @@ func _twist_tests():
 		runner.boss.free()
 		runner.boss = null
 	runner.stop()
-	# SEWER CURRENT pushes the cat (no input), and flips with the bars
+	# from here on the music clock is pinned, so no real bar or beat interferes
+	conductor.time_override = 0.0
+	await frames(2)
+	# SEWER CURRENT pushes the cat (no input), not while drawing; flips every 2 bars, rests in calm bars
 	cat.position = Vector2(300, 360)
 	game.set_twist("current")
 	game.set_dancing(false)
 	await frames(30)
 	check(cat.position.y > 375.0, "the sewer current pushes the cat")
-	PT.on_bar(2)
+	var y = cat.position.y
+	game.drawing = true
+	await frames(20)
+	game.drawing = false
+	check(is_equal_approx(cat.position.y, y), "no push while drawing a spell")
+	PT.on_bar(6)
 	check(game.twist_flow == -1, "the current flips direction every 2 bars")
-	PT.on_bar(4)
+	PT.on_bar(7)
+	check(game.twist_flow == -1 and game.twist_flip_soon, "the HUD is warned a bar before the flow flips")
+	PT.on_bar(8)
 	check(game.twist_flow == 1, "and flips back")
+	PT.on_bar(21)
+	check(game.twist_flow == 0, "the current rests in the song's bridge")
 	# ROYAL DECREE: crowns twice as often
 	game.set_twist("")
 	game.level = 2
@@ -2355,19 +2378,28 @@ func _twist_tests():
 	check(game.elite_every() < every and game.elite_every() >= 2, "royal decree makes crowned mice more common")
 	game.set_twist("")
 	game.level = 0
-	# bullet twists: bouncy, black ice, winds (mice only)
+	# bullet twists: bouncy, black ice, winds (mice only, bombs included)
 	cat.position = Vector2(200, 360)
 	var g = _spawn_grunt(Vector2(900, 300), 50)
 	await frames(2)
 	game.set_twist("bouncy")
 	var shot = g.fire_shot(Vector2.LEFT, 300.0)
 	check(shot.bounces >= 1, "bouncy curds: mouse bullets bounce")
+	var bomber = load("res://scenes/enemies/bomber.tscn").instantiate()
+	bomber.position = Vector2(900, 200)
+	main.add_child(bomber)
+	await frames(1)
+	var before_shots = get_nodes_in_group("enemy_shots")
+	bomber.on_beat(0)
+	var bombs = get_nodes_in_group("enemy_shots").filter(func(e): return not before_shots.has(e))
+	check(bombs.size() == 1 and bombs[0].bounces >= 1, "bomber bombs get the bullet twists too")
+	bomber.queue_free()
 	game.set_twist("black_ice")
 	shot = g.fire_shot(Vector2.LEFT, 300.0)
-	var full = 300.0 * game.shot_speed_factor()
-	check(shot.velocity.length() < full * 0.6 and shot.accel > 0.0 and is_equal_approx(shot.max_speed, full), "black ice: bullets start slow and skate up to full speed")
-	await frames(60)
-	check(not is_instance_valid(shot) or shot.velocity.length() > full * 0.9, "black ice bullets reach full speed")
+	var base = 300.0 * game.shot_speed_factor()
+	check(shot.velocity.length() < base * 0.6 and shot.accel > 0.0 and is_equal_approx(shot.max_speed, base * PT.ICE_END), "black ice: bullets start slow and skate up")
+	await frames(int(conductor.seconds_per_beat * 60.0) + 6)
+	check(not is_instance_valid(shot) or shot.velocity.length() > base * 1.05, "black ice bullets end up faster than normal")
 	game.set_twist("winds")
 	shot = g.fire_shot(Vector2.LEFT, 300.0)
 	check(shot.windy, "summit winds: mouse bullets catch the wind")
@@ -2379,52 +2411,67 @@ func _twist_tests():
 	var boss_shot = boss.fire_shot(Vector2.LEFT, 200.0)
 	check(not boss_shot.windy and boss_shot.bounces == 0, "bosses' bullets ignore planet twists")
 	boss.queue_free()
-	# GAINS DAY: a mouse alive for 2 bars flexes once
+	# GAINS DAY: a mouse alive for 2 bars flexes once (4 bars when assisted)
 	game.set_twist("gains")
 	var before = g.max_health
 	for i in PT.GAINS_BEATS:
 		g._on_conductor_beat(i * 4 + 1)
 	check(g.flexed and is_equal_approx(g.max_health, before * (1.0 + PT.GAINS_HEALTH)), "gains day: mice left alive flex and get tougher")
+	for i in PT.GAINS_BEATS:
+		g._on_conductor_beat(i * 4 + 1)
+	check(is_equal_approx(g.max_health, before * (1.0 + PT.GAINS_HEALTH)), "a mouse flexes only once")
+	game.assist = 1
+	check(PT.gains_beats() > PT.GAINS_BEATS, "assisted players get longer before mice flex")
+	game.assist = 0
 	g.queue_free()
 	await frames(2)
-	# DOUBLE TIME: in a double-time bar, the off-beat repeats the beat's attack
+	# DOUBLE TIME: in a double-time bar, the off-beat repeats the beat's attack (not its step)
 	game.set_twist("double_time")
 	var d = _spawn_grunt(Vector2(900, 360), 50)
 	await frames(2)
 	for s in get_nodes_in_group("enemy_shots"):
 		s.queue_free()
 	await frames(1)
-	PT.on_bar(3)
+	PT.on_bar(7)
 	check(game.twist_double, "every 4th bar is a double-time bar")
+	var x = d.position.x
 	d._double_time_eighth(5)   # the "and" after beat 3 (the grunt's firing beat)
 	d._double_time_eighth(4)   # on-beat eighths are left to the normal beat
-	await frames(1)
+	await frames(8)
 	check(_count("enemy_shots") == 1, "double time: the mice also attack on the off-beat")
-	PT.on_bar(4)
+	check(is_equal_approx(d.position.x, x), "the off-beat repeat doesn't make mice march twice")
+	PT.on_bar(8)
 	d._double_time_eighth(5)
 	await frames(1)
 	check(not game.twist_double and _count("enemy_shots") == 1, "normal bars stay normal")
+	PT.on_bar(23)
+	check(not game.twist_double, "no double time in the song's bridge")
 	d.queue_free()
-	# ASSEMBLY LINE: spare mice roll in every 2 bars while a wave is on (max 2), and never shoot
+	# ASSEMBLY LINE: spare mice roll in every 2 bars while a wave is on (max 2), never shoot,
+	# never hold the wave open, and pop when the real mice are gone
 	game.set_twist("assembly")
 	runner.state = runner.State.WAVES
 	runner.level_index = 0
-	runner.alive = 1
+	runner.alive = 0
 	runner.spares_this_wave = 0
-	runner._wave_just_started = true
 	runner._twist_bar(2)
-	check(runner.spares_this_wave == 0, "no spare on the bar the wave arrives")
+	check(runner.spares_this_wave == 0, "no spare while no wave is on screen")
+	runner.alive = 1
+	game.gun_level = 5   # spares stay 1-hit whatever the gun level
 	runner._twist_bar(4)
 	runner._twist_bar(5)
 	runner._twist_bar(6)
 	runner._twist_bar(8)
 	await frames(2)
-	var spares = get_nodes_in_group("enemies").filter(func(e): return "fire_slot" in e and e.fire_slot == -1)
-	check(runner.spares_this_wave == 2 and runner.alive == 3 and spares.size() == 2, "assembly line: up to 2 spare mice per wave join the wave")
-	check(spares.all(func(e): return e.max_health <= 2.0 and e.step_distance > 14.0), "spare mice are weak and roll in fast")
-	runner.stop()
-	for e in spares:
-		e.queue_free()
+	var spares = get_nodes_in_group("enemies").filter(func(e): return e.is_spare)
+	check(runner.spares_this_wave == 2 and runner.alive == 1 and spares.size() == 2, "assembly line: up to 2 spare mice per wave, not counted toward clearing it")
+	check(spares.all(func(e): return is_equal_approx(e.max_health, 1.0) and e.step_distance > 14.0 and not e.is_elite), "spare mice are 1-hit, uncrowned and roll in fast")
+	game.gun_level = 1
+	runner._on_enemy_gone()
 	await frames(2)
+	check(spares.all(func(e): return not is_instance_valid(e) or e.is_dead), "leftover spares pop when the wave is cleared")
+	runner.stop()
+	await frames(12)
 	check(game.twist == "", "stopping the level clears the twist")
 	game.set_twist("")
+	conductor.time_override = -1.0

@@ -43,12 +43,10 @@ var last_rank = ""
 var interlude: Interlude
 var interludes_enabled = true   # tests switch them off
 var spares_this_wave = 0        # ASSEMBLY LINE spare mice rolled in during this wave
-var _wave_just_started = false
 
 
 func _ready():
 	Conductor.bar.connect(_on_bar)
-	Conductor.bar.connect(_twist_bar)
 
 
 func level() -> Dictionary:
@@ -123,6 +121,7 @@ func skip_transition():
 func _on_bar(_n: int):
 	if not is_inside_tree():
 		return
+	_twist_bar(_n)   # before the wave logic: a wave that starts on this bar gets no spare yet
 	if state == State.IDLE or state == State.DONE or state == State.BOSS or Game.is_game_over:
 		return
 	if bars_to_wait > 0:
@@ -183,7 +182,6 @@ func _next_wave():
 	Game.set_wave(wave_index + 1)
 	Game.set_dancing(false)
 	spares_this_wave = 0
-	_wave_just_started = true
 	var twist = PlanetTwists.for_wave(level(), wave_index)
 	if twist != "" and Game.twist != twist:
 		Game.set_twist(twist)   # the HUD shows the banner and the chip
@@ -217,6 +215,7 @@ func _on_enemy_gone():
 	alive -= 1
 	if alive <= 0 and state == State.WAVES and is_inside_tree():
 		Game.set_dancing(true)
+		_pop_spares()
 	# the next wave starts on the next bar (handled in _on_bar)
 
 
@@ -287,14 +286,20 @@ func _twist_bar(n: int):
 	if Game.twist == "" or not is_inside_tree():
 		return
 	PlanetTwists.on_bar(n)
-	var fresh = _wave_just_started
-	_wave_just_started = false
-	if Game.twist != "assembly" or fresh or state != State.WAVES or alive <= 0 or Game.is_game_over:
+	if Game.twist != "assembly" or state != State.WAVES or alive <= 0 or Game.is_game_over:
 		return
 	if spares_this_wave >= PlanetTwists.SPARES_PER_WAVE or n % PlanetTwists.SPARE_EVERY_BARS != 0:
 		return
+	# spares don't count toward clearing the wave (they never hold it open)
 	var spare = PlanetTwists.create_spare(spares_this_wave)
 	spares_this_wave += 1
-	spare.tree_exited.connect(_on_enemy_gone)
-	alive += 1
-	get_tree().current_scene.add_child(spare)
+	get_tree().current_scene.add_child.call_deferred(spare)
+
+
+# The real mice are gone: leftover spare mice pop (no score) so the next wave isn't crowded.
+func _pop_spares():
+	for enemy in get_tree().get_nodes_in_group("enemies"):
+		if enemy is EnemyBase and enemy.is_spare and not enemy.is_dead:
+			enemy.drops = false
+			enemy.score_value = 0
+			enemy.die()
