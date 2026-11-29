@@ -1584,6 +1584,14 @@ func _playtest3_tests():
 	main.add_child(EnemyShot.create(cat.position + Vector2(20, 0), Vector2.ZERO, 0.0))
 	await frames(2)
 	check(_count("enemy_shots") == 5, "the shield bubble still erases bullets that reach it")
+	# beginner care: an assisted cast puffs away bullets near the cat (not the far ones)
+	game.assist = 1
+	main.add_child(EnemyShot.create(cat.position + Vector2(120, 0), Vector2.ZERO, 0.0))
+	await frames(1)
+	gestures.cast_skill("laser", false, Vector2.UP)
+	await frames(2)
+	check(_count("enemy_shots") == 5, "assisted casts clear bullets near the cat, not across the screen")
+	game.assist = 0
 	game.charges = 3
 	game.bomb_used_this_level = false
 	check(gestures.bomb(), "the bomb fires")
@@ -1592,7 +1600,7 @@ func _playtest3_tests():
 	var Wave = load("res://scenes/gestures/skills/shockwave.gd")
 	check(Wave.create(Vector2(640, 360), true).max_radius < 400.0, "even an empowered big circle covers well under the whole screen")
 	var GunScript = load("res://scenes/player/gun.gd")
-	check(GunScript.JUDGEMENT_DAMAGE[conductor.Judgement.MISS] <= GunScript.HELD_DAMAGE, "an off-beat click does no more than held fire (mashing doesn't pay)")
+	check(GunScript.JUDGEMENT_DAMAGE[conductor.Judgement.MISS] < 1.0 and GunScript.JUDGEMENT_DAMAGE[conductor.Judgement.MISS] < GunScript.JUDGEMENT_DAMAGE[conductor.Judgement.GOOD], "an off-beat click does less than before and less than an on-beat one")
 	var gl = game.gun_level
 	game.gun_level = game.MAX_GUN_LEVEL
 	check(is_equal_approx(game.rank_health(true), 1.0) and game.rank_health(false) > 1.0, "boss health no longer scales with gun level (mice still do)")

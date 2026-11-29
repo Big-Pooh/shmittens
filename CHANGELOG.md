@@ -15,7 +15,8 @@
   - The circle burst is smaller.
   - Spell charges cost 15 cheese (was 10).
   - Batteries come every 24 on-beat hits in a row (was 5), yarn every 32 (was 15) and FEVER every 24 (was 16).
-  - The laser grows less with gun level, and mashing off-beat does less damage than playing on the beat.
+  - The laser grows less with gun level, and off-beat clicks do a bit less damage.
+  - In Relaxed mode, or after a game over, a spell also puffs away the bullets right around you.
   - Bosses no longer get tougher as your gun levels up.
   - The tutorial gives you a spell charge for popping the practice mice.
 

@@ -2,7 +2,7 @@ extends Node2D
 
 # Fires toward the mouse.
 # - Pressing SPACE (the "shoot" action; the mouse aims) fires immediately and is judged:
-#     PERFECT x2 damage, GOOD x1.5, off-beat x0.6 (and the combo resets).
+#     PERFECT x2 damage, GOOD x1.5, off-beat x0.8 (and the combo resets).
 # - Holding SPACE fires automatically on every 8th note (twice per beat): HELD_DAMAGE, not
 #   judged, no combo - an easy fallback that keeps the groove (playtest 2: once per beat felt
 #   "chunky").
@@ -28,7 +28,7 @@ const FISH_DAMAGE = 0.35
 const ASSIST_FISH_BONUS = 1.5   # beginner care: fish hit harder after a game over / in Relaxed
 const LASER_CRIT = 1.5   # playtest 4: a PERFECT laser shot is a critical hit
 const JUDGEMENT_DAMAGE = {
-	Conductor.Judgement.MISS: 0.6,   # balance 2026-11-29: was 1.0, so mashing out-damaged playing on the beat
+	Conductor.Judgement.MISS: 0.8,   # balance 2026-11-29: was 1.0 (mashing out-damaged rhythm play); 0.6 starved beginners
 	Conductor.Judgement.GOOD: 1.5,
 	Conductor.Judgement.PERFECT: 2.0,
 }

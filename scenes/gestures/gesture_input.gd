@@ -29,6 +29,9 @@ var fizzles_in_a_row = 0
 # spells were abused as a screen-clear that paid for itself): a cast no longer clears every
 # bullet or turns bullets into cheese. Each spell only erases the bullets inside its own area
 # (circle burst, line slash, shield bubble); the CATNIP BOMB (X) is the only screen-clear.
+# Beginner care: while assisted (Relaxed, or after a game over on this planet), a cast also
+# puffs away the bullets within ASSIST_CAST_CLEAR px of the cat - a local escape, not a clear.
+const ASSIST_CAST_CLEAR = 190.0
 const SPELL_NAMES = Game.SPELL_TITLES   # one name per spell everywhere
 # Emergency CATNIP BOMB (X): spends ALL charges; clears every bullet, hits every enemy for
 # BOMB_DAMAGE per charge (bosses: Boss.take_bomb) and gives BOMB_INVULNERABLE s of safety.
@@ -247,11 +250,20 @@ func cast_skill(skill: String, empowered: bool, direction: Vector2 = Vector2.RIG
 		Sfx.play("chain_%d" % chain, -4.0)
 	# one banner carries the spell's name, EMPOWERED and CHAIN (no separate popup = no clutter)
 	_banner(text.trim_suffix("!").replace(Game.SPELL_TITLES[skill] + "!", Game.SPELL_TITLES[skill]), SKILL_COLORS[skill])
+	if Game.assist > 0:
+		clear_bullets_near(player.global_position, ASSIST_CAST_CLEAR)
 	Game.track("cast_" + skill)
 	Game.track("spells_cast")
 	Game.level_spells[skill] = true
 	Sfx.meow("cast")
 	cast.emit(skill, empowered)
+
+
+# Beginner-care cast puff: erases the bullets near the cat (no cheese).
+func clear_bullets_near(at: Vector2, radius: float):
+	for shot in get_tree().get_nodes_in_group("enemy_shots"):
+		if shot.global_position.distance_squared_to(at) <= radius * radius:
+			shot.queue_free()
 
 
 # Clears every enemy bullet (the bomb only: spells are not a screen-clear).
