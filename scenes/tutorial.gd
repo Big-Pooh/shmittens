@@ -128,7 +128,7 @@ func _show_step():
 				names.append(("[%s]" if weapons_tried.has(w) else "%s") % Game.WEAPON_NAMES[w])
 			panel_label.text = "STEP 4/7   Try all three weapons: press 1, 2, 3 (or Q / E, or the mouse wheel)\nFISH home in by themselves, the LASER hits hardest if you aim, SPREAD is a close-range blast\n%s" % "   ".join(names)
 		STEP_MICE:
-			panel_label.text = "STEP 5/7   Shoot the practice mice ON THE BEAT.\nOn-beat kills drop cheese; streaks give batteries. Earn a skill charge!"
+			panel_label.text = "STEP 5/7   Shoot the practice mice ON THE BEAT.\nOn-beat kills drop cheese, and cheese fills your SPELL CHARGES (bottom left). Pop them all!"
 			_spawn_practice_mice()
 		STEP_GESTURES:
 			Game.add_charge(Game.MAX_CHARGES)   # free charges for practice
@@ -164,7 +164,10 @@ func _process(_delta):
 		last_cat_position = cat.global_position
 		if moved >= MOVE_DISTANCE:
 			advance()
-	elif step == STEP_MICE and Game.charges >= 1:
+	elif step == STEP_MICE and (Game.charges >= 1 or get_tree().get_nodes_in_group("enemies").is_empty()):
+		# balance pass: 6 practice mice can't fill a 20-cheese charge, so clearing them earns one
+		if Game.charges < 1:
+			Game.add_charge(1)
 		advance()
 
 

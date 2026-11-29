@@ -2,7 +2,7 @@ extends Node2D
 
 # Fires toward the mouse.
 # - Pressing SPACE (the "shoot" action; the mouse aims) fires immediately and is judged:
-#     PERFECT x2 damage, GOOD x1.5, off-beat x1 (and the combo resets).
+#     PERFECT x2 damage, GOOD x1.5, off-beat x0.6 (and the combo resets).
 # - Holding SPACE fires automatically on every 8th note (twice per beat): HELD_DAMAGE, not
 #   judged, no combo - an easy fallback that keeps the groove (playtest 2: once per beat felt
 #   "chunky").
@@ -10,7 +10,7 @@ extends Node2D
 # (yarn) powers the equipped weapon. Playtest 3: Fish made aiming pointless and Spread was a
 # trap, so each weapon now has its own job:
 #   FISH   (default) - FISH_COUNT[level] homing fish at FISH_DAMAGE. Effortless; lowest damage.
-#   LASER  - one fast piercing bolt, LASER_BASE + LASER_PER_LEVEL per level (~1.2-1.6x Fish).
+#   LASER  - one fast piercing bolt, LASER_BASE + LASER_PER_LEVEL per level (~1.7-2.3x Fish held).
 #            The reward for aiming while you dodge.
 #   SPREAD - a close-range shotgun: 2 + level pellets, full damage up close, falling off with
 #            distance (see PlayerShot), short range, and pellets ERASE enemy bullets they touch.

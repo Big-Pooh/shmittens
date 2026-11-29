@@ -134,7 +134,7 @@ func _run():
 
 	# --- pickups
 	game.add_cheese(game.CHEESE_PER_CHARGE)
-	check(game.charges == 1 and game.cheese == 0, "10 cheese = 1 charge")
+	check(game.charges == 1 and game.cheese == 0, "a full cheese bar = 1 charge")
 	var battery = Pickup.create(BATTERY, cat.position + Vector2(60, 0))
 	main.add_child(battery)
 	await wait(0.4)
@@ -528,6 +528,7 @@ func _rhythm_loop_tests():
 
 	# holding fire shoots on the beat, unjudged
 	await _clear_world()
+	game.fever_beats = 0   # the milestone streak above also reached FEVER
 	var gun = cat.get_node("Gun")
 	gun.last_click_msec = -100000
 	var before = main.get_children().filter(func(n): return n.get_script() == PlayerShot).size()
@@ -1036,12 +1037,13 @@ func _tutorial_tests():
 	await frames(3)
 	var practice = get_nodes_in_group("enemies")
 	check(practice.size() == 6 and practice.all(func(e): return not e.marching), "practice mice appear and stay put")
-	# 4: earn a charge
-	game.add_charge(1)
-	# process_frame fires *before* nodes' _process, so wait two frames
-	await process_frame
-	await process_frame
-	check(tutorial.step == 5 and game.charges == game.MAX_CHARGES, "step 5 completes with a charge; step 6 gives free charges")
+	# 4: pop all the practice mice (that earns a charge even without enough cheese - balance pass)
+	game.charges = 0
+	game.cheese = 0
+	for m in practice:
+		m.take_damage(5.0)
+	await wait(0.4)   # the pink poof finishes and the mice leave the scene
+	check(tutorial.step == 5 and game.charges == game.MAX_CHARGES, "step 5 completes when the practice mice are popped; step 6 gives free charges")
 	check(tutorial.guide.focus_shape == "circle", "the spell step shows the shape to trace (circle first)")
 	# 5: cast each skill in order (wrong order doesn't count)
 	var gestures = main.get_node("GestureInput")
@@ -1587,6 +1589,14 @@ func _playtest3_tests():
 	check(gestures.bomb(), "the bomb fires")
 	await frames(2)
 	check(_count("enemy_shots") == 0, "the bomb is the screen-clear")
+	var Wave = load("res://scenes/gestures/skills/shockwave.gd")
+	check(Wave.create(Vector2(640, 360), true).max_radius < 400.0, "even an empowered big circle covers well under the whole screen")
+	var GunScript = load("res://scenes/player/gun.gd")
+	check(GunScript.JUDGEMENT_DAMAGE[conductor.Judgement.MISS] <= GunScript.HELD_DAMAGE, "an off-beat click does no more than held fire (mashing doesn't pay)")
+	var gl = game.gun_level
+	game.gun_level = game.MAX_GUN_LEVEL
+	check(is_equal_approx(game.rank_health(true), 1.0) and game.rank_health(false) > 1.0, "boss health no longer scales with gun level (mice still do)")
+	game.gun_level = gl
 	game.bomb_used_this_level = false   # later tests use this planet's bomb
 	game.charges = 0
 	await wait(1.7)   # the bomb's invulnerability runs out

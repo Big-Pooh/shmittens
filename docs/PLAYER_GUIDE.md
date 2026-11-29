@@ -10,8 +10,8 @@
 | Bomb / Overdrive | X (one per planet, needs 2 charges) / F (after 50 on-beat hits in a row) |
 | Pause and settings | Esc (beat offset, volumes, meows, difficulty) |
 
-## Spells (cost 1 charge; 20 cheese = 1 charge, max 3)
-Spells hit what they touch: only the bomb (X) clears every bullet on screen.
+## Spells (cost 1 charge; 15 cheese = 1 charge, max 3)
+Spells only erase the bullets they touch. The bomb (X) clears every bullet on screen.
 - **Circle:** a burst exactly where you circled; bigger circle, bigger blast.
 - **Line:** a claw slash along your line, across the screen.
 - **Zigzag:** lightning strikes every mouse near your stroke.

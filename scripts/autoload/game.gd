@@ -26,19 +26,21 @@ signal second_wind_changed(active: bool)
 signal player_hit(cause: String)   # "shot", "ram", "beam" (for stats)
 
 const START_LIVES = 3
-const CHEESE_PER_CHARGE = 20   # balance 2026-11-29: was 10 (spells came too easily)
+const CHEESE_PER_CHARGE = 15   # balance 2026-11-29: was 10 (spells came too easily; 20 starved beginners)
 const MAX_CHARGES = 3
 const MAX_GUN_LEVEL = 5
 # On-beat clicks in a row needed for score multiplier x1, x2, x3, x4
 const COMBO_TIERS = [0, 5, 12, 24]
 # Combo milestones (on-beat hits in a row) that hand out rewards
-const BATTERY_EVERY = 25   # balance 2026-11-29: was 5 (~20 free charges a minute for a decent player)
-const YARN_EVERY = 30      # balance 2026-11-29: was 15 (gun level 5 within the first minute)
+# balance 2026-11-29, on musical counts (1 hit = 1 beat): battery every 24 = 6 bars (was 5: ~20 free
+# charges a minute), yarn every 32 = 8 bars (was 15: gun level 5 within the first minute)
+const BATTERY_EVERY = 24
+const YARN_EVERY = 32
 # Kills that weren't on-beat clicks drop 1 cheese every this many kills
 const PLAIN_KILLS_PER_CHEESE = 4
 # FEVER (rewards skilled players): every FEVER_EVERY on-beat hits in a row -> FEVER_BEATS beats
 # of piercing, +50% damage shots and full music.
-const FEVER_EVERY = 32   # balance 2026-11-29: was 16 (FEVER was on 30-45% of the time)
+const FEVER_EVERY = 24   # balance 2026-11-29: was 16 (FEVER was on 30-45% of the time); 6 bars
 const FEVER_BEATS = 8
 const FEVER_DAMAGE = 1.5
 var fever_beats = 0

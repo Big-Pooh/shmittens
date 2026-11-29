@@ -254,14 +254,9 @@ func cast_skill(skill: String, empowered: bool, direction: Vector2 = Vector2.RIG
 	cast.emit(skill, empowered)
 
 
-# Clears every enemy bullet; the first `to_cheese` of them turn into cheese.
-func cancel_bullets(to_cheese: int):
-	var scene = get_tree().current_scene
-	var n = 0
+# Clears every enemy bullet (the bomb only: spells are not a screen-clear).
+func cancel_bullets():
 	for shot in get_tree().get_nodes_in_group("enemy_shots"):
-		if n < to_cheese and Game.SCREEN.has_point(shot.global_position):
-			scene.add_child.call_deferred(Pickup.create(Pickup.Type.CHEESE, shot.global_position))
-			n += 1
 		shot.queue_free()
 
 
@@ -284,7 +279,7 @@ func bomb() -> bool:
 		return false
 	if drawing:
 		cancel()
-	cancel_bullets(0)
+	cancel_bullets()
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		if enemy.is_dead:
 			continue
