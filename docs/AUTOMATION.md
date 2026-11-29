@@ -44,7 +44,7 @@ Scope and pacing:
 5. **Build** on a new branch `auto/<yyyy-mm-dd>-<short-slug>` from `main`. Small commits with clear messages.
 6. **Verify:** tests, then the same montecarlo run on the branch. Compare.
 7. **Reviewer panel** (independent agents that did not write the code, all read-only), each given the PR diff and the item:
-   `senior-game-designer`, `qa-bug-hunter`, `first-time-player`, `godot-code-reviewer`, `rhythm-specialist`
+   `senior-game-designer`, `qa-bug-hunter`, `first-time-player`, `godot-code-reviewer`, `rhythm-specialist`, `game-balance`
    (plus `gtm-lead` when the item touches marketing, store text or the demo).
    Fix what is cheap and clearly right; list the rest.
 8. **Document:**
