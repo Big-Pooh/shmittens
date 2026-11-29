@@ -215,6 +215,7 @@ func _run():
 	await _playtest5_tests()
 	await _designer7_tests()
 	await _v012_tests()
+	await _twist_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -2291,3 +2292,139 @@ func Boss_names_ok() -> bool:
 	return true
 
 
+
+
+# ---------------------------------------------------------------- planet twists (backlog item 1)
+func _twist_tests():
+	await _start_main()
+	var runner = main.level_runner
+	var PT = load("res://scripts/planet_twists.gd")
+	game.assist = 0
+	# every planet has its own twist, with a name and a banner
+	var ids = {}
+	for l in Levels.LEVELS:
+		var id = l.get("twist", "")
+		if PT.TWISTS.has(id) and PT.TWISTS[id].banner != "":
+			ids[id] = true
+	check(ids.size() == Levels.LEVELS.size(), "every planet has a distinct twist with a banner")
+	# it switches on at wave 3 (not before), not in Endless, not after two game overs
+	check(PT.for_wave(Levels.LEVELS[1], 1) == "" and PT.for_wave(Levels.LEVELS[1], 2) == "current", "twists switch on at the 3rd wave")
+	game.endless_mode = true
+	check(PT.for_wave(Levels.LEVELS[1], 4) == "", "no twists in Endless")
+	game.endless_mode = false
+	game.assist = 2
+	check(PT.for_wave(Levels.LEVELS[1], 4) == "", "no twist for a player on their second game over (beginner care)")
+	game.assist = 0
+	# the level runner turns it on with a banner and a chip, and off at the boss warning
+	runner.level_index = 1
+	runner.state = runner.State.WAVES
+	runner.wave_index = 1
+	runner._next_wave()
+	await frames(2)
+	check(game.twist == "current", "the level runner switches the twist on at wave 3")
+	var queued = false
+	for b in main.hud.banner_queue:
+		queued = queued or b[0].contains("SEWER CURRENT")
+	await process_frame
+	check(queued or main.hud.get_node_or_null("Banner") != null, "a banner announces the twist")
+	check(main.hud.twist_label.text.contains("SEWER CURRENT"), "the HUD chip names the active twist")
+	for node in get_nodes_in_group("enemies"):
+		node.queue_free()
+	await frames(2)
+	runner._start_boss_intro()
+	check(game.twist == "", "twists switch off for the boss")
+	if runner.boss:
+		runner.boss.free()
+		runner.boss = null
+	runner.stop()
+	# SEWER CURRENT pushes the cat (no input), and flips with the bars
+	cat.position = Vector2(300, 360)
+	game.set_twist("current")
+	game.set_dancing(false)
+	await frames(30)
+	check(cat.position.y > 375.0, "the sewer current pushes the cat")
+	PT.on_bar(2)
+	check(game.twist_flow == -1, "the current flips direction every 2 bars")
+	PT.on_bar(4)
+	check(game.twist_flow == 1, "and flips back")
+	# ROYAL DECREE: crowns twice as often
+	game.set_twist("")
+	game.level = 2
+	var every = game.elite_every()
+	game.set_twist("decree")
+	check(game.elite_every() < every and game.elite_every() >= 2, "royal decree makes crowned mice more common")
+	game.set_twist("")
+	game.level = 0
+	# bullet twists: bouncy, black ice, winds (mice only)
+	cat.position = Vector2(200, 360)
+	var g = _spawn_grunt(Vector2(900, 300), 50)
+	await frames(2)
+	game.set_twist("bouncy")
+	var shot = g.fire_shot(Vector2.LEFT, 300.0)
+	check(shot.bounces >= 1, "bouncy curds: mouse bullets bounce")
+	game.set_twist("black_ice")
+	shot = g.fire_shot(Vector2.LEFT, 300.0)
+	var full = 300.0 * game.shot_speed_factor()
+	check(shot.velocity.length() < full * 0.6 and shot.accel > 0.0 and is_equal_approx(shot.max_speed, full), "black ice: bullets start slow and skate up to full speed")
+	await frames(60)
+	check(not is_instance_valid(shot) or shot.velocity.length() > full * 0.9, "black ice bullets reach full speed")
+	game.set_twist("winds")
+	shot = g.fire_shot(Vector2.LEFT, 300.0)
+	check(shot.windy, "summit winds: mouse bullets catch the wind")
+	await frames(20)
+	check(not is_instance_valid(shot) or shot.velocity.y > 5.0, "the wind pushes bullets down while the flow points down")
+	var boss = Levels.create_boss(0)
+	main.add_child(boss)
+	await frames(1)
+	var boss_shot = boss.fire_shot(Vector2.LEFT, 200.0)
+	check(not boss_shot.windy and boss_shot.bounces == 0, "bosses' bullets ignore planet twists")
+	boss.queue_free()
+	# GAINS DAY: a mouse alive for 2 bars flexes once
+	game.set_twist("gains")
+	var before = g.max_health
+	for i in PT.GAINS_BEATS:
+		g._on_conductor_beat(i * 4 + 1)
+	check(g.flexed and is_equal_approx(g.max_health, before * (1.0 + PT.GAINS_HEALTH)), "gains day: mice left alive flex and get tougher")
+	g.queue_free()
+	await frames(2)
+	# DOUBLE TIME: in a double-time bar, the off-beat repeats the beat's attack
+	game.set_twist("double_time")
+	var d = _spawn_grunt(Vector2(900, 360), 50)
+	await frames(2)
+	for s in get_nodes_in_group("enemy_shots"):
+		s.queue_free()
+	await frames(1)
+	PT.on_bar(3)
+	check(game.twist_double, "every 4th bar is a double-time bar")
+	d._double_time_eighth(5)   # the "and" after beat 3 (the grunt's firing beat)
+	d._double_time_eighth(4)   # on-beat eighths are left to the normal beat
+	await frames(1)
+	check(_count("enemy_shots") == 1, "double time: the mice also attack on the off-beat")
+	PT.on_bar(4)
+	d._double_time_eighth(5)
+	await frames(1)
+	check(not game.twist_double and _count("enemy_shots") == 1, "normal bars stay normal")
+	d.queue_free()
+	# ASSEMBLY LINE: spare mice roll in every 2 bars while a wave is on (max 2), and never shoot
+	game.set_twist("assembly")
+	runner.state = runner.State.WAVES
+	runner.level_index = 0
+	runner.alive = 1
+	runner.spares_this_wave = 0
+	runner._wave_just_started = true
+	runner._twist_bar(2)
+	check(runner.spares_this_wave == 0, "no spare on the bar the wave arrives")
+	runner._twist_bar(4)
+	runner._twist_bar(5)
+	runner._twist_bar(6)
+	runner._twist_bar(8)
+	await frames(2)
+	var spares = get_nodes_in_group("enemies").filter(func(e): return "fire_slot" in e and e.fire_slot == -1)
+	check(runner.spares_this_wave == 2 and runner.alive == 3 and spares.size() == 2, "assembly line: up to 2 spare mice per wave join the wave")
+	check(spares.all(func(e): return e.max_health <= 2.0 and e.step_distance > 14.0), "spare mice are weak and roll in fast")
+	runner.stop()
+	for e in spares:
+		e.queue_free()
+	await frames(2)
+	check(game.twist == "", "stopping the level clears the twist")
+	game.set_twist("")

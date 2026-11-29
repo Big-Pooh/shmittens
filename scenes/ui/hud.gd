@@ -32,6 +32,7 @@ var challenge_label: Label
 var combo_label: Label
 var fever_label: Label
 var wind_label: Label
+var twist_label: Label   # PLANET TWIST chip under the wave counter
 var boss_box: VBoxContainer
 var boss_label: Label
 var boss_bar: ProgressBar
@@ -59,6 +60,7 @@ func _ready():
 	Game.weapon_changed.connect(_on_weapon)
 	Game.hint.connect(func(t): queue_banner(t, Color(0.6, 1, 0.75), 22))
 	Game.dance_changed.connect(_on_dance)
+	Game.twist_changed.connect(_on_twist)
 	boss_box.add_child(card_label)
 	boss_box.add_child(armor_label)
 	Game.overdrive_changed.connect(func(state):
@@ -113,6 +115,12 @@ func _build():
 	wave_label.size = Vector2(460, 40)   # fits "BULLET HELL  RATOPOLIS  WAVE 10/10"
 	wave_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(wave_label)
+
+	twist_label = _label("", 17, Color(1, 0.8, 0.45))
+	twist_label.position = Vector2(800, 46)
+	twist_label.size = Vector2(460, 26)
+	twist_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	add_child(twist_label)
 
 	var bottom = HBoxContainer.new()
 	bottom.position = Vector2(20, 664)
@@ -364,11 +372,11 @@ func _flash_text(text: String, color: Color):
 	queue_banner(text, color)
 
 
-func queue_banner(text: String, color: Color, size: int = 32):
+func queue_banner(text: String, color: Color, size: int = 32, seconds: float = 0.0):
 	for b in banner_queue:
 		if b[0] == text:
 			return
-	banner_queue.append([text, color, size])
+	banner_queue.append([text, color, size, seconds])   # seconds > 0: a longer minimum time on screen
 
 
 func _pump_banners(delta: float):
@@ -384,6 +392,7 @@ func _pump_banners(delta: float):
 	add_child(label)
 	# the next banner may start once this one has had its minimum time on screen
 	var show = BANNER_MIN if not banner_queue.is_empty() else BANNER_SHOW
+	show = max(show, b[3])
 	banner_busy = show + 0.25   # the next banner waits for this one's fade-out too
 	var tween = label.create_tween()
 	tween.tween_interval(show)
@@ -417,6 +426,7 @@ func _nag(delta: float):
 func _process(delta):
 	_nag(delta)
 	_pump_banners(delta)
+	_update_twist_chip()
 	_update_challenges()
 	if current_boss and is_instance_valid(current_boss) and current_boss.card >= 0:
 		var c = current_boss.cards[current_boss.card]
@@ -495,3 +505,24 @@ func show_message(text: String):
 
 func hide_message():
 	message.hide()
+
+
+# PLANET TWISTS: a banner + chime when the planet's rule switches on, then a small chip under the
+# wave counter (with the current/wind direction, or the DOUBLE TIME countdown).
+const TWIST_BANNER_SECONDS = 2.4   # a new rule needs a moment to read
+
+func _on_twist(id: String):
+	if id == "":
+		return
+	queue_banner(PlanetTwists.info(id).get("banner", ""), Color(1, 0.8, 0.45), 26, TWIST_BANNER_SECONDS)
+	Sfx.play("power_up", -8.0)
+
+
+func _update_twist_chip():
+	var text = "" if Game.is_game_over else PlanetTwists.chip_text()
+	if twist_label.text != text:
+		twist_label.text = text
+	if Game.twist == "double_time" and Game.twist_double:
+		twist_label.modulate = Color(1.0, 0.5 + 0.5 * Conductor.frame_phase, 1.0)   # pulses on the off-beats
+	elif twist_label.modulate != Color.WHITE:
+		twist_label.modulate = Color.WHITE

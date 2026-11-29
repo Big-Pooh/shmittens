@@ -298,6 +298,7 @@ var drawing = false   # true while a skill gesture is being drawn (gun is disabl
 
 func reset():
 	elite_counter = 0
+	set_twist("")
 	safe_phase = false
 	combo_frozen_until = 0.0
 	score = 0
@@ -594,7 +595,29 @@ func suggest_spread():
 var elite_counter = 0
 
 func elite_every() -> int:
-	return max(3, 9 - level) if level >= 1 else 0
+	var n = max(3, 9 - level) if level >= 1 else 0
+	if twist == "decree" and n > 0:
+		n = max(2, n / 2)   # Ratopolis' ROYAL DECREE: crowns twice as often
+	return n
+
+
+# PLANET TWISTS (see scripts/planet_twists.gd): the active planet rule, "" = none.
+signal twist_changed(id: String)
+var twist = ""
+var twist_flow = 0           # SEWER CURRENT / SUMMIT WINDS: +1 down, -1 up, 0 none
+var twist_double = false     # DOUBLE TIME: this bar is a double-time bar
+var twist_double_next = false   # DOUBLE TIME: the next bar is one (HUD warning)
+
+func set_twist(id: String):
+	if id == twist:
+		return
+	twist = id
+	twist_flow = 0
+	twist_double = false
+	twist_double_next = false
+	if id == "current" or id == "winds":
+		twist_flow = 1
+	twist_changed.emit(id)
 
 
 func freeze_combo(seconds: float = COMBO_CAST_GRACE):
@@ -614,6 +637,7 @@ func register_plain_kill() -> bool:
 
 
 func set_level(value: int, total_waves: int):
+	set_twist("")
 	level = value
 	level_judged = 0
 	level_perfects = 0

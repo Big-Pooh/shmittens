@@ -8,6 +8,7 @@ class_name Levels
 #   formation: "grid" (columns x rows) | "column" (count) | "v" (count) | "line" (count, dashers)
 #   health:    hit points per enemy (a normal shot does 1, a PERFECT click 2)
 #   x:         optional right edge of the formation (default 1180)
+# A level's "twist" is its signature rule from wave 3 on (scripts/planet_twists.gd).
 # The next wave starts on the bar after the previous one is cleared.
 
 const ENEMY_SCENES = {
@@ -25,6 +26,7 @@ const LEVELS = [
 	{
 		"title": "MOUSETRONICA",
 		"theme": "factory",
+		"twist": "assembly",   # PlanetTwists: switches on at wave 3
 		"planet": "Mousetronica, the factory planet",
 		"planet_color": Color(0.95, 0.6, 0.35),
 		"track": "level1",
@@ -54,6 +56,7 @@ const LEVELS = [
 	{
 		"title": "DRAINIA",
 		"theme": "sewer",
+		"twist": "current",   # PlanetTwists: switches on at wave 3
 		"planet": "Drainia, the sewer moon",
 		"planet_color": Color(0.4, 0.8, 0.6),
 		"track": "level2",
@@ -83,6 +86,7 @@ const LEVELS = [
 	{
 		"title": "RATOPOLIS",
 		"theme": "castle",
+		"twist": "decree",   # PlanetTwists: switches on at wave 3
 		"planet": "Ratopolis, the castle planet",
 		"planet_color": Color(0.65, 0.5, 0.9),
 		"track": "level3",
@@ -116,6 +120,7 @@ const LEVELS = [
 		"title": "FLEXOR",
 		"princess": true,   # world 1 finale: the Princess's cage
 		"theme": "fortress",
+		"twist": "gains",   # PlanetTwists: switches on at wave 3
 		"planet": "Flexor, Sho's fortress planet",
 		"planet_color": Color(0.9, 0.3, 0.45),
 		"track": "level4",
@@ -151,6 +156,7 @@ const LEVELS = [
 	{
 		"title": "CHEDDARIA",
 		"theme": "cheese",
+		"twist": "bouncy",   # PlanetTwists: switches on at wave 3
 		"planet": "Cheddaria, the cheese-dune planet",
 		"planet_color": Color(1, 0.85, 0.35),
 		"track": "level5",
@@ -182,6 +188,7 @@ const LEVELS = [
 	{
 		"title": "NEON NIBBLE",
 		"theme": "disco",
+		"twist": "double_time",   # PlanetTwists: switches on at wave 3
 		"planet": "Neon Nibble, the party planet",
 		"planet_color": Color(0.95, 0.4, 0.85),
 		"track": "level6",
@@ -214,6 +221,7 @@ const LEVELS = [
 	{
 		"title": "FROSTWHISKER",
 		"theme": "ice",
+		"twist": "black_ice",   # PlanetTwists: switches on at wave 3
 		"planet": "Frostwhisker, the ice planet",
 		"planet_color": Color(0.6, 0.85, 1.0),
 		"track": "level7",
@@ -247,6 +255,7 @@ const LEVELS = [
 	{
 		"title": "MOUNT FLEXMORE",
 		"theme": "summit",
+		"twist": "winds",   # PlanetTwists: switches on at wave 3
 		"planet": "Mount Flexmore, Sho's summit",
 		"planet_color": Color(1.0, 0.6, 0.3),
 		"track": "level8",

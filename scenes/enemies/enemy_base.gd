@@ -48,6 +48,8 @@ func _ready():
 	entering = slot_position != Vector2.INF
 	Conductor.beat.connect(_on_conductor_beat)
 	Conductor.beat.connect(_anim_beat)
+	if Game.twist == "double_time" and not self is Boss:
+		Conductor.eighth.connect(_double_time_eighth)
 	_load_anim_frames()
 
 
@@ -105,7 +107,38 @@ func _on_conductor_beat(n: int):
 	if entering or is_dead or not is_inside_tree():
 		return
 	beats_alive += 1
+	if beats_alive == PlanetTwists.GAINS_BEATS and Game.twist == "gains" and not self is Boss:
+		flex()
 	on_beat(n)
+
+
+# NEON NIBBLE's DOUBLE TIME: in a double-time bar the mice also act on every off-beat 8th
+# (the same beat's move again, so every attack comes twice as fast). Music grid only.
+func _double_time_eighth(n: int):
+	if n % 2 == 0 or not Game.twist_double or entering or is_dead or not is_inside_tree():
+		return
+	on_beat(n / 2)
+
+
+# FLEXOR's GAINS DAY: a mouse left alive for 2 bars flexes once and gets tougher.
+var flexed = false
+
+func flex():
+	if flexed or is_dead:
+		return
+	flexed = true
+	var bonus = max_health * PlanetTwists.GAINS_HEALTH
+	max_health += bonus
+	health += bonus
+	if _base_scale == Vector2.ZERO and sprite:
+		_base_scale = sprite.scale
+	_base_scale *= 1.2
+	if sprite:
+		sprite.scale = _base_scale
+		sprite.self_modulate = sprite.self_modulate * Color(1.15, 0.85, 0.85)
+	_flash(Color(2.5, 1.0, 0.6))
+	Sfx.play("armor_ping", -12.0)
+	Game.track("flexes")
 
 
 # Override: per-frame movement after the entry.
@@ -245,6 +278,8 @@ func _drop():
 func fire_shot(direction: Vector2, speed: float = 320.0, kind: int = 0) -> EnemyShot:
 	var shot = EnemyShot.create(global_position + direction.normalized() * 24, direction, speed * Game.shot_speed_factor(), kind)
 	shot.volley = "%d:%d" % [get_instance_id(), Engine.get_physics_frames()]
+	if Game.twist != "" and not self is Boss:
+		PlanetTwists.apply_to_shot(shot)
 	get_tree().current_scene.add_child(shot)
 	Sfx.play("enemy_shoot", -10.0)
 	return shot
