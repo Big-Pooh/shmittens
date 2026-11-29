@@ -25,9 +25,10 @@ const MAX_DRAW_TIME = 2.0
 const SNAP_AFTER = 1          # go-live: snap after the first miss (was 2)
 const SNAP_MIN_SCORE = 0.58
 var fizzles_in_a_row = 0
-# Spell impact (playtest 3: spells felt pointless): every cast clears the enemy bullets on
-# screen, turning up to CANCEL_TO_CHEESE of them into cheese, and shows the spell's name.
-const CANCEL_TO_CHEESE = 6
+# Spell impact: every cast shows the spell's name. BALANCE (owner's human playtest 2026-11-29:
+# spells were abused as a screen-clear that paid for itself): a cast no longer clears every
+# bullet or turns bullets into cheese. Each spell only erases the bullets inside its own area
+# (circle burst, line slash, shield bubble); the CATNIP BOMB (X) is the only screen-clear.
 const SPELL_NAMES = Game.SPELL_TITLES   # one name per spell everywhere
 # Emergency CATNIP BOMB (X): spends ALL charges; clears every bullet, hits every enemy for
 # BOMB_DAMAGE per charge (bosses: Boss.take_bomb) and gives BOMB_INVULNERABLE s of safety.
@@ -246,7 +247,6 @@ func cast_skill(skill: String, empowered: bool, direction: Vector2 = Vector2.RIG
 		Sfx.play("chain_%d" % chain, -4.0)
 	# one banner carries the spell's name, EMPOWERED and CHAIN (no separate popup = no clutter)
 	_banner(text.trim_suffix("!").replace(Game.SPELL_TITLES[skill] + "!", Game.SPELL_TITLES[skill]), SKILL_COLORS[skill])
-	cancel_bullets(CANCEL_TO_CHEESE)
 	Game.track("cast_" + skill)
 	Game.track("spells_cast")
 	Game.level_spells[skill] = true

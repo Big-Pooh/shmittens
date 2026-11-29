@@ -20,7 +20,7 @@ const SPREAD_DEGREES = 11.0
 const CLICK_DAMAGE = 1.0
 const HELD_DAMAGE = 0.6
 const LASER_BASE = 0.8
-const LASER_PER_LEVEL = 0.4
+const LASER_PER_LEVEL = 0.25   # balance 2026-11-29: was 0.4 (laser was ~3.4x fish on-beat, the comment above says 1.2-1.6x)
 # playtest 5: "obliterating playthroughs with fish" -> weaker (0.5 -> 0.35), fewer at Lv2/4,
 # and they turn slower (PlayerShot.FISH_TURN_RATE), so aiming the laser clearly pays more.
 const FISH_COUNT = [0, 1, 1, 2, 2, 3]
@@ -28,7 +28,7 @@ const FISH_DAMAGE = 0.35
 const ASSIST_FISH_BONUS = 1.5   # beginner care: fish hit harder after a game over / in Relaxed
 const LASER_CRIT = 1.5   # playtest 4: a PERFECT laser shot is a critical hit
 const JUDGEMENT_DAMAGE = {
-	Conductor.Judgement.MISS: 1.0,
+	Conductor.Judgement.MISS: 0.6,   # balance 2026-11-29: was 1.0, so mashing out-damaged playing on the beat
 	Conductor.Judgement.GOOD: 1.5,
 	Conductor.Judgement.PERFECT: 2.0,
 }

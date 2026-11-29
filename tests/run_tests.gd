@@ -514,11 +514,17 @@ func _rhythm_loop_tests():
 	game.reset()
 	var rewards = []
 	game.reward.connect(func(kind): rewards.append(kind))
-	for i in 15:
+	var expected = []
+	for c in range(1, game.YARN_EVERY + 1):
+		if c % game.BATTERY_EVERY == 0:
+			expected.append("battery")
+		if c % game.YARN_EVERY == 0:
+			expected.append("yarn")
+	for i in game.YARN_EVERY:
 		game.register_judgement(conductor.Judgement.GOOD)
-	check(rewards == ["battery", "battery", "battery", "yarn"], "milestones: battery every 5, yarn at 15 (%s)" % [rewards])
+	check(rewards == expected and expected.has("battery"), "milestones: a battery every %d, yarn at %d (%s)" % [game.BATTERY_EVERY, game.YARN_EVERY, rewards])
 	await frames(3)
-	check(_count("pickups") == 4, "milestone rewards appear in the world")
+	check(_count("pickups") == expected.size(), "milestone rewards appear in the world")
 
 	# holding fire shoots on the beat, unjudged
 	await _clear_world()
@@ -1220,11 +1226,11 @@ func _fever_tests():
 	main.level_runner.stop()
 	var conductor = root.get_node("Conductor")
 	game.reset()
-	for i in 15:
+	for i in game.FEVER_EVERY - 1:
 		game.register_judgement(conductor.Judgement.GOOD)
-	check(not game.is_fever(), "no FEVER before 16 on-beat hits")
+	check(not game.is_fever(), "no FEVER before %d on-beat hits" % game.FEVER_EVERY)
 	game.register_judgement(conductor.Judgement.GOOD)
-	check(game.is_fever() and game.fever_beats == game.FEVER_BEATS, "16 on-beat hits in a row start FEVER")
+	check(game.is_fever() and game.fever_beats == game.FEVER_BEATS, "%d on-beat hits in a row start FEVER" % game.FEVER_EVERY)
 	var a = _spawn_grunt(Vector2(600, 300), 5)
 	var b = _spawn_grunt(Vector2(700, 300), 5)
 	await frames(2)
@@ -1563,14 +1569,27 @@ func _playtest3_tests():
 	check(_hurt(enemies) >= 5, "a zigzag over the mice strikes along it (%d hit)" % _hurt(enemies))
 	await _clear_world()
 
-	# casting clears bullets on screen, some become cheese
+	# BALANCE (owner's playtest 2026-11-29): a spell is not a screen-clear and makes no cheese
+	# from bullets; it only erases bullets inside its own area. Only the bomb clears the screen.
 	await wait(0.6)   # let the previous slash fade (it erases bullets too)
+	cat.position = Vector2(200, 360)
 	for i in 5:
-		main.add_child(EnemyShot.create(Vector2(560, 420 + i * 40), Vector2.LEFT, 10.0))
+		main.add_child(EnemyShot.create(Vector2(1100, 200 + i * 60), Vector2.ZERO, 0.0))
 	await frames(1)
 	gestures.cast_skill("shield", false)
 	await frames(2)
-	check(_count("enemy_shots") == 0 and _count("pickups") >= 5, "a spell turns the bullets on screen into cheese")
+	check(_count("enemy_shots") == 5 and _count("pickups") == 0, "a spell no longer clears bullets far from it, nor turns them into cheese")
+	main.add_child(EnemyShot.create(cat.position + Vector2(20, 0), Vector2.ZERO, 0.0))
+	await frames(2)
+	check(_count("enemy_shots") == 5, "the shield bubble still erases bullets that reach it")
+	game.charges = 3
+	game.bomb_used_this_level = false
+	check(gestures.bomb(), "the bomb fires")
+	await frames(2)
+	check(_count("enemy_shots") == 0, "the bomb is the screen-clear")
+	game.bomb_used_this_level = false   # later tests use this planet's bomb
+	game.charges = 0
+	await wait(1.7)   # the bomb's invulnerability runs out
 	await _clear_world()
 
 	# snap assist: after 2 unrecognised strokes, a sloppy shape is accepted
