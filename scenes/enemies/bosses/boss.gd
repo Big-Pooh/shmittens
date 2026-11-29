@@ -58,7 +58,7 @@ const CAPTURE_SCORE = 3000
 const SKILL_MIN_FRACTION = 0.05        # a spell always takes at least 5% of a boss's health
 const SKILL_ARMOR_CRACK = 2.0
 const BOMB_FRACTION = 0.04             # per charge spent on a bomb
-const CARD_END_CHEESE = 8
+const CARD_END_CHEESE = 6   # balance 2026-11-29: was 8 (a card-ending cast nearly paid for itself)
 
 var boss_name = "BOSS"
 var is_midboss = false   # one-card mid-level boss (no Princess cage, normal wave flow)

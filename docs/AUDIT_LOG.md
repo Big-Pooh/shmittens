@@ -1255,3 +1255,55 @@ Open for the owner: see the PR ("Decisions for you").
 - At this sample size the bot model is saturated, so the owner's playtest decides.
 
 **Tests:** 391 passing (37 new; a flaky real-clock boss test pinned).
+
+## Phase 20: balance pass from the owner's human playtest (branch `auto/2026-11-29-balance`, not released)
+**Owner's report:**
+- the human tester abused spells, which are not supposed to clear every bullet;
+- weapons seemed too powerful.
+
+A new `game-balance` reviewer agent did the diagnosis from the code.
+
+**Exploit.** Every cast called `GestureInput.cancel_bullets(6)`. That erased every enemy bullet on screen and turned 6 of them into cheese. At 10 cheese per charge, plus a battery every 5 combo (about 20 free charges a minute for a decent player), a cast paid for itself.
+
+**Changes:**
+- **Spells are not a screen-clear.** A cast only erases bullets inside its own area (circle burst, line slash, shield bubble; the zigzag erases none). The CATNIP BOMB (X) is the only screen-clear. Card ends and safe phases still clear bullets as before.
+- **Circle burst:** the largest ring goes 420 → 320 px, and the empowered radius bonus ×1.5 → ×1.15. An empowered big circle had covered about 90% of the screen. Damage keeps its ×1.5.
+- **Economy:** `CHEESE_PER_CHARGE` 10 → 15, `BATTERY_EVERY` 5 → 24, `CARD_END_CHEESE` 8 → 6.
+- **Musical counts** (1 on-beat hit = 1 beat): `FEVER_EVERY` 16 → 24, and `YARN_EVERY` 15 → 32 (8 bars).
+- **Weapons:** `LASER_PER_LEVEL` 0.4 → 0.25. Before, the laser did about 3.4× Fish on-beat; the code comment claimed 1.2–1.6×.
+- **Off-beat click damage:** 1.0 → 0.8. Mashing had out-damaged rhythm play.
+- **Bosses:** `BOSS_RANK_PER_GUN_LEVEL` 0.075 → 0. The weaker laser scaling keeps boss times roughly level.
+- **Beginner care:** in Relaxed mode, or after a game over on the planet, a cast also erases bullets within 190 px of the cat. It's a local escape, not a clear, and gives no cheese.
+- **Tutorial:** step 5 used to wait for a charge that 6 practice mice can't earn. Popping them all now gives one.
+
+**Reviewer panel** (balance, QA, designer + first-time player, Godot code + rhythm):
+
+| Reviewer | Verdict |
+|---|---|
+| balance | tune |
+| QA | fix first |
+| designer | fixes the abuse; the economy was first cut too hard |
+| code | approve |
+| rhythm | the milestone numbers were off the musical grid |
+
+Fixed after the panel:
+- the tutorial blocker;
+- the economy, eased from 20/25 to 15/24;
+- the circle, which was still a near screen-clear;
+- milestones moved onto bar counts;
+- stale texts and comments;
+- the `panel.py` metric.
+
+**Not done (owner decisions):**
+- a click-rate limit (an input change; mashing still out-damages on-beat play above about 7 clicks/s);
+- whether card ends should keep clearing the screen;
+- the Fish buff (0.35 → 0.5) for the default weapon.
+
+**Numbers** (`montecarlo --runs 4`, main → branch):
+- **Average and speedrunner:** unchanged. 100% finish, fun 80–86, 0–0.5 deaths per level.
+- **Noob:** fun drops from 71–75 to 51–78. The bot finishes 100% → 25% and is still playing at the end 100% → 19%.
+  - The walls are the planet 4 boss (6.5 deaths, 35% modelled drop) and the planet 7 boss (9.5 deaths).
+  - Two of four runs hit the harness's 40-minute game-time cap.
+- **Why:** on main the noob bot was carried by the screen-clear, with 0 deaths. Now it dies 0.5–1.3 times a minute; its target is 0.8.
+
+**Tests:** 398 passing (7 new).

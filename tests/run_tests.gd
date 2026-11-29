@@ -134,7 +134,7 @@ func _run():
 
 	# --- pickups
 	game.add_cheese(game.CHEESE_PER_CHARGE)
-	check(game.charges == 1 and game.cheese == 0, "10 cheese = 1 charge")
+	check(game.charges == 1 and game.cheese == 0, "a full cheese bar = 1 charge")
 	var battery = Pickup.create(BATTERY, cat.position + Vector2(60, 0))
 	main.add_child(battery)
 	await wait(0.4)
@@ -514,14 +514,21 @@ func _rhythm_loop_tests():
 	game.reset()
 	var rewards = []
 	game.reward.connect(func(kind): rewards.append(kind))
-	for i in 15:
+	var expected = []
+	for c in range(1, game.YARN_EVERY + 1):
+		if c % game.BATTERY_EVERY == 0:
+			expected.append("battery")
+		if c % game.YARN_EVERY == 0:
+			expected.append("yarn")
+	for i in game.YARN_EVERY:
 		game.register_judgement(conductor.Judgement.GOOD)
-	check(rewards == ["battery", "battery", "battery", "yarn"], "milestones: battery every 5, yarn at 15 (%s)" % [rewards])
+	check(rewards == expected and expected.has("battery"), "milestones: a battery every %d, yarn at %d (%s)" % [game.BATTERY_EVERY, game.YARN_EVERY, rewards])
 	await frames(3)
-	check(_count("pickups") == 4, "milestone rewards appear in the world")
+	check(_count("pickups") == expected.size(), "milestone rewards appear in the world")
 
 	# holding fire shoots on the beat, unjudged
 	await _clear_world()
+	game.fever_beats = 0   # the milestone streak above also reached FEVER
 	var gun = cat.get_node("Gun")
 	gun.last_click_msec = -100000
 	var before = main.get_children().filter(func(n): return n.get_script() == PlayerShot).size()
@@ -1030,12 +1037,13 @@ func _tutorial_tests():
 	await frames(3)
 	var practice = get_nodes_in_group("enemies")
 	check(practice.size() == 6 and practice.all(func(e): return not e.marching), "practice mice appear and stay put")
-	# 4: earn a charge
-	game.add_charge(1)
-	# process_frame fires *before* nodes' _process, so wait two frames
-	await process_frame
-	await process_frame
-	check(tutorial.step == 5 and game.charges == game.MAX_CHARGES, "step 5 completes with a charge; step 6 gives free charges")
+	# 4: pop all the practice mice (that earns a charge even without enough cheese - balance pass)
+	game.charges = 0
+	game.cheese = 0
+	for m in practice:
+		m.take_damage(5.0)
+	await wait(0.4)   # the pink poof finishes and the mice leave the scene
+	check(tutorial.step == 5 and game.charges == game.MAX_CHARGES, "step 5 completes when the practice mice are popped; step 6 gives free charges")
 	check(tutorial.guide.focus_shape == "circle", "the spell step shows the shape to trace (circle first)")
 	# 5: cast each skill in order (wrong order doesn't count)
 	var gestures = main.get_node("GestureInput")
@@ -1220,11 +1228,11 @@ func _fever_tests():
 	main.level_runner.stop()
 	var conductor = root.get_node("Conductor")
 	game.reset()
-	for i in 15:
+	for i in game.FEVER_EVERY - 1:
 		game.register_judgement(conductor.Judgement.GOOD)
-	check(not game.is_fever(), "no FEVER before 16 on-beat hits")
+	check(not game.is_fever(), "no FEVER before %d on-beat hits" % game.FEVER_EVERY)
 	game.register_judgement(conductor.Judgement.GOOD)
-	check(game.is_fever() and game.fever_beats == game.FEVER_BEATS, "16 on-beat hits in a row start FEVER")
+	check(game.is_fever() and game.fever_beats == game.FEVER_BEATS, "%d on-beat hits in a row start FEVER" % game.FEVER_EVERY)
 	var a = _spawn_grunt(Vector2(600, 300), 5)
 	var b = _spawn_grunt(Vector2(700, 300), 5)
 	await frames(2)
@@ -1563,14 +1571,43 @@ func _playtest3_tests():
 	check(_hurt(enemies) >= 5, "a zigzag over the mice strikes along it (%d hit)" % _hurt(enemies))
 	await _clear_world()
 
-	# casting clears bullets on screen, some become cheese
+	# BALANCE (owner's playtest 2026-11-29): a spell is not a screen-clear and makes no cheese
+	# from bullets; it only erases bullets inside its own area. Only the bomb clears the screen.
 	await wait(0.6)   # let the previous slash fade (it erases bullets too)
+	cat.position = Vector2(200, 360)
 	for i in 5:
-		main.add_child(EnemyShot.create(Vector2(560, 420 + i * 40), Vector2.LEFT, 10.0))
+		main.add_child(EnemyShot.create(Vector2(1100, 200 + i * 60), Vector2.ZERO, 0.0))
 	await frames(1)
 	gestures.cast_skill("shield", false)
 	await frames(2)
-	check(_count("enemy_shots") == 0 and _count("pickups") >= 5, "a spell turns the bullets on screen into cheese")
+	check(_count("enemy_shots") == 5 and _count("pickups") == 0, "a spell no longer clears bullets far from it, nor turns them into cheese")
+	main.add_child(EnemyShot.create(cat.position + Vector2(20, 0), Vector2.ZERO, 0.0))
+	await frames(2)
+	check(_count("enemy_shots") == 5, "the shield bubble still erases bullets that reach it")
+	# beginner care: an assisted cast puffs away bullets near the cat (not the far ones)
+	game.assist = 1
+	main.add_child(EnemyShot.create(cat.position + Vector2(120, 0), Vector2.ZERO, 0.0))
+	await frames(1)
+	gestures.cast_skill("laser", false, Vector2.UP)
+	await frames(2)
+	check(_count("enemy_shots") == 5, "assisted casts clear bullets near the cat, not across the screen")
+	game.assist = 0
+	game.charges = 3
+	game.bomb_used_this_level = false
+	check(gestures.bomb(), "the bomb fires")
+	await frames(2)
+	check(_count("enemy_shots") == 0, "the bomb is the screen-clear")
+	var Wave = load("res://scenes/gestures/skills/shockwave.gd")
+	check(Wave.create(Vector2(640, 360), true).max_radius < 400.0, "even an empowered big circle covers well under the whole screen")
+	var GunScript = load("res://scenes/player/gun.gd")
+	check(GunScript.JUDGEMENT_DAMAGE[conductor.Judgement.MISS] < 1.0 and GunScript.JUDGEMENT_DAMAGE[conductor.Judgement.MISS] < GunScript.JUDGEMENT_DAMAGE[conductor.Judgement.GOOD], "an off-beat click does less than before and less than an on-beat one")
+	var gl = game.gun_level
+	game.gun_level = game.MAX_GUN_LEVEL
+	check(is_equal_approx(game.rank_health(true), 1.0) and game.rank_health(false) > 1.0, "boss health no longer scales with gun level (mice still do)")
+	game.gun_level = gl
+	game.bomb_used_this_level = false   # later tests use this planet's bomb
+	game.charges = 0
+	await wait(1.7)   # the bomb's invulnerability runs out
 	await _clear_world()
 
 	# snap assist: after 2 unrecognised strokes, a sloppy shape is accepted

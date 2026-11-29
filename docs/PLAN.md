@@ -29,7 +29,7 @@
 - **Drops:**
   - a PERFECT-click kill drops 2 cheese; a GOOD-click kill drops 1;
   - every other kill (off-beat, held fire, skills) counts towards a fixed schedule: every 4th such kill drops 1 cheese. Nothing is random.
-- **Combo milestones:** every 5 on-beat hits in a row → a battery; every 15 → a yarn ball.
+- **Combo milestones:** every 24 on-beat hits in a row → a battery; every 32 → a yarn ball (balance pass 2026-11-29; was 5 / 15).
 - **Holding fire:** shoots automatically exactly on each beat (1.0 damage, not judged, no combo). The old timed auto-fire is gone.
 - **Armour:** the beat is the key way through, but not the only one:
   - shield plates are smashed by on-beat shots, and are also bypassed by steep-angle shots and by skills;
@@ -223,7 +223,7 @@ Days 1 and 6 are the easiest to merge with a neighbouring day if you have budget
    - Endless grunt formations of growing size.
    - Proper levels come on Day 4.
 9. **Pickups:**
-   - cheese (10 = 1 charge, max 3), battery (+1 charge), yarn (+1 gun level, −1 on death);
+   - cheese (15 = 1 charge, max 3; was 10), battery (+1 charge), yarn (+1 gun level, −1 on death);
    - they drift left and are pulled to the cat when close.
 10. **`Game` autoload:** score, lives, charges, cheese, gun level, game over. Game over restarts the run (with a "Retry" prompt).
 11. **HUD:** lives, score, charges and the cheese meter, gun level. Plus a scrolling starfield background.

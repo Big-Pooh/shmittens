@@ -4,9 +4,12 @@ class_name Shockwave
 
 # Circle gesture: a ring expands from the centre of the circle you DREW (playtest 3: from the cat
 # it couldn't reach the mice), damaging each enemy once and erasing enemy shots it passes.
-# Its size follows the size of your circle. Empowered: +50% radius and damage.
+# Its size follows the size of your circle. Empowered: +50% damage, +15% radius.
+# Balance 2026-11-29 (spells are not a screen-clear): largest ring 420 -> 320 and empowered
+# +50% -> +15% radius (an empowered big circle covered ~90% of the screen).
 
-const RADIUS = 420.0          # largest ring (unempowered)
+const RADIUS = 320.0          # largest ring (unempowered)
+const EMPOWERED_RADIUS = 1.15
 const MIN_RADIUS = 150.0
 const DRAWN_SCALE = 1.5       # ring radius = drawn circle radius x this
 const DAMAGE = 6.0
@@ -27,7 +30,7 @@ static func create(at: Vector2, empowered: bool, drawn_radius: float = -1.0) -> 
 	wave.position = at
 	var boost = 1.5 if empowered else 1.0
 	var r = RADIUS if drawn_radius < 0.0 else clamp(drawn_radius * DRAWN_SCALE, MIN_RADIUS, RADIUS)
-	wave.max_radius = r * boost
+	wave.max_radius = r * (EMPOWERED_RADIUS if empowered else 1.0)
 	wave.damage = DAMAGE * boost * Game.spell_power
 	return wave
 

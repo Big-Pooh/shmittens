@@ -71,7 +71,7 @@ CHECKLIST = [
     ("spell-shape guides", 0.5, lambda: 1.0 if _exists("scenes", "gestures", "gesture_guide.gd") else 0.0),
     ("no dead time between waves (dance breaks)", 0.5, lambda: 1.0 if _grep("scenes/levels/level_runner.gd", "set_dancing") else 0.0),
     # playtest 3
-    ("spells land where drawn + real impact", 1.0, lambda: 1.0 if _grep("scenes/gestures/gesture_input.gd", "cancel_bullets") else 0.0),
+    ("spells land where drawn + real impact", 1.0, lambda: 1.0 if _grep("scenes/gestures/skills/shockwave.gd", "enemy_shots") else 0.0),
     ("boss spell cards (names, timers, captures)", 1.0, lambda: 1.0 if _grep("scenes/enemies/bosses/boss.gd", "card_started") else 0.0),
     ("bullet variety + graze", 0.5, lambda: 1.0 if _grep("scenes/enemies/enemy_shot.gd", "GRAZE_RADIUS") else 0.0),
     ("mastery goal: overdrive", 0.5, lambda: 1.0 if _exists("scenes", "player", "overdrive_beam.gd") else 0.0),
