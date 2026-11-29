@@ -42,6 +42,7 @@ var level_seconds = 0.0   # game time spent fighting this level (waves + boss)
 var last_rank = ""
 var interlude: Interlude
 var interludes_enabled = true   # tests switch them off
+var spares_this_wave = 0        # ASSEMBLY LINE spare mice rolled in during this wave
 
 
 func _ready():
@@ -106,6 +107,7 @@ func start_endless():
 
 func stop():
 	state = State.IDLE
+	Game.set_twist("")
 	Game.safe_phase = false
 	Game.set_dancing(false)
 
@@ -119,6 +121,7 @@ func skip_transition():
 func _on_bar(_n: int):
 	if not is_inside_tree():
 		return
+	_twist_bar(_n)   # before the wave logic: a wave that starts on this bar gets no spare yet
 	if state == State.IDLE or state == State.DONE or state == State.BOSS or Game.is_game_over:
 		return
 	if bars_to_wait > 0:
@@ -178,6 +181,10 @@ func _next_wave():
 		return
 	Game.set_wave(wave_index + 1)
 	Game.set_dancing(false)
+	spares_this_wave = 0
+	var twist = PlanetTwists.for_wave(level(), wave_index)
+	if twist != "" and Game.twist != twist:
+		Game.set_twist(twist)   # the HUD shows the banner and the chip
 	# HALFWAY 1UP (beginner care): reaching the middle of a planet refills one lost life
 	if wave_index == waves.size() / 2 and Game.lives < Game.START_LIVES:
 		Game.lives += 1
@@ -208,12 +215,14 @@ func _on_enemy_gone():
 	alive -= 1
 	if alive <= 0 and state == State.WAVES and is_inside_tree():
 		Game.set_dancing(true)
+		_pop_spares()
 	# the next wave starts on the next bar (handled in _on_bar)
 
 
 func _start_boss_intro():
 	state = State.BOSS_INTRO
 	bars_to_wait = BOSS_INTRO_BARS
+	Game.set_twist("")   # twists are for the mice; bosses keep their own spell cards
 	boss = Levels.create_boss(level_index)
 	Game.set_wave(-1)   # HUD shows BOSS
 	# switching tracks restarts the bar count, so the intro is measured in boss-music bars
@@ -270,3 +279,27 @@ func _on_boss_died(_boss):
 	_set_safe(true)
 	Game.set_dancing(false)
 	level_cleared.emit(level_index)
+
+
+# PLANET TWISTS: bar-based state (flow direction, double-time bars) and Mousetronica's spare mice.
+func _twist_bar(n: int):
+	if Game.twist == "" or not is_inside_tree():
+		return
+	PlanetTwists.on_bar(n)
+	if Game.twist != "assembly" or state != State.WAVES or alive <= 0 or Game.is_game_over:
+		return
+	if spares_this_wave >= PlanetTwists.SPARES_PER_WAVE or n % PlanetTwists.SPARE_EVERY_BARS != 0:
+		return
+	# spares don't count toward clearing the wave (they never hold it open)
+	var spare = PlanetTwists.create_spare(spares_this_wave)
+	spares_this_wave += 1
+	get_tree().current_scene.add_child.call_deferred(spare)
+
+
+# The real mice are gone: leftover spare mice pop (no score) so the next wave isn't crowded.
+func _pop_spares():
+	for enemy in get_tree().get_nodes_in_group("enemies"):
+		if enemy is EnemyBase and enemy.is_spare and not enemy.is_dead:
+			enemy.drops = false
+			enemy.score_value = 0
+			enemy.die()

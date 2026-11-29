@@ -21,5 +21,6 @@ func on_beat(n: int):
 		return
 	var bomb = EnemyShot.create(global_position + Vector2(-10, 20), Vector2(-0.6, 1.0), 70.0 * Game.shot_speed_factor(), EnemyShot.Kind.ORB)
 	bomb.burst_ring = Boss.dense(RING)
+	PlanetTwists.apply_to_shot(bomb)
 	get_tree().current_scene.add_child(bomb)
 	Sfx.play("enemy_shoot", -8.0)

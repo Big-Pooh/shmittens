@@ -43,6 +43,10 @@ func _ready():
 	add_child(backdrop)
 	move_child(backdrop, 0)
 	backdrop.set_level(Game.start_level)
+	var twist_fx = TwistFx.new()
+	twist_fx.name = "TwistFx"
+	add_child(twist_fx)
+	move_child(twist_fx, 1)   # right above the backdrop
 	companions = Companions.new()
 	companions.name = "Companions"
 	add_child(companions)

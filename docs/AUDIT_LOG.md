@@ -1203,3 +1203,55 @@ You approved fixes 1–3.
   - a bubblegum-pink theme with a raspberry backdrop and dark berry text on buttons.
 
 **Tests:** 354 passing (13 new).
+
+## Phase 19: planet twists (auto-iteration loop, branch `auto/2026-11-29-planet-twists`, not released)
+**Backlog item 1** (owner's v0.12 verdict: "the gameplay doesn't change and the mice never get stronger"). First run of the scheduled loop. Setup PR #1 was not merged yet, so the run followed `docs/AUTOMATION.md` from the `automation/setup` branch.
+
+**What changed:** from its 3rd wave, every planet switches on one signature rule until the boss warning. A 2.4 s banner with a chime announces it, and a chip under the wave counter keeps it on screen. All the numbers and texts live in `scripts/planet_twists.gd`.
+
+| Planet | Twist | Rule |
+|---|---|---|
+| Mousetronica | ASSEMBLY LINE | up to 2 grey spare mice per wave (1 hit, never shoot, +50). They don't hold the wave open and they pop when it's cleared |
+| Drainia | SEWER CURRENT | 70 px/s push on the cat. It goes down or up and flips every 2 bars. It rests in the song's intro and bridge, while drawing and in dance breaks. Streak FX |
+| Ratopolis | ROYAL DECREE | crowned elites twice as often (every 7th mouse → every 3rd) |
+| Flexor | GAINS DAY | a mouse alive for 2 bars (4 when assisted) flexes once: +50% health |
+| Cheddaria | BOUNCY CURDS | mouse bullets (bombs and crown bursts too) bounce once off the top and bottom |
+| Neon Nibble | DOUBLE TIME | in every 4th bar (not in the intro or bridge), mice repeat their attack on the off-beat 8ths. No extra step or telegraph. The chip warns a bar ahead |
+| Frostwhisker | BLACK ICE | bullets leave at 55% speed and skate up to 115% over one beat |
+| Mount Flexmore | SUMMIT WINDS | gusts push mouse bullets up or down at 45 px/s² (same flow clock as the current) |
+
+**Rules kept:**
+- The core loop is untouched: input mapping, judgement windows, offset, gestures, combo rules.
+- Bosses, mid-bosses, Endless and the tutorial are untouched.
+- **Beginner care:** a twist stays off after **2 game overs on the same planet** (`Game.planet_game_overs`). The first version used `assist >= 2`, but assist carries over between planets and Relaxed starts at 1.
+
+**Reviewer panel** (5 independent agents):
+
+| Reviewer | Verdict |
+|---|---|
+| Designer | 6/10 for answering the verdict |
+| QA | fix first: some bullet paths skipped the twists; the beginner-care check counted the wrong thing |
+| Code | approve with fixes |
+| First-time player | partly |
+| Rhythm | partly |
+
+Fixed in this branch:
+- spare mice were not truly 1-hit, could be crowned and held waves open;
+- the current and wind ignored the song's calm sections and flipped with no warning;
+- the current pushed you while drawing;
+- double time also doubled marching and telegraphs;
+- black ice only made the game easier;
+- bombs and crown bursts skipped the bullet twists;
+- a formation flexing played a stack of pings;
+- banner wording;
+- the bar-handler order dependency.
+
+Open for the owner: see the PR ("Decisions for you").
+
+**Numbers** (`montecarlo --runs 4`, main → branch):
+- The bots barely die in either build: all profiles clear 100%, 0 game overs, 0–0.5 deaths per level.
+- Fun is flat: noob 72–75 → 71–75, average 81–88 → 81–84, speedrunner 84–87 → 86.
+- Drainia slows the noob bot (2.5 → 3.0 min, on-beat 45% → 38%).
+- At this sample size the bot model is saturated, so the owner's playtest decides.
+
+**Tests:** 391 passing (37 new; a flaky real-clock boss test pinned).

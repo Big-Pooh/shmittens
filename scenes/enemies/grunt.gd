@@ -15,6 +15,7 @@ var bob_time = 0.0
 var fire_slot = 0
 var marching = true   # tutorial practice mice stay put
 var fire_slots = 1
+var step_distance = STEP_DISTANCE   # Mousetronica's spare mice roll faster (PlanetTwists)
 
 
 func _ready():
@@ -28,7 +29,7 @@ func _behave(delta):
 
 
 func on_beat(n: int):
-	if marching:
+	if marching and not offbeat_repeat:
 		step()
 	if should_fire(n):
 		fire_shot(_aim_at_cat())
@@ -51,4 +52,4 @@ func should_fire(n: int) -> bool:
 
 
 func step():
-	create_tween().tween_property(self, "position:x", position.x - STEP_DISTANCE, 0.08)
+	create_tween().tween_property(self, "position:x", position.x - step_distance, 0.08)

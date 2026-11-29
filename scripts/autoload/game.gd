@@ -298,6 +298,7 @@ var drawing = false   # true while a skill gesture is being drawn (gun is disabl
 
 func reset():
 	elite_counter = 0
+	set_twist("")
 	safe_phase = false
 	combo_frozen_until = 0.0
 	score = 0
@@ -594,7 +595,34 @@ func suggest_spread():
 var elite_counter = 0
 
 func elite_every() -> int:
-	return max(3, 9 - level) if level >= 1 else 0
+	var n = max(3, 9 - level) if level >= 1 else 0
+	if twist == "decree" and n > 0:
+		n = max(2, n / 2)   # Ratopolis' ROYAL DECREE: crowns twice as often
+	return n
+
+
+# PLANET TWISTS (see scripts/planet_twists.gd): the active planet rule, "" = none.
+signal twist_changed(id: String)
+var twist: String = ""
+var twist_flow: int = 0           # SEWER CURRENT / SUMMIT WINDS: +1 down, -1 up, 0 calm
+var twist_flip_soon = false       # the flow changes on the next bar (HUD warning)
+var twist_double = false          # DOUBLE TIME: this bar is a double-time bar
+var twist_double_next = false     # DOUBLE TIME: the next bar is one (HUD warning)
+var planet_game_overs = 0         # game overs on planet_game_overs_level (twist beginner care)
+var planet_game_overs_level = -1
+var _flex_ping_frame = -1         # GAINS DAY: one ping per frame however many mice flex
+
+func set_twist(id: String):
+	if id == twist:
+		return
+	twist = id
+	twist_flow = 0
+	twist_flip_soon = false
+	twist_double = false
+	twist_double_next = false
+	if PlanetTwists.has_flow(id):
+		twist_flow = 1
+	twist_changed.emit(id)
 
 
 func freeze_combo(seconds: float = COMBO_CAST_GRACE):
@@ -614,6 +642,7 @@ func register_plain_kill() -> bool:
 
 
 func set_level(value: int, total_waves: int):
+	set_twist("")
 	level = value
 	level_judged = 0
 	level_perfects = 0
@@ -884,5 +913,8 @@ func lose_life() -> int:
 		mech_parts_changed.emit(mech_parts)
 	if lives == 0 and not is_game_over:
 		is_game_over = true
+		# planet twists' beginner care counts game overs on THIS planet (not the carried assist)
+		planet_game_overs = planet_game_overs + 1 if planet_game_overs_level == level else 1
+		planet_game_overs_level = level
 		game_over.emit()
 	return lives

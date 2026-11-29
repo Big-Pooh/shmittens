@@ -34,11 +34,11 @@ func _ready():
 	add_to_group("enemies")
 	collision_layer = Game.LAYER_ENEMY
 	collision_mask = 0
-	if not tutorial_exempt():
+	if not tutorial_exempt() and not is_spare:
 		max_health *= Game.rank_health(self is Boss)
 		if not self is Boss:
 			max_health *= 1.0 - 0.15 * min(Game.assist, 2)   # beginner care after a game over
-	if not tutorial_exempt() and not self is Boss and Game.elite_every() > 0:
+	if not tutorial_exempt() and not self is Boss and not is_spare and Game.elite_every() > 0:
 		Game.elite_counter += 1
 		if Game.elite_counter % Game.elite_every() == 0:
 			_make_elite()
@@ -48,6 +48,8 @@ func _ready():
 	entering = slot_position != Vector2.INF
 	Conductor.beat.connect(_on_conductor_beat)
 	Conductor.beat.connect(_anim_beat)
+	if Game.twist == "double_time" and not self is Boss:
+		Conductor.eighth.connect(_double_time_eighth)
 	_load_anim_frames()
 
 
@@ -105,7 +107,45 @@ func _on_conductor_beat(n: int):
 	if entering or is_dead or not is_inside_tree():
 		return
 	beats_alive += 1
+	if Game.twist == "gains" and not self is Boss and beats_alive == PlanetTwists.gains_beats():
+		flex()
 	on_beat(n)
+
+
+# NEON NIBBLE's DOUBLE TIME: in a double-time bar the mice also attack on every off-beat 8th
+# (that beat's attack again; offbeat_repeat tells subclasses to skip steps and telegraphs).
+var offbeat_repeat = false
+var is_spare = false   # Mousetronica's ASSEMBLY LINE spare mice (PlanetTwists.create_spare)
+
+func _double_time_eighth(n: int):
+	if n % 2 == 0 or not Game.twist_double or entering or is_dead or not is_inside_tree():
+		return
+	offbeat_repeat = true
+	on_beat(n / 2)
+	offbeat_repeat = false
+
+
+# FLEXOR's GAINS DAY: a mouse left alive for 2 bars flexes once and gets tougher.
+var flexed = false
+
+func flex():
+	if flexed or is_dead:
+		return
+	flexed = true
+	var bonus = max_health * PlanetTwists.GAINS_HEALTH
+	max_health += bonus
+	health += bonus
+	if _base_scale == Vector2.ZERO and sprite:
+		_base_scale = sprite.scale
+	_base_scale *= 1.2
+	if sprite:
+		sprite.scale = _base_scale
+		sprite.self_modulate = sprite.self_modulate * Color(1.15, 0.85, 0.85)
+	_flash(Color(2.5, 1.0, 0.6))
+	if Game._flex_ping_frame != Engine.get_physics_frames():
+		Game._flex_ping_frame = Engine.get_physics_frames()   # a whole formation flexing = one ping
+		Sfx.play("armor_ping", -12.0)
+	Game.track("flexes")
 
 
 # Override: per-frame movement after the entry.
@@ -182,6 +222,7 @@ func _elite_burst():
 		return
 	for i in 6:
 		var shot = EnemyShot.create(global_position, Vector2.from_angle(TAU * i / 6.0 + 0.3), 120.0 * Game.shot_speed_factor(), EnemyShot.Kind.RICE)
+		PlanetTwists.apply_to_shot(shot)
 		get_tree().current_scene.add_child(shot)
 
 
@@ -222,6 +263,8 @@ func _flash(color := Color(3, 3, 3)):
 
 # Visual warning one beat before an attack.
 func telegraph():
+	if offbeat_repeat:
+		return
 	_flash(Color(2.5, 1.2, 0.4))
 
 
@@ -245,6 +288,8 @@ func _drop():
 func fire_shot(direction: Vector2, speed: float = 320.0, kind: int = 0) -> EnemyShot:
 	var shot = EnemyShot.create(global_position + direction.normalized() * 24, direction, speed * Game.shot_speed_factor(), kind)
 	shot.volley = "%d:%d" % [get_instance_id(), Engine.get_physics_frames()]
+	if not self is Boss:
+		PlanetTwists.apply_to_shot(shot)
 	get_tree().current_scene.add_child(shot)
 	Sfx.play("enemy_shoot", -10.0)
 	return shot

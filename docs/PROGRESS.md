@@ -59,6 +59,7 @@ Resume a session by reading this file and `docs/PLAN.md` only. The full history 
 - **Screens:** `scenes/ui/title`, `pause_menu.gd`, `ending`; `scenes/levels/queen_cage.gd`.
 - **Enemies:** `grunt`, `gunner`, `dasher`, `shield_mouse` (all extend `enemy_base.gd`; behaviour in `on_beat(n)` / `_behave(delta)`).
 - **Design rules:** see "Revision 1" in `docs/PLAN.md`. Drops and enemy attacks are deterministic and rhythm-driven.
+- **Planet twists:** `scripts/planet_twists.gd` (one rule per planet from wave 3; constants, texts, helpers). State is in `Game.twist*`; `LevelRunner` switches it on and off; `scenes/levels/twist_fx.gd` draws the current/wind streaks.
 - **`scenes/ui/`:**
   - `hud.gd`: built in code;
   - `crosshair.gd`: the sprite cursor, confined to the window.

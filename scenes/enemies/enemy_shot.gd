@@ -45,6 +45,7 @@ var accel = 0.0        # px/s^2 along its heading (slow start, then fast: "galax
 var max_speed = 380.0
 var bounces = 0        # times it bounces off the top/bottom edge
 var split = 0          # >0: on the next off-beat hi-hat it splits into this many rice
+var windy = false      # SUMMIT WINDS (PlanetTwists): the gust pushes it up or down
 var sprite: Sprite2D
 
 
@@ -142,6 +143,9 @@ func _physics_process(delta):
 		_face()
 	if accel != 0.0 and velocity.length() < max_speed:
 		velocity += velocity.normalized() * accel * delta
+	if windy and Game.twist == "winds":
+		velocity.y += Game.twist_flow * PlanetTwists.WIND * delta
+		_face()
 	if bounces > 0 and ((position.y < 16.0 and velocity.y < 0.0) or (position.y > 704.0 and velocity.y > 0.0)):
 		velocity.y = -velocity.y
 		bounces -= 1
