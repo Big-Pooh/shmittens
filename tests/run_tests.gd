@@ -1900,12 +1900,14 @@ func _playtest5_tests():
 	# armoured cards stream on the hi-hats
 	boss.take_damage(boss.health - boss.max_health * 0.4)
 	boss.card_intro = 0
+	conductor.time_override = 0.0   # pin the clock: a real hi-hat during the wait made this flaky
 	await frames(2)   # bullets cleared at the card change finish freeing
 	shots = _count("enemy_shots")
 	boss._on_eighth(3)
 	boss._on_eighth(4)
 	await frames(1)
 	check(_count("enemy_shots") - shots == 1, "armoured cards fire on the off-beat hi-hat only")
+	conductor.time_override = -1.0
 	boss.queue_free()
 	await _clear_world()
 

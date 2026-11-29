@@ -1,4 +1,16 @@
 # Changelog
+## Unreleased
+- **Planet twists:** from wave 3, every planet plays by its own rule, announced with a banner and shown under the wave counter.
+  - Mousetronica: spare mice roll off the assembly line.
+  - Drainia: a sewer current pushes you up and down.
+  - Ratopolis: crowned mice twice as often.
+  - Flexor: mice left alive too long FLEX and get tougher.
+  - Cheddaria: bouncy bullets.
+  - Neon Nibble: DOUBLE TIME bars where the mice shoot twice as fast.
+  - Frostwhisker: bullets start slow, then skate fast.
+  - Mount Flexmore: summit winds blow the bullets up and down.
+- Bosses are unchanged. Twists switch off after two game overs on a planet.
+
 ## 0.11.0 (in progress)
 - Mech redesigned: PAWFRAME MK-IX (beam rifle + beam saber). Sparse, key-tuned meows (toggle in Settings).
 - Spell roles: line slash 600 px; circle magnets cheese; zigzag breaks armour (x3 vs shield mice); boss cards show their weakness.
