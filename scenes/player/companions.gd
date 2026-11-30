@@ -53,6 +53,14 @@ func _on_combo(combo: int, _multiplier: int):
 		_join(members.size())
 	if combo == 0 and not members.is_empty():
 		_leave_all()
+	elif members.size() > want:
+		_leave_from(want)   # a hit mid-spell halves the combo: the newest friends fly off
+
+
+func _leave_from(keep: int):
+	while members.size() > keep:
+		var m = members.pop_back()
+		_fly_off(m.sprite)
 
 
 func _join(index: int):
@@ -75,12 +83,15 @@ func _join(index: int):
 
 func _leave_all():
 	for m in members:
-		var sprite: Sprite2D = m.sprite
-		var tween = sprite.create_tween()
-		tween.tween_property(sprite, "position", sprite.position + Vector2(-320, -60), 0.6).set_trans(Tween.TRANS_SINE)
-		tween.parallel().tween_property(sprite, "modulate:a", 0.0, 0.6)
-		tween.tween_callback(sprite.queue_free)
+		_fly_off(m.sprite)
 	members.clear()
+
+
+func _fly_off(sprite: Sprite2D):
+	var tween = sprite.create_tween()
+	tween.tween_property(sprite, "position", sprite.position + Vector2(-320, -60), 0.6).set_trans(Tween.TRANS_SINE)
+	tween.parallel().tween_property(sprite, "modulate:a", 0.0, 0.6)
+	tween.tween_callback(sprite.queue_free)
 
 
 func _physics_process(delta):

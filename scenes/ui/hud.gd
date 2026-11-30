@@ -305,13 +305,33 @@ func _on_charges(charges: int, cheese: int):
 
 
 func _on_combo(combo: int, multiplier: int):
-	combo_label.visible = combo > 0
-	combo_label.text = "COMBO %d   x%d" % [combo, multiplier] + ("   FEVER!" if Game.is_fever() else "")
-	combo_label.add_theme_color_override("font_color", Color(1, 0.75, 0.2) if Game.is_fever() else Color(0.6, 1, 0.7))
+	_set_combo_text(combo, multiplier)
 	if combo > 0:
 		combo_label.pivot_offset = combo_label.size / 2
 		combo_label.scale = Vector2.ONE * 1.25
 		create_tween().tween_property(combo_label, "scale", Vector2.ONE, 0.12)
+
+
+# Owner playtest 2026-11-30: while drawing and for the cast grace after it, misses can't break
+# the combo; the combo readout says so ("SAFE", pale blue) so a protected combo never looks lost.
+var combo_safe_shown = false
+
+func _set_combo_text(combo: int, multiplier: int):
+	combo_safe_shown = Game.combo_protected() and combo > 0 and not Game.safe_phase
+	combo_label.visible = combo > 0
+	combo_label.text = "COMBO %d   x%d" % [combo, multiplier] + ("   FEVER!" if Game.is_fever() else "") + ("   SAFE" if combo_safe_shown else "")
+	var color = Color(0.6, 1, 0.7)
+	if Game.is_fever():
+		color = Color(1, 0.75, 0.2)
+	elif combo_safe_shown:
+		color = Color(0.65, 0.85, 1)
+	combo_label.add_theme_color_override("font_color", color)
+
+
+func _update_combo_safe():
+	var safe = Game.combo_protected() and Game.combo > 0 and not Game.safe_phase
+	if safe != combo_safe_shown:
+		_set_combo_text(Game.combo, Game.multiplier())
 
 
 func show_boss(boss: Boss):
@@ -428,6 +448,7 @@ func _process(delta):
 	_pump_banners(delta)
 	_update_twist_chip()
 	_update_challenges()
+	_update_combo_safe()
 	if current_boss and is_instance_valid(current_boss) and current_boss.card >= 0:
 		var c = current_boss.cards[current_boss.card]
 		var name_part = ("~ " + c.name + " ~   ") if c.name != "" else ""

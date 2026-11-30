@@ -2270,6 +2270,79 @@ func _designer7_tests():
 	hc.queue_free()
 	game.high_contrast = false
 
+# Owner playtest 2026-11-30: "casting a spell makes you lose your combo". The cast grace is
+# counted in beats (music clock), ends at the first on-beat hit, and a hit mid-spell halves the
+# combo instead of zeroing it.
+func _cast_grace_tests(conductor):
+	var spb = conductor.seconds_per_beat
+	var lives_before = game.lives
+	game.lives = 9
+	# a miss 2.5 beats after the cast (well past the old 1.2 s at slow tempos) keeps the combo
+	game.combo = 12
+	conductor.time_override = 40 * spb
+	game.start_cast_grace()
+	conductor.time_override = 42.5 * spb
+	check(game.combo_protected(), "the combo is protected 2.5 beats after a cast")
+	game.register_judgement(conductor.Judgement.MISS)
+	check(game.combo == 12, "a miss 2.5 beats after a cast keeps the combo")
+	# the first on-beat hit ends the grace: the next miss counts again
+	game.register_judgement(conductor.Judgement.GOOD)
+	check(game.combo == 13 and not game.combo_protected(), "the first on-beat hit after a cast ends the grace")
+	game.register_judgement(conductor.Judgement.MISS)
+	check(game.combo == 0, "a miss after the first on-beat hit breaks the combo")
+	# no on-beat hit: the grace runs out after CAST_GRACE_BEATS beats
+	game.combo = 12
+	conductor.time_override = 50 * spb
+	game.start_cast_grace()
+	conductor.time_override = (50.0 + game.CAST_GRACE_BEATS + 0.2) * spb
+	check(not game.combo_protected(), "the cast grace runs out after %d beats" % int(game.CAST_GRACE_BEATS))
+	game.register_judgement(conductor.Judgement.MISS)
+	check(game.combo == 0, "a miss after the grace breaks the combo")
+	# a track restart (boss music) ends an old grace instead of stretching it
+	conductor.time_override = 60 * spb
+	game.start_cast_grace()
+	conductor.time_override = 1 * spb
+	check(not game.in_cast_grace(), "a restarted track doesn't stretch the cast grace")
+	# hit while drawing: half the combo survives
+	game.combo = 25
+	game.drawing = true
+	game.lose_life()
+	game.drawing = false
+	check(game.combo == 12, "a hit while drawing keeps half the combo (25 -> 12)")
+	# hit during the grace: half; hit outside it: zero
+	game.combo = 20
+	conductor.time_override = 70 * spb
+	game.start_cast_grace()
+	conductor.time_override = 71 * spb
+	game.lose_life()
+	check(game.combo == 10, "a hit in the cast grace keeps half the combo")
+	game.combo_grace_until = -1.0
+	game.combo = 20
+	game.lose_life()
+	check(game.combo == 0, "a hit outside the cast grace breaks the combo")
+	# companions: halving the combo sends only the newest friends away
+	var crew = main.companions
+	var level_before = game.level
+	game.level = 2
+	game.combo = 29
+	game.register_judgement(conductor.Judgement.GOOD)
+	await frames(1)
+	var had = crew.count()
+	game.drawing = true
+	game.lose_life()
+	game.drawing = false
+	await frames(1)
+	check(had == 3 and game.combo == 15 and crew.count() == 1, "a halved combo keeps the companions it still earns (3 -> 1)")
+	game.reset_combo()
+	await frames(1)
+	check(crew.count() == 0, "companions still all leave when the combo breaks")
+	game.level = level_before
+	game.lives = lives_before
+	game.gun_level = 1
+	game.combo = 0
+	game.combo_grace_until = -1.0
+
+
 func _v012_tests():
 	await _start_main()
 	var conductor = root.get_node("Conductor")
@@ -2280,12 +2353,15 @@ func _v012_tests():
 	game.register_judgement(conductor.Judgement.MISS)
 	game.drawing = false
 	check(game.combo == 9, "a miss while drawing doesn't break the combo")
-	game.freeze_combo(5.0)
+	conductor.time_override = 40 * conductor.seconds_per_beat
+	game.start_cast_grace()
 	game.register_judgement(conductor.Judgement.MISS)
 	check(game.combo == 9, "a miss right after a cast doesn't break the combo")
-	game.combo_frozen_until = 0.0
+	game.combo_grace_until = -1.0
 	game.register_judgement(conductor.Judgement.MISS)
 	check(game.combo == 0, "later misses break the combo again")
+	await _cast_grace_tests(conductor)
+	conductor.time_override = -1.0
 	# safe phase between levels: no hits, bullets cleared
 	runner._set_safe(true)
 	check(not cat.hit("shot"), "the cat can't be hit between levels")

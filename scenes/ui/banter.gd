@@ -72,8 +72,12 @@ func _on_mouse_died(enemy: EnemyBase):
 		say_at(enemy.global_position, pick(MOUSE_DEFEAT), Color(0.95, 0.9, 1))
 
 
+var _last_combo = 0
+
 func _on_combo(combo: int, _m: int):
-	if combo > 0 and combo % 10 == 0 and is_inside_tree() and Game.player_ref:
+	var grew = combo > _last_combo   # not when a hit halves the combo onto a multiple of 10
+	_last_combo = combo
+	if grew and combo > 0 and combo % 10 == 0 and is_inside_tree() and Game.player_ref:
 		say(Game.player_ref, pick(CAT_COMBO), Color(1, 0.85, 0.4))
 
 
