@@ -16,6 +16,7 @@ var Shockwave
 var LaserBeam
 var ChainLightning
 var Levels
+var FormationEntries
 var EnemyBeam
 var ShieldMouseScript
 const CHEESE = 0
@@ -95,6 +96,7 @@ func _run():
 	# snapshot the player's real settings file; it is restored byte-for-byte after the run
 	var settings_snapshot = FileAccess.get_file_as_string("user://settings.cfg") if FileAccess.file_exists("user://settings.cfg") else ""
 	Levels = load("res://scenes/levels/levels.gd")
+	FormationEntries = load("res://scripts/formation_entries.gd")
 	# the opening story plays before the very first game; tests start games directly
 	root.get_node("Game").skip_intro = true
 	# tests assume NORMAL difficulty regardless of the player's saved choice (restored after)
@@ -216,6 +218,7 @@ func _run():
 	await _designer7_tests()
 	await _v012_tests()
 	await _twist_tests()
+	_formation_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -2514,3 +2517,106 @@ func _twist_tests():
 	check(game.twist == "", "stopping the level clears the twist")
 	game.set_twist("")
 	conductor.time_override = -1.0
+
+
+# ---------------------------------------------------------------- Backlog 0.C: formation diversity
+
+func _formation_tests():
+	var entries_used = {}
+	var no_repeat = true
+	var varied = true
+	var entries_placed = true
+	var early_calm = true
+	var spaced = true
+	for level in Levels.LEVELS:
+		var shapes = {}
+		var late_entries = 0
+		for w in level.waves.size():
+			var wave = level.waves[w]
+			var shape = Levels.wave_shape(wave)
+			shapes[shape] = true
+			if w > 0 and shape == Levels.wave_shape(level.waves[w - 1]):
+				no_repeat = false
+				print("  repeat: %s waves %d-%d (%s)" % [level.title, w, w + 1, shape])
+			for group in wave:
+				if not group.has("entry"):
+					continue
+				entries_used[group.entry] = true
+				if w < 3:
+					early_calm = false
+				else:
+					late_entries += 1
+			for group in wave:
+				if group.enemy == "midboss":
+					continue
+				var slots = Levels.formation_slots(group)
+				for a in slots.size():
+					for b in range(a + 1, slots.size()):
+						if slots[a].distance_to(slots[b]) < 55.0:
+							spaced = false
+							print("  crowded: %s wave %d %s" % [level.title, w + 1, group.formation])
+		shapes.erase("midboss")
+		if shapes.size() < 5:
+			varied = false
+		if late_entries < 2:
+			entries_placed = false
+	check(no_repeat, "no planet repeats a wave shape two waves running")
+	check(varied, "every planet uses at least 5 different wave shapes")
+	check(entries_used.size() == 4 and FormationEntries.KINDS.all(func(k): return entries_used.has(k)), "all 4 set-piece entries (swoop, spiral, split, march) appear in the story")
+	check(entries_placed and early_calm, "set-piece entries: none in waves 1-3, at least 2 per planet in waves 4-10")
+	check(spaced, "mice in a formation never overlap (>= 55 px apart)")
+
+	# every entry path stays on the right side (a mouse touching the cat rams it), ends exactly
+	# on its slot and takes at most ~3 s
+	var right_side = true
+	var lands = true
+	var quick = true
+	var real_ones = true
+	for level in Levels.LEVELS:
+		for wave in level.waves:
+			for group in wave:
+				if not group.has("entry"):
+					continue
+				var enemies = Levels.create_group(group)
+				for e in enemies:
+					if e.entry_kind != group.entry:
+						real_ones = false
+					for step in 21:
+						var p = FormationEntries.point(e.entry_kind, e.entry_from, e.entry_ctrl, e.slot_position, step / 20.0, e.entry_phase)
+						if p.x < 640.0 and p.y > -40.0 and p.y < 760.0:
+							right_side = false
+					if FormationEntries.point(e.entry_kind, e.entry_from, e.entry_ctrl, e.slot_position, 1.0, e.entry_phase).distance_to(e.slot_position) > 0.5:
+						lands = false
+					if e.entry_seconds > 3.2:
+						quick = false
+						print("  slow entry: %s %s %.1f s" % [level.title, group.entry, e.entry_seconds])
+					e.free()
+	check(real_ones, "groups with an entry hand it to every mouse")
+	check(right_side, "entry paths never cross into the cat's half (x >= 640 on screen)")
+	check(lands, "entry paths end exactly on the formation slot")
+	check(quick, "no set-piece entry takes longer than 3.2 s")
+
+	# an entering mouse follows the path, then settles on its slot and starts its normal life
+	var group = {"enemy": "grunt", "formation": "ring", "count": 8, "health": 2, "entry": "spiral"}
+	var mice = Levels.create_group(group)
+	var mouse = mice[3]
+	mouse.entering = true
+	var start = mouse.position
+	mouse._physics_process(0.1)
+	check(mouse.entering and mouse.position != start and mouse.position != mouse.slot_position, "a spiralling mouse moves along its path")
+	for i in 60:
+		if not mouse.entering:
+			break   # out of the tree: _behave would need the sprite
+		mouse._physics_process(0.1)
+	check(not mouse.entering and mouse.position == mouse.slot_position, "after the entry the mouse sits exactly on its slot")
+	for e in mice:
+		e.free()
+	var straight = Levels.create_group({"enemy": "grunt", "formation": "v", "count": 3, "health": 2})
+	check(straight[0].entry_kind == "" and straight[0].position.x >= Levels.SPAWN_X, "groups without an entry still fly straight in from the right")
+	for e in straight:
+		e.free()
+	# brickwork grids keep the column-by-column volley sweep
+	var bricks = Levels.create_group({"enemy": "grunt", "formation": "stagger", "columns": 3, "rows": 2, "health": 1})
+	check(bricks[0].fire_slot == 0 and bricks[2].fire_slot == 1 and bricks[5].fire_slot == 2 and bricks[0].fire_slots == 3, "stagger formations fire one column per bar, like grids")
+	for e in bricks:
+		e.free()

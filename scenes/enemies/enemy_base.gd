@@ -24,6 +24,13 @@ const ENTRY_SPEED = 420.0
 var slot_position = Vector2.INF   # where to fly in to; INF = no entry phase
 var entering = false
 var beats_alive = 0               # beats since the entry finished
+# set-piece entry (FormationEntries): "" = fly straight to the slot
+var entry_kind = ""
+var entry_from = Vector2.ZERO
+var entry_ctrl = Vector2.ZERO
+var entry_phase = 0.0
+var entry_t = 0.0
+var entry_seconds = 1.0
 var last_hit_judgement = -1       # Conductor.Judgement of the latest hit, -1 = not a judged click
 
 var health: float
@@ -94,6 +101,11 @@ func _physics_process(delta):
 	if is_dead:
 		return
 	if entering:
+		if entry_kind != "":
+			if FormationEntries.step(self, delta):
+				position = slot_position
+				entering = false
+			return
 		position = position.move_toward(slot_position, ENTRY_SPEED * delta)
 		if position.is_equal_approx(slot_position):
 			entering = false
