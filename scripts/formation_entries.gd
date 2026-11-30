@@ -7,33 +7,36 @@ class_name FormationEntries
 #   "swoop"  - streams in from above (or below), dives past its slot and hooks back into it
 #   "spiral" - corkscrews in from the right, the loop shrinking as it arrives
 #   "split"  - half the group comes from the top, half from the bottom; they converge mid-screen
-#   "march"  - single file along the middle lane, each mouse peeling off to its slot
-# Every path is a quadratic Bezier (plus a shrinking loop for the spiral) that stays right of
-# MIN_X: a mouse that touches the cat rams it, so entries never sweep the cat's side.
-# Entering mice don't shoot or step (EnemyBase skips their beats), so an entry is a short
-# breather; SPEED keeps the longest entries under ~3 s.
+#   "march"  - single file along the upper lane, each mouse peeling off to its slot
+# Every path is a quadratic Bezier (plus a shrinking loop for the spiral) that starts off screen
+# and stays right of x = 640 while on screen. The cat can still fly into the right half, so a
+# mouse on its way in can ram a cat that sits there (as a straight entry can).
+# Entering mice don't shoot or step (EnemyBase skips their beats); the whole group lands
+# together on a beat (sync_group) and its first beat after landing is a warning flash, so a
+# set-piece entry never ends in an unwarned shot.
 
 const KINDS = ["swoop", "spiral", "split", "march"]
-const SPEED = 520.0          # px/s along the path (straight entries: EnemyBase.ENTRY_SPEED 420)
+const SPEED = 520.0          # px/s along the slowest mouse's path (straight entries: 420)
 const MIN_X = 660.0          # control points never go further left than this
 const STREAM_GAP = 35.0      # swoop/split: each mouse starts a little further out -> a stream
 const MARCH_GAP = 60.0       # march: spacing of the single file
+const MARCH_LANE = -150.0    # march: lane offset from mid-screen (not the cat's default row)
 const SPIRAL_RADIUS = 110.0
 const SPIRAL_TURNS = 1.25
 const OFF_TOP = -70.0
 const OFF_BOTTOM = 790.0
 
 
-# Sets enemy i of an n-mouse group up for its entry: start, control point, duration.
-static func setup(enemy: EnemyBase, kind: String, slot: Vector2, i: int, from_below := false):
-	var mid_y = Game.SCREEN.get_center().y
+# Sets enemy i of a group up for its entry: start, control point, duration.
+static func setup(enemy: EnemyBase, kind: String, slot: Vector2, i: int, from_below := false) -> void:
+	var mid_y: float = Game.SCREEN.get_center().y
 	var start: Vector2
 	var ctrl: Vector2
 	match kind:
 		"swoop":
-			var side = 1.0 if from_below else -1.0
+			var side = 1.0 if from_below else -1.0   # -1: from the top
 			var edge = OFF_BOTTOM if from_below else OFF_TOP
-			start = Vector2(slot.x + 180.0 + (i % 4) * 30.0, edge - side * i * STREAM_GAP)
+			start = Vector2(slot.x + 180.0 + (i % 4) * 30.0, edge + side * i * STREAM_GAP)
 			ctrl = Vector2(max(slot.x - 220.0, MIN_X), slot.y - side * 100.0)
 		"split":
 			var below = i % 2 == 1
@@ -41,11 +44,11 @@ static func setup(enemy: EnemyBase, kind: String, slot: Vector2, i: int, from_be
 			start = Vector2(slot.x + 140.0, OFF_BOTTOM + row * STREAM_GAP if below else OFF_TOP - row * STREAM_GAP)
 			ctrl = Vector2(slot.x + 240.0, mid_y)
 		"march":
-			start = Vector2(Levels.SPAWN_X + 40.0 + i * MARCH_GAP, mid_y)
-			ctrl = Vector2(max(slot.x, MIN_X), mid_y)
+			start = Vector2(Levels.SPAWN_X + 40.0 + i * MARCH_GAP, mid_y + MARCH_LANE)
+			ctrl = Vector2(max(slot.x, MIN_X), mid_y + MARCH_LANE)
 		"spiral":
 			start = Vector2(Levels.SPAWN_X + 60.0 + (i % 4) * 40.0, slot.y)
-			ctrl = start
+			ctrl = start   # unused: the spiral is a lerp plus a shrinking loop
 		_:
 			push_warning("unknown entry '%s'" % kind)
 			enemy.position = Vector2(Levels.SPAWN_X + (i % 4) * 40.0, slot.y)
@@ -57,6 +60,23 @@ static func setup(enemy: EnemyBase, kind: String, slot: Vector2, i: int, from_be
 	enemy.entry_t = 0.0
 	enemy.entry_seconds = seconds(kind, start, ctrl, slot)
 	enemy.position = start
+
+
+# The whole group lands together, on a beat: every mouse takes the slowest one's time, rounded up
+# to whole beats (waves spawn on a bar, so the landing falls on the beat grid). The streams still
+# read as streams because the start points are staggered.
+static func sync_group(enemies: Array) -> void:
+	var longest = 0.0
+	for e in enemies:
+		if e.entry_kind != "":
+			longest = max(longest, e.entry_seconds)
+	if longest <= 0.0:
+		return
+	var spb: float = Conductor.seconds_per_beat
+	var landing = ceil(longest / spb - 0.001) * spb if spb > 0.0 else longest
+	for e in enemies:
+		if e.entry_kind != "":
+			e.entry_seconds = landing
 
 
 # Rough path length / SPEED (chord average for the Bezier, plus the loops for the spiral).

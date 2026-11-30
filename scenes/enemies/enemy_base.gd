@@ -25,12 +25,12 @@ var slot_position = Vector2.INF   # where to fly in to; INF = no entry phase
 var entering = false
 var beats_alive = 0               # beats since the entry finished
 # set-piece entry (FormationEntries): "" = fly straight to the slot
-var entry_kind = ""
-var entry_from = Vector2.ZERO
-var entry_ctrl = Vector2.ZERO
-var entry_phase = 0.0
-var entry_t = 0.0
-var entry_seconds = 1.0
+var entry_kind: String = ""
+var entry_from: Vector2 = Vector2.ZERO
+var entry_ctrl: Vector2 = Vector2.ZERO
+var entry_phase: float = 0.0
+var entry_t: float = 0.0
+var entry_seconds: float = 1.0
 var last_hit_judgement = -1       # Conductor.Judgement of the latest hit, -1 = not a judged click
 
 var health: float
@@ -119,6 +119,9 @@ func _on_conductor_beat(n: int):
 	if entering or is_dead or not is_inside_tree():
 		return
 	beats_alive += 1
+	if beats_alive == 1 and entry_kind != "":
+		telegraph()   # after a set-piece entry the first beat is always a warning, never a shot
+		return
 	if Game.twist == "gains" and not self is Boss and beats_alive == PlanetTwists.gains_beats():
 		flex()
 	on_beat(n)
