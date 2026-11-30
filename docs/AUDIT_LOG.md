@@ -1376,3 +1376,26 @@ Fixed after the panel:
   - "Finished" 9/12 → 5/12. Nearly every noob run on both sides ends near the harness's 40-minute game-time cap (mean 38.3 → 39.3 min), so this flag is mostly a timing coin-flip.
 
 **Tests:** 417 passing (19 new).
+
+**Addendum: live formations** (owner on PR #4, 2026-11-30: "make them live"). After landing, three shapes keep moving as a group (`scripts/formation_moves.gd`):
+- **rings** turn TAU/64 rad per beat: one turn per 16 bars, at most 20 px a beat;
+- **snakes** travel TAU/32 rad of phase per beat: one cycle per 8 bars;
+- **pincers** bite 30 px toward the middle lane on every phrase downbeat (16 beats) and stop at ±150 px. Flexor W6 stops at ±190 so its rows stay clear of the shield stagger.
+
+How it's built:
+- Each move plays on the off-beat, a quarter beat long, added on top of the mouse's own steps and drift. Weavers and dashers keep their own movement.
+- The whole group shares one beat clock, so a mouse that lands late catches up with its shape.
+- A move still running in slow motion lands before the next beat's step.
+- Small fix on the way: Neon Nibble's double-time repeat no longer drifts gunners twice per bar.
+
+Two reviewers (QA + code; rhythm + balance) checked the first version:
+- QA found 3 movement-loss bugs and 1 overlap after closing;
+- rhythm found 40–45 px steps per beat, larger than a mouse's body;
+- both were fixed before pushing.
+
+Numbers (`montecarlo --runs 4`):
+- average and speedrunner unchanged: 100% finish, fun 79–87, 0–0.5 deaths per level;
+- noob deaths in waves about level with the static shapes; the P7 boss (untouched) stays the main wall;
+- noob P8 shows 1.3 rams per run in its waves, worth watching in a human playtest.
+
+**Tests:** 428 passing (11 more).
