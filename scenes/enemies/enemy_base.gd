@@ -36,6 +36,8 @@ var form_kind: String = ""
 var form_vec: Vector2 = Vector2.ZERO
 var form_phase: float = 0.0
 var form_steps: int = 0
+var form_limit: float = 0.0       # pincer: how far the rows may close in
+var form_clock: Dictionary = {}   # shared by the whole group
 var _move_tween: Tween
 var _move_applied: Vector2 = Vector2.ZERO
 var _move_target: Vector2 = Vector2.ZERO
@@ -132,6 +134,7 @@ func _on_conductor_beat(n: int):
 		return
 	if Game.twist == "gains" and not self is Boss and beats_alive == PlanetTwists.gains_beats():
 		flex()
+	_finish_move()   # a move still running (slow motion) lands before this beat's own step
 	on_beat(n)
 	if is_dead:
 		return
@@ -142,15 +145,20 @@ func _on_conductor_beat(n: int):
 
 # Plays a formation move on the off-beat, added on top of the mouse's own movement.
 func _play_move(delta: Vector2):
-	if _move_tween and _move_tween.is_valid():
-		_move_tween.kill()
-		position += _move_target - _move_applied   # a late move (slow motion) finishes at once
+	_finish_move()
 	_move_applied = Vector2.ZERO
 	_move_target = delta
 	var spb = Conductor.seconds_per_beat
 	_move_tween = create_tween()
 	_move_tween.tween_interval(spb * 0.5)
 	_move_tween.tween_method(_apply_move, Vector2.ZERO, delta, spb * FormationMoves.MOVE_SHARE).set_trans(Tween.TRANS_SINE)
+
+
+func _finish_move():
+	if _move_tween and _move_tween.is_valid():
+		_move_tween.kill()
+		position += _move_target - _move_applied
+		_move_applied = _move_target
 
 
 func _apply_move(v: Vector2):

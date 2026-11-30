@@ -9,6 +9,7 @@ class_name Levels
 #              | "stagger" (columns x rows) | "ring" (count) | "diamond" (size: size*size mice)
 #              | "sine" (count) | "arc" (count) | "pincer" (count: top and bottom rows)
 #   radius:    ring only, optional (default grows with the count)
+#   closest:   pincer only, optional: how near mid-screen the rows may close (default 150)
 #   After landing, rings turn, snakes travel and pincers close in (FormationMoves).
 #   volleys:   grunts/shield mice outside grids, optional: the group fires in this many turns
 #              (default 3; set so a re-shaped wave fires as many shots per bar as its old grid)
@@ -150,7 +151,7 @@ const LEVELS = [
 			 {"enemy": "gunner", "formation": "column", "count": 3, "health": 6}],
 			[{"enemy": "midboss", "boss": "royal_guard"}],
 			[{"enemy": "shield", "formation": "stagger", "columns": 3, "rows": 4, "health": 5, "x": 1040, "entry": "swoop"},
-			 {"enemy": "grunt", "formation": "pincer", "count": 7, "health": 4}],
+			 {"enemy": "grunt", "formation": "pincer", "count": 7, "health": 4, "closest": 190}],
 			[{"enemy": "bomber", "formation": "column", "count": 3, "health": 5, "x": 1180, "entry": "march"},
 			 {"enemy": "dasher", "formation": "line", "count": 3, "health": 4}],
 			[{"enemy": "gunner", "formation": "ring", "count": 8, "health": 6, "entry": "split"},
@@ -455,6 +456,7 @@ static func create_group(group: Dictionary, volley_rate: float = 1.0) -> Array:
 	var enemies = []
 	var slots = formation_slots(group)
 	var entry = group.get("entry", "")
+	var clock = {}   # FormationMoves: one beat clock for the whole group
 	for i in slots.size():
 		var enemy = ENEMY_SCENES[group.enemy].instantiate()
 		enemy.slot_position = slots[i]
@@ -463,7 +465,7 @@ static func create_group(group: Dictionary, volley_rate: float = 1.0) -> Array:
 		else:
 			FormationEntries.setup(enemy, entry, slots[i], i, group.get("from", "top") == "bottom")
 		enemy.max_health = group.health
-		FormationMoves.setup(enemy, group, slots[i], i, slots.size())   # live rings, snakes, pincers
+		FormationMoves.setup(enemy, group, slots[i], i, slots.size(), clock)   # live rings, snakes, pincers
 		if enemy is Grunt:
 			# grid/stagger: one column fires per bar; other formations: "volleys" turns (default thirds)
 			var columns = group.get("columns", 3)

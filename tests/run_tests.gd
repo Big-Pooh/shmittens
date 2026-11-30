@@ -2717,9 +2717,38 @@ func _formation_tests():
 	check(snake[0].form_kind == "sine" and FormationMoves.offset(snake[0], 3).y != 0.0 and FormationMoves.offset(snake[0], 3).x == 0.0, "a snake travels up and down")
 	var jaws = Levels.create_group({"enemy": "grunt", "formation": "pincer", "count": 4, "health": 1})
 	var top_mouse = jaws[0]
-	check(FormationMoves.move_for_beat(top_mouse, 1) == Vector2.ZERO, "pincers only close on the bar")
+	var quiet = FormationMoves.move_for_beat(top_mouse, 1) == Vector2.ZERO and FormationMoves.move_for_beat(top_mouse, 15) == Vector2.ZERO
+	check(quiet and FormationMoves.move_for_beat(top_mouse, 16).y > 0.0, "pincers bite only on the phrase downbeat")
 	var closed = top_mouse.slot_position.y + FormationMoves.offset(top_mouse, 99).y
-	check(FormationMoves.move_for_beat(top_mouse, 4).y > 0.0 and is_equal_approx(closed, 360.0 - FormationMoves.PINCER_CLOSEST), "pincer rows close in on the bar, then hold at the closest lane")
+	check(is_equal_approx(closed, 360.0 - FormationMoves.PINCER_CLOSEST), "pincer rows hold at the closest lane")
+	# one clock per group: a mouse that lands two beats late catches up with its shape
+	var pair = Levels.create_group({"enemy": "grunt", "formation": "ring", "count": 8, "health": 1})
+	var early_total = Vector2.ZERO
+	for b in [10, 11, 12]:
+		early_total += FormationMoves.move_for_beat(pair[0], b)
+	var late_total = FormationMoves.move_for_beat(pair[1], 12)
+	check(pair[0].form_steps == 2 and pair[1].form_steps == 2 and late_total.is_equal_approx(FormationMoves.offset(pair[1], 2)), "a ring mouse that lands late catches up with its group")
+	for e in pair:
+		e.free()
+	# closed pincers never sit on another group of the same wave
+	var clear_jaws = true
+	for level in Levels.LEVELS:
+		for wave in level.waves:
+			for g in wave:
+				if g.get("formation", "") != "pincer":
+					continue
+				var biters = Levels.create_group(g)
+				for other in wave:
+					if other == g or other.enemy == "midboss" or other.enemy == "dasher":
+						continue
+					for e in biters:
+						for slot in Levels.formation_slots(other):
+							if (e.slot_position + FormationMoves.offset(e, 99)).distance_to(slot) < 55.0:
+								clear_jaws = false
+								print("  pincer bites into: %s %s" % [level.title, other.formation])
+				for e in biters:
+					e.free()
+	check(clear_jaws, "closed pincers stay clear of the other groups in their wave")
 	var grid_mouse = Levels.create_group({"enemy": "grunt", "formation": "grid", "columns": 2, "rows": 2, "health": 1})
 	check(grid_mouse[0].form_kind == "" and FormationMoves.move_for_beat(grid_mouse[0], 4) == Vector2.ZERO, "grids stay as they were")
 	for e in ring + snake + jaws + grid_mouse:
@@ -2740,7 +2769,8 @@ func _formation_tests():
 	var spin_start = spinner.position
 	var expected = FormationMoves.offset(spinner, 1)
 	spinner.beats_alive = 5
-	spinner._on_conductor_beat(5)
+	spinner._on_conductor_beat(4)   # the group clock starts
+	spinner._on_conductor_beat(5)   # one step of the clock
 	check(spinner.position == spin_start, "the formation move waits for the off-beat")
 	await wait(root.get_node("Conductor").seconds_per_beat * 0.95)
 	check(spinner.position.distance_to(spin_start + expected) < 1.0, "the ring step lands where the shape says (off by %.1f px)" % spinner.position.distance_to(spin_start + expected))
