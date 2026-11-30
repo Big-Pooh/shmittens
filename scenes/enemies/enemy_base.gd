@@ -31,6 +31,14 @@ var entry_ctrl: Vector2 = Vector2.ZERO
 var entry_phase: float = 0.0
 var entry_t: float = 0.0
 var entry_seconds: float = 1.0
+# live formation move after landing (FormationMoves): "" = none
+var form_kind: String = ""
+var form_vec: Vector2 = Vector2.ZERO
+var form_phase: float = 0.0
+var form_steps: int = 0
+var _move_tween: Tween
+var _move_applied: Vector2 = Vector2.ZERO
+var _move_target: Vector2 = Vector2.ZERO
 var last_hit_judgement = -1       # Conductor.Judgement of the latest hit, -1 = not a judged click
 
 var health: float
@@ -125,6 +133,29 @@ func _on_conductor_beat(n: int):
 	if Game.twist == "gains" and not self is Boss and beats_alive == PlanetTwists.gains_beats():
 		flex()
 	on_beat(n)
+	if is_dead:
+		return
+	var move = FormationMoves.move_for_beat(self, n)
+	if move != Vector2.ZERO:
+		_play_move(move)
+
+
+# Plays a formation move on the off-beat, added on top of the mouse's own movement.
+func _play_move(delta: Vector2):
+	if _move_tween and _move_tween.is_valid():
+		_move_tween.kill()
+		position += _move_target - _move_applied   # a late move (slow motion) finishes at once
+	_move_applied = Vector2.ZERO
+	_move_target = delta
+	var spb = Conductor.seconds_per_beat
+	_move_tween = create_tween()
+	_move_tween.tween_interval(spb * 0.5)
+	_move_tween.tween_method(_apply_move, Vector2.ZERO, delta, spb * FormationMoves.MOVE_SHARE).set_trans(Tween.TRANS_SINE)
+
+
+func _apply_move(v: Vector2):
+	position += v - _move_applied
+	_move_applied = v
 
 
 # NEON NIBBLE's DOUBLE TIME: in a double-time bar the mice also attack on every off-beat 8th

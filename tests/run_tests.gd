@@ -17,6 +17,7 @@ var LaserBeam
 var ChainLightning
 var Levels
 var FormationEntries
+var FormationMoves
 var EnemyBeam
 var ShieldMouseScript
 const CHEESE = 0
@@ -97,6 +98,7 @@ func _run():
 	var settings_snapshot = FileAccess.get_file_as_string("user://settings.cfg") if FileAccess.file_exists("user://settings.cfg") else ""
 	Levels = load("res://scenes/levels/levels.gd")
 	FormationEntries = load("res://scripts/formation_entries.gd")
+	FormationMoves = load("res://scripts/formation_moves.gd")
 	# the opening story plays before the very first game; tests start games directly
 	root.get_node("Game").skip_intro = true
 	# tests assume NORMAL difficulty regardless of the player's saved choice (restored after)
@@ -2684,3 +2686,63 @@ func _formation_tests():
 	check(bricks[0].fire_slot == 0 and bricks[2].fire_slot == 1 and bricks[5].fire_slot == 2 and bricks[0].fire_slots == 3, "stagger formations fire one column per bar, like grids")
 	for e in bricks:
 		e.free()
+
+	# live formations: rings turn, snakes travel, pincers close in - and all stay on screen
+	var ring = Levels.create_group({"enemy": "grunt", "formation": "ring", "count": 12, "health": 1})
+	var keeps_radius = true
+	for e in ring:
+		for k in [1, 5, 31]:
+			if absf((e.form_vec + FormationMoves.offset(e, k)).length() - e.form_vec.length()) > 0.5:
+				keeps_radius = false
+	check(ring.all(func(e): return e.form_kind == "ring") and keeps_radius, "a ring turns around its own centre (radius kept)")
+	check(FormationMoves.offset(ring[0], 1).length() > 10.0, "a ring turns a visible step per beat")
+	var on_screen = true
+	var wanderers = 0
+	for level in Levels.LEVELS:
+		for wave in level.waves:
+			for g in wave:
+				if g.enemy == "midboss":
+					continue
+				for e in Levels.create_group(g):
+					if e.form_kind != "":
+						wanderers += 1
+						if "weaver" in e.scene_file_path or "dasher" in e.scene_file_path:
+							on_screen = false
+						for k in 48:
+							if not Rect2(40, 40, 1240, 640).has_point(e.slot_position + FormationMoves.offset(e, k)):
+								on_screen = false
+					e.free()
+	check(wanderers > 100 and on_screen, "live formation moves keep every mouse on screen (weavers and dashers move themselves)")
+	var snake = Levels.create_group({"enemy": "grunt", "formation": "sine", "count": 5, "health": 1})
+	check(snake[0].form_kind == "sine" and FormationMoves.offset(snake[0], 3).y != 0.0 and FormationMoves.offset(snake[0], 3).x == 0.0, "a snake travels up and down")
+	var jaws = Levels.create_group({"enemy": "grunt", "formation": "pincer", "count": 4, "health": 1})
+	var top_mouse = jaws[0]
+	check(FormationMoves.move_for_beat(top_mouse, 1) == Vector2.ZERO, "pincers only close on the bar")
+	var closed = top_mouse.slot_position.y + FormationMoves.offset(top_mouse, 99).y
+	check(FormationMoves.move_for_beat(top_mouse, 4).y > 0.0 and is_equal_approx(closed, 360.0 - FormationMoves.PINCER_CLOSEST), "pincer rows close in on the bar, then hold at the closest lane")
+	var grid_mouse = Levels.create_group({"enemy": "grunt", "formation": "grid", "columns": 2, "rows": 2, "health": 1})
+	check(grid_mouse[0].form_kind == "" and FormationMoves.move_for_beat(grid_mouse[0], 4) == Vector2.ZERO, "grids stay as they were")
+	for e in ring + snake + jaws + grid_mouse:
+		e.free()
+	# in the tree, the move plays on the off-beat and adds to the mouse's own position
+	var spin_group = Levels.create_group({"enemy": "grunt", "formation": "ring", "count": 12, "health": 50})
+	var spinner = spin_group[3]
+	for e in spin_group:
+		if e != spinner:
+			e.free()
+	spinner.position = spinner.slot_position
+	spinner.slot_position = Vector2.INF
+	spinner.marching = false
+	spinner.drops = false
+	main.add_child(spinner)
+	root.get_node("Conductor").beat.disconnect(spinner._on_conductor_beat)   # only our beat below
+	await frames(2)
+	var spin_start = spinner.position
+	var expected = FormationMoves.offset(spinner, 1)
+	spinner.beats_alive = 5
+	spinner._on_conductor_beat(5)
+	check(spinner.position == spin_start, "the formation move waits for the off-beat")
+	await wait(root.get_node("Conductor").seconds_per_beat * 0.95)
+	check(spinner.position.distance_to(spin_start + expected) < 1.0, "the ring step lands where the shape says (off by %.1f px)" % spinner.position.distance_to(spin_start + expected))
+	spinner.queue_free()
+

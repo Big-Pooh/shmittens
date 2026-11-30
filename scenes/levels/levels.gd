@@ -9,6 +9,7 @@ class_name Levels
 #              | "stagger" (columns x rows) | "ring" (count) | "diamond" (size: size*size mice)
 #              | "sine" (count) | "arc" (count) | "pincer" (count: top and bottom rows)
 #   radius:    ring only, optional (default grows with the count)
+#   After landing, rings turn, snakes travel and pincers close in (FormationMoves).
 #   volleys:   grunts/shield mice outside grids, optional: the group fires in this many turns
 #              (default 3; set so a re-shaped wave fires as many shots per bar as its old grid)
 #   entry:     optional set-piece entry: "swoop" (+ "from": "bottom") | "spiral" | "split" | "march"
@@ -374,7 +375,7 @@ static func formation_slots(group: Dictionary) -> Array:
 		"ring":
 			# a hollow ring; the radius grows with the count so the mice never touch
 			var n = group.count
-			var r = group.get("radius", clampf(n * 80.0 / TAU, 90.0, 210.0))
+			var r = group.get("radius", ring_radius(n))
 			var center = Vector2(right - r, mid_y)
 			for i in n:
 				slots.append(center + Vector2.from_angle(-PI / 2.0 + i * TAU / n) * r)
@@ -403,6 +404,11 @@ static func formation_slots(group: Dictionary) -> Array:
 				var side = -1 if i % 2 == 0 else 1
 				slots.append(Vector2(right - (i / 2) * SPACING.x, mid_y + side * PINCER_Y))
 	return slots
+
+
+# Default ring radius: grows with the count so the mice never touch.
+static func ring_radius(n: int) -> float:
+	return clampf(n * 80.0 / TAU, 90.0, 210.0)
 
 
 # Number of mice a group spawns (a mid-boss counts as 1).
@@ -457,6 +463,7 @@ static func create_group(group: Dictionary, volley_rate: float = 1.0) -> Array:
 		else:
 			FormationEntries.setup(enemy, entry, slots[i], i, group.get("from", "top") == "bottom")
 		enemy.max_health = group.health
+		FormationMoves.setup(enemy, group, slots[i], i, slots.size())   # live rings, snakes, pincers
 		if enemy is Grunt:
 			# grid/stagger: one column fires per bar; other formations: "volleys" turns (default thirds)
 			var columns = group.get("columns", 3)
