@@ -1307,3 +1307,72 @@ Fixed after the panel:
 - **Why:** on main the noob bot was carried by the screen-clear, with 0 deaths. Now it dies 0.5–1.3 times a minute; its target is 0.8.
 
 **Tests:** 398 passing (7 new).
+
+## Phase 21: formation diversity (auto-iteration loop, branch `auto/2026-11-30-formations`, not released)
+**Item:** backlog 0.C (owner, human playtest 2026-11-29): "Most waves are grid / column / V / line." Add new shapes and set-piece entries, and re-mix the waves so no planet repeats a shape two waves running. This absorbs item 3, the Chicken-Invaders set-piece entries in waves 4–10.
+
+**Changes:**
+- **Six new shapes** in `Levels.formation_slots`:
+  - `stagger`: brickwork grid. It counts as a grid for the no-repeat rule.
+  - `ring`: hollow; the radius grows with the count, or set it with `radius`.
+  - `diamond`: size² mice, point aimed at the cat.
+  - `sine`: a snake centred on the middle mouse.
+  - `arc`: a crescent bulging toward the cat.
+  - `pincer`: two rows at mid ± 210, middle lane open.
+- **Four set-piece entries** in `scripts/formation_entries.gd`: `swoop` (from above, or below with `"from": "bottom"`), `spiral`, `split` (top and bottom streams that converge) and `march` (single file along the upper lane).
+  - Each path is a quadratic Bezier (the spiral is a lerp plus a shrinking loop). It starts off screen and stays right of x = 640 while on screen.
+  - `EnemyBase._physics_process` drives it. Straight entries are unchanged.
+- **Timing on the grid:**
+  - a set-piece group lands together, after a whole number of beats (`FormationEntries.sync_group`);
+  - the first beat after landing is a warning flash, never a shot.
+- **Re-mixed wave lists, all 8 planets:**
+  - each wave's shape is the formation of its biggest group (`Levels.wave_shape`);
+  - consecutive waves never share a shape, and every planet has 5–9 shapes;
+  - entries appear only in waves 4–10, at least 2 per planet;
+  - mid-bosses are untouched.
+- **Balance kept neutral by construction.** Every wave keeps the same mouse count, the same total HP and the same average grunt shots per bar as on main (checked with a script against main).
+  - New optional `volleys` key: a re-shaped grunt or shield group fires in that many turns (default 3), so for example a ring of 16 fires 4 per bar like the 4×4 grid it replaced.
+  - A 4-volley pincer alternates between its top and bottom rows.
+
+**Reviewer panel** (QA, Godot code, rhythm, first-time player, designer, balance; all read-only):
+
+| Reviewer | Verdict |
+|---|---|
+| QA | fix first |
+| code | don't merge yet (8/9/7/7) |
+| rhythm | partly |
+| first-time player | partly |
+| designer | looks different, plays mostly the same |
+| balance | tune |
+
+Fixed after the panel:
+- the swoop sign bug: later mice started *on* screen (up to y = 455) and could ram the cat out of nowhere;
+- +33% grunt shots on rings, diamonds and pincers (the `volleys` key);
+- unwarned first shots and groups landing at scattered times (whole-beat group landing plus the first-beat warning);
+- the march lane, which ran along the cat's default row (free laser kills), moved to the upper lane; P8 W7 now swoops in;
+- 7 overlaps between groups;
+- the diamond (tip pulled back from x 767 to 844);
+- the one-sided sine;
+- P1 W2 is now a diamond and P1 W9 a ring (the pincer sat on the Assembly Line spare lanes, and it was a lot for onboarding);
+- shape constants and typed entry fields.
+
+**Not done (listed in the PR):**
+- shapes have no behaviour after landing (rotating rings, travelling sine, closing pincer). This is the designer's top point and the real answer to "the gameplay doesn't change";
+- a per-planet novelty curve (P1 still shows most shapes);
+- entries keep moving on physics time during the slow motion of a drawn spell;
+- chain lightning can target entering mice off screen;
+- P3 W8–W10 lean on shield mice, and P2 W9–W10 on dashers;
+- entries give 1–2 s of free hits.
+
+**Numbers** (`montecarlo --runs 4`, main → branch, same seeds):
+- Average and speedrunner are unchanged:
+  - 100% finish;
+  - fun 81–86 → 81–86;
+  - 0–0.8 deaths per level;
+  - on-beat share unchanged (73–80% and 98–99%).
+- Noob, 12 paired seeds: deaths in waves 4.5 → 6.4 per run, boss deaths 11.8 → 12.2 (unchanged), rams 1.1 → 1.5 per run.
+  - Deaths per minute 0.42 → 0.48. The persona's target is 0.8, so this is still below the sweet spot.
+  - Fun per level 58–75 → 68–78.
+  - "Finished" 9/12 → 5/12. Nearly every noob run on both sides ends near the harness's 40-minute game-time cap (mean 38.3 → 39.3 min), so this flag is mostly a timing coin-flip.
+
+**Tests:** 417 passing (19 new).

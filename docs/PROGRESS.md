@@ -59,6 +59,7 @@ Resume a session by reading this file and `docs/PLAN.md` only. The full history 
 - **Screens:** `scenes/ui/title`, `pause_menu.gd`, `ending`; `scenes/levels/queen_cage.gd`.
 - **Enemies:** `grunt`, `gunner`, `dasher`, `shield_mouse` (all extend `enemy_base.gd`; behaviour in `on_beat(n)` / `_behave(delta)`).
 - **Design rules:** see "Revision 1" in `docs/PLAN.md`. Drops and enemy attacks are deterministic and rhythm-driven.
+- **Formations and set-piece entries:** shapes in `Levels.formation_slots` (grid, stagger, column, v, line, ring, diamond, sine, arc, pincer); fly-in paths in `scripts/formation_entries.gd` (swoop, spiral, split, march), driven from `EnemyBase._physics_process`. `Levels.wave_shape` + tests keep each planet from repeating a shape two waves running.
 - **Planet twists:** `scripts/planet_twists.gd` (one rule per planet from wave 3; constants, texts, helpers). State is in `Game.twist*`; `LevelRunner` switches it on and off; `scenes/levels/twist_fx.gd` draws the current/wind streaks.
 - **`scenes/ui/`:**
   - `hud.gd`: built in code;
