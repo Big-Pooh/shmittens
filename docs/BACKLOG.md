@@ -1,0 +1,68 @@
+# Backlog for the automated loop
+The loop takes the **top open item** each run. The owner can reorder, edit, add or delete items at any time (edit on `main`).
+Status: `open` · `in PR #n` · `done (PR #n)` · `rejected (reason)` · `owner-only` (the loop skips these).
+
+Driving verdict (owner, v0.12 playtest, 6/10): **"the gameplay doesn't change and the mice never get stronger."**
+Phase 18 added elite mice, interludes and pink poofs. The items below push further on variety and escalation first.
+
+## 0. Balance and formations (owner, human playtest 2026-11-29) — do these first
+A. `done (PR #3, merged 2026-11-29, not yet released)` **Spells are not a screen-clear.** The tester abused spells to wipe the screen: every cast calls `GestureInput.cancel_bullets(CANCEL_TO_CHEESE)` (`scenes/gestures/gesture_input.gd`), which erases EVERY enemy bullet and turns up to 6 into cheese, which refills charges. Fix: a cast erases only the bullets inside its own area (circle radius, line width, shield bubble, zigzag path) and no longer converts bullets into cheese; only the CATNIP BOMB (X) clears the screen. Check that spells still feel worth casting (damage, weakness x2) and re-tune the charge economy so a cast never pays for itself. Run the `game-balance` agent before and after.
+B. `done (PR #3, merged 2026-11-29, not yet released)` **Weapons are too powerful.** Measure time-to-kill per weapon (Spread, Laser, Fish) at gun levels 1/3/5 against every mouse type and planet, including companions, overdrive and the mech (`game-balance` agent). Bring the outliers down so a wave gets to attack before it dies, and no weapon is best everywhere. Bosses only if the numbers say so.
+C. `in PR #4` **Formation diversity.** Most waves are grid / column / V / line. Add new formation shapes and entries to `Levels.formation_slots` (for example circle/ring, sine wave, diamond, pincer from top and bottom, staggered rows, swoop-in arc, spiral entry, split-and-converge) and re-mix the wave lists so no planet repeats the same shape two waves running. Absorbs item 3 below.
+Owner playtest 2026-11-30 (formations build): four new items, F to I. The owner left their priority and design to the agents. The senior-game-designer placed them (reasoning in PR #5):
+- F and G come first because they are the first five minutes and repeated complaints.
+- "Overall balance" (I) merges into D, to be measured after G changes the beginner curve.
+- Themed boss patterns (H) come last: it is presentation work, and it adds bullets before balance is settled.
+
+F. `in PR #5` **The combo survives your spell** (owner playtest 2026-11-30: "spell drawing feels punishing because casting a spell makes you lose your combo"). The v0.12 grace was 1.2 real seconds (under 2 beats at 92 BPM), and a hit while drawing zeroed the combo.
+   - Count the grace in beats, ending once the player is back on the beat.
+   - A hit mid-spell halves the combo instead of zeroing it.
+   - Protected misses must not look like a lost combo.
+   - Track the causes of combo breaks so the next session shows which one dominates.
+G. `open` **Rhythm on-ramp** (owner playtest 2026-11-30: "the rhythm part is too unforgiving and too quick; it does not ease players into it"). This item may touch the GOOD window (the owner named the timing windows). PERFECT stays 0.05 s.
+   - GOOD window by planet: P1 0.14 s, P2 0.12 s, P3+ 0.10 s (assist keeps 0.14).
+   - A 4-beat "3-2-1-GO" count-in on the beat bar before wave 1 of each planet.
+   - P1 waves 1–4 use only grid, column and V. Set-piece entries from wave 6 on P1. Assembly twist from wave 5 on P1.
+   - Tutorial step 2 asks for 4 on-beat hits in a row.
+   - No BPM change: that is the owner's music call.
+   - Effort M.
+D. `open` **Beginner bosses and overall balance, after the on-ramp (G).** Absorbs I below.
+   - Run the `game-balance` agent to chart deaths per minute by planet against the persona targets in `docs/KPI.md` (aim: a rising sawtooth), and fix the outliers:
+     - the P4 (Sho) and P7 boss walls for the noob bot;
+     - P1 front-loading;
+     - P3 leaning on shield mice and P2 on dashers.
+   - For bosses, try smallest first: a bigger assisted cast puff, longer card timers when assisted, cheaper spells only when assisted. Average and speedrunner numbers must not move.
+   - Ask the owner in the PR what felt unbalanced to him.
+   - **Re-baseline first (found in PR #5).** Since v0.12 the bot playthroughs had an almost unbreakable combo. The 1.2 s cast grace ran on the wall clock, and bot runs are sped up ~100x, so each cast froze the combo for about 2 minutes of game time. The average bot's longest combo was 716.
+     - With a game-time clock, on the same seeds (`--runs 4`):
+       - the average bot no longer finishes inside the 40-minute cap (4/4 → 0/4; it stalls around P7), with 1.5 → 14 deaths per run and longest combos of about 35;
+       - the noob bot goes from 3/4 → 0/4 finished, with 13 → 29 deaths per run;
+       - casts per run halve, because batteries (every 24 combo, PR #3) now rarely come.
+     - The PR #3 economy (batteries and fever every 24, yarn every 32) was tuned on the inflated combos. Re-check it first, and use the PR #5 numbers as the baseline.
+I. `merged into 0.D` **Overall balance** (owner playtest 2026-11-30: "the game feels unbalanced"). The decisions in E probably explain part of it; ask the owner to settle them first.
+H. `open` **Boss bullet patterns that fit each boss** (owner playtest 2026-11-30: "the DJ boss fires musical-note patterns, the ice boss fires icicles"). Two PRs, M each. Keep bullets per bar and hitbox radii the same as now, so balance does not move.
+   - H1, new bullet kinds made with `tools/gen_*.py`: NOTE (DJ Squeak), ICICLE (Captain Frostbite), CHEESE WEDGE (The Big Cheese, The Cheese Saucer), GEAR (the Tankys), COIN/CROWN (King Ratbert, Royal Guard), DUMBBELL (Sho).
+   - H2, one signature pattern per boss, each replacing an existing pattern:
+     - DJ Squeak: notes riding a staff, jumping an octave on the snare;
+     - Captain Frostbite: icicles fall faster and faster, then shatter into 3 on the downbeat;
+     - a rolling cheese wheel that sheds wedges;
+     - dumbbells spinning in pairs.
+E. `owner-only` decisions from PR #3: click-rate limit (input change), whether card ends keep clearing the screen, Fish buff (`FISH_DAMAGE` 0.35 -> 0.5).
+
+## 1. Variety and escalation (owner verdict)
+1. `done (PR #2, merged 2026-11-29, not yet released)` **Planet twists:** give each of the 8 planets one signature rule change that appears from wave 3 (for example a current that drifts the cat on Drainia, double-time bars on Neon Nibble, slower icy bullets on Frostwhisker). Introduce each with a one-line banner. No changes to the controls or the beat windows.
+2. `open` **Mice that learn:** each enemy type gets a tier-2 attack from world 2 (planets 5–8), for example gunners fire 3-shot bursts on the off-beat, dashers feint once. The difficulty curve must stay within the persona targets in `docs/KPI.md`.
+3. `merged into 0.C` **Set-piece waves:** 4 Chicken-Invaders-style formation entries (swoop-in, spiral, marching line, split-and-converge) mixed into waves 4–10.
+4. `open` **Mid-planet surprise events:** a rare bonus event per planet (cheese UFO to chase, a mouse heist that steals your combo until you catch it), about once per planet.
+5. `open` **3 more interludes** (there are 3), so a full story run rarely repeats one.
+6. `open` **Between-planet upgrade choice:** pick 1 of 3 small run perks after each boss (e.g. +1 companion shot, wider PERFECT sparkle radius, cheese magnet). Off in BULLET HELL mode.
+
+## 2. Polish and tech
+7. `open` **Localisation prep:** move inline texts to a CSV and use `tr()` (English only for now).
+8. `open` **Session-stat review tool:** a script that summarises the owner's playtest session files into a short report the reviewers can read.
+9. `open` **Pooled enemy bullets (MultiMesh)** only if a new pattern pushes BULLET HELL past 8 ms average in `tests/perf_test.gd`.
+
+## Owner-only (the loop never does these)
+- `owner-only` Steam Direct fee, "Coming Soon" page, Next Fest dates, press@ alias
+- `owner-only` cold external playtests; trailer cut; macOS notarization and Windows signing
+- `owner-only` every release (`tools/release.sh`)
