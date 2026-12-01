@@ -1399,3 +1399,77 @@ Numbers (`montecarlo --runs 4`):
 - noob P8 shows 1.3 rams per run in its waves, worth watching in a human playtest.
 
 **Tests:** 428 passing (11 more).
+
+## Phase 22: the combo survives your spell (auto-iteration loop, branch `auto/2026-12-01-combo-survives-spells`, stacked on PR #4, not released)
+**Item:** new backlog 0.F, from the owner's playtest on 2026-11-30: "spell drawing feels punishing because casting a spell makes you lose your combo."
+
+The same run added the owner's four playtest items to `docs/BACKLOG.md` on `automation/setup` (PR #1):
+- F: this item;
+- G: rhythm on-ramp;
+- H: themed boss patterns;
+- I: overall balance, merged into D.
+
+The senior-game-designer agent set the order: F, G, D, H.
+
+**Why the v0.12 fix didn't land:**
+- `COMBO_CAST_GRACE` was 1.2 real seconds. That is 1.8 beats at 92 BPM, too short to bring the hand back and find the beat again.
+- A hit while drawing zeroed the combo. The cat moves slowly while drawing, and when the drawing ends time jumps from 0.3× back to 1×.
+- A protected miss still showed a red MISS.
+
+**Changes:**
+- `Game.start_cast_grace()`, `in_cast_grace()`, `end_cast_grace()` and `combo_protected()` replace `freeze_combo()`.
+  - The grace is counted in `Conductor.beat` signals: `CAST_GRACE_BEATS` = 4, plus the next beat, so 4–5 beats, ending on a beat.
+  - It pauses with the game and carries over a switch to boss or Endless music.
+- The grace ends early once the player is back on the beat: `CAST_GRACE_HITS` = 2 on-beat hits on different beats.
+  - A protected miss restarts that count, so one lucky GOOD while still searching isn't enough.
+- `lose_life()`: a hit while drawing or in the grace keeps `CAST_HIT_COMBO_KEEP` = 0.5 of the combo.
+  - On the last life the combo is zeroed, and there is no grace after a game over.
+  - Companions the smaller combo no longer earns fly off, newest first (`Companions._leave_from`).
+  - Banter doesn't cheer when a halving lands on a multiple of 10.
+- `GestureInput._stop_drawing()` starts the grace only for a real attempt: at least `GRACE_MIN_POINTS` = 8 points or `GRACE_MIN_MSEC` = 250 ms. A right-click tap (a free fizzle) doesn't start it.
+- Feedback:
+  - the HUD combo readout adds "KEPT" in pale blue while protected, with a small pulse when it turns on;
+  - a halving doesn't play the "gain" pulse;
+  - the crosshair shows a grey "miss (kept)" instead of the red MISS;
+  - a one-time tip appears on the first protected miss;
+  - the companion tip says that drawing won't break the combo;
+  - `docs/PLAYER_GUIDE.md` explains the rule.
+- New session stats: `combo_break_miss`, `combo_break_hit`, `combo_halved_hit_cast`. The owner's next session file shows which cause dominates.
+
+**Finding: the bot runs had a near-permanent combo since v0.12.**
+- The old grace used `Time.get_ticks_msec()`. Bot playthroughs run about 100× faster than real time, so each cast froze the combo for about 2 minutes of game time.
+- The average bot's longest combo on the stack base was 716, at 78% on-beat.
+- A control run made the change on its own: the stack base with the 1.2 s grace counted in game time (`play_time`) and nothing else (not committed).
+- `montecarlo --runs 4`, same seeds, totals per run:
+
+| Profile | Base (wall-clock grace) | Control (1.2 s game time) | This branch |
+|---|---|---|---|
+| noob: finished / deaths / game overs | 3/4 · 13.0 · 1.8 | 0/4 · 29.5 · 5.8 | 0/4 · 29.0 · 5.8 |
+| noob: longest combo / casts | 256 · 170 | 23 · 50 | 21 · 48 |
+| average: finished / deaths / game overs | 4/4 · 1.5 · 0.0 | 0/4 · 14.2 · 2.2 | 0/4 · 14.8 · 2.2 |
+| average: longest combo / casts | 716 · 189 | 35 · 103 | 36 · 103 |
+| speedrunner: finished / deaths | 4/4 · 0.0 | 4/4 · 0.2 | 4/4 · 0.0 |
+| on-beat (noob / average / speedrunner) | 44 / 78 / 99% | 55 / 80 / 99% | 56 / 79 / 99% |
+
+- **The change itself is neutral for the bots:** control and branch match within noise.
+- **The whole shift comes from correcting the clock.** With honest combos, the average bot stalls around P7 at the 40-minute cap, and the noob bot around P5.
+- Batteries (every 24 combo) and the casts they pay for halve.
+- PR #3 tuned the economy on the inflated combos. That is probably part of the owner's "the game feels unbalanced". Backlog 0.D now says to re-baseline and re-check that economy first.
+- Human play was never affected: in real time, 1.2 s was 1.2 s.
+
+**Reviewer panel** (6 independent agents): senior-game-designer, qa-bug-hunter, first-time-player, godot-code-reviewer, rhythm-specialist, game-balance. Fixed before pushing:
+- the grace was lost, or came back, across a music switch (QA, code, rhythm);
+- a free fizzle tap switched the protection on whenever you liked (designer, code, balance);
+- one lucky GOOD ended the grace (designer, rhythm);
+- "SAFE" read as invulnerability (first-time player);
+- the grace could end mid-beat (rhythm);
+- "SAFE" showed on the game-over screen (QA);
+- the gain pulse played on a halving (QA).
+
+Left open:
+- a soft count-in tick during the grace (rhythm idea);
+- a "COMBO SAVED 24→12" popup;
+- a `_set_combo()` helper to deduplicate the emit and layer code;
+- static typing of the new variables.
+
+**Tests:** 448 passing (20 new).

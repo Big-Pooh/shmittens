@@ -127,10 +127,22 @@ var level_spells = {}   # CIRCLE spell: every pickup flies to the cat until play
 var wave = 0
 var combo = 0
 # v0.12 playtest: "I lose my combo after a spell" -> misses can't break the combo while drawing,
-# for COMBO_CAST_GRACE s after a cast, or in a SAFE PHASE (level intro, cleared card, interlude),
+# during the CAST GRACE after a cast, or in a SAFE PHASE (level intro, cleared card, interlude),
 # where the cat is also invulnerable.
-const COMBO_CAST_GRACE = 1.2
-var combo_frozen_until = 0.0
+# Owner playtest 2026-11-30 ("casting a spell makes you lose your combo", again): the grace was
+# 1.2 real seconds (under 2 beats at 92 BPM), too short to bring the hand back and find the beat.
+# It is now counted in BEATS (Conductor.beat signals, so it pauses with the game and carries
+# over a switch to boss music): it ends on the CAST_GRACE_BEATS-th beat after the next one
+# (4-5 beats, always on a beat), or once the player is back on the beat - CAST_GRACE_HITS
+# on-beat hits in a row on different beats (one lucky GOOD while still searching isn't enough).
+# A hit taken while drawing or in the grace keeps CAST_HIT_COMBO_KEEP of the combo instead of 0.
+# Only a real attempt starts the grace (see GestureInput.GRACE_MIN_*): a right-click tap doesn't.
+const CAST_GRACE_BEATS = 4
+const CAST_GRACE_HITS = 2
+const CAST_HIT_COMBO_KEEP = 0.5
+var combo_grace_beats = 0        # beat signals left in the cast grace (0 = no grace)
+var combo_grace_hits = 0         # on-beat hits in a row during the grace
+var _combo_grace_hit_beat = -1   # the beat of the last counted grace hit
 var safe_phase = false
 var plain_kills = 0
 var level = 0
@@ -302,7 +314,7 @@ func reset():
 	elite_counter = 0
 	set_twist("")
 	safe_phase = false
-	combo_frozen_until = 0.0
+	end_cast_grace()
 	score = 0
 	lives = START_LIVES + min(assist, 2)
 	charges = 0
@@ -553,11 +565,16 @@ func register_judgement(judgement: int):
 	if judgement == Conductor.Judgement.PERFECT:
 		track("perfects")
 	if judgement == Conductor.Judgement.MISS:
-		if drawing or safe_phase or Time.get_ticks_msec() / 1000.0 < combo_frozen_until:
+		if combo_protected():
+			combo_grace_hits = 0   # a miss while searching: the "back on the beat" count restarts
+			_combo_grace_hit_beat = -1
 			judged.emit(judgement)
-			return   # combo frozen (spell cast / safe phase)
+			return   # combo frozen (drawing / cast grace / safe phase)
+		if combo > 0:
+			track("combo_break_miss")
 		combo = 0
 	else:
+		_count_grace_hit()
 		combo += 1
 		if combo % BATTERY_EVERY == 0:
 			reward.emit("battery")
@@ -627,8 +644,40 @@ func set_twist(id: String):
 	twist_changed.emit(id)
 
 
-func freeze_combo(seconds: float = COMBO_CAST_GRACE):
-	combo_frozen_until = Time.get_ticks_msec() / 1000.0 + seconds
+# Called when a drawn spell ends (cast, or a real attempt that fizzled or was cancelled): misses
+# can't break the combo for the next few beats, or until the player is back on the beat.
+func start_cast_grace(beats: int = CAST_GRACE_BEATS):
+	if is_game_over:
+		return
+	combo_grace_beats = beats + 1   # the next beat signal may be only a moment away
+	combo_grace_hits = 0
+	_combo_grace_hit_beat = -1
+
+
+func end_cast_grace():
+	combo_grace_beats = 0
+	combo_grace_hits = 0
+
+
+func in_cast_grace() -> bool:
+	return combo_grace_beats > 0
+
+
+func _count_grace_hit():
+	if not in_cast_grace():
+		return
+	var beat_index = int(round(Conductor.beat_position()))
+	if beat_index == _combo_grace_hit_beat:
+		return   # two clicks in one beat window count once
+	_combo_grace_hit_beat = beat_index
+	combo_grace_hits += 1
+	if combo_grace_hits >= CAST_GRACE_HITS:
+		end_cast_grace()   # back on the beat: the grace has done its job
+
+
+# True while a MISS can't break the combo (the HUD and the judgement popup show this).
+func combo_protected() -> bool:
+	return drawing or safe_phase or in_cast_grace()
 
 
 func reset_combo():
@@ -882,6 +931,10 @@ func record_score(key: String) -> bool:
 
 
 func _on_beat(_n: int):
+	if combo_grace_beats > 0:
+		combo_grace_beats -= 1
+		if combo_grace_beats == 0:
+			end_cast_grace()
 	if fever_beats > 0:
 		fever_beats -= 1
 		if fever_beats == 0:
@@ -907,7 +960,16 @@ func lose_life() -> int:
 	lives = max(lives - 1, 0)
 	lives_changed.emit(lives)
 	add_gun_level(-1)
-	reset_combo()
+	if combo > 0 and lives > 0 and (drawing or in_cast_grace()):
+		# hit mid-spell (or while finding the beat again after one): keep half the combo
+		track("combo_halved_hit_cast")
+		combo = int(combo * CAST_HIT_COMBO_KEEP)
+		combo_changed.emit(combo, multiplier())
+		Conductor.set_layers(4 if is_fever() else multiplier() + 1)
+	else:
+		if combo > 0:
+			track("combo_break_hit")
+		reset_combo()
 	if is_touhou():
 		bomb_stock = 1   # a fresh bomb with every life
 	if lives == 0:

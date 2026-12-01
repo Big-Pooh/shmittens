@@ -17,6 +17,7 @@ Spells only erase the bullets they touch. The bomb (X) clears every bullet on sc
 - **Zigzag:** lightning strikes every mouse near your stroke.
 - **Triangle:** a shield bubble around you.
 - Cast spells on consecutive bars to **chain** them (up to ×1.75). Any spell **shatters a boss's beat armour**.
+- **Spells keep your combo.** Misses can't break it while you draw, or for about 4 beats after (until you're back on the beat: 2 on-beat hits). The combo shows **KEPT** meanwhile. A hit while drawing only halves it.
 
 ## Bosses and spell cards
 Bosses attack in named **spell cards**. Each card has a timer and a slice of the health bar. Empty the slice,

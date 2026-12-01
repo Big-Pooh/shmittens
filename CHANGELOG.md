@@ -16,6 +16,11 @@
   - no planet repeats a shape two waves running;
   - same number of mice, health and shots per bar as before, and mice always flash a warning before their first shot after a set-piece entry.
   - **live formations:** once in place, rings slowly turn, snakes slither and pincers bite closer to the middle lane on every 4-bar phrase.
+- **Spells keep your combo** (owner playtest: "casting a spell makes you lose your combo"):
+  - after drawing a spell, misses can't break your combo for about 4 beats, or until you're back on the beat (2 on-beat hits), instead of 1.2 seconds;
+  - getting hit while drawing (or right after) halves your combo instead of resetting it; only the friends the smaller combo no longer earns fly off;
+  - while your combo is protected it shows **KEPT**, and a miss shows as a grey "miss (kept)" instead of a red MISS;
+  - a quick right-click tap doesn't count: only a real drawing attempt protects the combo.
 - **Balance pass** (from a human playtest):
   - Spells no longer clear the whole screen. They only erase the bullets they touch, and only the bomb (X) clears everything.
   - The circle burst is smaller.

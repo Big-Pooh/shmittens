@@ -69,7 +69,10 @@ func _ready():
 			show_tip("CATNIP OVERDRIVE READY!\n50 on-beat hits in a row. Press F for 5 seconds of a giant rainbow beam - save it for a boss!"))
 	Game.combo_changed.connect(func(combo, _m):
 		if combo >= 10 and Game.level >= 1 and Game.first_time("companions"):
-			show_tip("FRIENDS JOIN YOUR COMBO!\nEvery 10 on-beat hits in a row a companion flies in: PIP zaps, NORI shields you, KIWI shockwaves.\nThey leave if your combo breaks - keep the beat!"))
+			show_tip("FRIENDS JOIN YOUR COMBO!\nEvery 10 on-beat hits in a row a companion flies in: PIP zaps, NORI shields you, KIWI shockwaves.\nThey leave if your combo breaks - keep the beat! (Drawing a spell won't break it.)"))
+	Game.judged.connect(func(judgement):
+		if judgement == Conductor.Judgement.MISS and Game.in_cast_grace() and Game.combo > 0 and not Game.tutorial_mode and Game.first_time("cast_grace"):
+			show_tip("SPELLS KEEP YOUR COMBO!\nAfter a spell you get a few beats to find the rhythm again: misses won't break your combo.\nGetting hit while drawing only halves it."))
 	Game.mech_parts_changed.connect(func(parts):
 		if parts > 0 and Game.first_time("mech"):
 			show_tip("MECH PART!\nCollect 4 mech parts (capture a spell card you hit with a spell, or reach a 75 combo)\nto pilot the PAWFRAME MK-IX: beam rifle, beam saber, armour. One per planet."))
@@ -304,14 +307,47 @@ func _on_charges(charges: int, cheese: int):
 	cheese_bar.value = cheese
 
 
+var _last_combo = 0
+
 func _on_combo(combo: int, multiplier: int):
-	combo_label.visible = combo > 0
-	combo_label.text = "COMBO %d   x%d" % [combo, multiplier] + ("   FEVER!" if Game.is_fever() else "")
-	combo_label.add_theme_color_override("font_color", Color(1, 0.75, 0.2) if Game.is_fever() else Color(0.6, 1, 0.7))
-	if combo > 0:
+	_set_combo_text(combo, multiplier)
+	var grew = combo > _last_combo   # no "gain" pulse when a hit halves the combo
+	_last_combo = combo
+	if combo > 0 and grew:
 		combo_label.pivot_offset = combo_label.size / 2
 		combo_label.scale = Vector2.ONE * 1.25
 		create_tween().tween_property(combo_label, "scale", Vector2.ONE, 0.12)
+
+
+# Owner playtest 2026-11-30: while drawing and for the cast grace after it, misses can't break
+# the combo; the combo readout says so ("KEPT", pale blue) so a protected combo never looks lost.
+# ("SAFE" read as "bullets can't hurt me"; the cat can still be hit.)
+const COMBO_KEPT_TEXT = "   KEPT"
+const COMBO_KEPT_COLOR = Color(0.65, 0.85, 1)
+var combo_safe_shown = false
+
+func _combo_kept() -> bool:
+	return Game.combo > 0 and Game.combo_protected() and not Game.safe_phase
+
+
+func _set_combo_text(combo: int, multiplier: int):
+	combo_safe_shown = _combo_kept()
+	combo_label.visible = combo > 0
+	combo_label.text = "COMBO %d   x%d" % [combo, multiplier] + ("   FEVER!" if Game.is_fever() else "") + (COMBO_KEPT_TEXT if combo_safe_shown else "")
+	var color = Color(0.6, 1, 0.7)
+	if combo_safe_shown:
+		color = COMBO_KEPT_COLOR
+	elif Game.is_fever():
+		color = Color(1, 0.75, 0.2)
+	combo_label.add_theme_color_override("font_color", color)
+
+
+func _update_combo_safe():
+	if _combo_kept() != combo_safe_shown:
+		_set_combo_text(Game.combo, Game.multiplier())
+		if combo_safe_shown:   # a small pulse when the combo becomes protected
+			combo_label.scale = Vector2.ONE * 1.15
+			create_tween().tween_property(combo_label, "scale", Vector2.ONE, 0.12)
 
 
 func show_boss(boss: Boss):
@@ -428,6 +464,7 @@ func _process(delta):
 	_pump_banners(delta)
 	_update_twist_chip()
 	_update_challenges()
+	_update_combo_safe()
 	if current_boss and is_instance_valid(current_boss) and current_boss.card >= 0:
 		var c = current_boss.cards[current_boss.card]
 		var name_part = ("~ " + c.name + " ~   ") if c.name != "" else ""
