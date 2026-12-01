@@ -2271,8 +2271,9 @@ func _designer7_tests():
 	game.high_contrast = false
 
 # Owner playtest 2026-11-30: "casting a spell makes you lose your combo". The cast grace is
-# counted in beats (music clock), ends at the first on-beat hit, and a hit mid-spell halves the
-# combo instead of zeroing it.
+# counted in beat signals, ends once the player is back on the beat (2 on-beat hits on different
+# beats), only a real attempt starts it, and a hit mid-spell halves the combo instead of zeroing it.
+# No frames are awaited between time_override jumps, so no live beat signals interfere.
 func _cast_grace_tests(conductor):
 	var spb = conductor.seconds_per_beat
 	var lives_before = game.lives
@@ -2281,28 +2282,52 @@ func _cast_grace_tests(conductor):
 	game.combo = 12
 	conductor.time_override = 40 * spb
 	game.start_cast_grace()
+	game._on_beat(41)
+	game._on_beat(42)
 	conductor.time_override = 42.5 * spb
 	check(game.combo_protected(), "the combo is protected 2.5 beats after a cast")
 	game.register_judgement(conductor.Judgement.MISS)
 	check(game.combo == 12, "a miss 2.5 beats after a cast keeps the combo")
-	# the first on-beat hit ends the grace: the next miss counts again
+	# one lucky on-beat hit doesn't end the grace; a second on another beat does
+	conductor.time_override = 43 * spb
 	game.register_judgement(conductor.Judgement.GOOD)
-	check(game.combo == 13 and not game.combo_protected(), "the first on-beat hit after a cast ends the grace")
+	game.register_judgement(conductor.Judgement.GOOD)   # same beat window: counts once
+	check(game.combo == 14 and game.in_cast_grace(), "one beat of on-beat hits doesn't end the grace yet")
 	game.register_judgement(conductor.Judgement.MISS)
-	check(game.combo == 0, "a miss after the first on-beat hit breaks the combo")
-	# no on-beat hit: the grace runs out after CAST_GRACE_BEATS beats
+	check(game.combo == 14 and game.combo_grace_hits == 0, "a miss in the grace keeps the combo and restarts the back-on-the-beat count")
+	game.register_judgement(conductor.Judgement.GOOD)
+	conductor.time_override = 44 * spb
+	game.register_judgement(conductor.Judgement.PERFECT)
+	check(game.combo == 16 and not game.combo_protected(), "two on-beat hits on different beats end the grace")
+	game.register_judgement(conductor.Judgement.MISS)
+	check(game.combo == 0, "a miss once back on the beat breaks the combo")
+	# no on-beat hits: the grace runs out on a beat, 4-5 beats after the cast
 	game.combo = 12
-	conductor.time_override = 50 * spb
 	game.start_cast_grace()
-	conductor.time_override = (50.0 + game.CAST_GRACE_BEATS + 0.2) * spb
-	check(not game.combo_protected(), "the cast grace runs out after %d beats" % int(game.CAST_GRACE_BEATS))
+	for k in game.CAST_GRACE_BEATS:
+		game._on_beat(50 + k)
+	check(game.in_cast_grace(), "the grace lasts at least %d beats" % game.CAST_GRACE_BEATS)
+	game._on_beat(50 + game.CAST_GRACE_BEATS)
+	check(not game.combo_protected(), "the grace runs out after %d-%d beats" % [game.CAST_GRACE_BEATS, game.CAST_GRACE_BEATS + 1])
 	game.register_judgement(conductor.Judgement.MISS)
 	check(game.combo == 0, "a miss after the grace breaks the combo")
-	# a track restart (boss music) ends an old grace instead of stretching it
+	# a music switch (boss track) restarts the beat clock: the grace carries over
 	conductor.time_override = 60 * spb
 	game.start_cast_grace()
 	conductor.time_override = 1 * spb
-	check(not game.in_cast_grace(), "a restarted track doesn't stretch the cast grace")
+	check(game.in_cast_grace(), "the grace carries over a music switch")
+	game.end_cast_grace()
+	# only a real attempt starts the grace: a right-click tap doesn't
+	var gestures = main.get_node("GestureInput")
+	gestures.begin(Vector2(640, 360))
+	gestures.finish()
+	check(not game.in_cast_grace(), "a right-click tap (free fizzle) doesn't start the cast grace")
+	gestures.begin(Vector2(640, 360))
+	for k in 30:
+		gestures.add_point(Vector2(640, 360) + Vector2.from_angle(k * 0.7) * (40.0 + k * 4.0))
+	gestures.finish()
+	check(game.in_cast_grace(), "a real attempt starts the cast grace, even if it fizzles")
+	game.end_cast_grace()
 	# hit while drawing: half the combo survives
 	game.combo = 25
 	game.drawing = true
@@ -2311,12 +2336,10 @@ func _cast_grace_tests(conductor):
 	check(game.combo == 12, "a hit while drawing keeps half the combo (25 -> 12)")
 	# hit during the grace: half; hit outside it: zero
 	game.combo = 20
-	conductor.time_override = 70 * spb
 	game.start_cast_grace()
-	conductor.time_override = 71 * spb
 	game.lose_life()
 	check(game.combo == 10, "a hit in the cast grace keeps half the combo")
-	game.combo_grace_until = -1.0
+	game.end_cast_grace()
 	game.combo = 20
 	game.lose_life()
 	check(game.combo == 0, "a hit outside the cast grace breaks the combo")
@@ -2336,11 +2359,30 @@ func _cast_grace_tests(conductor):
 	game.reset_combo()
 	await frames(1)
 	check(crew.count() == 0, "companions still all leave when the combo breaks")
+	# the HUD says the combo is KEPT while protected
+	var hud = main.hud
+	game.combo = 7
+	game.start_cast_grace()
+	hud._update_combo_safe()
+	check(hud.combo_label.text.ends_with("KEPT"), "the HUD marks a protected combo as KEPT")
+	game.end_cast_grace()
+	hud._update_combo_safe()
+	check(not hud.combo_label.text.contains("KEPT"), "KEPT goes away when the grace ends")
+	# the last life lost mid-spell: game over with no combo and no grace
+	game.combo = 30
+	game.lives = 1
+	game.is_game_over = true   # don't run the real game-over screen inside the test
+	game.drawing = true
+	game.lose_life()
+	game.drawing = false
+	game.start_cast_grace()
+	check(game.combo == 0 and not game.in_cast_grace(), "the last hit mid-spell ends the combo (no grace on game over)")
+	game.is_game_over = false
 	game.level = level_before
 	game.lives = lives_before
 	game.gun_level = 1
 	game.combo = 0
-	game.combo_grace_until = -1.0
+	game.end_cast_grace()
 
 
 func _v012_tests():
@@ -2357,7 +2399,7 @@ func _v012_tests():
 	game.start_cast_grace()
 	game.register_judgement(conductor.Judgement.MISS)
 	check(game.combo == 9, "a miss right after a cast doesn't break the combo")
-	game.combo_grace_until = -1.0
+	game.end_cast_grace()
 	game.register_judgement(conductor.Judgement.MISS)
 	check(game.combo == 0, "later misses break the combo again")
 	await _cast_grace_tests(conductor)

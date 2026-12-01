@@ -10,7 +10,7 @@ const JUDGEMENT_TEXT = {
 	Conductor.Judgement.GOOD: ["GOOD", Color(0.6, 1, 0.7)],
 	Conductor.Judgement.MISS: ["MISS", Color(1, 0.4, 0.4)],
 }
-const PROTECTED_MISS_TEXT = "miss"
+const PROTECTED_MISS_TEXT = "miss (kept)"
 const PROTECTED_MISS_COLOR = Color(0.7, 0.72, 0.8)
 
 var sprite: Sprite2D
@@ -55,7 +55,7 @@ func _show_judgement(judgement: int):
 	label.text = JUDGEMENT_TEXT[judgement][0]
 	label.add_theme_font_size_override("font_size", 20)
 	label.add_theme_color_override("font_color", JUDGEMENT_TEXT[judgement][1])
-	if judgement == Conductor.Judgement.MISS and Game.combo_protected():
+	if judgement == Conductor.Judgement.MISS and Game.combo > 0 and Game.combo_protected():
 		# owner playtest 2026-11-30: a miss that can't break the combo (drawing / cast grace /
 		# safe phase) is a soft grey "miss", not the red MISS that reads as "combo lost"
 		label.text = PROTECTED_MISS_TEXT

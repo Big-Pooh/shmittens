@@ -157,8 +157,14 @@ func add_point(p: Vector2):
 			guide.set_match(recognizer.recognize(points).name)
 
 
+# Owner playtest 2026-11-30: only a real attempt earns the cast grace (Game.CAST_GRACE_BEATS);
+# a quick right-click tap (a free fizzle) must not switch on combo protection whenever you like.
+const GRACE_MIN_POINTS = 8
+const GRACE_MIN_MSEC = 250
+
 func _stop_drawing():
-	Game.start_cast_grace()   # the combo survives the cast (+ a grace of a few beats to get back on the beat)
+	if points.size() >= GRACE_MIN_POINTS or Time.get_ticks_msec() - started_msec >= GRACE_MIN_MSEC:
+		Game.start_cast_grace()   # the combo survives the cast (+ a few beats to get back on the beat)
 	drawing = false
 	Game.drawing = false
 	Engine.time_scale = 1.0
