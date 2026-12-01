@@ -16,6 +16,8 @@ var Shockwave
 var LaserBeam
 var ChainLightning
 var Levels
+var FormationEntries
+var FormationMoves
 var EnemyBeam
 var ShieldMouseScript
 const CHEESE = 0
@@ -95,6 +97,8 @@ func _run():
 	# snapshot the player's real settings file; it is restored byte-for-byte after the run
 	var settings_snapshot = FileAccess.get_file_as_string("user://settings.cfg") if FileAccess.file_exists("user://settings.cfg") else ""
 	Levels = load("res://scenes/levels/levels.gd")
+	FormationEntries = load("res://scripts/formation_entries.gd")
+	FormationMoves = load("res://scripts/formation_moves.gd")
 	# the opening story plays before the very first game; tests start games directly
 	root.get_node("Game").skip_intro = true
 	# tests assume NORMAL difficulty regardless of the player's saved choice (restored after)
@@ -216,6 +220,7 @@ func _run():
 	await _designer7_tests()
 	await _v012_tests()
 	await _twist_tests()
+	await _formation_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -2514,3 +2519,260 @@ func _twist_tests():
 	check(game.twist == "", "stopping the level clears the twist")
 	game.set_twist("")
 	conductor.time_override = -1.0
+
+
+# ---------------------------------------------------------------- Backlog 0.C: formation diversity
+
+func _formation_tests():
+	var entries_used = {}
+	var no_repeat = true
+	var varied = true
+	var entries_placed = true
+	var early_calm = true
+	var spaced = true
+	for level in Levels.LEVELS:
+		var shapes = {}
+		var late_entries = 0
+		for w in level.waves.size():
+			var wave = level.waves[w]
+			var shape = Levels.wave_shape(wave)
+			shapes[shape] = true
+			if w > 0 and shape == Levels.wave_shape(level.waves[w - 1]):
+				no_repeat = false
+				print("  repeat: %s waves %d-%d (%s)" % [level.title, w, w + 1, shape])
+			for group in wave:
+				if not group.has("entry"):
+					continue
+				entries_used[group.entry] = true
+				if w < 3:
+					early_calm = false
+				else:
+					late_entries += 1
+			for group in wave:
+				if group.enemy == "midboss":
+					continue
+				var slots = Levels.formation_slots(group)
+				for a in slots.size():
+					for b in range(a + 1, slots.size()):
+						if slots[a].distance_to(slots[b]) < 55.0:
+							spaced = false
+							print("  crowded: %s wave %d %s" % [level.title, w + 1, group.formation])
+		shapes.erase("midboss")
+		if shapes.size() < 5:
+			varied = false
+		if late_entries < 2:
+			entries_placed = false
+	check(no_repeat, "no planet repeats a wave shape two waves running")
+	check(varied, "every planet uses at least 5 different wave shapes")
+	check(entries_used.size() == 4 and FormationEntries.KINDS.all(func(k): return entries_used.has(k)), "all 4 set-piece entries (swoop, spiral, split, march) appear in the story")
+	check(entries_placed and early_calm, "set-piece entries: none in waves 1-3, at least 2 per planet in waves 4-10")
+	check(spaced, "mice in a formation never overlap (>= 55 px apart)")
+
+	# groups in one wave don't sit on each other either (dashers are exempt: they slide to the
+	# cat's row on the first beat), and no grunt group fires more than 5 shots in one bar
+	var apart = true
+	var gentle = true
+	for level in Levels.LEVELS:
+		for w in level.waves.size():
+			var wave = level.waves[w]
+			for a in wave.size():
+				var ga = wave[a]
+				if ga.enemy == "midboss":
+					continue
+				if ga.enemy == "grunt" or ga.enemy == "shield":
+					var made = Levels.create_group(ga)
+					var per_bar = {}
+					for e in made:
+						per_bar[e.fire_slot] = per_bar.get(e.fire_slot, 0) + 1
+						e.free()
+					if per_bar.values().max() > 5:
+						gentle = false
+						print("  dense volley: %s wave %d" % [level.title, w + 1])
+				for b in range(a + 1, wave.size()):
+					var gb = wave[b]
+					if ga.enemy == "dasher" or gb.enemy == "dasher":
+						continue
+					for pa in Levels.formation_slots(ga):
+						for pb in Levels.formation_slots(gb):
+							if pa.distance_to(pb) < 55.0:
+								apart = false
+								print("  overlap: %s wave %d %s/%s" % [level.title, w + 1, ga.formation, gb.formation])
+	check(apart, "groups in one wave never overlap (>= 55 px apart, dashers exempt)")
+	check(gentle, "no grunt group fires more than 5 aimed shots in one bar")
+	var pincer = Levels.create_group({"enemy": "grunt", "formation": "pincer", "count": 8, "health": 1, "volleys": 4})
+	var top_bar = pincer.filter(func(e): return e.fire_slot == 0)
+	check(pincer[0].fire_slots == 4 and top_bar.size() == 2 and top_bar.all(func(e): return e.slot_position.y < 360.0), "volleys: a pincer with 4 volleys fires 2 mice per bar, one row at a time")
+	for e in pincer:
+		e.free()
+
+	# every entry path stays on the right side (a mouse touching the cat rams it), ends exactly
+	# on its slot and takes at most ~3 s
+	var right_side = true
+	var lands = true
+	var quick = true
+	var real_ones = true
+	var off_screen_start = true
+	var together = true
+	for level in Levels.LEVELS:
+		for wave in level.waves:
+			for group in wave:
+				if not group.has("entry"):
+					continue
+				var enemies = Levels.create_group(group)
+				var spb = root.get_node("Conductor").seconds_per_beat
+				var first_seconds = enemies[0].entry_seconds
+				for e in enemies:
+					if e.entry_kind != group.entry:
+						real_ones = false
+					if Rect2(-20, -20, 1320, 760).has_point(e.entry_from):
+						off_screen_start = false
+						print("  starts on screen: %s %s %s" % [level.title, group.entry, e.entry_from])
+					var beats = e.entry_seconds / spb
+					if not is_equal_approx(e.entry_seconds, first_seconds) or absf(beats - round(beats)) > 0.01:
+						together = false
+					for step in 21:
+						var p = FormationEntries.point(e.entry_kind, e.entry_from, e.entry_ctrl, e.slot_position, step / 20.0, e.entry_phase)
+						if p.x < 640.0 and p.y > -40.0 and p.y < 760.0:
+							right_side = false
+					if FormationEntries.point(e.entry_kind, e.entry_from, e.entry_ctrl, e.slot_position, 1.0, e.entry_phase).distance_to(e.slot_position) > 0.5:
+						lands = false
+					if e.entry_seconds > 3.3:
+						quick = false
+						print("  slow entry: %s %s %.1f s" % [level.title, group.entry, e.entry_seconds])
+					e.free()
+	check(real_ones, "groups with an entry hand it to every mouse")
+	check(off_screen_start, "every set-piece entry starts off screen")
+	check(together, "a group's set-piece entry lasts a whole number of beats and the group lands together")
+	check(right_side, "entry paths stay right of x = 640 while on screen")
+	check(lands, "entry paths end exactly on the formation slot")
+	check(quick, "no set-piece entry takes longer than 3.3 s")
+
+	# an entering mouse follows the path, then settles on its slot and starts its normal life
+	var group = {"enemy": "grunt", "formation": "ring", "count": 8, "health": 2, "entry": "spiral"}
+	var mice = Levels.create_group(group)
+	var mouse = mice[3]
+	mouse.entering = true
+	var start = mouse.position
+	mouse._physics_process(0.1)
+	check(mouse.entering and mouse.position != start and mouse.position != mouse.slot_position, "a spiralling mouse moves along its path")
+	for i in 60:
+		if not mouse.entering:
+			break   # out of the tree: _behave would need the sprite
+		mouse._physics_process(0.1)
+	check(not mouse.entering and mouse.position == mouse.slot_position, "after the entry the mouse sits exactly on its slot")
+	for e in mice:
+		e.free()
+	var straight = Levels.create_group({"enemy": "grunt", "formation": "v", "count": 3, "health": 2})
+	check(straight[0].entry_kind == "" and straight[0].position.x >= Levels.SPAWN_X, "groups without an entry still fly straight in from the right")
+	for e in straight:
+		e.free()
+	# the first beat after a set-piece entry is a warning flash, never a shot
+	await _start_main()
+	var lander = _spawn_grunt(Vector2(1000, 300), 50)
+	lander.entering = false
+	lander.entry_kind = "swoop"
+	lander.fire_slot = 0
+	lander.fire_slots = 1
+	await frames(2)
+	var shots_before = get_nodes_in_group("enemy_shots").size()
+	lander.beats_alive = 0
+	lander._on_conductor_beat(2)   # beat 3 of the bar: a grunt's fire beat
+	var held = get_nodes_in_group("enemy_shots").size() == shots_before
+	lander._on_conductor_beat(6)
+	check(held and get_nodes_in_group("enemy_shots").size() > shots_before, "a mouse that lands from a set-piece entry warns on its first beat and fires from the next fire beat")
+	lander.queue_free()
+	# brickwork grids keep the column-by-column volley sweep
+	var bricks = Levels.create_group({"enemy": "grunt", "formation": "stagger", "columns": 3, "rows": 2, "health": 1})
+	check(bricks[0].fire_slot == 0 and bricks[2].fire_slot == 1 and bricks[5].fire_slot == 2 and bricks[0].fire_slots == 3, "stagger formations fire one column per bar, like grids")
+	for e in bricks:
+		e.free()
+
+	# live formations: rings turn, snakes travel, pincers close in - and all stay on screen
+	var ring = Levels.create_group({"enemy": "grunt", "formation": "ring", "count": 12, "health": 1})
+	var keeps_radius = true
+	for e in ring:
+		for k in [1, 5, 31]:
+			if absf((e.form_vec + FormationMoves.offset(e, k)).length() - e.form_vec.length()) > 0.5:
+				keeps_radius = false
+	check(ring.all(func(e): return e.form_kind == "ring") and keeps_radius, "a ring turns around its own centre (radius kept)")
+	check(FormationMoves.offset(ring[0], 1).length() > 10.0, "a ring turns a visible step per beat")
+	var on_screen = true
+	var wanderers = 0
+	for level in Levels.LEVELS:
+		for wave in level.waves:
+			for g in wave:
+				if g.enemy == "midboss":
+					continue
+				for e in Levels.create_group(g):
+					if e.form_kind != "":
+						wanderers += 1
+						if "weaver" in e.scene_file_path or "dasher" in e.scene_file_path:
+							on_screen = false
+						for k in 48:
+							if not Rect2(40, 40, 1240, 640).has_point(e.slot_position + FormationMoves.offset(e, k)):
+								on_screen = false
+					e.free()
+	check(wanderers > 100 and on_screen, "live formation moves keep every mouse on screen (weavers and dashers move themselves)")
+	var snake = Levels.create_group({"enemy": "grunt", "formation": "sine", "count": 5, "health": 1})
+	check(snake[0].form_kind == "sine" and FormationMoves.offset(snake[0], 3).y != 0.0 and FormationMoves.offset(snake[0], 3).x == 0.0, "a snake travels up and down")
+	var jaws = Levels.create_group({"enemy": "grunt", "formation": "pincer", "count": 4, "health": 1})
+	var top_mouse = jaws[0]
+	var quiet = FormationMoves.move_for_beat(top_mouse, 1) == Vector2.ZERO and FormationMoves.move_for_beat(top_mouse, 15) == Vector2.ZERO
+	check(quiet and FormationMoves.move_for_beat(top_mouse, 16).y > 0.0, "pincers bite only on the phrase downbeat")
+	var closed = top_mouse.slot_position.y + FormationMoves.offset(top_mouse, 99).y
+	check(is_equal_approx(closed, 360.0 - FormationMoves.PINCER_CLOSEST), "pincer rows hold at the closest lane")
+	# one clock per group: a mouse that lands two beats late catches up with its shape
+	var pair = Levels.create_group({"enemy": "grunt", "formation": "ring", "count": 8, "health": 1})
+	var early_total = Vector2.ZERO
+	for b in [10, 11, 12]:
+		early_total += FormationMoves.move_for_beat(pair[0], b)
+	var late_total = FormationMoves.move_for_beat(pair[1], 12)
+	check(pair[0].form_steps == 2 and pair[1].form_steps == 2 and late_total.is_equal_approx(FormationMoves.offset(pair[1], 2)), "a ring mouse that lands late catches up with its group")
+	for e in pair:
+		e.free()
+	# closed pincers never sit on another group of the same wave
+	var clear_jaws = true
+	for level in Levels.LEVELS:
+		for wave in level.waves:
+			for g in wave:
+				if g.get("formation", "") != "pincer":
+					continue
+				var biters = Levels.create_group(g)
+				for other in wave:
+					if other == g or other.enemy == "midboss" or other.enemy == "dasher":
+						continue
+					for e in biters:
+						for slot in Levels.formation_slots(other):
+							if (e.slot_position + FormationMoves.offset(e, 99)).distance_to(slot) < 55.0:
+								clear_jaws = false
+								print("  pincer bites into: %s %s" % [level.title, other.formation])
+				for e in biters:
+					e.free()
+	check(clear_jaws, "closed pincers stay clear of the other groups in their wave")
+	var grid_mouse = Levels.create_group({"enemy": "grunt", "formation": "grid", "columns": 2, "rows": 2, "health": 1})
+	check(grid_mouse[0].form_kind == "" and FormationMoves.move_for_beat(grid_mouse[0], 4) == Vector2.ZERO, "grids stay as they were")
+	for e in ring + snake + jaws + grid_mouse:
+		e.free()
+	# in the tree, the move plays on the off-beat and adds to the mouse's own position
+	var spin_group = Levels.create_group({"enemy": "grunt", "formation": "ring", "count": 12, "health": 50})
+	var spinner = spin_group[3]
+	for e in spin_group:
+		if e != spinner:
+			e.free()
+	spinner.position = spinner.slot_position
+	spinner.slot_position = Vector2.INF
+	spinner.marching = false
+	spinner.drops = false
+	main.add_child(spinner)
+	root.get_node("Conductor").beat.disconnect(spinner._on_conductor_beat)   # only our beat below
+	await frames(2)
+	var spin_start = spinner.position
+	var expected = FormationMoves.offset(spinner, 1)
+	spinner.beats_alive = 5
+	spinner._on_conductor_beat(4)   # the group clock starts
+	spinner._on_conductor_beat(5)   # one step of the clock
+	check(spinner.position == spin_start, "the formation move waits for the off-beat")
+	await wait(root.get_node("Conductor").seconds_per_beat * 0.95)
+	check(spinner.position.distance_to(spin_start + expected) < 1.0, "the ring step lands where the shape says (off by %.1f px)" % spinner.position.distance_to(spin_start + expected))
+	spinner.queue_free()
+

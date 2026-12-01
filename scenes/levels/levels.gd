@@ -6,8 +6,19 @@ class_name Levels
 # A wave is a list of groups that spawn together; a group is:
 #   enemy:     "grunt" | "gunner" | "dasher" | "shield"
 #   formation: "grid" (columns x rows) | "column" (count) | "v" (count) | "line" (count, dashers)
+#              | "stagger" (columns x rows) | "ring" (count) | "diamond" (size: size*size mice)
+#              | "sine" (count) | "arc" (count) | "pincer" (count: top and bottom rows)
+#   radius:    ring only, optional (default grows with the count)
+#   closest:   pincer only, optional: how near mid-screen the rows may close (default 150)
+#   After landing, rings turn, snakes travel and pincers close in (FormationMoves).
+#   volleys:   grunts/shield mice outside grids, optional: the group fires in this many turns
+#              (default 3; set so a re-shaped wave fires as many shots per bar as its old grid)
+#   entry:     optional set-piece entry: "swoop" (+ "from": "bottom") | "spiral" | "split" | "march"
+#              (FormationEntries; default: straight in from the right)
 #   health:    hit points per enemy (a normal shot does 1, a PERFECT click 2)
 #   x:         optional right edge of the formation (default 1180)
+# Backlog 0.C: no planet repeats a wave shape (Levels.wave_shape) two waves running, and waves
+# 4-10 mix in the set-piece entries.
 # A level's "twist" is its signature rule from wave 3 on (scripts/planet_twists.gd).
 # The next wave starts on the bar after the previous one is cleared.
 
@@ -37,19 +48,19 @@ const LEVELS = [
 		"story": "Sho's robot mice are built on Mousetronica.\nShmitten and friends fly in to shut the factory down.",
 		"waves": [
 			[{"enemy": "grunt", "formation": "grid", "columns": 3, "rows": 3, "health": 2}],
-			[{"enemy": "grunt", "formation": "grid", "columns": 4, "rows": 4, "health": 2}],
+			[{"enemy": "grunt", "formation": "diamond", "size": 4, "health": 2, "volleys": 4}],
 			[{"enemy": "weaver", "formation": "line", "count": 3, "health": 2, "x": 1100}],
-			[{"enemy": "gunner", "formation": "column", "count": 3, "health": 4}],
-			[{"enemy": "grunt", "formation": "grid", "columns": 3, "rows": 5, "health": 3, "x": 1000},
-			 {"enemy": "gunner", "formation": "column", "count": 2, "health": 4}],
-			[{"enemy": "grunt", "formation": "v", "count": 5, "health": 3},
-			 {"enemy": "weaver", "formation": "line", "count": 2, "health": 2, "x": 1120}],
-			[{"enemy": "gunner", "formation": "v", "count": 3, "health": 4},
+			[{"enemy": "gunner", "formation": "column", "count": 3, "health": 4, "entry": "swoop"}],
+			[{"enemy": "grunt", "formation": "ring", "count": 15, "health": 3, "entry": "spiral"},
+			 {"enemy": "gunner", "formation": "column", "count": 2, "health": 4, "x": 990}],
+			[{"enemy": "grunt", "formation": "sine", "count": 5, "health": 3, "x": 1100, "entry": "march"},
+			 {"enemy": "weaver", "formation": "line", "count": 2, "health": 2, "x": 1190}],
+			[{"enemy": "gunner", "formation": "arc", "count": 3, "health": 4},
 			 {"enemy": "weaver", "formation": "line", "count": 3, "health": 2, "x": 1150}],
-			[{"enemy": "gunner", "formation": "v", "count": 5, "health": 5}],
-			[{"enemy": "grunt", "formation": "grid", "columns": 4, "rows": 3, "health": 3},
-			 {"enemy": "gunner", "formation": "column", "count": 2, "health": 4, "x": 900}],
-			[{"enemy": "grunt", "formation": "grid", "columns": 3, "rows": 4, "health": 3},
+			[{"enemy": "gunner", "formation": "v", "count": 5, "health": 5, "entry": "swoop", "from": "bottom"}],
+			[{"enemy": "grunt", "formation": "ring", "count": 12, "health": 3, "volleys": 4, "entry": "split"},
+			 {"enemy": "gunner", "formation": "column", "count": 2, "health": 4, "x": 1027}],
+			[{"enemy": "grunt", "formation": "grid", "columns": 3, "rows": 4, "health": 3, "entry": "march"},
 			 {"enemy": "splitter", "formation": "column", "count": 2, "health": 3, "x": 880}],
 		],
 	},
@@ -66,20 +77,20 @@ const LEVELS = [
 		"story": "The trail leads to Drainia, the sewer moon,\nwhere Sho's cheese fleet guards the way.",
 		"waves": [
 			[{"enemy": "dasher", "formation": "line", "count": 3, "health": 2}],
-			[{"enemy": "grunt", "formation": "grid", "columns": 4, "rows": 4, "health": 3}],
+			[{"enemy": "grunt", "formation": "ring", "count": 16, "health": 3, "volleys": 4}],
 			[{"enemy": "weaver", "formation": "line", "count": 4, "health": 3, "x": 1100},
 			 {"enemy": "splitter", "formation": "column", "count": 2, "health": 3, "x": 900}],
-			[{"enemy": "gunner", "formation": "column", "count": 3, "health": 5},
+			[{"enemy": "gunner", "formation": "arc", "count": 3, "health": 5, "entry": "spiral"},
 			 {"enemy": "dasher", "formation": "line", "count": 2, "health": 2}],
 			[{"enemy": "midboss", "boss": "tanky_jr"}],
-			[{"enemy": "grunt", "formation": "v", "count": 7, "health": 3},
+			[{"enemy": "grunt", "formation": "v", "count": 7, "health": 3, "entry": "swoop"},
 			 {"enemy": "dasher", "formation": "line", "count": 3, "health": 3}],
 			[{"enemy": "bomber", "formation": "column", "count": 2, "health": 4, "x": 1180},
-			 {"enemy": "grunt", "formation": "v", "count": 5, "health": 3}],
-			[{"enemy": "gunner", "formation": "grid", "columns": 2, "rows": 4, "health": 5}],
-			[{"enemy": "dasher", "formation": "line", "count": 3, "health": 3},
-			 {"enemy": "weaver", "formation": "line", "count": 3, "health": 3, "x": 1000}],
-			[{"enemy": "dasher", "formation": "line", "count": 4, "health": 3},
+			 {"enemy": "grunt", "formation": "sine", "count": 5, "health": 3, "x": 1060, "entry": "split"}],
+			[{"enemy": "gunner", "formation": "stagger", "columns": 2, "rows": 4, "health": 5, "entry": "march"}],
+			[{"enemy": "weaver", "formation": "sine", "count": 3, "health": 3, "x": 1000},
+			 {"enemy": "dasher", "formation": "line", "count": 3, "health": 3}],
+			[{"enemy": "dasher", "formation": "line", "count": 4, "health": 3, "entry": "march"},
 			 {"enemy": "splitter", "formation": "column", "count": 2, "health": 3, "x": 980}],
 		],
 	},
@@ -95,24 +106,24 @@ const LEVELS = [
 		"par_seconds": 52.0,
 		"story": "King Ratbert, Sho's loyal general, rules Ratopolis.\nHe knows the way to Sho's planet...",
 		"waves": [
-			[{"enemy": "shield", "formation": "grid", "columns": 3, "rows": 3, "health": 3}],
+			[{"enemy": "shield", "formation": "diamond", "size": 3, "health": 3}],
 			[{"enemy": "turret", "formation": "line", "count": 2, "health": 6, "x": 1190},
 			 {"enemy": "grunt", "formation": "grid", "columns": 3, "rows": 3, "health": 4, "x": 1000}],
-			[{"enemy": "shield", "formation": "column", "count": 4, "health": 3, "x": 1000},
+			[{"enemy": "shield", "formation": "arc", "count": 4, "health": 3, "x": 1060},
 			 {"enemy": "gunner", "formation": "column", "count": 3, "health": 5}],
 			[{"enemy": "dasher", "formation": "line", "count": 4, "health": 3},
-			 {"enemy": "grunt", "formation": "grid", "columns": 3, "rows": 4, "health": 4}],
+			 {"enemy": "grunt", "formation": "stagger", "columns": 3, "rows": 4, "health": 4, "entry": "swoop"}],
 			[{"enemy": "midboss", "boss": "saucer_scout"}],
-			[{"enemy": "shield", "formation": "v", "count": 7, "health": 4}],
-			[{"enemy": "splitter", "formation": "column", "count": 3, "health": 4, "x": 1000},
+			[{"enemy": "shield", "formation": "v", "count": 7, "health": 4, "entry": "spiral"}],
+			[{"enemy": "splitter", "formation": "column", "count": 3, "health": 4, "x": 1000, "entry": "march"},
 			 {"enemy": "gunner", "formation": "column", "count": 2, "health": 5, "x": 1180}],
-			[{"enemy": "shield", "formation": "grid", "columns": 2, "rows": 4, "health": 4, "x": 1020},
+			[{"enemy": "shield", "formation": "ring", "count": 8, "health": 4, "x": 1020, "volleys": 2, "entry": "split"},
 			 {"enemy": "gunner", "formation": "column", "count": 3, "health": 6},
 			 {"enemy": "dasher", "formation": "line", "count": 2, "health": 3}],
 			[{"enemy": "weaver", "formation": "line", "count": 5, "health": 4, "x": 1100},
 			 {"enemy": "shield", "formation": "column", "count": 3, "health": 4, "x": 950},
 			 {"enemy": "bomber", "formation": "column", "count": 2, "health": 4, "x": 1180}],
-			[{"enemy": "shield", "formation": "grid", "columns": 2, "rows": 3, "health": 4, "x": 1060},
+			[{"enemy": "shield", "formation": "pincer", "count": 6, "health": 4, "volleys": 2, "entry": "split"},
 			 {"enemy": "weaver", "formation": "line", "count": 3, "health": 4, "x": 880}],
 		],
 	},
@@ -136,21 +147,21 @@ const LEVELS = [
 			 {"enemy": "bomber", "formation": "column", "count": 2, "health": 5, "x": 880}],
 			[{"enemy": "shield", "formation": "column", "count": 4, "health": 5, "x": 1000},
 			 {"enemy": "gunner", "formation": "v", "count": 5, "health": 5}],
-			[{"enemy": "dasher", "formation": "line", "count": 5, "health": 3},
+			[{"enemy": "dasher", "formation": "line", "count": 5, "health": 3, "entry": "split"},
 			 {"enemy": "gunner", "formation": "column", "count": 3, "health": 6}],
 			[{"enemy": "midboss", "boss": "royal_guard"}],
-			[{"enemy": "shield", "formation": "grid", "columns": 3, "rows": 4, "health": 5, "x": 1040},
-			 {"enemy": "grunt", "formation": "v", "count": 7, "health": 4}],
-			[{"enemy": "bomber", "formation": "column", "count": 3, "health": 5, "x": 1180},
+			[{"enemy": "shield", "formation": "stagger", "columns": 3, "rows": 4, "health": 5, "x": 1040, "entry": "swoop"},
+			 {"enemy": "grunt", "formation": "pincer", "count": 7, "health": 4, "closest": 190}],
+			[{"enemy": "bomber", "formation": "column", "count": 3, "health": 5, "x": 1180, "entry": "march"},
 			 {"enemy": "dasher", "formation": "line", "count": 3, "health": 4}],
-			[{"enemy": "gunner", "formation": "grid", "columns": 2, "rows": 4, "health": 6},
+			[{"enemy": "gunner", "formation": "ring", "count": 8, "health": 6, "entry": "split"},
 			 {"enemy": "dasher", "formation": "line", "count": 3, "health": 3},
-			 {"enemy": "shield", "formation": "column", "count": 3, "health": 5, "x": 960}],
-			[{"enemy": "grunt", "formation": "grid", "columns": 4, "rows": 4, "health": 5},
+			 {"enemy": "shield", "formation": "column", "count": 3, "health": 5, "x": 880}],
+			[{"enemy": "grunt", "formation": "diamond", "size": 4, "health": 5, "volleys": 4, "entry": "swoop", "from": "bottom"},
 			 {"enemy": "turret", "formation": "line", "count": 2, "health": 12, "x": 1190},
 			 {"enemy": "splitter", "formation": "column", "count": 3, "health": 4, "x": 760}],
 			[{"enemy": "splitter", "formation": "column", "count": 3, "health": 5, "x": 1000},
-			 {"enemy": "gunner", "formation": "v", "count": 5, "health": 6}],
+			 {"enemy": "gunner", "formation": "v", "count": 5, "health": 6, "entry": "spiral"}],
 		],
 	},
 	{
@@ -165,24 +176,24 @@ const LEVELS = [
 		"par_seconds": 60.0,
 		"story": "But Sho escaped - with the STAR OF PISITANIA, the heart of our planet!\\nHis trail leads to Cheddaria, where the dunes are made of cheese.",
 		"waves": [
-			[{"enemy": "grunt", "formation": "grid", "columns": 4, "rows": 4, "health": 5}],
+			[{"enemy": "grunt", "formation": "ring", "count": 16, "health": 5, "volleys": 4}],
 			[{"enemy": "splitter", "formation": "column", "count": 3, "health": 5, "x": 1000},
 			 {"enemy": "weaver", "formation": "line", "count": 3, "health": 4, "x": 1150}],
 			[{"enemy": "gunner", "formation": "v", "count": 5, "health": 6},
 			 {"enemy": "bomber", "formation": "column", "count": 2, "health": 5, "x": 1180}],
 			[{"enemy": "turret", "formation": "line", "count": 2, "health": 10, "x": 1190},
-			 {"enemy": "grunt", "formation": "grid", "columns": 3, "rows": 4, "health": 5, "x": 1000}],
+			 {"enemy": "grunt", "formation": "stagger", "columns": 3, "rows": 4, "health": 5, "x": 1000, "entry": "swoop"}],
 			[{"enemy": "midboss", "boss": "tanky_jr", "health": 220}],
-			[{"enemy": "dasher", "formation": "line", "count": 4, "health": 4},
+			[{"enemy": "dasher", "formation": "line", "count": 4, "health": 4, "entry": "march"},
 			 {"enemy": "splitter", "formation": "column", "count": 3, "health": 5, "x": 950}],
-			[{"enemy": "shield", "formation": "grid", "columns": 2, "rows": 4, "health": 6, "x": 1060},
+			[{"enemy": "shield", "formation": "pincer", "count": 8, "health": 6, "x": 1060, "volleys": 2, "entry": "split"},
 			 {"enemy": "gunner", "formation": "column", "count": 3, "health": 6, "x": 1180}],
-			[{"enemy": "weaver", "formation": "line", "count": 5, "health": 5, "x": 1100},
-			 {"enemy": "bomber", "formation": "column", "count": 2, "health": 5, "x": 900}],
-			[{"enemy": "grunt", "formation": "v", "count": 7, "health": 6},
+			[{"enemy": "weaver", "formation": "sine", "count": 5, "health": 5, "x": 1100, "entry": "spiral"},
+			 {"enemy": "bomber", "formation": "column", "count": 2, "health": 5, "x": 1180}],
+			[{"enemy": "grunt", "formation": "arc", "count": 7, "health": 6, "entry": "swoop", "from": "bottom"},
 			 {"enemy": "turret", "formation": "line", "count": 2, "health": 10, "x": 1190}],
 			[{"enemy": "splitter", "formation": "column", "count": 4, "health": 6, "x": 1000},
-			 {"enemy": "gunner", "formation": "v", "count": 5, "health": 6}],
+			 {"enemy": "gunner", "formation": "v", "count": 5, "health": 6, "entry": "split"}],
 		],
 	},
 	{
@@ -198,20 +209,20 @@ const LEVELS = [
 		"story": "Sho's goons are partying on Neon Nibble.\\nDJ Squeak is spinning - and guarding the way.",
 		"waves": [
 			[{"enemy": "weaver", "formation": "line", "count": 5, "health": 5, "x": 1100}],
-			[{"enemy": "grunt", "formation": "grid", "columns": 4, "rows": 4, "health": 6},
+			[{"enemy": "grunt", "formation": "diamond", "size": 4, "health": 6, "volleys": 4},
 			 {"enemy": "dasher", "formation": "line", "count": 2, "health": 4}],
 			[{"enemy": "bomber", "formation": "column", "count": 3, "health": 6, "x": 1180},
 			 {"enemy": "splitter", "formation": "column", "count": 2, "health": 6, "x": 950}],
-			[{"enemy": "gunner", "formation": "grid", "columns": 2, "rows": 4, "health": 7},
+			[{"enemy": "gunner", "formation": "ring", "count": 8, "health": 7, "entry": "spiral"},
 			 {"enemy": "weaver", "formation": "line", "count": 3, "health": 5, "x": 900}],
 			[{"enemy": "midboss", "boss": "saucer_scout", "health": 260}],
-			[{"enemy": "dasher", "formation": "line", "count": 5, "health": 5},
+			[{"enemy": "dasher", "formation": "line", "count": 5, "health": 5, "entry": "swoop"},
 			 {"enemy": "turret", "formation": "line", "count": 2, "health": 11, "x": 1190}],
-			[{"enemy": "shield", "formation": "v", "count": 7, "health": 6},
+			[{"enemy": "shield", "formation": "arc", "count": 7, "health": 6, "entry": "march"},
 			 {"enemy": "bomber", "formation": "column", "count": 2, "health": 6, "x": 1180}],
-			[{"enemy": "splitter", "formation": "column", "count": 4, "health": 6, "x": 1050},
+			[{"enemy": "splitter", "formation": "pincer", "count": 4, "health": 6, "x": 1050, "entry": "split"},
 			 {"enemy": "weaver", "formation": "line", "count": 4, "health": 5, "x": 880}],
-			[{"enemy": "grunt", "formation": "grid", "columns": 4, "rows": 4, "health": 6},
+			[{"enemy": "grunt", "formation": "stagger", "columns": 4, "rows": 4, "health": 6, "x": 1080, "entry": "swoop", "from": "bottom"},
 			 {"enemy": "gunner", "formation": "column", "count": 3, "health": 7, "x": 1180}],
 			[{"enemy": "turret", "formation": "line", "count": 3, "health": 11, "x": 1190},
 			 {"enemy": "dasher", "formation": "line", "count": 3, "health": 5},
@@ -234,20 +245,20 @@ const LEVELS = [
 			[{"enemy": "weaver", "formation": "line", "count": 4, "health": 5, "x": 1100},
 			 {"enemy": "gunner", "formation": "column", "count": 3, "health": 7, "x": 1180}],
 			[{"enemy": "turret", "formation": "line", "count": 3, "health": 11, "x": 1190},
-			 {"enemy": "grunt", "formation": "grid", "columns": 3, "rows": 4, "health": 6, "x": 1000}],
-			[{"enemy": "dasher", "formation": "line", "count": 5, "health": 5},
+			 {"enemy": "grunt", "formation": "ring", "count": 12, "health": 6, "x": 1080}],
+			[{"enemy": "dasher", "formation": "line", "count": 5, "health": 5, "entry": "split"},
 			 {"enemy": "bomber", "formation": "column", "count": 2, "health": 6, "x": 1180}],
 			[{"enemy": "midboss", "boss": "royal_guard", "health": 320}],
-			[{"enemy": "splitter", "formation": "column", "count": 4, "health": 6, "x": 1050},
-			 {"enemy": "shield", "formation": "column", "count": 3, "health": 6, "x": 900}],
-			[{"enemy": "gunner", "formation": "v", "count": 7, "health": 7},
+			[{"enemy": "splitter", "formation": "sine", "count": 4, "health": 6, "x": 1100, "entry": "march"},
+			 {"enemy": "shield", "formation": "column", "count": 3, "health": 6, "x": 860}],
+			[{"enemy": "gunner", "formation": "v", "count": 7, "health": 7, "entry": "spiral"},
 			 {"enemy": "weaver", "formation": "line", "count": 3, "health": 5, "x": 900}],
 			[{"enemy": "bomber", "formation": "column", "count": 3, "health": 6, "x": 1180},
-			 {"enemy": "grunt", "formation": "grid", "columns": 4, "rows": 4, "health": 6}],
+			 {"enemy": "grunt", "formation": "stagger", "columns": 4, "rows": 4, "health": 6, "x": 1080, "entry": "swoop"}],
 			[{"enemy": "turret", "formation": "line", "count": 2, "health": 12, "x": 1190},
-			 {"enemy": "splitter", "formation": "column", "count": 3, "health": 6, "x": 950},
+			 {"enemy": "splitter", "formation": "arc", "count": 3, "health": 6, "x": 1100, "entry": "march"},
 			 {"enemy": "dasher", "formation": "line", "count": 2, "health": 5}],
-			[{"enemy": "shield", "formation": "grid", "columns": 2, "rows": 4, "health": 7, "x": 1060},
+			[{"enemy": "shield", "formation": "ring", "count": 8, "health": 7, "x": 1110, "radius": 85, "volleys": 2, "entry": "split"},
 			 {"enemy": "gunner", "formation": "column", "count": 3, "health": 7, "x": 1180},
 			 {"enemy": "weaver", "formation": "line", "count": 3, "health": 5, "x": 880}],
 		],
@@ -264,26 +275,26 @@ const LEVELS = [
 		"par_seconds": 70.0,
 		"story": "The summit of Mount Flexmore. Sho, at MAXIMUM FLEX,\\nholds the Star of Pisitania. This is it!",
 		"waves": [
-			[{"enemy": "grunt", "formation": "grid", "columns": 4, "rows": 4, "health": 7},
-			 {"enemy": "weaver", "formation": "line", "count": 3, "health": 5, "x": 880}],
-			[{"enemy": "turret", "formation": "line", "count": 3, "health": 12, "x": 1190},
-			 {"enemy": "splitter", "formation": "column", "count": 3, "health": 7, "x": 1000}],
+			[{"enemy": "grunt", "formation": "stagger", "columns": 4, "rows": 4, "health": 7},
+			 {"enemy": "weaver", "formation": "line", "count": 3, "health": 5, "x": 840}],
+			[{"enemy": "splitter", "formation": "arc", "count": 3, "health": 7, "x": 1060},
+			 {"enemy": "turret", "formation": "line", "count": 3, "health": 12, "x": 1190}],
 			[{"enemy": "dasher", "formation": "line", "count": 5, "health": 6},
 			 {"enemy": "bomber", "formation": "column", "count": 3, "health": 7, "x": 1180}],
-			[{"enemy": "shield", "formation": "v", "count": 7, "health": 7},
+			[{"enemy": "shield", "formation": "v", "count": 7, "health": 7, "entry": "swoop"},
 			 {"enemy": "gunner", "formation": "column", "count": 3, "health": 8, "x": 1180}],
 			[{"enemy": "midboss", "boss": "royal_guard", "health": 380}],
-			[{"enemy": "weaver", "formation": "line", "count": 6, "health": 6, "x": 1100},
-			 {"enemy": "splitter", "formation": "column", "count": 3, "health": 7, "x": 900}],
-			[{"enemy": "gunner", "formation": "grid", "columns": 2, "rows": 4, "health": 8},
+			[{"enemy": "weaver", "formation": "sine", "count": 6, "health": 6, "x": 1100, "entry": "spiral"},
+			 {"enemy": "splitter", "formation": "column", "count": 3, "health": 7, "x": 1180}],
+			[{"enemy": "gunner", "formation": "ring", "count": 8, "health": 8, "entry": "swoop"},
 			 {"enemy": "bomber", "formation": "column", "count": 2, "health": 7, "x": 880}],
 			[{"enemy": "turret", "formation": "line", "count": 3, "health": 12, "x": 1190},
-			 {"enemy": "dasher", "formation": "line", "count": 4, "health": 6},
+			 {"enemy": "dasher", "formation": "line", "count": 4, "health": 6, "entry": "split"},
 			 {"enemy": "shield", "formation": "column", "count": 3, "health": 7, "x": 950}],
-			[{"enemy": "grunt", "formation": "v", "count": 7, "health": 7},
-			 {"enemy": "splitter", "formation": "column", "count": 4, "health": 7, "x": 1000},
+			[{"enemy": "grunt", "formation": "arc", "count": 7, "health": 7, "entry": "swoop", "from": "bottom"},
+			 {"enemy": "splitter", "formation": "column", "count": 4, "health": 7, "x": 1180},
 			 {"enemy": "weaver", "formation": "line", "count": 3, "health": 6, "x": 880}],
-			[{"enemy": "gunner", "formation": "v", "count": 5, "health": 8},
+			[{"enemy": "gunner", "formation": "v", "count": 5, "health": 8, "x": 1100, "entry": "spiral"},
 			 {"enemy": "turret", "formation": "line", "count": 2, "health": 12, "x": 1190},
 			 {"enemy": "bomber", "formation": "column", "count": 2, "health": 7, "x": 950}],
 		],
@@ -306,6 +317,14 @@ const BOSS_SCRIPTS = {
 const BOSS_SLOT = Vector2(1060, 360)
 
 const SPACING = Vector2(86, 74)   # playtest 2: the cute mice are rounder
+# backlog 0.C shapes
+const DIAMOND_COLUMN = 0.65   # x SPACING.x between diamond columns (size 4 tip at x 844)
+const SINE_STEP = 64.0        # px between sine mice
+const SINE_PHASE = 1.2        # radians per mouse, centred on the middle mouse
+const SINE_AMPLITUDE = 150.0
+const ARC_RADIUS = 240.0
+const ARC_SPREAD = 0.9        # radians either side of straight left
+const PINCER_Y = 210.0        # rows at mid-screen +/- this
 const DEFAULT_RIGHT_X = 1180.0
 const SPAWN_X = 1380.0
 
@@ -346,7 +365,70 @@ static func formation_slots(group: Dictionary) -> Array:
 			var n = group.count
 			for i in n:
 				slots.append(Vector2(right, 110 + (i + 0.5) * (500.0 / n)))
+		"stagger":
+			# a grid whose every other column sits half a row lower (brickwork)
+			var rows = group.rows
+			var top = mid_y - (rows - 1) * SPACING.y / 2.0
+			for column in group.columns:
+				var shift = SPACING.y * 0.5 * (column % 2) - SPACING.y * 0.25
+				for row in rows:
+					slots.append(Vector2(right - column * SPACING.x, top + row * SPACING.y + shift))
+		"ring":
+			# a hollow ring; the radius grows with the count so the mice never touch
+			var n = group.count
+			var r = group.get("radius", ring_radius(n))
+			var center = Vector2(right - r, mid_y)
+			for i in n:
+				slots.append(center + Vector2.from_angle(-PI / 2.0 + i * TAU / n) * r)
+		"diamond":
+			# size k -> k*k mice in columns 1, 2 .. k .. 2, 1, the point aimed at the cat
+			var k = group.size
+			for column in 2 * k - 1:
+				var h = k - absi(column - (k - 1))
+				for j in h:
+					slots.append(Vector2(right - column * SPACING.x * DIAMOND_COLUMN, mid_y + (j - (h - 1) / 2.0) * SPACING.y))
+		"sine":
+			# a snake reaching towards the cat
+			var n = group.count
+			for i in n:
+				slots.append(Vector2(right - i * SINE_STEP, mid_y + sin((i - (n - 1) / 2.0) * SINE_PHASE) * SINE_AMPLITUDE))
+		"arc":
+			# a crescent bulging towards the cat (centre off to the right)
+			var n = group.count
+			for i in n:
+				var a = PI - ARC_SPREAD + (2.0 * ARC_SPREAD) * (i / float(max(n - 1, 1)))
+				slots.append(Vector2(right, mid_y) + Vector2.from_angle(a) * ARC_RADIUS)
+		"pincer":
+			# two rows hugging the top and bottom; the middle lane is open (crossfire)
+			var n = group.count
+			for i in n:
+				var side = -1 if i % 2 == 0 else 1
+				slots.append(Vector2(right - (i / 2) * SPACING.x, mid_y + side * PINCER_Y))
 	return slots
+
+
+# Default ring radius: grows with the count so the mice never touch.
+static func ring_radius(n: int) -> float:
+	return clampf(n * 80.0 / TAU, 90.0, 210.0)
+
+
+# Number of mice a group spawns (a mid-boss counts as 1).
+static func group_size(group: Dictionary) -> int:
+	if group.enemy == "midboss":
+		return 1
+	return formation_slots(group).size()
+
+
+# The shape a player sees in a wave: the formation of its biggest group (ties: the first listed;
+# a stagger counts as a grid). Backlog 0.C rule: no planet repeats a wave shape two waves running.
+static func wave_shape(wave: Array) -> String:
+	var best = {}
+	for group in wave:
+		if group.enemy == "midboss":
+			return "midboss"
+		if best.is_empty() or group_size(group) > group_size(best):
+			best = group
+	return "grid" if best.formation == "stagger" else best.formation
 
 
 # Mid-boss group (playtest 7 content): {"enemy": "midboss", "boss": "tank", "name": "...",
@@ -373,21 +455,30 @@ static func create_group(group: Dictionary, volley_rate: float = 1.0) -> Array:
 		return [create_midboss(group)]
 	var enemies = []
 	var slots = formation_slots(group)
+	var entry = group.get("entry", "")
+	var clock = {}   # FormationMoves: one beat clock for the whole group
 	for i in slots.size():
 		var enemy = ENEMY_SCENES[group.enemy].instantiate()
 		enemy.slot_position = slots[i]
-		enemy.position = Vector2(SPAWN_X + (i % 4) * 40.0, slots[i].y)
+		if entry == "":
+			enemy.position = Vector2(SPAWN_X + (i % 4) * 40.0, slots[i].y)
+		else:
+			FormationEntries.setup(enemy, entry, slots[i], i, group.get("from", "top") == "bottom")
 		enemy.max_health = group.health
+		FormationMoves.setup(enemy, group, slots[i], i, slots.size(), clock)   # live rings, snakes, pincers
 		if enemy is Grunt:
-			# grid: one column fires per bar; other formations: thirds of the group in turn
+			# grid/stagger: one column fires per bar; other formations: "volleys" turns (default thirds)
 			var columns = group.get("columns", 3)
-			if group.formation == "grid":
+			if group.formation == "grid" or group.formation == "stagger":
 				enemy.fire_slot = i / group.rows
 				enemy.fire_slots = int(round(columns / volley_rate))
 			else:
-				enemy.fire_slot = i % 3
-				enemy.fire_slots = int(round(3 / volley_rate))
+				var volleys = group.get("volleys", 3)
+				enemy.fire_slot = i % volleys
+				enemy.fire_slots = int(round(volleys / volley_rate))
 		enemies.append(enemy)
+	if entry != "":
+		FormationEntries.sync_group(enemies)   # the group lands together, on a beat
 	return enemies
 
 

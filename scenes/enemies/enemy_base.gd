@@ -24,6 +24,23 @@ const ENTRY_SPEED = 420.0
 var slot_position = Vector2.INF   # where to fly in to; INF = no entry phase
 var entering = false
 var beats_alive = 0               # beats since the entry finished
+# set-piece entry (FormationEntries): "" = fly straight to the slot
+var entry_kind: String = ""
+var entry_from: Vector2 = Vector2.ZERO
+var entry_ctrl: Vector2 = Vector2.ZERO
+var entry_phase: float = 0.0
+var entry_t: float = 0.0
+var entry_seconds: float = 1.0
+# live formation move after landing (FormationMoves): "" = none
+var form_kind: String = ""
+var form_vec: Vector2 = Vector2.ZERO
+var form_phase: float = 0.0
+var form_steps: int = 0
+var form_limit: float = 0.0       # pincer: how far the rows may close in
+var form_clock: Dictionary = {}   # shared by the whole group
+var _move_tween: Tween
+var _move_applied: Vector2 = Vector2.ZERO
+var _move_target: Vector2 = Vector2.ZERO
 var last_hit_judgement = -1       # Conductor.Judgement of the latest hit, -1 = not a judged click
 
 var health: float
@@ -94,6 +111,11 @@ func _physics_process(delta):
 	if is_dead:
 		return
 	if entering:
+		if entry_kind != "":
+			if FormationEntries.step(self, delta):
+				position = slot_position
+				entering = false
+			return
 		position = position.move_toward(slot_position, ENTRY_SPEED * delta)
 		if position.is_equal_approx(slot_position):
 			entering = false
@@ -107,9 +129,41 @@ func _on_conductor_beat(n: int):
 	if entering or is_dead or not is_inside_tree():
 		return
 	beats_alive += 1
+	if beats_alive == 1 and entry_kind != "":
+		telegraph()   # after a set-piece entry the first beat is always a warning, never a shot
+		return
 	if Game.twist == "gains" and not self is Boss and beats_alive == PlanetTwists.gains_beats():
 		flex()
+	_finish_move()   # a move still running (slow motion) lands before this beat's own step
 	on_beat(n)
+	if is_dead:
+		return
+	var move = FormationMoves.move_for_beat(self, n)
+	if move != Vector2.ZERO:
+		_play_move(move)
+
+
+# Plays a formation move on the off-beat, added on top of the mouse's own movement.
+func _play_move(delta: Vector2):
+	_finish_move()
+	_move_applied = Vector2.ZERO
+	_move_target = delta
+	var spb = Conductor.seconds_per_beat
+	_move_tween = create_tween()
+	_move_tween.tween_interval(spb * 0.5)
+	_move_tween.tween_method(_apply_move, Vector2.ZERO, delta, spb * FormationMoves.MOVE_SHARE).set_trans(Tween.TRANS_SINE)
+
+
+func _finish_move():
+	if _move_tween and _move_tween.is_valid():
+		_move_tween.kill()
+		position += _move_target - _move_applied
+		_move_applied = _move_target
+
+
+func _apply_move(v: Vector2):
+	position += v - _move_applied
+	_move_applied = v
 
 
 # NEON NIBBLE's DOUBLE TIME: in a double-time bar the mice also attack on every off-beat 8th

@@ -32,4 +32,5 @@ func on_beat(n: int):
 			var aim = (target - global_position).angle()
 			for offset in [-0.18, 0.0, 0.18]:
 				fire_shot(Vector2.from_angle(aim + offset), SHOT_SPEED)
-			create_tween().tween_property(self, "position:x", position.x - DRIFT_PER_BAR, 0.1)
+			if not offbeat_repeat:   # NEON NIBBLE double time: one drift per bar, not two
+				create_tween().tween_property(self, "position:x", position.x - DRIFT_PER_BAR, 0.1)

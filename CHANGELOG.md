@@ -10,6 +10,12 @@
   - Frostwhisker: bullets start slow, then skate fast.
   - Mount Flexmore: summit winds blow the bullets up and down.
 - Bosses are unchanged. Twists switch off after two game overs on a planet.
+- **New formations** (from the owner's playtest notes: most waves were grids, columns, Vs or lines):
+  - six new shapes: rings, diamonds, snakes, crescents, brickwork rows and pincers that hug the top and bottom of the screen;
+  - from wave 4, some waves fly in as set pieces: a swoop from above or below, a spiral, a split from top and bottom, or a single-file march;
+  - no planet repeats a shape two waves running;
+  - same number of mice, health and shots per bar as before, and mice always flash a warning before their first shot after a set-piece entry.
+  - **live formations:** once in place, rings slowly turn, snakes slither and pincers bite closer to the middle lane on every 4-bar phrase.
 - **Balance pass** (from a human playtest):
   - Spells no longer clear the whole screen. They only erase the bullets they touch, and only the bomb (X) clears everything.
   - The circle burst is smaller.
