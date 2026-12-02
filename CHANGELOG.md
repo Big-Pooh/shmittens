@@ -1,5 +1,10 @@
 # Changelog
 ## Unreleased
+- **Rhythm on-ramp** (owner playtest: "the rhythm part is too unforgiving and too quick; it does not ease you in"):
+  - on NORMAL, the GOOD timing window is wider on the first planets: ±140 ms on planet 1, ±120 ms on planet 2, then ±100 ms as before (PERFECT unchanged; HARD, BULLET HELL and Endless unchanged; RELAXED keeps ±140 ms);
+  - every planet opens with a **3-2-1-GO count-in** in the beat bar's ring, and wave 1 arrives on the GO;
+  - Mousetronica starts gentler: waves 1-4 are plain grids, Vs and columns flying straight in, the assembly line starts at wave 5 (with a smaller ring of mice) and the set-piece entries at wave 6;
+  - tutorial step 2 asks for 4 on-beat taps **in a row**, says GOOD or PERFECT both count, gives a tip when you're off the beat, and settles for 3 in a row if you keep missing.
 - **Planet twists:** from wave 3, every planet plays by its own rule, announced with a banner and shown under the wave counter.
   - Mousetronica: spare mice roll off the assembly line.
   - Drainia: a sewer current pushes you up and down.

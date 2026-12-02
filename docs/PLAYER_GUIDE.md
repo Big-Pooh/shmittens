@@ -33,3 +33,5 @@ a battery and, if a spell hit it, a **mech part**.
 ## Difficulty
 RELAXED (slower shots, extra life, guardian) · NORMAL · HARD (denser, faster, no help) ·
 BULLET HELL (unlocked by beating HARD: twice the bullets, a bomb per life, graze ×3).
+- **The first planets ease you in.** On NORMAL, a tap counts as on the beat (GOOD) up to ±140 ms off on planet 1 and ±120 ms on planet 2, then ±100 ms. PERFECT is always ±50 ms. RELAXED and assist keep ±140 ms everywhere.
+- Every planet opens with a **3-2-1-GO count-in** in the beat bar's ring; wave 1 arrives on the GO.
