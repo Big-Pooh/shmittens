@@ -281,6 +281,9 @@ func _rhythm_tests():
 	game.level = 5
 	check(is_equal_approx(conductor.good_window(), 0.14), "the tutorial uses the wide window")
 	game.tutorial_mode = false
+	game.assist = 1
+	check(is_equal_approx(conductor.good_window(), 0.14), "assist keeps the wide window on planet 3 on")
+	game.assist = 0
 	game.level = saved_level
 	conductor.offset_ms = 60.0
 	conductor.time_override = 4 * spb + 0.06
@@ -710,6 +713,7 @@ func _level_tests():
 	await next_bar.call()
 	var bosses = get_nodes_in_group("bosses")
 	check(runner.state == runner.State.BOSS and bosses.size() == 1, "boss spawns after the 2-bar warning")
+	check(main.hud.beat_bar.count_text == "", "the count-in doesn't come back when the boss track reaches the same beat")
 	check(game.lives >= runner.BOSS_MIN_LIVES, "lives are topped up to at least 2 at the boss")
 	if bosses.size() == 1:
 		bosses[0].die()
@@ -721,11 +725,30 @@ func _level_tests():
 	bar[0] = 0
 	check(main.transition_card == null, "the card closes when the next level starts")
 	counts.clear()
-	await next_bar.call()
-	await next_bar.call()
-	await next_bar.call()
+	for i in 6:
+		if runner.state == runner.State.WAVES:
+			break
+		await next_bar.call()
 	check(counts == [3, 2, 1, 0], "every planet gets the count-in (%s)" % [counts])
+	# a checkpoint retry and Endless go straight in, without a count-in
+	counts.clear()
+	bar[0] = 0
+	conductor.time_override = 0.01
+	runner.start_level(1, 3)
+	conductor.reset_beats()
+	await process_frame
+	for i in 3:
+		await next_bar.call()
+	check(runner.state == runner.State.WAVES and counts.is_empty(), "no count-in on a checkpoint retry (%s)" % [counts])
+	runner.endless = true
+	runner.state = runner.State.INTRO
+	runner.from_wave = 0
+	check(not runner._counts_in(), "no count-in in Endless")
+	runner.endless = false
+	runner.stop()
 	runner.count_in.disconnect(on_count)
+	for e in get_nodes_in_group("enemies"):
+		e.queue_free()
 	check(game.level == 1 and conductor.track == "level2", "level 2 starts with its own music (%s)" % conductor.track)
 	conductor.time_override = -1.0
 
@@ -1070,6 +1093,9 @@ func _tutorial_tests():
 	for i in 4:
 		game.register_judgement(conductor.Judgement.GOOD)
 	check(tutorial.step == 2, "step 2 completes after 4 on-beat clicks in a row")
+	tutorial.beat_breaks = tutorial.EASY_AFTER_BREAKS
+	check(tutorial._beat_clicks_needed() == 3, "after 3 broken streaks, 3 in a row is enough (nobody gets stuck)")
+	tutorial.beat_breaks = 0
 	# 3: hold fire through 4 beats
 	Input.action_press("shoot")
 	for n in 4:

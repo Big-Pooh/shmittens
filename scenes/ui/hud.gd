@@ -393,9 +393,10 @@ func _on_card_ended(_index: int, captured: bool):
 
 
 # Backlog 0.G: the 3-2-1-GO count-in before a planet's first wave (LevelRunner.count_in).
+# No tick sound: the existing ones already mean something (armour ping, PERFECT), and the intro's
+# kick drum already marks the beats.
 func count_in(n: int):
 	beat_bar.show_count(n)
-	Sfx.play("perfect" if n <= 0 else "armor_ping", -8.0 if n <= 0 else -14.0)
 
 
 func flash_text(text: String, color: Color):

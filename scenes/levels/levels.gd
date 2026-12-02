@@ -52,11 +52,12 @@ const LEVELS = [
 			# on-ramp (backlog 0.G): waves 1-4 are plain grid / V / column shapes flying straight in,
 			# the twist waits for wave 5 and the set-piece entries for wave 6
 			[{"enemy": "grunt", "formation": "grid", "columns": 3, "rows": 3, "health": 2}],
-			[{"enemy": "grunt", "formation": "v", "count": 9, "health": 2}],
+			[{"enemy": "grunt", "formation": "v", "count": 9, "health": 3}],
 			[{"enemy": "weaver", "formation": "column", "count": 3, "health": 2, "x": 1100}],
 			[{"enemy": "gunner", "formation": "v", "count": 3, "health": 4}],
-			[{"enemy": "grunt", "formation": "ring", "count": 15, "health": 3},
-			 {"enemy": "gunner", "formation": "column", "count": 2, "health": 4, "x": 990}],
+			# the assembly line starts here: a smaller ring than before (was 15) so it isn't a spike
+			[{"enemy": "grunt", "formation": "ring", "count": 12, "health": 3},
+			 {"enemy": "gunner", "formation": "column", "count": 2, "health": 4, "x": 1027}],
 			[{"enemy": "grunt", "formation": "sine", "count": 5, "health": 3, "x": 1100, "entry": "march"},
 			 {"enemy": "weaver", "formation": "line", "count": 2, "health": 2, "x": 1190}],
 			[{"enemy": "gunner", "formation": "arc", "count": 3, "health": 4},

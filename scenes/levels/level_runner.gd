@@ -22,7 +22,8 @@ signal halfway_1up
 signal interlude_started(interlude: Interlude)
 signal interlude_ended(perfect: bool)
 # Backlog 0.G count-in: 3, 2, 1 on the last beats of a planet's intro, then 0 ("GO!") on the
-# downbeat that brings wave 1. Not on checkpoint retries or in Endless.
+# downbeat that brings wave 1. Not on checkpoint retries (a game over at wave 1 retries from the
+# start, with the count-in) or in Endless.
 signal count_in(n: int)
 
 enum State { IDLE, INTRO, WAVES, BOSS_INTRO, BOSS, CLEARED, INTERLUDE, DONE }
@@ -54,7 +55,7 @@ func _ready():
 
 
 func _counts_in() -> bool:
-	return state == State.INTRO and from_wave == 0 and not endless
+	return state == State.INTRO and from_wave == 0 and not endless and not Game.is_game_over
 
 
 # The beat signal comes before the bar signal, so on the last intro bar bars_to_wait is 1 for
