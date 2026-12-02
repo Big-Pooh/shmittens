@@ -19,7 +19,7 @@ F. `done (PR #5, merged 2026-12-01, not yet released)` **The combo survives your
    - A hit mid-spell halves the combo instead of zeroing it.
    - Protected misses must not look like a lost combo.
    - Track the causes of combo breaks so the next session shows which one dominates.
-G. `done (PR #6, merged by the loop 2026-12-02, not yet released)` **Rhythm on-ramp** (owner playtest 2026-11-30: "the rhythm part is too unforgiving and too quick; it does not ease players into it"). This item may touch the GOOD window (the owner named the timing windows). PERFECT stays 0.05 s.
+G. `in PR #6` (green, waiting for the owner to merge) **Rhythm on-ramp** (owner playtest 2026-11-30: "the rhythm part is too unforgiving and too quick; it does not ease players into it"). This item may touch the GOOD window (the owner named the timing windows). PERFECT stays 0.05 s.
    - GOOD window by planet: P1 0.14 s, P2 0.12 s, P3+ 0.10 s (assist keeps 0.14).
    - A 4-beat "3-2-1-GO" count-in on the beat bar before wave 1 of each planet.
    - P1 waves 1–4 use only grid, column and V. Set-piece entries from wave 6 on P1. Assembly twist from wave 5 on P1.

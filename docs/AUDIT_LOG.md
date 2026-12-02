@@ -1474,7 +1474,7 @@ Left open:
 
 **Tests:** 448 passing (20 new).
 
-## Phase 23: rhythm on-ramp (auto-iteration loop, branch `auto/2026-12-02-rhythm-on-ramp`, PR #6, merged by the loop, not released)
+## Phase 23: rhythm on-ramp (auto-iteration loop, branch `auto/2026-12-02-rhythm-on-ramp`, PR #6, open: tests and CI green, not merged, not released)
 **Item:** backlog 0.G, from the owner's playtest on 2026-11-30: "the rhythm part is too unforgiving and too quick; it does not ease players into it." The owner's other playtest items were already in the backlog (F done in PR #5, H, I merged into D), so none were added. The senior-game-designer agent confirmed the order still holds: D next (re-baselined on this build, starting with P1 wave 5), H last.
 
 **Changes:**
@@ -1507,6 +1507,8 @@ Left open:
 - P1 wave 2 was a copy of wave 1 (balance); P1 wave 5 was a spike where the twist starts (designer, first-time player);
 - the tutorial tip never showed for players who miss from zero, and step 2 had no way out but TAB (QA, designer, first-time player);
 - fixed font sizes for the count, a sturdier count-in test, new tests for checkpoint retries, Endless, assist and the ghost count (code, QA).
+
+**Merge:** the loop tried to merge PR #6 after green tests and CI (owner override 2026-12-02), but the session's permission check refused the merge call. The PR is left open for the owner.
 
 Left open (listed in PR #6 and backlog D/E):
 - **Double-tap combo farming** (game-balance): two taps about 120 ms apart around one beat both count, +2 combo per beat. It already existed, but the 0.14 s window makes it easy on P1/P2. The fix (one combo step per beat) is the owner's click-rate decision (E).
