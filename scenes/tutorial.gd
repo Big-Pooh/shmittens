@@ -11,7 +11,7 @@ signal finished
 
 const SETTINGS_PATH = "user://settings.cfg"
 const MOVE_DISTANCE = 400.0
-const BEAT_CLICKS_NEEDED = 3
+const BEAT_CLICKS_NEEDED = 4   # in a row (backlog 0.G: practise the groove, not 3 lucky taps)
 const HELD_BEATS_NEEDED = 4
 const GESTURE_ORDER = ["shockwave", "laser", "lightning", "shield"]
 const GESTURE_HINTS = {
@@ -28,6 +28,7 @@ var step = 0
 var moved = 0.0
 var last_cat_position: Vector2
 var beat_clicks = 0
+var beat_misses = 0   # streaks broken in step 2 (shows a tip)
 var held_beats = 0
 var gesture_index = 0
 var weapons_tried = {}
@@ -118,7 +119,7 @@ func _show_step():
 		0:
 			panel_label.text = "STEP 1/7   Fly around with  W A S D\n(hold SHIFT to FOCUS: slower, and shows your tiny hitbox)"
 		1:
-			panel_label.text = "STEP 2/7   Watch the beat bar and the sparkles...\nthen press SPACE exactly on the beat (%d/%d)   (the mouse aims)" % [beat_clicks, BEAT_CLICKS_NEEDED]
+			panel_label.text = "STEP 2/7   Watch the beat bar: press SPACE when the markers meet the ring\n%d ON-BEAT HITS IN A ROW (%d/%d)   (the mouse aims)%s" % [BEAT_CLICKS_NEEDED, beat_clicks, BEAT_CLICKS_NEEDED, "\nMissed - the streak starts again. Tap along with the drum!" if beat_misses > 0 and beat_clicks == 0 else ""]
 		2:
 			panel_label.text = "STEP 3/7   HOLD SPACE: Shmitten keeps firing to the beat by herself (%d/%d)" % [held_beats, HELD_BEATS_NEEDED]
 		STEP_WEAPONS:
@@ -172,12 +173,19 @@ func _process(_delta):
 
 
 func _on_judged(judgement: int):
-	if step == 1 and judgement != Conductor.Judgement.MISS:
-		beat_clicks += 1
-		if beat_clicks >= BEAT_CLICKS_NEEDED:
-			advance()
-		else:
+	if step != 1:
+		return
+	if judgement == Conductor.Judgement.MISS:
+		if beat_clicks > 0:
+			beat_misses += 1
+			beat_clicks = 0   # the streak restarts
 			_show_step()
+		return
+	beat_clicks += 1
+	if beat_clicks >= BEAT_CLICKS_NEEDED:
+		advance()
+	else:
+		_show_step()
 
 
 func _on_beat(_n: int):

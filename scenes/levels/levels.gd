@@ -19,7 +19,8 @@ class_name Levels
 #   x:         optional right edge of the formation (default 1180)
 # Backlog 0.C: no planet repeats a wave shape (Levels.wave_shape) two waves running, and waves
 # 4-10 mix in the set-piece entries.
-# A level's "twist" is its signature rule from wave 3 on (scripts/planet_twists.gd).
+# A level's "twist" is its signature rule from wave 3 on (scripts/planet_twists.gd), or from the
+# optional 0-based "twist_from" wave (planet 1 waits for wave 5: the rhythm on-ramp, backlog 0.G).
 # The next wave starts on the bar after the previous one is cleared.
 
 const ENEMY_SCENES = {
@@ -37,7 +38,8 @@ const LEVELS = [
 	{
 		"title": "MOUSETRONICA",
 		"theme": "factory",
-		"twist": "assembly",   # PlanetTwists: switches on at wave 3
+		"twist": "assembly",   # PlanetTwists: switches on at wave 5 here (on-ramp, backlog 0.G)
+		"twist_from": 4,
 		"planet": "Mousetronica, the factory planet",
 		"planet_color": Color(0.95, 0.6, 0.35),
 		"track": "level1",
@@ -47,11 +49,13 @@ const LEVELS = [
 		"volley_rate": 0.5,   # onboarding: grunt volleys half as often in level 1
 		"story": "Sho's robot mice are built on Mousetronica.\nShmitten and friends fly in to shut the factory down.",
 		"waves": [
+			# on-ramp (backlog 0.G): waves 1-4 are plain grid / V / column shapes flying straight in,
+			# the twist waits for wave 5 and the set-piece entries for wave 6
 			[{"enemy": "grunt", "formation": "grid", "columns": 3, "rows": 3, "health": 2}],
-			[{"enemy": "grunt", "formation": "diamond", "size": 4, "health": 2, "volleys": 4}],
-			[{"enemy": "weaver", "formation": "line", "count": 3, "health": 2, "x": 1100}],
-			[{"enemy": "gunner", "formation": "column", "count": 3, "health": 4, "entry": "swoop"}],
-			[{"enemy": "grunt", "formation": "ring", "count": 15, "health": 3, "entry": "spiral"},
+			[{"enemy": "grunt", "formation": "v", "count": 9, "health": 2}],
+			[{"enemy": "weaver", "formation": "column", "count": 3, "health": 2, "x": 1100}],
+			[{"enemy": "gunner", "formation": "v", "count": 3, "health": 4}],
+			[{"enemy": "grunt", "formation": "ring", "count": 15, "health": 3},
 			 {"enemy": "gunner", "formation": "column", "count": 2, "health": 4, "x": 990}],
 			[{"enemy": "grunt", "formation": "sine", "count": 5, "health": 3, "x": 1100, "entry": "march"},
 			 {"enemy": "weaver", "formation": "line", "count": 2, "health": 2, "x": 1190}],

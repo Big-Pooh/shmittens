@@ -250,11 +250,38 @@ func _rhythm_tests():
 	check(conductor.judge() == conductor.Judgement.GOOD, "80 ms early = GOOD")
 	conductor.time_override = 4 * spb + 0.2
 	check(conductor.judge() == conductor.Judgement.MISS, "200 ms late = MISS")
+	var saved_level = game.level
+	game.level = 2   # planets 1-2 have a wider GOOD window (backlog 0.G, tested below)
 	game.assist = 1
 	conductor.time_override = 4 * spb + 0.12
 	check(conductor.judge() == conductor.Judgement.GOOD, "assisted players get a wider GOOD window (120 ms)")
 	game.assist = 0
 	check(conductor.judge() == conductor.Judgement.MISS, "normal GOOD window is 100 ms")
+	# Backlog 0.G rhythm on-ramp: GOOD is 140 ms on planet 1, 120 ms on planet 2, PERFECT unchanged
+	conductor.time_override = 4 * spb + 0.13
+	game.level = 0
+	check(conductor.judge() == conductor.Judgement.GOOD, "planet 1: 130 ms off is still GOOD (140 ms window)")
+	game.level = 1
+	check(conductor.judge() == conductor.Judgement.MISS, "planet 2: 130 ms off is a MISS (120 ms window)")
+	conductor.time_override = 4 * spb - 0.11
+	check(conductor.judge() == conductor.Judgement.GOOD, "planet 2: 110 ms early is GOOD")
+	game.level = 2
+	check(conductor.judge() == conductor.Judgement.MISS, "planet 3 on: back to the 100 ms window")
+	game.level = 0
+	conductor.time_override = 4 * spb + 0.06
+	check(conductor.judge() == conductor.Judgement.GOOD, "planet 1: the PERFECT window stays 50 ms")
+	conductor.time_override = 4 * spb + 0.13
+	game.challenge = game.Challenge.HARD
+	check(conductor.judge() == conductor.Judgement.MISS and is_equal_approx(conductor.good_window(), 0.10), "HARD keeps the 100 ms window on planet 1")
+	game.challenge = game.Challenge.NORMAL
+	game.endless_mode = true
+	check(is_equal_approx(conductor.good_window(), 0.10), "Endless keeps the 100 ms window")
+	game.endless_mode = false
+	game.tutorial_mode = true
+	game.level = 5
+	check(is_equal_approx(conductor.good_window(), 0.14), "the tutorial uses the wide window")
+	game.tutorial_mode = false
+	game.level = saved_level
 	conductor.offset_ms = 60.0
 	conductor.time_override = 4 * spb + 0.06
 	check(conductor.judge() == conductor.Judgement.PERFECT, "offset setting shifts the judgement")
@@ -659,9 +686,15 @@ func _level_tests():
 	conductor.reset_beats()
 	await process_frame
 	check(runner.state == runner.State.INTRO and game.level == 0, "level 1 starts with its intro")
+	var counts = []
+	var on_count = func(n): counts.append(n)
+	runner.count_in.connect(on_count)
 	await next_bar.call()
+	check(counts.is_empty(), "no count-in during the first intro bar")
 	await next_bar.call()
 	check(runner.state == runner.State.WAVES and game.wave == 1, "wave 1 starts after the 2-bar intro")
+	check(counts == [3, 2, 1, 0], "a 3-2-1-GO count-in leads into wave 1, GO on its downbeat (%s)" % [counts])
+	check(main.hud.beat_bar.count_text == "GO!", "the beat bar shows the count-in")
 	check(_count("enemies") == 9, "wave 1 spawns a 3x3 grid (%d)" % _count("enemies"))
 	var waves = Levels.LEVELS[0].waves.size()
 	for w in waves:
@@ -687,6 +720,12 @@ func _level_tests():
 	await next_bar.call()
 	bar[0] = 0
 	check(main.transition_card == null, "the card closes when the next level starts")
+	counts.clear()
+	await next_bar.call()
+	await next_bar.call()
+	await next_bar.call()
+	check(counts == [3, 2, 1, 0], "every planet gets the count-in (%s)" % [counts])
+	runner.count_in.disconnect(on_count)
 	check(game.level == 1 and conductor.track == "level2", "level 2 starts with its own music (%s)" % conductor.track)
 	conductor.time_override = -1.0
 
@@ -1021,11 +1060,16 @@ func _tutorial_tests():
 	cat.position += Vector2(-300, 0)
 	await process_frame
 	check(tutorial.step == 1, "step 1 completes after moving")
-	# 2: three on-beat clicks (a miss doesn't count)
+	# 2: four on-beat clicks IN A ROW (backlog 0.G); a miss restarts the streak
 	game.register_judgement(conductor.Judgement.MISS)
 	for i in 3:
 		game.register_judgement(conductor.Judgement.GOOD)
-	check(tutorial.step == 2, "step 2 completes after 3 on-beat clicks")
+	check(tutorial.step == 1 and tutorial.beat_clicks == 3, "step 2: three on-beat clicks are not enough")
+	game.register_judgement(conductor.Judgement.MISS)
+	check(tutorial.step == 1 and tutorial.beat_clicks == 0 and tutorial.panel_label.text.contains("streak"), "step 2: a miss restarts the streak (and says so)")
+	for i in 4:
+		game.register_judgement(conductor.Judgement.GOOD)
+	check(tutorial.step == 2, "step 2 completes after 4 on-beat clicks in a row")
 	# 3: hold fire through 4 beats
 	Input.action_press("shoot")
 	for n in 4:
@@ -1523,9 +1567,12 @@ func _playtest2_tests():
 
 
 # ---------------------------------------------------------------- playtest 3
+# a fixed 16-mouse test formation (it was planet 1 wave 2 until the 0.G on-ramp changed that wave)
+const TEST_FORMATION = [{"enemy": "grunt", "formation": "diamond", "size": 4, "health": 2, "volleys": 4}]
+
 func _formation() -> Array:
 	var enemies = []
-	for g in Levels.LEVELS[0].waves[1]:
+	for g in TEST_FORMATION:
 		for e in Levels.create_group(g):
 			e.position = e.slot_position
 			e.slot_position = Vector2.INF
@@ -2465,6 +2512,10 @@ func _twist_tests():
 	game.assist = 0
 	game.planet_game_overs = 0
 	game.planet_game_overs_level = -1
+	# Backlog 0.G on-ramp: planet 1's assembly line waits for wave 5
+	game.level = 0
+	check(PT.for_wave(Levels.LEVELS[0], 3) == "" and PT.for_wave(Levels.LEVELS[0], 4) == "assembly", "planet 1's twist starts at wave 5 (on-ramp)")
+	game.level = 1
 	# every planet has its own twist, with a name and a banner
 	var ids = {}
 	for l in Levels.LEVELS:
@@ -2685,6 +2736,20 @@ func _formation_tests():
 	check(entries_used.size() == 4 and FormationEntries.KINDS.all(func(k): return entries_used.has(k)), "all 4 set-piece entries (swoop, spiral, split, march) appear in the story")
 	check(entries_placed and early_calm, "set-piece entries: none in waves 1-3, at least 2 per planet in waves 4-10")
 	check(spaced, "mice in a formation never overlap (>= 55 px apart)")
+	# Backlog 0.G on-ramp: planet 1 opens with plain shapes and no set-piece entries before wave 6
+	var p1 = Levels.LEVELS[0].waves
+	var plain = true
+	for w in 4:
+		for group in p1[w]:
+			if not ["grid", "column", "v"].has(group.formation):
+				plain = false
+	var calm = true
+	for w in 5:
+		for group in p1[w]:
+			if group.has("entry"):
+				calm = false
+	check(plain, "planet 1 waves 1-4 use only grid, column and V")
+	check(calm, "planet 1 has no set-piece entries before wave 6")
 
 	# groups in one wave don't sit on each other either (dashers are exempt: they slide to the
 	# cat's row on the first beat), and no grunt group fires more than 5 shots in one bar

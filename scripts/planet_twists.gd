@@ -9,7 +9,7 @@ class_name PlanetTwists
 # State lives in Game (twist, twist_flow, twist_double); LevelRunner switches it on and off and
 # drives the bar-based parts (flow direction, double-time bars, spare mice).
 
-const FROM_WAVE = 2       # 0-based: the 3rd wave of a planet
+const FROM_WAVE = 2       # 0-based: the 3rd wave of a planet (a level's "twist_from" overrides it)
 const GAME_OVERS_OFF = 2  # beginner care: no twist after two game overs on this planet
 
 # Mousetronica: spare mice roll in on a conveyor while a wave is on screen
@@ -79,7 +79,7 @@ static func gains_beats() -> int:
 
 # The twist a story planet would switch on at this wave ("" = none yet / not for this player).
 static func for_wave(level: Dictionary, wave_index: int) -> String:
-	if wave_index < FROM_WAVE or Game.tutorial_mode or Game.endless_mode:
+	if wave_index < level.get("twist_from", FROM_WAVE) or Game.tutorial_mode or Game.endless_mode:
 		return ""
 	if Game.planet_game_overs_level == Game.level and Game.planet_game_overs >= GAME_OVERS_OFF:
 		return ""
