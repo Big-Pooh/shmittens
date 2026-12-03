@@ -38,7 +38,31 @@ func _initialize():
 func _new_level_stats(index: int) -> Dictionary:
 	return {"level": index + 1, "deaths": 0, "causes": {}, "game_overs": 0, "seconds": 0.0,
 		"perfect": 0, "good": 0, "miss": 0, "max_combo": 0, "boss_seconds": 0.0, "cleared": false,
-		"gun_level_seconds": 0.0, "yarn": 0, "battery": 0, "fever_triggers": 0}
+		"gun_level_seconds": 0.0, "yarn": 0, "battery": 0, "fever_triggers": 0,
+		"segments": {}}   # "w1".."wN" / "boss" -> {"s": seconds, "d": deaths, "go": game overs}
+
+
+# Where in the level the bot is: "w<n>" while a wave (or the gap after it) runs, "boss" from the
+# boss intro on, "" before wave 1 and between planets.
+func _segment() -> String:
+	var scene = current_scene
+	if scene == null or scene.name != "Main":
+		return ""
+	var runner = scene.level_runner
+	match runner.state:
+		runner.State.WAVES:
+			return "w%d" % (runner.wave_index + 1) if runner.wave_index >= 0 else ""
+		runner.State.BOSS_INTRO, runner.State.BOSS:
+			return "boss"
+	return ""
+
+
+func _segment_add(key: String, field: String, amount: float):
+	if key == "":
+		return
+	var seg = level_stats.segments.get(key, {"s": 0.0, "d": 0, "go": 0})
+	seg[field] += amount
+	level_stats.segments[key] = seg
 
 
 func _run():
@@ -82,6 +106,7 @@ func _run():
 			scene.add_child(bot)
 		level_stats.seconds += 1.0 / 60.0
 		level_stats.gun_level_seconds += game.gun_level / 60.0
+		_segment_add(_segment(), "s", 1.0 / 60.0)
 		if scene.level_runner.state == scene.level_runner.State.BOSS:
 			level_stats.boss_seconds += 1.0 / 60.0
 		# level finished -> start a new record
@@ -91,6 +116,7 @@ func _run():
 			level_stats = _new_level_stats(game.level)
 		if game.is_game_over:
 			level_stats.game_overs += 1
+			_segment_add(_segment(), "go", 1)
 			if level_stats.game_overs > MAX_RETRIES:
 				break
 			conductor.time_override = 0.0
@@ -110,6 +136,8 @@ func _close_level():
 	level_stats.seconds = snappedf(level_stats.seconds, 0.1)
 	level_stats.boss_seconds = snappedf(level_stats.boss_seconds, 0.1)
 	level_stats.erase("gun_level_seconds")
+	for key in level_stats.segments:
+		level_stats.segments[key].s = snappedf(level_stats.segments[key].s, 0.1)
 	for key in ["clicks", "casts", "empowered", "fizzles", "fizzle_unrecognised", "fizzle_no_charge"]:
 		level_stats[key] = stats.get(key, 0)
 	stats.clear()
@@ -129,3 +157,4 @@ func _on_hit(cause: String):
 	var phase = "boss" if current_scene and current_scene.name == "Main" and current_scene.level_runner.state == current_scene.level_runner.State.BOSS else "waves"
 	var key = "%s@%s" % [cause, phase]
 	level_stats.causes[key] = level_stats.causes.get(key, 0) + 1
+	_segment_add(_segment(), "d", 1)

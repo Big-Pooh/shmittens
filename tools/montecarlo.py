@@ -97,6 +97,31 @@ def drop_profile(persona, run):
     return starts, drops, alive if run["finished"] else 0.0
 
 
+def death_map(rs):
+    """Per planet: where the deaths and game overs happen (waves vs boss, worst waves), per run that played it."""
+    out = ["", "Death map (per run that played the planet; needs runs recorded with segments):", "",
+           "| Level | gun level | wave deaths | boss deaths | boss game overs | boss minutes | worst waves (deaths) |",
+           "|---|---|---|---|---|---|---|"]
+    for i in range(LEVELS):
+        played = [lv for r in rs for lv in r["levels"] if lv["level"] == i + 1 and "segments" in lv]
+        if not played:
+            continue
+        k = len(played)
+        waves, boss = {}, {"s": 0.0, "d": 0, "go": 0}
+        for lv in played:
+            for key, seg in lv["segments"].items():
+                dst = boss if key == "boss" else waves.setdefault(key, {"s": 0.0, "d": 0, "go": 0})
+                for f in dst:
+                    dst[f] += seg[f]
+        wave_deaths = sum(w["d"] for w in waves.values())
+        worst = sorted(waves.items(), key=lambda kv: -kv[1]["d"])[:3]
+        out.append("| %d | %.1f | %.1f | %.1f | %.1f | %.1f | %s |" % (
+            i + 1, sum(lv.get("avg_gun_level", 0) for lv in played) / k, wave_deaths / k, boss["d"] / k,
+            boss["go"] / k, boss["s"] / k / 60, ", ".join("%s %.1f" % (w, v["d"] / k) for w, v in worst if v["d"])))
+    out.append("")
+    return out
+
+
 def analyze():
     runs = {p: [] for p in PERSONAS}
     for f in glob.glob(os.path.join(OUT, "runs", "*.json")):
@@ -140,6 +165,7 @@ def analyze():
                 sum(fun) / k, sum(lv["deaths"] for lv in played) / k, sum(lv["game_overs"] for lv in played) / k,
                 sum(lv["seconds"] for lv in played) / k / 60, 100 * onbeat, 100 * fizz, top))
         lines.append("")
+        lines.extend(death_map(rs))
         lines.append("Finished the game (bot, with retries): %d%%. Modelled players still playing at the end: %d%%." % (
             100 * sum(r["finished"] for r in rs) / n, 100 * finish_sum / n))
         lines.append("")
