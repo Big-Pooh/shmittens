@@ -17,6 +17,7 @@ var wave_label: Label
 var charge_icons: Array[TextureRect] = []
 var cheese_bar: ProgressBar
 var gun_label: Label
+var yarn_bar: ProgressBar
 var message: VBoxContainer
 var message_title: Label
 var message_body: Label
@@ -48,6 +49,7 @@ func _ready():
 	Game.level_changed.connect(func(_l): _update_wave_label())
 	Game.charges_changed.connect(_on_charges)
 	Game.gun_level_changed.connect(func(l): gun_label.text = "Lv %d" % l)
+	Game.yarn_progress_changed.connect(func(h): yarn_bar.value = h)
 	Game.combo_changed.connect(_on_combo)
 	Game.fever_changed.connect(_on_fever)
 	Game.second_wind_changed.connect(func(on): wind_label.visible = on)
@@ -57,6 +59,7 @@ func _ready():
 	_update_wave_label()
 	_on_charges(Game.charges, Game.cheese)
 	gun_label.text = "Lv %d" % Game.gun_level
+	yarn_bar.value = Game.yarn_hits
 	_on_weapon(Game.weapon)
 	Game.weapon_changed.connect(_on_weapon)
 	Game.hint.connect(func(t): queue_banner(t, Color(0.6, 1, 0.75), 22))
@@ -156,9 +159,23 @@ func _build():
 		slot.custom_minimum_size = Vector2(74, 0)
 		gun_box.add_child(slot)
 		weapon_icons.append(slot)
-	gun_box.add_child(_icon(YARN, Vector2(28, 28)))
+	var yarn_icon = _icon(YARN, Vector2(28, 28))
+	gun_box.add_child(yarn_icon)
 	gun_label = _label("", 20)
 	gun_box.add_child(gun_label)
+	# yarn count (backlog 0.D), a thin bar under the yarn icon and "Lv N": on-beat hits fill it
+	# (the next yarn = +1 gun level), a miss knocks it back a little
+	yarn_bar = ProgressBar.new()
+	yarn_bar.position = Vector2(0, 30)
+	yarn_bar.custom_minimum_size = Vector2(66, 5)
+	yarn_bar.size = Vector2(66, 5)
+	yarn_bar.max_value = Game.YARN_EVERY
+	yarn_bar.show_percentage = false
+	yarn_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var yarn_fill = StyleBoxFlat.new()
+	yarn_fill.bg_color = Color(0.95, 0.5, 0.75)
+	yarn_bar.add_theme_stylebox_override("fill", yarn_fill)
+	yarn_icon.add_child(yarn_bar)   # not a container child: it keeps its own position
 	weapon_hint = _label("", 15, Color(0.8, 0.85, 1))
 	weapon_hint.position = Vector2(905, 640)
 	add_child(weapon_hint)

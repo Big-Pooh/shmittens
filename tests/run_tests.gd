@@ -545,7 +545,7 @@ func _rhythm_loop_tests():
 	check(_count("pickups") == 1, "4 off-beat kills drop exactly 1 cheese (%d)" % _count("pickups"))
 	await _clear_world()
 
-	# combo milestones
+	# combo milestones (battery) and the yarn count, one on-beat hit per beat
 	game.reset()
 	var rewards = []
 	game.reward.connect(func(kind): rewards.append(kind))
@@ -553,13 +553,17 @@ func _rhythm_loop_tests():
 	for c in range(1, game.YARN_EVERY + 1):
 		if c % game.BATTERY_EVERY == 0:
 			expected.append("battery")
-		if c % game.YARN_EVERY == 0:
+		if c == game.YARN_EVERY:
 			expected.append("yarn")
 	for i in game.YARN_EVERY:
+		conductor.time_override = (100 + i) * conductor.seconds_per_beat
 		game.register_judgement(conductor.Judgement.GOOD)
 	check(rewards == expected and expected.has("battery"), "milestones: a battery every %d, yarn at %d (%s)" % [game.BATTERY_EVERY, game.YARN_EVERY, rewards])
+	check(game.yarn_hits == 0, "the yarn count starts again after a yarn")
 	await frames(3)
 	check(_count("pickups") == expected.size(), "milestone rewards appear in the world")
+	await _yarn_count_tests(conductor, rewards)
+	conductor.time_override = -1.0
 
 	# holding fire shoots on the beat, unjudged
 	await _clear_world()
@@ -2342,6 +2346,54 @@ func _designer7_tests():
 	check(hc.sprite.self_modulate.b < 0.5, "high-contrast mode recolours enemy bullets")
 	hc.queue_free()
 	game.high_contrast = false
+
+# Backlog 0.D (2026-12-03): yarn has its own count. On-beat hits fill it (once per beat), a miss
+# knocks it back YARN_MISS_COST instead of to zero, protected misses cost nothing, a death empties it.
+# Batteries and FEVER stay on the combo. No frames are awaited between time_override jumps.
+func _yarn_count_tests(conductor, rewards: Array):
+	var spb = conductor.seconds_per_beat
+	var lives_before = game.lives
+	game.lives = 9
+	game.reset_combo()
+	game._set_yarn_hits(0)
+	rewards.clear()
+	conductor.time_override = 200 * spb
+	game.register_judgement(conductor.Judgement.GOOD)
+	game.register_judgement(conductor.Judgement.PERFECT)   # a double tap on the same beat
+	check(game.yarn_hits == 1 and game.combo == 2, "a double tap around one beat counts once for yarn (%d)" % game.yarn_hits)
+	for k in 9:
+		conductor.time_override = (201 + k) * spb
+		game.register_judgement(conductor.Judgement.GOOD)
+	check(game.yarn_hits == 10, "on-beat hits on different beats fill the yarn count (%d)" % game.yarn_hits)
+	game.register_judgement(conductor.Judgement.MISS)
+	check(game.yarn_hits == 10 - game.YARN_MISS_COST and game.combo == 0, "a miss breaks the combo but only knocks the yarn count back %d (%d)" % [game.YARN_MISS_COST, game.yarn_hits])
+	game.register_judgement(conductor.Judgement.MISS)
+	check(game.yarn_hits == 0, "the yarn count never goes below 0")
+	# a player at 90% on-beat (9 hits, 1 miss) still knits yarn; "32 in a row" never paid them
+	var beat = 300
+	for k in 100:
+		conductor.time_override = beat * spb
+		beat += 1
+		game.register_judgement(conductor.Judgement.MISS if k % 10 == 9 else conductor.Judgement.GOOD)
+	check(rewards.count("yarn") == 1 and not rewards.has("battery"), "9 on-beat hits to 1 miss earns a yarn, longest combo 9 (%s)" % [rewards])
+	# protected misses (drawing, cast grace) cost nothing; a death empties the count
+	var before = game.yarn_hits
+	game.drawing = true
+	game.register_judgement(conductor.Judgement.MISS)
+	game.drawing = false
+	check(game.yarn_hits == before and before > 0, "a miss while drawing doesn't cost yarn (%d)" % before)
+	game.lose_life()
+	check(game.yarn_hits == maxi(before - game.YARN_MISS_COST, 0), "a death knocks the yarn count back like a miss (%d -> %d)" % [before, game.yarn_hits])
+	conductor.time_override = 400 * spb
+	game.register_judgement(conductor.Judgement.GOOD)
+	game.reset()
+	check(game.yarn_hits == 0, "a new game empties the yarn count")
+	conductor.time_override = 401 * spb
+	game.register_judgement(conductor.Judgement.GOOD)
+	check(main.hud.yarn_bar.value == 1 and main.hud.yarn_bar.max_value == game.YARN_EVERY, "the HUD yarn bar follows the count")
+	game.reset()
+	game.lives = lives_before
+
 
 # Owner playtest 2026-11-30: "casting a spell makes you lose your combo". The cast grace is
 # counted in beat signals, ends once the player is back on the beat (2 on-beat hits on different
