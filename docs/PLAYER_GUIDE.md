@@ -25,7 +25,8 @@ or survive the timer, to move on. Do it without getting hit or bombing to **CAPT
 a battery and, if a spell hit it, a **mech part**.
 
 ## Power-ups and helpers
-- **Cheese:** spell fuel. **Batteries** and **yarn** come from on-beat streaks.
+- **Cheese:** spell fuel. **Batteries** come from on-beat streaks (every 24 in a row).
+- **Yarn** (+1 gun level): every on-beat tap (one per beat) fills the thin pink bar under your gun level; a full bar (32 taps) is a yarn. An off-beat tap unravels 4, so you don't need a perfect streak. Getting hurt costs a gun level, not yarn. Bosses and mid-bosses also drop a yarn.
 - **Companions** join every 10 combo: Pip zaps, Nori shields, Kiwi shockwaves.
 - **Catnip Overdrive** (F): 5 s of a rainbow beam.
 - **PAWFRAME MK-IX:** collect 4 mech parts (spell captures, 75-combos) for 12 s in the mech, with a beam rifle and beam saber.

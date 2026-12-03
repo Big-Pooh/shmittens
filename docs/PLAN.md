@@ -29,7 +29,7 @@
 - **Drops:**
   - a PERFECT-click kill drops 2 cheese; a GOOD-click kill drops 1;
   - every other kill (off-beat, held fire, skills) counts towards a fixed schedule: every 4th such kill drops 1 cheese. Nothing is random.
-- **Combo milestones:** every 24 on-beat hits in a row → a battery; every 32 → a yarn ball (balance pass 2026-11-29; was 5 / 15).
+- **Combo milestones:** every 24 on-beat hits in a row → a battery (balance pass 2026-11-29; was 5). **Yarn** (+1 gun level) has its own count since 2026-12-03 (backlog 0.D): 32 on-beat hits, one per beat; an off-beat tap takes 4 off (once per beat); nothing counts in safe phases; a game over empties it.
 - **Holding fire:** shoots automatically exactly on each beat (1.0 damage, not judged, no combo). The old timed auto-fire is gone.
 - **Armour:** the beat is the key way through, but not the only one:
   - shield plates are smashed by on-beat shots, and are also bypassed by steep-angle shots and by skills;

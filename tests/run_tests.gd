@@ -560,10 +560,13 @@ func _rhythm_loop_tests():
 		game.register_judgement(conductor.Judgement.GOOD)
 	check(rewards == expected and expected.has("battery"), "milestones: a battery every %d, yarn at %d (%s)" % [game.BATTERY_EVERY, game.YARN_EVERY, rewards])
 	check(game.yarn_hits == 0, "the yarn count starts again after a yarn")
+	conductor.time_override = -1.0
+	conductor.reset_beats()
 	await frames(3)
 	check(_count("pickups") == expected.size(), "milestone rewards appear in the world")
-	await _yarn_count_tests(conductor, rewards)
+	_yarn_count_tests(conductor, rewards)
 	conductor.time_override = -1.0
+	conductor.reset_beats()
 
 	# holding fire shoots on the beat, unjudged
 	await _clear_world()
@@ -2347,8 +2350,9 @@ func _designer7_tests():
 	hc.queue_free()
 	game.high_contrast = false
 
-# Backlog 0.D (2026-12-03): yarn has its own count. On-beat hits fill it (once per beat), a miss
-# knocks it back YARN_MISS_COST instead of to zero, protected misses cost nothing, a death empties it.
+# Backlog 0.D (2026-12-03): yarn has its own count. On-beat hits fill it and an unprotected miss
+# knocks it back YARN_MISS_COST, each at most once per beat. Protected misses (drawing, cast grace)
+# cost nothing, nothing counts in a safe phase, deaths don't touch it, a new game empties it.
 # Batteries and FEVER stay on the combo. No frames are awaited between time_override jumps.
 func _yarn_count_tests(conductor, rewards: Array):
 	var spb = conductor.seconds_per_beat
@@ -2356,6 +2360,7 @@ func _yarn_count_tests(conductor, rewards: Array):
 	game.lives = 9
 	game.reset_combo()
 	game._set_yarn_hits(0)
+	game._forget_yarn_beats()
 	rewards.clear()
 	conductor.time_override = 200 * spb
 	game.register_judgement(conductor.Judgement.GOOD)
@@ -2365,25 +2370,50 @@ func _yarn_count_tests(conductor, rewards: Array):
 		conductor.time_override = (201 + k) * spb
 		game.register_judgement(conductor.Judgement.GOOD)
 	check(game.yarn_hits == 10, "on-beat hits on different beats fill the yarn count (%d)" % game.yarn_hits)
+	conductor.time_override = 210.4 * spb
 	game.register_judgement(conductor.Judgement.MISS)
-	check(game.yarn_hits == 10 - game.YARN_MISS_COST and game.combo == 0, "a miss breaks the combo but only knocks the yarn count back %d (%d)" % [game.YARN_MISS_COST, game.yarn_hits])
+	game.register_judgement(conductor.Judgement.MISS)   # a nervous double click on the same beat
+	check(game.yarn_hits == 10 - game.YARN_MISS_COST and game.combo == 0, "a miss breaks the combo but only knocks the yarn count back %d, once per beat (%d)" % [game.YARN_MISS_COST, game.yarn_hits])
+	conductor.time_override = 211.4 * spb
+	game.register_judgement(conductor.Judgement.MISS)
+	conductor.time_override = 212.4 * spb
 	game.register_judgement(conductor.Judgement.MISS)
 	check(game.yarn_hits == 0, "the yarn count never goes below 0")
 	# a player at 90% on-beat (9 hits, 1 miss) still knits yarn; "32 in a row" never paid them
 	var beat = 300
-	for k in 100:
+	for k in 70:
 		conductor.time_override = beat * spb
 		beat += 1
 		game.register_judgement(conductor.Judgement.MISS if k % 10 == 9 else conductor.Judgement.GOOD)
 	check(rewards.count("yarn") == 1 and not rewards.has("battery"), "9 on-beat hits to 1 miss earns a yarn, longest combo 9 (%s)" % [rewards])
-	# protected misses (drawing, cast grace) cost nothing; a death empties the count
+	# protected misses cost nothing, deaths don't touch it
 	var before = game.yarn_hits
 	game.drawing = true
 	game.register_judgement(conductor.Judgement.MISS)
 	game.drawing = false
 	check(game.yarn_hits == before and before > 0, "a miss while drawing doesn't cost yarn (%d)" % before)
+	conductor.time_override = beat * spb
+	beat += 1
+	game.start_cast_grace()
+	game.register_judgement(conductor.Judgement.MISS)
+	game.end_cast_grace()
+	check(game.yarn_hits == before, "a miss in the cast grace doesn't cost yarn")
 	game.lose_life()
-	check(game.yarn_hits == maxi(before - game.YARN_MISS_COST, 0), "a death knocks the yarn count back like a miss (%d -> %d)" % [before, game.yarn_hits])
+	check(game.yarn_hits == before, "a death costs a gun level, not yarn (%d)" % game.yarn_hits)
+	# safe phase (between planets, interludes): free taps don't knit yarn
+	game.safe_phase = true
+	for k in 40:
+		conductor.time_override = beat * spb
+		beat += 1
+		game.register_judgement(conductor.Judgement.GOOD)
+	game.safe_phase = false
+	check(game.yarn_hits == before and rewards.count("yarn") == 1, "on-beat taps in a safe phase don't knit yarn (%d)" % game.yarn_hits)
+	# a new track restarts beat numbering: the first hit on a reused beat number still counts
+	conductor.time_override = 5 * spb
+	game.register_judgement(conductor.Judgement.GOOD)
+	conductor.track_started.emit("boss")
+	game.register_judgement(conductor.Judgement.GOOD)
+	check(game.yarn_hits == before + 2, "after a track switch the same beat number counts again (%d)" % game.yarn_hits)
 	conductor.time_override = 400 * spb
 	game.register_judgement(conductor.Judgement.GOOD)
 	game.reset()

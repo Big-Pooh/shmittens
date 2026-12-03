@@ -48,8 +48,9 @@ func _ready():
 	Game.wave_changed.connect(func(_w): _update_wave_label())
 	Game.level_changed.connect(func(_l): _update_wave_label())
 	Game.charges_changed.connect(_on_charges)
-	Game.gun_level_changed.connect(func(l): gun_label.text = "Lv %d" % l)
-	Game.yarn_progress_changed.connect(func(h): yarn_bar.value = h)
+	Game.gun_level_changed.connect(_on_gun_level)
+	Game.yarn_progress_changed.connect(_on_yarn_progress)
+	Game.reward.connect(_on_reward)
 	Game.combo_changed.connect(_on_combo)
 	Game.fever_changed.connect(_on_fever)
 	Game.second_wind_changed.connect(func(on): wind_label.visible = on)
@@ -58,7 +59,7 @@ func _ready():
 	score_label.text = "SCORE  %06d" % Game.score
 	_update_wave_label()
 	_on_charges(Game.charges, Game.cheese)
-	gun_label.text = "Lv %d" % Game.gun_level
+	_on_gun_level(Game.gun_level)
 	yarn_bar.value = Game.yarn_hits
 	_on_weapon(Game.weapon)
 	Game.weapon_changed.connect(_on_weapon)
@@ -84,6 +85,39 @@ func _ready():
 		if charges >= 2 and Game.first_time("bomb"):
 			show_tip("You have spell charges!\nDraw a spell with RIGHT-CLICK over the mice - or press X for an emergency CATNIP BOMB (uses all charges)."))
 	overdrive_label.visible = Game.overdrive == 1
+
+
+var _shown_gun_level = 1
+
+func _on_gun_level(level: int) -> void:
+	gun_label.text = "Lv %d" % level
+	# at the top level the next yarn does nothing: the bar dims (it still fills, for after a death)
+	yarn_bar.modulate = Color(1, 1, 1, 0.35) if level >= Game.MAX_GUN_LEVEL else Color.WHITE
+	if level > _shown_gun_level and not Game.tutorial_mode and Game.first_time("yarn"):
+		show_tip("GUN LEVEL UP!\nYarn makes your shots stronger. Tap on the beat to fill the pink bar under Lv: a full bar (32 on-beat taps) is another yarn.\nAn off-beat tap unravels it a little; you don't need a perfect streak.")
+	_shown_gun_level = level
+
+
+func _on_yarn_progress(hits: int) -> void:
+	# a miss takes off at most YARN_MISS_COST; bigger drops are a yarn paid out or a new game
+	if hits < yarn_bar.value and yarn_bar.value - hits <= Game.YARN_MISS_COST:
+		_flash_yarn_bar(Color(1, 0.35, 0.35))   # unravelled
+	yarn_bar.value = hits
+
+
+var _yarn_tween: Tween
+
+func _on_reward(kind: String) -> void:
+	if kind == "yarn":
+		_flash_yarn_bar(Color(2, 2, 2))   # the bar was full: a yarn ball appears by the cat
+
+func _flash_yarn_bar(color: Color) -> void:
+	if _yarn_tween:
+		_yarn_tween.kill()
+	var rest = Color(1, 1, 1, 0.35) if Game.gun_level >= Game.MAX_GUN_LEVEL else Color.WHITE
+	yarn_bar.modulate = color
+	_yarn_tween = create_tween()
+	_yarn_tween.tween_property(yarn_bar, "modulate", rest, 0.25)
 
 
 func _label(text: String, size: int, color := Color.WHITE) -> Label:
@@ -167,8 +201,8 @@ func _build():
 	# (the next yarn = +1 gun level), a miss knocks it back a little
 	yarn_bar = ProgressBar.new()
 	yarn_bar.position = Vector2(0, 30)
-	yarn_bar.custom_minimum_size = Vector2(66, 5)
-	yarn_bar.size = Vector2(66, 5)
+	yarn_bar.custom_minimum_size = Vector2(66, 7)
+	yarn_bar.size = Vector2(66, 7)
 	yarn_bar.max_value = Game.YARN_EVERY
 	yarn_bar.show_percentage = false
 	yarn_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE

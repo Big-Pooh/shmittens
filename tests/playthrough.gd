@@ -38,7 +38,7 @@ func _initialize():
 func _new_level_stats(index: int) -> Dictionary:
 	return {"level": index + 1, "deaths": 0, "causes": {}, "game_overs": 0, "seconds": 0.0,
 		"perfect": 0, "good": 0, "miss": 0, "max_combo": 0, "boss_seconds": 0.0, "cleared": false,
-		"gun_level_seconds": 0.0, "yarn": 0, "battery": 0, "fevers": 0}
+		"gun_level_seconds": 0.0, "yarn": 0, "battery": 0, "fever_triggers": 0}
 
 
 func _run():
@@ -60,7 +60,7 @@ func _run():
 	game.player_hit.connect(_on_hit)
 	game.combo_changed.connect(func(c, _m): level_stats.max_combo = max(level_stats.get("max_combo", 0), c))
 	game.reward.connect(func(kind): level_stats[kind] = level_stats.get(kind, 0) + 1)   # combo / yarn-count rewards
-	game.fever_changed.connect(func(on): if on: level_stats.fevers += 1)
+	game.fever_changed.connect(func(on): level_stats.fever_triggers += int(on))   # starts and refreshes
 	level_stats = _new_level_stats(0)
 	change_scene_to_file("res://scenes/main.tscn")
 	var finished = false
@@ -106,9 +106,9 @@ func _run():
 
 
 func _close_level():
+	level_stats["avg_gun_level"] = snappedf(level_stats.gun_level_seconds / maxf(level_stats.seconds, 0.1), 0.01)
 	level_stats.seconds = snappedf(level_stats.seconds, 0.1)
 	level_stats.boss_seconds = snappedf(level_stats.boss_seconds, 0.1)
-	level_stats["avg_gun_level"] = snappedf(level_stats.gun_level_seconds / maxf(level_stats.seconds, 0.1), 0.01)
 	level_stats.erase("gun_level_seconds")
 	for key in ["clicks", "casts", "empowered", "fizzles", "fizzle_unrecognised", "fizzle_no_charge"]:
 		level_stats[key] = stats.get(key, 0)
