@@ -53,7 +53,10 @@ const STUN_DAMAGE = 1.5
 const STAFF_SPACING = 30.0   # pixels per scale step for staff notes
 const DRIFT_RANGE = Vector2(170.0, 550.0)
 const CARD_INTRO_BEATS = 2
-const CARD_ASSIST_TIME = 1.25          # beginner care: longer timers after a game over
+# Assisted card timers (backlog 0.D2): was 1.25 (longer). The last card's timer ending defeats the
+# boss and an earlier one skips to the next card, so a longer timer only kept a struggling player
+# under fire longer. Assisted players now get the normal timers.
+const CARD_ASSIST_TIME = 1.0
 const CAPTURE_SCORE = 3000
 const SKILL_MIN_FRACTION = 0.05        # a spell always takes at least 5% of a boss's health
 const SKILL_ARMOR_CRACK = 2.0

@@ -1279,6 +1279,8 @@ func _boss_assist_tests():
 	check(_count("enemy_shots") - shots == 3, "assist 2 thins boss fans (5 -> 3)")
 	var assisted_tank = await _make_boss("res://scenes/enemies/bosses/mecha_tank.gd")
 	check(is_equal_approx(assisted_tank.max_health, 380.0 * 0.7), "assist 2 cuts boss health by 30%")
+	# backlog 0.D2: assisted card timers are the normal ones (a longer timer kept a beginner under fire)
+	check(is_equal_approx(assisted_tank.card_time, assisted_tank.cards[0].seconds), "assisted spell cards keep the normal timer")
 	assisted_tank.queue_free()
 	game.assist = 0
 	tank.queue_free()
@@ -1672,6 +1674,7 @@ func _playtest3_tests():
 	# beginner care: an assisted cast puffs away bullets near the cat (not the far ones)
 	game.assist = 1
 	main.add_child(EnemyShot.create(cat.position + Vector2(120, 0), Vector2.ZERO, 0.0))
+	main.add_child(EnemyShot.create(cat.position + Vector2(220, 0), Vector2.ZERO, 0.0))   # 0.D2: puff 190 -> 240 px
 	await frames(1)
 	gestures.cast_skill("laser", false, Vector2.UP)
 	await frames(2)
@@ -2801,6 +2804,9 @@ func _twist_tests():
 # ---------------------------------------------------------------- Backlog 0.C: formation diversity
 
 func _formation_tests():
+	# backlog 0.D2: Drainia's wave 2 ring was 16 mice (the noob bot's worst wave); now P1's late size
+	var drainia_ring = Levels.LEVELS[1].waves[1][0]
+	check(drainia_ring.formation == "ring" and drainia_ring.count == 12, "Drainia wave 2 is a 12-mouse ring, not 16")
 	var entries_used = {}
 	var no_repeat = true
 	var varied = true

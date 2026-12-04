@@ -31,7 +31,7 @@ var fizzles_in_a_row = 0
 # (circle burst, line slash, shield bubble); the CATNIP BOMB (X) is the only screen-clear.
 # Beginner care: while assisted (Relaxed, or after a game over on this planet), a cast also
 # puffs away the bullets within ASSIST_CAST_CLEAR px of the cat - a local escape, not a clear.
-const ASSIST_CAST_CLEAR = 190.0
+const ASSIST_CAST_CLEAR = 240.0   # backlog 0.D2: was 190 (boss walls for beginners)
 const SPELL_NAMES = Game.SPELL_TITLES   # one name per spell everywhere
 # Emergency CATNIP BOMB (X): spends ALL charges; clears every bullet, hits every enemy for
 # BOMB_DAMAGE per charge (bosses: Boss.take_bomb) and gives BOMB_INVULNERABLE s of safety.

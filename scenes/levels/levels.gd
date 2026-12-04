@@ -82,7 +82,8 @@ const LEVELS = [
 		"story": "The trail leads to Drainia, the sewer moon,\nwhere Sho's cheese fleet guards the way.",
 		"waves": [
 			[{"enemy": "dasher", "formation": "line", "count": 3, "health": 2}],
-			[{"enemy": "grunt", "formation": "ring", "count": 16, "health": 3, "volleys": 4}],
+			# backlog 0.D2: was a 16-mouse ring, the noob bot's worst wave in the game (3.6 deaths a run)
+			[{"enemy": "grunt", "formation": "ring", "count": 12, "health": 3, "volleys": 4}],
 			[{"enemy": "weaver", "formation": "line", "count": 4, "health": 3, "x": 1100},
 			 {"enemy": "splitter", "formation": "column", "count": 2, "health": 3, "x": 900}],
 			[{"enemy": "gunner", "formation": "arc", "count": 3, "health": 5, "entry": "spiral"},
