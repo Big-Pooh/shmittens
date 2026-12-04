@@ -26,7 +26,14 @@ G. `in PR #6` (green, waiting for the owner to merge) **Rhythm on-ramp** (owner 
    - Tutorial step 2 asks for 4 on-beat hits in a row.
    - No BPM change: that is the owner's music call.
    - Effort M.
-D. `open` **Beginner bosses and overall balance, after the on-ramp (G).** Absorbs I below.
+D1. `in PR #7` (stacked on PR #6) **Yarn count (first slice of D, the economy re-check).** Yarn no longer needs 32 on-beat hits in a row: on-beat hits (one per beat) fill a count, an off-beat tap takes 4 off (once per beat), nothing counts in safe phases, deaths don't touch it. Batteries and FEVER stay on the combo. Also: bot playthroughs now record average gun level and yarn/battery/FEVER counts per planet.
+   - **Finding (PR #7):** the hypothesis "non-experts fight at gun level 1-2" was wrong for the average bot: boss and mid-boss yarn already put it at gun 3.6-3.9 from P2. The count lifts it about +0.3-0.6; level length doesn't move, because mouse HP grows 15% per gun level. The noob bot sits at gun 1.2-1.5 because game overs reset the gun, and its extra time is dying and replaying, not killing speed (game-balance panel: at the same gun level its damage per second matches the average bot's).
+   - The count only pays above about 80% on-beat. If a real player at 70-80% never sees the bar grow, try `YARN_MISS_COST` 3 (75%).
+D. `open` **Beginner bosses and overall balance, after the on-ramp (G).** Absorbs I below. The economy slice is D1. **Next slice (panel of PR #7):** noob deaths and boss walls, not yarn.
+   - Assisted only, so average/speedrunner don't move: `ASSIST_SHOT_SLOWDOWN` 0.12 → 0.18; `CARD_ASSIST_TIME` 1.25 → 1.0 (the last card's timer ending kills the boss, so longer timers keep a weak player under fire longer); `ASSIST_HEALTH_CUT` 0.15 → 0.20; bigger assisted cast puff `ASSIST_CAST_CLEAR` 190 → 240.
+   - Or a gun-level floor for the noob: a game-over retry keeps `max(gun_level, 2)` instead of 1 (bosses don't scale with gun level, so this helps exactly at the boss walls).
+   - Record per-wave seconds and deaths in `tests/playthrough.gd` first, and use `--runs 8`: two runs of the same build differed by a whole planet for the noob at `--runs 4`.
+   - The pace ranges in `tools/montecarlo.py` are out of date (even the speedrunner takes 108-150 s a planet against 25-90 s); re-set them rather than chase them.
    - Run the `game-balance` agent to chart deaths per minute by planet against the persona targets in `docs/KPI.md` (aim: a rising sawtooth), and fix the outliers:
      - the P4 (Sho) and P7 boss walls for the noob bot;
      - P1 front-loading;
@@ -53,6 +60,8 @@ H. `open` **Boss bullet patterns that fit each boss** (owner playtest 2026-11-30
      - a rolling cheese wheel that sheds wedges;
      - dumbbells spinning in pairs.
 E. `owner-only` decisions from PR #3: click-rate limit (input change), whether card ends keep clearing the screen, Fish buff (`FISH_DAMAGE` 0.35 -> 0.5).
+   - PR #7 (game-balance): Fish at gun levels 2 and 4 is a net nerf (`FISH_COUNT` adds no fish there while mice gain 15% health). Part of the Fish decision.
+   - PR #7 (game-balance, designer): held fire is unjudged and free, while a click now costs combo and yarn when off the beat. An unsure beginner's best move may be to stop tapping and hold. Worth a session stat (held-fire seconds vs clicks per minute) before tuning further.
    - PR #6 adds a reason for the click-rate limit: with the wider GOOD window on P1/P2, a double tap around one beat gives +2 combo and extra damage. Suggested smallest fix: only one judged tap per beat grows the combo; extra taps on that beat count as held shots.
 
 ## 1. Variety and escalation (owner verdict)

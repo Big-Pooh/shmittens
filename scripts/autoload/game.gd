@@ -18,7 +18,8 @@ signal game_over
 signal combo_changed(combo: int, multiplier: int)
 signal hint(text: String)   # short gameplay suggestions shown as a banner
 signal judged(judgement: int)
-signal reward(kind: String)          # "battery" / "yarn" from combo milestones
+signal reward(kind: String)          # "battery" (combo milestone) / "yarn" (yarn count)
+signal yarn_progress_changed(hits: int)   # 0..YARN_EVERY-1, for the HUD
 signal level_changed(level: int)
 signal shake_requested(strength: float)
 signal fever_changed(active: bool)
@@ -31,11 +32,21 @@ const MAX_CHARGES = 3
 const MAX_GUN_LEVEL = 5
 # On-beat clicks in a row needed for score multiplier x1, x2, x3, x4
 const COMBO_TIERS = [0, 5, 12, 24]
-# Combo milestones (on-beat hits in a row) that hand out rewards
-# balance 2026-11-29, on musical counts (1 hit = 1 beat): battery every 24 = 6 bars (was 5: ~20 free
-# charges a minute), yarn every 32 = 8 bars (was 15: gun level 5 within the first minute)
+# Combo milestone (on-beat hits in a row): a battery every 24 = 6 bars (balance 2026-11-29: was 5,
+# ~20 free charges a minute). Yarn has its own count since 2026-12-03, below.
 const BATTERY_EVERY = 24
+# Yarn (+1 gun level), backlog 0.D (2026-12-03): YARN_EVERY on-beat hits (8 bars), counted at most
+# once per beat; an unprotected miss knocks the count back YARN_MISS_COST (1 bar), also at most once
+# per beat. Before, yarn needed 32 hits IN A ROW: with honest combos (PR #5) only near-perfect
+# players earned it. A player who never misses gets yarn as before (a double tap counts once).
+# Deaths don't touch it (the gun level is their cost), a game over empties it, and nothing counts in
+# a safe phase (between planets / interludes: free taps there would be a free gun level).
 const YARN_EVERY = 32
+const YARN_MISS_COST = 4
+const NO_BEAT = -1000000
+var yarn_hits: int = 0
+var _yarn_hit_beat: int = NO_BEAT
+var _yarn_miss_beat: int = NO_BEAT
 # Kills that weren't on-beat clicks drop 1 cheese every this many kills
 const PLAIN_KILLS_PER_CHEESE = 4
 # FEVER (rewards skilled players): every FEVER_EVERY on-beat hits in a row -> FEVER_BEATS beats
@@ -320,6 +331,8 @@ func reset():
 	charges = 0
 	cheese = 0
 	gun_level = 1
+	_set_yarn_hits(0)
+	_forget_yarn_beats()
 	wave = 0
 	combo = 0
 	plain_kills = 0
@@ -573,13 +586,13 @@ func register_judgement(judgement: int):
 		if combo > 0:
 			track("combo_break_miss")
 		combo = 0
+		_charge_yarn_miss()
 	else:
 		_count_grace_hit()
+		_count_yarn_hit()
 		combo += 1
 		if combo % BATTERY_EVERY == 0:
 			reward.emit("battery")
-		if combo % YARN_EVERY == 0:
-			reward.emit("yarn")
 		if combo % FEVER_EVERY == 0:
 			fever_beats = FEVER_BEATS
 			fever_changed.emit(true)
@@ -673,6 +686,41 @@ func _count_grace_hit():
 	combo_grace_hits += 1
 	if combo_grace_hits >= CAST_GRACE_HITS:
 		end_cast_grace()   # back on the beat: the grace has done its job
+
+
+func _count_yarn_hit() -> void:
+	if safe_phase:
+		return
+	var beat_index = int(round(Conductor.beat_position()))
+	if beat_index == _yarn_hit_beat:
+		return   # a double tap around one beat counts once
+	_yarn_hit_beat = beat_index
+	if yarn_hits + 1 >= YARN_EVERY:
+		_set_yarn_hits(0)
+		reward.emit("yarn")
+	else:
+		_set_yarn_hits(yarn_hits + 1)
+
+
+func _charge_yarn_miss() -> void:
+	var beat_index = int(round(Conductor.beat_position()))
+	if beat_index == _yarn_miss_beat:
+		return   # a flam or a nervous double click costs once per beat, like a hit counts once
+	_yarn_miss_beat = beat_index
+	_set_yarn_hits(yarn_hits - YARN_MISS_COST)
+
+
+# A new track (boss, next planet, Endless stage) restarts beat numbering at 0.
+func _forget_yarn_beats(_track := "") -> void:
+	_yarn_hit_beat = NO_BEAT
+	_yarn_miss_beat = NO_BEAT
+
+
+func _set_yarn_hits(value: int) -> void:
+	value = maxi(value, 0)
+	if value != yarn_hits:
+		yarn_hits = value
+		yarn_progress_changed.emit(yarn_hits)
 
 
 # True while a MISS can't break the combo (the HUD and the judgement popup show this).
@@ -788,6 +836,7 @@ func is_fever() -> bool:
 
 func _ready():
 	Conductor.beat.connect(_on_beat)
+	Conductor.track_started.connect(_forget_yarn_beats)
 	# sprint 3: the pastel UI theme everywhere + soft menu sounds on every button
 	get_tree().root.theme = UiTheme.make()
 	get_tree().node_added.connect(_on_node_added)

@@ -1519,3 +1519,50 @@ Left open (listed in PR #6 and backlog D/E):
 - `good_window()` lives in Conductor and reads Game state; could move to Game (code).
 
 **Tests:** 470 passing (22 new).
+
+## Phase 24: yarn count, first slice of 0.D (auto-iteration loop, branch `auto/2026-12-03-yarn-count`, PR #7, stacked on PR #6, not merged, not released)
+**Item:** backlog 0.D, "beginner bosses and overall balance" (owner playtest 2026-11-30: "the game feels unbalanced"), which says to re-check the PR #3 economy first because it was tuned on bot combos inflated to 700+ by the wall-clock grace bug that PR #5 fixed. The owner's four playtest items were already in the backlog (F done, G in PR #6, H open, I merged into D), so none were added.
+
+**Step 0 of this run:** PR #6 (the only open loop PR) was re-tested merged onto the latest `main` (fast-forward, 470 passed, 0 failed). The merge API call was refused again by this session's permission check, as in the previous run. It was not retried another way. PR #6 stays open with `needs-attention`; this PR is stacked on it because D's numbers depend on its timing windows.
+
+**Diagnosis** (a `game-balance` agent before building, then bot runs with new instrumentation):
+- Yarn (+1 gun level) came only from combo % 32 (32 on-beat hits in a row) and from boss / mid-boss drops; a death costs a gun level and a game over resets it to 1.
+- With honest combos the noob bot never reaches 32 in a row, and the average bot rarely does.
+- **But the hypothesis "non-experts fight at gun level 1-2" was only true for the noob.** The new per-planet gun-level stat shows the average bot already at gun 3.6-3.9 from P2 on the base, thanks to the boss and mid-boss drops. Mouse HP grows 15% per gun level (`RANK_PER_GUN_LEVEL`), so gun 5 kills only about 1.4x faster than gun 1. The average bot's long planets come from skill (clicks per beat, PERFECT share, FEVER uptime), and the noob's from dying and replaying: at the same gun level its damage per second matches the average bot's.
+
+**Changes:**
+- `Game.yarn_hits`: +1 per on-beat hit, at most once per beat (`round(Conductor.beat_position())`). An unprotected MISS takes `YARN_MISS_COST` = 4 off (one bar), also at most once per beat, floor 0. At `YARN_EVERY` = 32 a yarn drops and the count restarts. Protected misses (drawing, cast grace) cost nothing; nothing counts in a safe phase (between planets, interludes); deaths don't touch it; a game over (`reset()`) empties it; a new track forgets the dedupe beats.
+- Batteries and FEVER stay on the combo (every 24 in a row), so the charge economy and the spell rule from PR #3 don't move.
+- HUD: a thin pink bar (66x7) under the yarn icon and "Lv N". It flashes red when a miss unravels it, white when it pays out, and dims at gun level 5. A one-time tip on the first gun level gained explains it.
+- `tests/playthrough.gd` records `avg_gun_level`, `yarn`, `battery` and `fever_triggers` per planet.
+- Docs: CHANGELOG, PLAYER_GUIDE, PLAN.
+
+**Bot playthroughs** (`montecarlo --runs 4`, same seeds; PR #6 build → this branch; the base was re-run with the instrumented harness):
+
+| Persona | finished | deaths/run | avg gun level P1 / P2-P7 | yarn from the count per planet | minutes per planet |
+|---|---|---|---|---|---|
+| noob | 0/4 → 0/4 (cap at P4-P5 → P5) | 30.5 → 29.8 | 1.03 / 1.3-1.5 → 1.03 / 1.3-1.7 | 0 → 0 | unchanged (8.4/6.4/9.5/14.2 → 8.2/6.4/9.5/12.7) |
+| average | 0/4 → 0/4 (cap at P7-P8 → P7) | 15.2 → 15.2 | 1.14 / 2.9-3.9 → 1.92 / 3.8-4.25 | 0.5-2.0 → 1.8-4.2 | unchanged within noise |
+| speedrunner | 4/4 → 4/4 | 0.2 → 0.5 | 2.95 / 5 → 3.10 / 5 | 4.8-7.2 → 4.0-6.5 (double taps count once) | 16.1 → 15.8 min total |
+
+- Fun and drop move within noise (average P1-P7 fun 89/88/81/80/79/82/82 → 85/88/78/79/80/80/81).
+- **Noise warning:** two runs of the identical PR #6 build differed by a whole planet for the noob (P4-P5 vs P5). Use `--runs 8` for D's next slice.
+
+**Reviewer panel** (6 independent agents: senior-game-designer, qa-bug-hunter, first-time-player, godot-code-reviewer, rhythm-specialist, game-balance). Verdicts: ship with fixes, ship, partly, approve with fixes, partly, ship with one guard. Fixed before pushing:
+- **free gun level at every planet transition**: taps in the safe phase (48 beats of cleared card + interlude) counted with free misses (balance);
+- misses were charged every click while hits counted once per beat, so a flam or nervous double click cost 10-15 (designer, rhythm, first-time player);
+- miss cost 5 → 4: break-even 80% on-beat instead of 83%, and one bar is a musical unit (rhythm; the first-time player asked for 2, the balance agent for keeping 5: 4 is the middle and reversible);
+- a death cost yarn on top of a gun level, piling onto the player already behind (designer);
+- the dedupe beat survived track switches (rhythm, code, QA);
+- a test left `time_override` and the beat counter far ahead, leaking ~130 beat signals into later tests (code);
+- the bar was silent (no feedback for unravel / payout), easy to miss, and filled for nothing at Lv 5 (first-time player, designer); no in-game explanation (first-time player);
+- copy: "a miss or a hit unravels" read as an on-beat hit unravelling (first-time player, designer); stale comments and PLAN.md (QA).
+
+Left open (backlog D, D1, E):
+- **The count is a gate, not a ramp:** it pays above about 80% on-beat; the noob bot (50-60%) gets nothing. If real players at 70-80% never see it grow, try cost 3.
+- **Held fire is unjudged and free**, while an off-beat click costs combo and yarn: an unsure beginner may stop tapping. Needs a session stat before more tuning (designer, balance).
+- D's next slice: noob deaths and boss walls with assisted-only levers (`ASSIST_SHOT_SLOWDOWN` 0.18, `CARD_ASSIST_TIME` 1.0, `ASSIST_HEALTH_CUT` 0.20, a bigger assisted puff) or a gun-level floor on game-over retries; per-wave stats; out-of-date pace ranges.
+- Fish at gun levels 2 and 4 is a net nerf (owner's Fish decision, E).
+- Musical polish (rhythm): 8 bar marks on the yarn bar, a knit tick per filled bar stepping up the scale, the yarn landing on the next downbeat.
+
+**Tests:** 483 passing (13 new).

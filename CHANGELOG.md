@@ -1,5 +1,10 @@
 # Changelog
 ## Unreleased
+- **Gun upgrades without a perfect streak** (owner playtest: "the game feels unbalanced"): yarn (+1 gun level) no longer needs 32 on-beat taps **in a row**.
+  - every on-beat tap (one per beat) fills a thin pink bar under your gun level; a full bar (32 taps) is a yarn;
+  - an off-beat tap unravels 4 (once per beat) instead of starting over; it flashes red so you see it. Getting hurt costs a gun level but no yarn, and misses while drawing a spell cost nothing;
+  - nothing fills between planets or in interludes, and the bar dims at the top gun level;
+  - batteries and FEVER still come from your combo, so spells aren't any cheaper. Players who never miss get yarn as before (a double tap counts once).
 - **Rhythm on-ramp** (owner playtest: "the rhythm part is too unforgiving and too quick; it does not ease you in"):
   - on NORMAL, the GOOD timing window is wider on the first planets: ±140 ms on planet 1, ±120 ms on planet 2, then ±100 ms as before (PERFECT unchanged; HARD, BULLET HELL and Endless unchanged; RELAXED keeps ±140 ms);
   - every planet opens with a **3-2-1-GO count-in** in the beat bar's ring, and wave 1 arrives on the GO;
