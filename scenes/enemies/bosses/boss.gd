@@ -53,7 +53,6 @@ const STUN_DAMAGE = 1.5
 const STAFF_SPACING = 30.0   # pixels per scale step for staff notes
 const DRIFT_RANGE = Vector2(170.0, 550.0)
 const CARD_INTRO_BEATS = 2
-const CARD_ASSIST_TIME = 1.25          # beginner care: longer timers after a game over
 const CAPTURE_SCORE = 3000
 const SKILL_MIN_FRACTION = 0.05        # a spell always takes at least 5% of a boss's health
 const SKILL_ARMOR_CRACK = 2.0
@@ -75,6 +74,7 @@ var card_floor = 0.0
 var card_time = 0.0
 var card_intro = 0
 var card_clean = true
+var card_timed_out = false   # the card that just ended ran out of time (HUD: "survived", not "failed")
 var captures = 0
 var spell_this_card = false   # a drawn spell hit during the current card (mech part on capture)
 
@@ -140,9 +140,12 @@ func _start_card(index: int):
 	for i in index + 1:
 		used += cards[i].share
 	card_floor = 0.0 if is_last_card() else max_health * (1.0 - used)
-	card_time = cards[index].seconds * (CARD_ASSIST_TIME if Game.assist > 0 else 1.0)
+	# backlog 0.D2: assisted players used to get 1.25x timers; a timeout skips the card (the last
+	# one defeats the boss), so longer timers only kept a struggling player under fire longer
+	card_time = cards[index].seconds
 	card_intro = CARD_INTRO_BEATS
 	card_clean = true
+	card_timed_out = false
 	spell_this_card = false
 	stunned_beats = 0
 	if cards[index].armored:
@@ -181,6 +184,7 @@ func _end_card(captured: bool):
 
 
 func _timeout():
+	card_timed_out = true
 	if is_last_card():
 		_end_card(false)
 		die()

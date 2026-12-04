@@ -1566,3 +1566,50 @@ Left open (backlog D, D1, E):
 - Musical polish (rhythm): 8 bar marks on the yarn bar, a knit tick per filled bar stepping up the scale, the yarn landing on the next downbeat.
 
 **Tests:** 483 passing (13 new).
+
+## Phase 25: beginner walls, second slice of 0.D (auto-iteration loop, branch `auto/2026-12-04-beginner-boss-walls`, PR #8, stacked on PR #7, not merged, not released)
+**Item:** backlog 0.D, next slice as written after PR #7: noob deaths and boss walls, measured per wave with `--runs 8`. The owner's four playtest items (2026-11-30) were already in the backlog (F done, G in PR #6, H open, I merged into D), so none were added.
+
+**Step 0 of this run:** PR #6 was re-tested on the latest `main` (it already contains main; 470 passed, 0 failed). The merge API call was refused by this session's permission check for the third run in a row. It was not retried another way. Nothing was merged, so PR #7 was not attempted; PR #6 keeps `needs-attention`. This PR is stacked on PR #7 because D's numbers depend on G's windows and D1's yarn count.
+
+**Instrumentation first** (`tests/playthrough.gd`, `tools/montecarlo.py`): every planet record now has `segments` ("w1".."wN", "boss") with seconds, deaths and game overs. Game overs go to the last segment (main.gd stops the runner before the harness sees `is_game_over`). The boss counts from its intro (`boss_seconds` and the `@boss` causes now use the same rule); mid-bosses are waves. The report adds a death map: gun level, wave/boss deaths and game overs, boss minutes, worst three waves with deaths per minute.
+
+**What the baseline death map showed** (PR #7 build, `--runs 8`):
+- Noob: **Drainia wave 2 (16-mouse ring) was the worst wave in the game, 3.5 deaths a run** (3.3/min), more than the whole P2 boss (1.8). The ring marches in while a beginner needs 45-70 s to clear it (game-balance).
+- Noob P4: Sho 3.1 deaths, 3.7 boss minutes; 87% cleared. Its game overs are mostly in waves (P3 1.9, P4 1.4 per run), not at bosses (≤0.5).
+- The noob still stops at the 40-minute cap in P5, and the average bot in P7-P8: both are time caps (planets take them 7-13 and 4-7 minutes), not retry limits.
+
+**Changes:**
+- Drainia wave 2: ring 16 → 12 mice (health 3, volleys 4 unchanged: one 3-mouse aimed volley on beat 3 of every bar instead of 4). The only change that reaches every player.
+- Spell cards keep their normal timers when assisted (removed `CARD_ASSIST_TIME` 1.25). A timeout skips the card and the last one ends the boss, so the longer timers only kept a struggling player under fire longer. The game-balance agent's numbers: the noob times out every card anyway (about 1-2 DPS against the ~6 needed), so Sho's fight drops from about 181 to 145 s.
+- A timed-out card flashes **"TIME UP - YOU SURVIVED THE CARD!"** (blue) instead of "CARD FAILED"; a card emptied after a hit or a bomb says "NO CAPTURE". (`Boss.card_timed_out`.)
+- Assisted cast puff: 240 px **after a game over** (`ASSIST_CAST_CLEAR_AFTER_GAME_OVER`), 190 px for RELAXED without one. Still no cheese, still smaller than the circle burst (320).
+
+**Bot playthroughs** (`montecarlo --runs 8`, same seeds, PR #7 build → this branch):
+
+| Persona | P2 deaths (w2) | P4 deaths / boss deaths / boss min / cleared | deaths/run P1-P5 | minutes P1-P4 | fun P1-P4 |
+|---|---|---|---|---|---|
+| noob | 6.9 (3.5) → 5.4 (2.1) | 11.4 / 3.1 / 3.7 / 87% → 10.6 / 1.9 / 2.9 / 100% | 32.4 → 30.6 | 36.9 → 35.6 | 68/66/64/64 → 69/72/66/64 |
+| average | 1.2 → 1.4 | 2.8 / 1.2 → 2.6 / 0.9 | P7 cleared 25% → 50%, P8 reached 25% → 50% | within noise | within noise |
+| speedrunner | 0 → 0 | 0 → 0 | 0.3 → 0.2 | 16.0 → 16.1 min total | within noise |
+
+- Noob P2 drop 25% → 22%. The noob still stops at the cap in P5 (one more planet needs about 5 more minutes saved).
+- The ring cut and the puff are confounded on P2 w2 for assisted runs (designer); with 8 runs, ±1 death on a wave is noise. 2.1 is just above the designer's success bar of 2.0.
+- The bots undersell the puff: the noob bot casts only with 2+ charges unless in danger (`persona_bot.gd`).
+
+**Reviewer panel** (6 independent agents). Verdicts: senior-game-designer ship with fixes; qa-bug-hunter ship; first-time-player partly; godot-code-reviewer OK after cleanups; rhythm-specialist yes (still musical); game-balance tune, no exploit. Fixed before pushing:
+- "CARD FAILED" on a timeout read as a punishment, and shorter timers show it more often (first-time player);
+- RELAXED players are always assisted, so a 240 px puff would make every panic shield a mini-bomb: 240 only after a game over (balance);
+- `CARD_ASSIST_TIME` = 1.0 was a no-op constant (code);
+- boss time/causes counted from BOSS while the death map counted from the intro (QA, code); counts stored as floats; wave game overs collected but not shown; deaths per minute added (designer); empty table header when no run has segments;
+- tests: the puff test now has a bullet just outside the radius and checks no cheese; the ring test checks "no bigger than planet 1's rings" instead of pinning 12; a timeout test checks the "survived" flag at the moment the card ends.
+
+Left open (backlog D, E):
+- The noob's game overs are in waves (P3 w8, P4 w6/w3/w1): `ASSIST_SHOT_SLOWDOWN` 0.18 next; P5 w1 (16-ring, health 5) volleys 4 → 6 if it stays above 1 death.
+- Card timers are in seconds, so a timeout never lands on a bar line (rhythm); end it on the next bar and use whole-bar card lengths.
+- Track timeouts vs kills for assisted players: beginners who outlast every boss never meet captures (designer).
+- The assist message (`main.gd`, "ASSIST: slower enemy shots, +N lives") doesn't mention the puff or the thinner boss fans and is replaced by "WARNING!" after about 2 s on a boss retry; `PLAYER_GUIDE.md` doesn't describe assist (first-time player).
+- P2 w2 is now P1 w9's ring without the gunners; a different entry would vary it (balance).
+- Pace ranges in `tools/montecarlo.py` are still out of date.
+
+**Tests:** 488 passing (5 new checks).
