@@ -1,5 +1,10 @@
 # Changelog
 ## Unreleased
+- **Fewer beginner walls** (owner playtest: "the game feels unbalanced"):
+  - Drainia's second wave is a ring of 12 mice instead of 16 (the same size as Mousetronica's rings);
+  - after a game over, boss spell cards keep their normal timers instead of running 25% longer: running out a card's timer moves you on (and ends the boss on its last card), so the longer timers only kept you under fire longer;
+  - when a card's timer runs out the screen says **"TIME UP - YOU SURVIVED THE CARD!"** instead of "CARD FAILED"; a card emptied after a hit or a bomb now says "NO CAPTURE";
+  - after a game over, casting a spell blows away enemy bullets up to 240 px around you (was 190). RELAXED without a game over keeps 190.
 - **Gun upgrades without a perfect streak** (owner playtest: "the game feels unbalanced"): yarn (+1 gun level) no longer needs 32 on-beat taps **in a row**.
   - every on-beat tap (one per beat) fills a thin pink bar under your gun level; a full bar (32 taps) is a yarn;
   - an off-beat tap unravels 4 (once per beat) instead of starting over; it flashes red so you see it. Getting hurt costs a gun level but no yarn, and misses while drawing a spell cost nothing;
