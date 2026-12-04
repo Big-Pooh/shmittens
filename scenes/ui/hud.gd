@@ -33,6 +33,7 @@ var combo_label: Label
 var fever_label: Label
 var wind_label: Label
 var twist_label: Label   # PLANET TWIST chip under the wave counter
+var beat_bar: BeatBar
 var boss_box: VBoxContainer
 var boss_label: Label
 var boss_bar: ProgressBar
@@ -180,7 +181,7 @@ func _build():
 	wind_label.hide()
 	add_child(wind_label)
 
-	var beat_bar = BeatBar.new()
+	beat_bar = BeatBar.new()
 	beat_bar.position = Vector2(640 - 220, 664)
 	add_child(beat_bar)
 
@@ -389,6 +390,13 @@ var _last_weak = ""
 
 func _on_card_ended(_index: int, captured: bool):
 	_flash_text("SPELL CARD CAPTURED!  +BONUS" if captured else "CARD FAILED", GOLD if captured else Color(0.7, 0.7, 0.8))
+
+
+# Backlog 0.G: the 3-2-1-GO count-in before a planet's first wave (LevelRunner.count_in).
+# No tick sound: the existing ones already mean something (armour ping, PERFECT), and the intro's
+# kick drum already marks the beats.
+func count_in(n: int):
+	beat_bar.show_count(n)
 
 
 func flash_text(text: String, color: Color):

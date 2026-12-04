@@ -8,18 +8,18 @@ Phase 18 added elite mice, interludes and pink poofs. The items below push furth
 ## 0. Balance and formations (owner, human playtest 2026-11-29) — do these first
 A. `done (PR #3, merged 2026-11-29, not yet released)` **Spells are not a screen-clear.** The tester abused spells to wipe the screen: every cast calls `GestureInput.cancel_bullets(CANCEL_TO_CHEESE)` (`scenes/gestures/gesture_input.gd`), which erases EVERY enemy bullet and turns up to 6 into cheese, which refills charges. Fix: a cast erases only the bullets inside its own area (circle radius, line width, shield bubble, zigzag path) and no longer converts bullets into cheese; only the CATNIP BOMB (X) clears the screen. Check that spells still feel worth casting (damage, weakness x2) and re-tune the charge economy so a cast never pays for itself. Run the `game-balance` agent before and after.
 B. `done (PR #3, merged 2026-11-29, not yet released)` **Weapons are too powerful.** Measure time-to-kill per weapon (Spread, Laser, Fish) at gun levels 1/3/5 against every mouse type and planet, including companions, overdrive and the mech (`game-balance` agent). Bring the outliers down so a wave gets to attack before it dies, and no weapon is best everywhere. Bosses only if the numbers say so.
-C. `in PR #4` **Formation diversity.** Most waves are grid / column / V / line. Add new formation shapes and entries to `Levels.formation_slots` (for example circle/ring, sine wave, diamond, pincer from top and bottom, staggered rows, swoop-in arc, spiral entry, split-and-converge) and re-mix the wave lists so no planet repeats the same shape two waves running. Absorbs item 3 below.
+C. `done (PR #4, merged 2026-12-01, not yet released)` **Formation diversity.** Most waves are grid / column / V / line. Add new formation shapes and entries to `Levels.formation_slots` (for example circle/ring, sine wave, diamond, pincer from top and bottom, staggered rows, swoop-in arc, spiral entry, split-and-converge) and re-mix the wave lists so no planet repeats the same shape two waves running. Absorbs item 3 below.
 Owner playtest 2026-11-30 (formations build): four new items, F to I. The owner left their priority and design to the agents. The senior-game-designer placed them (reasoning in PR #5):
 - F and G come first because they are the first five minutes and repeated complaints.
 - "Overall balance" (I) merges into D, to be measured after G changes the beginner curve.
 - Themed boss patterns (H) come last: it is presentation work, and it adds bullets before balance is settled.
 
-F. `in PR #5` **The combo survives your spell** (owner playtest 2026-11-30: "spell drawing feels punishing because casting a spell makes you lose your combo"). The v0.12 grace was 1.2 real seconds (under 2 beats at 92 BPM), and a hit while drawing zeroed the combo.
+F. `done (PR #5, merged 2026-12-01, not yet released)` **The combo survives your spell** (owner playtest 2026-11-30: "spell drawing feels punishing because casting a spell makes you lose your combo"). The v0.12 grace was 1.2 real seconds (under 2 beats at 92 BPM), and a hit while drawing zeroed the combo.
    - Count the grace in beats, ending once the player is back on the beat.
    - A hit mid-spell halves the combo instead of zeroing it.
    - Protected misses must not look like a lost combo.
    - Track the causes of combo breaks so the next session shows which one dominates.
-G. `open` **Rhythm on-ramp** (owner playtest 2026-11-30: "the rhythm part is too unforgiving and too quick; it does not ease players into it"). This item may touch the GOOD window (the owner named the timing windows). PERFECT stays 0.05 s.
+G. `in PR #6` (green, waiting for the owner to merge) **Rhythm on-ramp** (owner playtest 2026-11-30: "the rhythm part is too unforgiving and too quick; it does not ease players into it"). This item may touch the GOOD window (the owner named the timing windows). PERFECT stays 0.05 s.
    - GOOD window by planet: P1 0.14 s, P2 0.12 s, P3+ 0.10 s (assist keeps 0.14).
    - A 4-beat "3-2-1-GO" count-in on the beat bar before wave 1 of each planet.
    - P1 waves 1–4 use only grid, column and V. Set-piece entries from wave 6 on P1. Assembly twist from wave 5 on P1.
@@ -39,6 +39,11 @@ D. `open` **Beginner bosses and overall balance, after the on-ramp (G).** Absorb
        - the noob bot goes from 3/4 → 0/4 finished, with 13 → 29 deaths per run;
        - casts per run halve, because batteries (every 24 combo, PR #3) now rarely come.
      - The PR #3 economy (batteries and fever every 24, yarn every 32) was tuned on the inflated combos. Re-check it first, and use the PR #5 numbers as the baseline.
+   - **After G (found in PR #6's reviewer panel):**
+     - Re-baseline P1/P2 on the G build: the wider GOOD window there also widens the empowered spell release and the on-beat grazes that pay cheese.
+     - The game-balance agent estimates batteries/FEVER drop about 4x from P1 (0.14 s) to P3 (0.10 s) for the average persona. If the bots or the owner feel a cliff at P3, try `PLANET_GOOD_WINDOW = [0.13, 0.12, 0.11]` (`scripts/autoload/conductor.gd`).
+     - Check P1 wave 5 (the assembly line's first wave, 12-mouse ring + 2 gunners) as the front-loading spike.
+     - Double-tap combo farming: two taps about 120 ms apart around one beat both count, so +2 combo per beat. It is much easier with the 0.14 s window. The fix (one combo step per beat) is the owner's click-rate decision in E.
 I. `merged into 0.D` **Overall balance** (owner playtest 2026-11-30: "the game feels unbalanced"). The decisions in E probably explain part of it; ask the owner to settle them first.
 H. `open` **Boss bullet patterns that fit each boss** (owner playtest 2026-11-30: "the DJ boss fires musical-note patterns, the ice boss fires icicles"). Two PRs, M each. Keep bullets per bar and hitbox radii the same as now, so balance does not move.
    - H1, new bullet kinds made with `tools/gen_*.py`: NOTE (DJ Squeak), ICICLE (Captain Frostbite), CHEESE WEDGE (The Big Cheese, The Cheese Saucer), GEAR (the Tankys), COIN/CROWN (King Ratbert, Royal Guard), DUMBBELL (Sho).
@@ -48,6 +53,7 @@ H. `open` **Boss bullet patterns that fit each boss** (owner playtest 2026-11-30
      - a rolling cheese wheel that sheds wedges;
      - dumbbells spinning in pairs.
 E. `owner-only` decisions from PR #3: click-rate limit (input change), whether card ends keep clearing the screen, Fish buff (`FISH_DAMAGE` 0.35 -> 0.5).
+   - PR #6 adds a reason for the click-rate limit: with the wider GOOD window on P1/P2, a double tap around one beat gives +2 combo and extra damage. Suggested smallest fix: only one judged tap per beat grows the combo; extra taps on that beat count as held shots.
 
 ## 1. Variety and escalation (owner verdict)
 1. `done (PR #2, merged 2026-11-29, not yet released)` **Planet twists:** give each of the 8 planets one signature rule change that appears from wave 3 (for example a current that drifts the cat on Drainia, double-time bars on Neon Nibble, slower icy bullets on Frostwhisker). Introduce each with a one-line banner. No changes to the controls or the beat windows.

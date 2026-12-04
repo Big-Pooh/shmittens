@@ -21,6 +21,10 @@ signal all_levels_cleared
 signal halfway_1up
 signal interlude_started(interlude: Interlude)
 signal interlude_ended(perfect: bool)
+# Backlog 0.G count-in: 3, 2, 1 on the last beats of a planet's intro, then 0 ("GO!") on the
+# downbeat that brings wave 1. Not on checkpoint retries (a game over at wave 1 retries from the
+# start, with the count-in) or in Endless.
+signal count_in(n: int)
 
 enum State { IDLE, INTRO, WAVES, BOSS_INTRO, BOSS, CLEARED, INTERLUDE, DONE }
 
@@ -47,6 +51,21 @@ var spares_this_wave = 0        # ASSEMBLY LINE spare mice rolled in during this
 
 func _ready():
 	Conductor.bar.connect(_on_bar)
+	Conductor.beat.connect(_on_beat)
+
+
+func _counts_in() -> bool:
+	return state == State.INTRO and from_wave == 0 and not endless and not Game.is_game_over
+
+
+# The beat signal comes before the bar signal, so on the last intro bar bars_to_wait is 1 for
+# beats 1-3; the downbeat after it ends the intro in _on_bar (GO).
+func _on_beat(n: int):
+	if not is_inside_tree() or bars_to_wait != 1 or not _counts_in():
+		return
+	var in_bar = n % Conductor.BEATS_PER_BAR
+	if in_bar > 0:
+		count_in.emit(Conductor.BEATS_PER_BAR - in_bar)
 
 
 func level() -> Dictionary:
@@ -135,6 +154,8 @@ func _on_bar(_n: int):
 			interlude_ended.emit(perfect)
 			start_level(level_index + 1)
 		State.INTRO:
+			if _counts_in():
+				count_in.emit(0)
 			state = State.WAVES
 			_next_wave()   # starts at from_wave (or the boss intro if past the last wave)
 		State.WAVES:

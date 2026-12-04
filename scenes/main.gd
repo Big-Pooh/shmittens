@@ -54,6 +54,7 @@ func _ready():
 	Game.shake_requested.connect(func(s): shake_strength = max(shake_strength, s))
 	level_runner.level_started.connect(_on_level_started)
 	level_runner.wave_started.connect(func(_i, _total): hud.hide_message(); banter.wave_chatter())
+	level_runner.count_in.connect(hud.count_in)
 	level_runner.boss_incoming.connect(_on_boss_incoming)
 	level_runner.boss_spawned.connect(_on_boss_spawned)
 	level_runner.level_cleared.connect(_on_level_cleared)

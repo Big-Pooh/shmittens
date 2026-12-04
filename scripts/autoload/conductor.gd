@@ -7,7 +7,8 @@ extends Node
 # audio latency (Godot's recommended way to sync gameplay to music). It runs in real time, so
 # beats keep coming during slow motion (Engine.time_scale) and while the tree is paused they stop.
 #
-# judge() rates an input against the nearest beat: PERFECT / GOOD / MISS.
+# judge() rates an input against the nearest beat: PERFECT / GOOD / MISS (good_window() widens
+# GOOD on the first two planets and while assisted).
 
 signal beat(n: int)        # n counts beats since the track started (0, 1, 2, ...)
 signal bar(n: int)
@@ -21,8 +22,11 @@ enum Judgement { MISS, GOOD, PERFECT }
 const LAYERS = ["drums", "bass", "arp", "lead"]
 const BEATS_PER_BAR = 4
 const PERFECT_WINDOW = 0.05
-const GOOD_WINDOW = 0.10
-const ASSIST_GOOD_WINDOW = 0.14   # beginner care: wider GOOD window while assisted
+const GOOD_WINDOW = 0.10          # planet 3 on, and in HARD, TOUHOU and Endless
+const ASSIST_GOOD_WINDOW = 0.14   # beginner care: wider GOOD window while assisted (and in the tutorial)
+# Backlog 0.G rhythm on-ramp (owner playtest 2026-11-30: "too unforgiving, doesn't ease you in"):
+# the story's first planets are kinder. PERFECT stays the same everywhere.
+const PLANET_GOOD_WINDOW = [0.14, 0.12]   # planet 1, planet 2 (NORMAL story only)
 const TRACK_BPM = {
 	# playtest 2: slower to start (was 110/125/140, bosses 120/135/150); keep in sync with tools/gen_audio.py
 	"level1": 92, "level2": 104, "level3": 116,
@@ -172,11 +176,21 @@ func perfect_window() -> float:
 	return PERFECT_WINDOW + (WEB_EXTRA if OS.has_feature("web") else 0.0)
 
 
+func good_window() -> float:
+	if Game.assist > 0 or Game.tutorial_mode:
+		return ASSIST_GOOD_WINDOW
+	if Game.endless_mode or Game.challenge != Game.Challenge.NORMAL:
+		return GOOD_WINDOW
+	if Game.level >= 0 and Game.level < PLANET_GOOD_WINDOW.size():
+		return PLANET_GOOD_WINDOW[Game.level]
+	return GOOD_WINDOW
+
+
 func judge(t: float = song_time()) -> Judgement:
 	var error = absf(beat_error(t))
 	if error <= perfect_window():
 		return Judgement.PERFECT
-	if error <= (ASSIST_GOOD_WINDOW if Game.assist > 0 else GOOD_WINDOW):
+	if error <= good_window():
 		return Judgement.GOOD
 	return Judgement.MISS
 

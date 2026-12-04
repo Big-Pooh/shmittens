@@ -1473,3 +1473,49 @@ Left open:
 - static typing of the new variables.
 
 **Tests:** 448 passing (20 new).
+
+## Phase 23: rhythm on-ramp (auto-iteration loop, branch `auto/2026-12-02-rhythm-on-ramp`, PR #6, open: tests and CI green, not merged, not released)
+**Item:** backlog 0.G, from the owner's playtest on 2026-11-30: "the rhythm part is too unforgiving and too quick; it does not ease players into it." The owner's other playtest items were already in the backlog (F done in PR #5, H, I merged into D), so none were added. The senior-game-designer agent confirmed the order still holds: D next (re-baselined on this build, starting with P1 wave 5), H last.
+
+**Changes:**
+- `Conductor.good_window()`: GOOD is 0.14 s on planet 1 and 0.12 s on planet 2 in the NORMAL story (`PLANET_GOOD_WINDOW`), 0.10 s from planet 3. HARD, TOUHOU and Endless keep 0.10 s. Assist, RELAXED and the tutorial keep 0.14 s. PERFECT is unchanged (0.05 s, +0.015 s on the web). Measured as a share of the beat the on-beat zone is 43% / 42% / 39% on P1 / P2 / P3 (92 / 104 / 116 BPM), so the step is gentle. No BPM change (the owner's music call).
+- `LevelRunner.count_in(n)`: 3, 2, 1 on beats 2-4 of the last intro bar, then 0 ("GO!") on the downbeat that spawns wave 1 (it relies on Conductor emitting `beat` before `bar`). Not on checkpoint retries or in Endless; a game over at wave 1 retries from the start, with the count-in. `Hud.count_in` → `BeatBar.show_count`: a disc with the number in the centre ring for 0.9 beat, drawn under the markers so they still visibly meet the ring. No tick sound: the existing sounds already mean something (armour ping, PERFECT) and the intro's kick marks the beat.
+- Planet 1 (`Levels.LEVELS[0]`):
+  - waves 1-4: grid 3x3 (hp 2), V of 9 (hp 3, was a 16-mouse diamond hp 2), weaver column x3 (was a line), gunner V x3 (was a column with a swoop entry), all flying straight in;
+  - wave 5: the ring is 12 mice (was 15) without the spiral entry, because the assembly line starts here;
+  - set-piece entries from wave 6;
+  - new optional level key `twist_from` (read by `PlanetTwists.for_wave`); P1 = 4, so the assembly line starts at wave 5.
+- Tutorial step 2: 4 on-beat taps in a row (was 3, not in a row). Any off-beat tap restarts the streak and shows a tip. After 3 broken streaks, 3 in a row is enough, so nobody gets stuck. The text says GOOD or PERFECT both count.
+
+**Bot playthroughs** (`montecarlo --runs 4`, same seeds, main → branch; P1 / P2):
+
+| Persona | on-beat | deaths | fun | drop |
+|---|---|---|---|---|
+| noob | 43→51% / 52→54% | 4.8→5.0 / 4.5→7.0 | 67→67 / 69→67 | 16→21% / 28→34% |
+| average | 77→84% / 78→84% | 1.2→1.2 / 1.0→1.8 | 85→87 / 81→88 | 0→0% / 0→3% |
+| speedrunner | 99→100% / 99→99% | 0→0.2 / 0→0 | 86→87 / 86→85 | 0 / 0 |
+
+- Average bot: on-beat share up 7 points on P1 and P2, as intended. Its fun score rises.
+- Noob bot: its timing scatter (σ 0.13 s, bias +0.06 s) is wider than any window, so it gains less (+8 points on P1). Deaths and drops move within the noise of 4 runs (finishes 0/4 on both; it reaches P5 3/4 vs 4/4).
+- Speedrunner: unchanged. No persona finishes faster or slower overall.
+- Bots never double-tap, so the double-tap finding below can't show up here.
+
+**Reviewer panel** (6 independent agents: senior-game-designer, qa-bug-hunter, first-time-player, godot-code-reviewer, rhythm-specialist, game-balance). Fixed before merging:
+- a ghost "GO!" came back when a later track (boss, interlude) reached the same beat number, hiding the beat ring (QA, code);
+- the count disc hid the markers meeting the ring (rhythm, first-time player);
+- the count-in ticks reused the armour-ping and PERFECT sounds and played late against the kick (rhythm, first-time player, designer): removed;
+- P1 wave 2 was a copy of wave 1 (balance); P1 wave 5 was a spike where the twist starts (designer, first-time player);
+- the tutorial tip never showed for players who miss from zero, and step 2 had no way out but TAB (QA, designer, first-time player);
+- fixed font sizes for the count, a sturdier count-in test, new tests for checkpoint retries, Endless, assist and the ghost count (code, QA).
+
+**Merge:** the loop tried to merge PR #6 after green tests and CI (owner override 2026-12-02), but the session's permission check refused the merge call. The PR is left open for the owner.
+
+Left open (listed in PR #6 and backlog D/E):
+- **Double-tap combo farming** (game-balance): two taps about 120 ms apart around one beat both count, +2 combo per beat. It already existed, but the 0.14 s window makes it easy on P1/P2. The fix (one combo step per beat) is the owner's click-rate decision (E).
+- A possible cliff at P3 for the economy (batteries/FEVER about 4x rarer, by the balance agent's maths): try `[0.13, 0.12, 0.11]` if D's numbers or the owner say so.
+- The wider window also widens the empowered spell release and the on-beat grazes on P1/P2 (designer): part of D's re-baseline.
+- The count-in sits at the bottom while the story text is mid-screen (first-time player): a "3 · 2 · 1 · GO!" line in the centre message is a cheap follow-up if the owner misses it.
+- A count-in tick generated with `tools/gen_audio.py`, scheduled ahead by the output latency and tuned to the song's key (rhythm).
+- `good_window()` lives in Conductor and reads Game state; could move to Game (code).
+
+**Tests:** 470 passing (22 new).

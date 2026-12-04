@@ -11,7 +11,9 @@ signal finished
 
 const SETTINGS_PATH = "user://settings.cfg"
 const MOVE_DISTANCE = 400.0
-const BEAT_CLICKS_NEEDED = 3
+const BEAT_CLICKS_NEEDED = 4   # in a row (backlog 0.G: practise the groove, not 3 lucky taps)
+const EASY_BEAT_CLICKS = 3      # after EASY_AFTER_BREAKS broken streaks, 3 in a row is enough
+const EASY_AFTER_BREAKS = 3
 const HELD_BEATS_NEEDED = 4
 const GESTURE_ORDER = ["shockwave", "laser", "lightning", "shield"]
 const GESTURE_HINTS = {
@@ -28,6 +30,8 @@ var step = 0
 var moved = 0.0
 var last_cat_position: Vector2
 var beat_clicks = 0
+var beat_misses = 0   # off-beat taps in step 2 (shows a tip)
+var beat_breaks = 0   # streaks broken in step 2 (after a few, the goal gets easier)
 var held_beats = 0
 var gesture_index = 0
 var weapons_tried = {}
@@ -118,7 +122,13 @@ func _show_step():
 		0:
 			panel_label.text = "STEP 1/7   Fly around with  W A S D\n(hold SHIFT to FOCUS: slower, and shows your tiny hitbox)"
 		1:
-			panel_label.text = "STEP 2/7   Watch the beat bar and the sparkles...\nthen press SPACE exactly on the beat (%d/%d)   (the mouse aims)" % [beat_clicks, BEAT_CLICKS_NEEDED]
+			var needed = _beat_clicks_needed()
+			var tip = ""
+			if beat_breaks >= EASY_AFTER_BREAKS:
+				tip = "\nClose enough - the game is kinder than this! %d in a row will do." % needed
+			elif beat_misses > 0 and beat_clicks == 0:
+				tip = "\nOff the beat - the streak starts again. Tap along with the drum!"
+			panel_label.text = "STEP 2/7   Watch the beat bar: press SPACE when the markers meet the ring\n%d ON-BEAT TAPS IN A ROW (%d/%d)   (GOOD or PERFECT both count)%s" % [needed, beat_clicks, needed, tip]
 		2:
 			panel_label.text = "STEP 3/7   HOLD SPACE: Shmitten keeps firing to the beat by herself (%d/%d)" % [held_beats, HELD_BEATS_NEEDED]
 		STEP_WEAPONS:
@@ -172,12 +182,24 @@ func _process(_delta):
 
 
 func _on_judged(judgement: int):
-	if step == 1 and judgement != Conductor.Judgement.MISS:
-		beat_clicks += 1
-		if beat_clicks >= BEAT_CLICKS_NEEDED:
-			advance()
-		else:
-			_show_step()
+	if step != 1:
+		return
+	if judgement == Conductor.Judgement.MISS:
+		beat_misses += 1
+		if beat_clicks > 0:
+			beat_breaks += 1
+		beat_clicks = 0   # the streak restarts
+		_show_step()
+		return
+	beat_clicks += 1
+	if beat_clicks >= _beat_clicks_needed():
+		advance()
+	else:
+		_show_step()
+
+
+func _beat_clicks_needed() -> int:
+	return EASY_BEAT_CLICKS if beat_breaks >= EASY_AFTER_BREAKS else BEAT_CLICKS_NEEDED
 
 
 func _on_beat(_n: int):
