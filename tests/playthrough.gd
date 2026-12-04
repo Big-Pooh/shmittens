@@ -21,6 +21,7 @@ var sim_seconds = 0.0
 var bot = null
 var relaxed = false   # tester picked RELAXED at the first-start prompt
 var mode = "normal"   # relaxed | normal | hard
+var last_segment = ""  # the runner stops before a game over is seen, so game overs go to the last segment
 
 
 func _initialize():
@@ -106,7 +107,10 @@ func _run():
 			scene.add_child(bot)
 		level_stats.seconds += 1.0 / 60.0
 		level_stats.gun_level_seconds += game.gun_level / 60.0
-		_segment_add(_segment(), "s", 1.0 / 60.0)
+		var segment = _segment()
+		if segment != "":
+			last_segment = segment
+		_segment_add(segment, "s", 1.0 / 60.0)
 		if scene.level_runner.state == scene.level_runner.State.BOSS:
 			level_stats.boss_seconds += 1.0 / 60.0
 		# level finished -> start a new record
@@ -114,9 +118,10 @@ func _run():
 			level_stats.cleared = true
 			_close_level()
 			level_stats = _new_level_stats(game.level)
+			last_segment = ""
 		if game.is_game_over:
 			level_stats.game_overs += 1
-			_segment_add(_segment(), "go", 1)
+			_segment_add(last_segment, "go", 1)
 			if level_stats.game_overs > MAX_RETRIES:
 				break
 			conductor.time_override = 0.0
