@@ -99,9 +99,11 @@ def drop_profile(persona, run):
 
 def death_map(rs):
     """Per planet: where the deaths and game overs happen (waves vs boss, worst waves), per run that played it."""
-    out = ["", "Death map (per run that played the planet; needs runs recorded with segments):", "",
-           "| Level | gun level | wave deaths | boss deaths | boss game overs | boss minutes | worst waves (deaths) |",
-           "|---|---|---|---|---|---|---|"]
+    out = ["", "Death map (per run that played the planet). A wave's time runs until the next wave starts; mid-bosses",
+           "are waves; the boss counts from its intro. Worst waves: deaths per run (deaths per minute in that wave).", "",
+           "| Level | gun level | wave deaths | wave game overs | boss deaths | boss game overs | boss minutes | worst waves |",
+           "|---|---|---|---|---|---|---|---|"]
+    rows = 0
     for i in range(LEVELS):
         played = [lv for r in rs for lv in r["levels"] if lv["level"] == i + 1 and "segments" in lv]
         if not played:
@@ -114,12 +116,15 @@ def death_map(rs):
                 for f in dst:
                     dst[f] += seg[f]
         wave_deaths = sum(w["d"] for w in waves.values())
+        wave_gos = sum(w["go"] for w in waves.values())
         worst = sorted(waves.items(), key=lambda kv: -kv[1]["d"])[:3]
-        out.append("| %d | %.1f | %.1f | %.1f | %.1f | %.1f | %s |" % (
-            i + 1, sum(lv.get("avg_gun_level", 0) for lv in played) / k, wave_deaths / k, boss["d"] / k,
-            boss["go"] / k, boss["s"] / k / 60, ", ".join("%s %.1f" % (w, v["d"] / k) for w, v in worst if v["d"])))
+        rows += 1
+        out.append("| %d | %.1f | %.1f | %.1f | %.1f | %.1f | %.1f | %s |" % (
+            i + 1, sum(lv.get("avg_gun_level", 0) for lv in played) / k, wave_deaths / k, wave_gos / k, boss["d"] / k,
+            boss["go"] / k, boss["s"] / k / 60, ", ".join("%s %.1f (%.1f/min)" % (w, v["d"] / k, v["d"] / max(v["s"] / 60, 0.01))
+                                                         for w, v in worst if v["d"])))
     out.append("")
-    return out
+    return out if rows else []
 
 
 def analyze():

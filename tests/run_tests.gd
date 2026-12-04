@@ -1281,6 +1281,12 @@ func _boss_assist_tests():
 	check(is_equal_approx(assisted_tank.max_health, 380.0 * 0.7), "assist 2 cuts boss health by 30%")
 	# backlog 0.D2: assisted card timers are the normal ones (a longer timer kept a beginner under fire)
 	check(is_equal_approx(assisted_tank.card_time, assisted_tank.cards[0].seconds), "assisted spell cards keep the normal timer")
+	var timed_out_seen = []
+	assisted_tank.card_ended.connect(func(_i, _c): timed_out_seen.append(assisted_tank.card_timed_out))
+	assisted_tank.card_time = 0.01
+	await frames(2)
+	check(timed_out_seen == [true] and assisted_tank.card == 1 and not assisted_tank.card_timed_out,
+		"a timed-out card says so when it ends (HUD: survived, not failed) and the flag resets for the next card")
 	assisted_tank.queue_free()
 	game.assist = 0
 	tank.queue_free()
@@ -1674,11 +1680,18 @@ func _playtest3_tests():
 	# beginner care: an assisted cast puffs away bullets near the cat (not the far ones)
 	game.assist = 1
 	main.add_child(EnemyShot.create(cat.position + Vector2(120, 0), Vector2.ZERO, 0.0))
-	main.add_child(EnemyShot.create(cat.position + Vector2(220, 0), Vector2.ZERO, 0.0))   # 0.D2: puff 190 -> 240 px
+	# backlog 0.D2: after a game over the puff reaches 240 px (RELAXED without one keeps 190)
+	var puff = gestures.assist_cast_clear()
+	check(puff == gestures.ASSIST_CAST_CLEAR_AFTER_GAME_OVER, "the puff is bigger after a game over")
+	game.relaxed_mode = true
+	check(gestures.assist_cast_clear() == gestures.ASSIST_CAST_CLEAR, "RELAXED without a game over keeps the small puff")
+	game.relaxed_mode = false
+	main.add_child(EnemyShot.create(cat.position + Vector2(puff - 20.0, 0), Vector2.ZERO, 0.0))
+	main.add_child(EnemyShot.create(cat.position + Vector2(puff + 20.0, 0), Vector2.ZERO, 0.0))
 	await frames(1)
 	gestures.cast_skill("laser", false, Vector2.UP)
 	await frames(2)
-	check(_count("enemy_shots") == 5, "assisted casts clear bullets near the cat, not across the screen")
+	check(_count("enemy_shots") == 6 and _count("pickups") == 0, "assisted casts clear bullets near the cat (up to the puff radius), not across the screen, and drop no cheese")
 	game.assist = 0
 	game.charges = 3
 	game.bomb_used_this_level = false
@@ -2806,7 +2819,12 @@ func _twist_tests():
 func _formation_tests():
 	# backlog 0.D2: Drainia's wave 2 ring was 16 mice (the noob bot's worst wave); now P1's late size
 	var drainia_ring = Levels.LEVELS[1].waves[1][0]
-	check(drainia_ring.formation == "ring" and drainia_ring.count == 12, "Drainia wave 2 is a 12-mouse ring, not 16")
+	var p1_ring = 0
+	for wave in Levels.LEVELS[0].waves:
+		for group in wave:
+			if group.get("formation", "") == "ring":
+				p1_ring = max(p1_ring, group.count)
+	check(drainia_ring.formation == "ring" and drainia_ring.count <= p1_ring, "Drainia's wave 2 ring is no bigger than planet 1's rings")
 	var entries_used = {}
 	var no_repeat = true
 	var varied = true

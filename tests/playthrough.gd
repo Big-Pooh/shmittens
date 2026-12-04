@@ -58,10 +58,10 @@ func _segment() -> String:
 	return ""
 
 
-func _segment_add(key: String, field: String, amount: float):
+func _segment_add(key: String, field: String, amount: Variant) -> void:
 	if key == "":
 		return
-	var seg = level_stats.segments.get(key, {"s": 0.0, "d": 0, "go": 0})
+	var seg = level_stats.segments.get(key, {"s": 0.0, "d": 0, "go": 0})   # "d" and "go" stay ints
 	seg[field] += amount
 	level_stats.segments[key] = seg
 
@@ -111,7 +111,7 @@ func _run():
 		if segment != "":
 			last_segment = segment
 		_segment_add(segment, "s", 1.0 / 60.0)
-		if scene.level_runner.state == scene.level_runner.State.BOSS:
+		if segment == "boss":   # from the boss intro on, like the death map
 			level_stats.boss_seconds += 1.0 / 60.0
 		# level finished -> start a new record
 		if game.level + 1 > level_stats.level:
@@ -159,7 +159,8 @@ func _on_judged(judgement: int):
 
 func _on_hit(cause: String):
 	level_stats.deaths += 1
-	var phase = "boss" if current_scene and current_scene.name == "Main" and current_scene.level_runner.state == current_scene.level_runner.State.BOSS else "waves"
+	var segment = _segment()
+	var phase = "boss" if segment == "boss" else "waves"   # the boss intro counts as the boss (death map)
 	var key = "%s@%s" % [cause, phase]
 	level_stats.causes[key] = level_stats.causes.get(key, 0) + 1
-	_segment_add(_segment(), "d", 1)
+	_segment_add(segment, "d", 1)

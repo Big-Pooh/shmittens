@@ -413,7 +413,7 @@ func show_boss(boss: Boss):
 	current_boss = boss
 	boss.armor_changed.connect(_on_armor)
 	boss.card_started.connect(_on_card_started.bind(boss))
-	boss.card_ended.connect(_on_card_ended)
+	boss.card_ended.connect(_on_card_ended.bind(boss))
 	boss.died.connect(func(_b): boss_box.hide(); current_boss = null)
 
 
@@ -439,8 +439,15 @@ func _on_card_started(index: int, card_name: String, _seconds: float, boss: Boss
 var _last_weak = ""
 
 
-func _on_card_ended(_index: int, captured: bool):
-	_flash_text("SPELL CARD CAPTURED!  +BONUS" if captured else "CARD FAILED", GOLD if captured else Color(0.7, 0.7, 0.8))
+# Backlog 0.D2: outlasting a card's timer is a way through (the tip says so), so it reads as
+# "survived", not "failed"; "NO CAPTURE" is for a card emptied after a hit or a bomb.
+func _on_card_ended(_index: int, captured: bool, boss: Boss):
+	if captured:
+		_flash_text("SPELL CARD CAPTURED!  +BONUS", GOLD)
+	elif is_instance_valid(boss) and boss.card_timed_out:
+		_flash_text("TIME UP - YOU SURVIVED THE CARD!", Color(0.55, 0.8, 1.0))
+	else:
+		_flash_text("NO CAPTURE", Color(0.7, 0.7, 0.8))
 
 
 # Backlog 0.G: the 3-2-1-GO count-in before a planet's first wave (LevelRunner.count_in).
