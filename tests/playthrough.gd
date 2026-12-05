@@ -156,10 +156,8 @@ func _close_level():
 	levels.append(level_stats.duplicate(true))
 
 
-# Planet bosses spawn in the BOSS state; mid-bosses are announced (deferred) while waves run.
-func _on_boss_spawned(boss) -> void:
-	var runner = current_scene.level_runner
-	if runner.state != runner.State.BOSS:
+func _on_boss_spawned(boss: Boss) -> void:
+	if boss.is_midboss:
 		boss.died.connect(func(_b): level_stats["mid_timeouts" if boss.card_timed_out else "mid_kills"] += 1)
 		return
 	boss.card_ended.connect(func(_i, captured): _count_card(boss.card_timed_out, captured))
@@ -171,14 +169,10 @@ func _count_card(timed_out: bool, captured: bool) -> void:
 	level_stats.cards[key] += 1
 
 
-# The last card never emits card_ended when the boss is beaten (only when it times out).
-func _on_boss_died(boss) -> void:
-	if boss.card_timed_out:
-		level_stats.boss_timeouts += 1
-		return
-	level_stats.boss_kills += 1
-	if boss.card >= 0:
-		_count_card(false, boss.card_clean)
+# Every card, the last one included, emits card_ended once (a beaten boss emits it right after
+# died), so this only counts how the boss went down.
+func _on_boss_died(boss: Boss) -> void:
+	level_stats["boss_timeouts" if boss.card_timed_out else "boss_kills"] += 1
 
 
 func _on_judged(judgement: int):

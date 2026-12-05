@@ -149,7 +149,7 @@ def boss_outcomes(rs):
         out.append("| %d | %.1f | %.1f | %.1f | %d%% | %.2f | %.2f | %.2f / %.2f |" % (
             i + 1, cap / k, brk / k, tout / k, 100 * tout / total,
             sum(lv["boss_kills"] for lv in played) / k, sum(lv["boss_timeouts"] for lv in played) / k,
-            sum(lv.get("mid_kills", 0) for lv in played) / k, sum(lv.get("mid_timeouts", 0) for lv in played) / k))
+            sum(lv["mid_kills"] for lv in played) / k, sum(lv["mid_timeouts"] for lv in played) / k))
     out.append("")
     return out if rows else []
 
