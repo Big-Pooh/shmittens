@@ -40,7 +40,11 @@ func _new_level_stats(index: int) -> Dictionary:
 	return {"level": index + 1, "deaths": 0, "causes": {}, "game_overs": 0, "seconds": 0.0,
 		"perfect": 0, "good": 0, "miss": 0, "max_combo": 0, "boss_seconds": 0.0, "cleared": false,
 		"gun_level_seconds": 0.0, "yarn": 0, "battery": 0, "fever_triggers": 0,
-		"segments": {}}   # "w1".."wN" / "boss" -> {"s": seconds, "d": deaths, "go": game overs}
+		"segments": {},   # "w1".."wN" / "boss" -> {"s": seconds, "d": deaths, "go": game overs}
+		# backlog 0.D3: how boss cards and bosses end, to see whether beginners outlast bosses
+		# (timeouts) instead of beating them (captures and kills). Planet boss only; mid-bosses apart.
+		"cards": {"captured": 0, "broken": 0, "timed_out": 0}, "boss_kills": 0, "boss_timeouts": 0,
+		"mid_kills": 0, "mid_timeouts": 0}
 
 
 # Where in the level the bot is: "w<n>" while a wave (or the gap after it) runs, "boss" from the
@@ -105,6 +109,8 @@ func _run():
 			bot = load("res://tests/persona_bot.gd").new()
 			bot.setup(persona, seed_value * 1000 + levels.size() * 10 + level_stats.game_overs, stats)
 			scene.add_child(bot)
+			if not scene.level_runner.boss_spawned.is_connected(_on_boss_spawned):
+				scene.level_runner.boss_spawned.connect(_on_boss_spawned)
 		level_stats.seconds += 1.0 / 60.0
 		level_stats.gun_level_seconds += game.gun_level / 60.0
 		var segment = _segment()
@@ -148,6 +154,25 @@ func _close_level():
 	stats.clear()
 	level_stats["score_at_clear"] = game.score
 	levels.append(level_stats.duplicate(true))
+
+
+func _on_boss_spawned(boss) -> void:   # untyped: naming Boss here fails to compile before autoloads
+	if boss.is_midboss:
+		boss.died.connect(func(_b): level_stats["mid_timeouts" if boss.card_timed_out else "mid_kills"] += 1)
+		return
+	boss.card_ended.connect(func(_i, captured): _count_card(boss.card_timed_out, captured))
+	boss.died.connect(func(_b): _on_boss_died(boss))
+
+
+func _count_card(timed_out: bool, captured: bool) -> void:
+	var key = "timed_out" if timed_out else ("captured" if captured else "broken")
+	level_stats.cards[key] += 1
+
+
+# Every card, the last one included, emits card_ended once (a beaten boss emits it right after
+# died), so this only counts how the boss went down.
+func _on_boss_died(boss) -> void:
+	level_stats["boss_timeouts" if boss.card_timed_out else "boss_kills"] += 1
 
 
 func _on_judged(judgement: int):

@@ -127,6 +127,33 @@ def death_map(rs):
     return out if rows else []
 
 
+def boss_outcomes(rs):
+    """Per planet: how boss cards and bosses end (backlog 0.D3). Beginners who outlast every card
+    (timeouts) never meet captures or spell-shatters, so a high timeout share is a design signal."""
+    out = ["", "Boss endings (per run that played the planet): cards captured / broken (hit or bomb) / timed out,",
+           "and how the boss went down (beaten = last card emptied, outlasted = last card timed out). Game-over attempts",
+           "count too. Mid-bosses are counted apart (beaten / outlasted).", "",
+           "| Level | cards captured | cards broken | cards timed out | timed-out share | boss beaten | boss outlasted | mid-boss beaten / outlasted |",
+           "|---|---|---|---|---|---|---|---|"]
+    rows = 0
+    for i in range(LEVELS):
+        played = [lv for r in rs for lv in r["levels"] if lv["level"] == i + 1 and "cards" in lv]
+        if not played:
+            continue
+        k = len(played)
+        cap, brk, tout = (sum(lv["cards"][key] for lv in played) for key in ("captured", "broken", "timed_out"))
+        total = cap + brk + tout
+        if not total:
+            continue
+        rows += 1
+        out.append("| %d | %.1f | %.1f | %.1f | %d%% | %.2f | %.2f | %.2f / %.2f |" % (
+            i + 1, cap / k, brk / k, tout / k, 100 * tout / total,
+            sum(lv["boss_kills"] for lv in played) / k, sum(lv["boss_timeouts"] for lv in played) / k,
+            sum(lv["mid_kills"] for lv in played) / k, sum(lv["mid_timeouts"] for lv in played) / k))
+    out.append("")
+    return out if rows else []
+
+
 def analyze():
     runs = {p: [] for p in PERSONAS}
     for f in glob.glob(os.path.join(OUT, "runs", "*.json")):
@@ -171,6 +198,7 @@ def analyze():
                 sum(lv["seconds"] for lv in played) / k / 60, 100 * onbeat, 100 * fizz, top))
         lines.append("")
         lines.extend(death_map(rs))
+        lines.extend(boss_outcomes(rs))
         lines.append("Finished the game (bot, with retries): %d%%. Modelled players still playing at the end: %d%%." % (
             100 * sum(r["finished"] for r in rs) / n, 100 * finish_sum / n))
         lines.append("")

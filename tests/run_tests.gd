@@ -1232,9 +1232,18 @@ func _assist_tests():
 	var retried = current_scene
 	check(retried.level_runner.from_wave == 2 and game.assist == 1 and game.lives == game.START_LIVES + 1, "retry resumes at that wave with assist")
 	check(is_equal_approx(game.shot_speed_factor(), 1.0 * (1.0 - game.ASSIST_SHOT_SLOWDOWN)), "assist slows enemy shots")
+	check(game.shot_speed_factor() <= 0.85, "0.D3: one game over slows enemy shots by at least 15 percent")
+	game.add_assist()
+	check(game.assist == 2 and is_equal_approx(game.assist_slowdown(), 2 * game.ASSIST_SHOT_SLOWDOWN)
+		and game.assist_slowdown() < game.ASSIST_SHOT_SLOWDOWN_MAX, "0.D3: assist 2 slows shots below the cap")
 	for i in 5:
 		game.add_assist()
 	check(game.assist == game.MAX_ASSIST, "assist is capped")
+	check(is_equal_approx(game.assist_slowdown(), game.ASSIST_SHOT_SLOWDOWN_MAX), "0.D3: full assist hits the slowdown cap")
+	game.second_wind_until = game.play_time + 30.0
+	check(game.second_wind_active() and is_equal_approx(game.shot_speed_factor(), game.SHOT_SPEED_FLOOR),
+		"0.D3: full assist plus Second Wind stops at half speed (slower shots crowd the screen)")
+	game.second_wind_until = -1.0
 	game.reset()
 	check(game.lives == game.START_LIVES + 2, "assist lives are capped at +2")
 	# boss checkpoint
@@ -1287,7 +1296,17 @@ func _boss_assist_tests():
 	await frames(2)
 	check(timed_out_seen == [true] and assisted_tank.card == 1 and not assisted_tank.card_timed_out,
 		"a timed-out card says so when it ends (HUD: survived, not failed) and the flag resets for the next card")
-	assisted_tank.queue_free()
+	# 0.D3 bot stats: a boss beaten on its last card emits card_ended exactly once (after died)
+	assisted_tank._start_card(assisted_tank.cards.size() - 1)
+	assisted_tank.card_intro = 0
+	var last_card_events = []
+	assisted_tank.card_ended.connect(func(_i, _c): last_card_events.append("card"))
+	assisted_tank.died.connect(func(_b): last_card_events.append("died"))
+	assisted_tank.take_damage(assisted_tank.max_health * 2.0)
+	check(last_card_events == ["died", "card"] and not assisted_tank.card_timed_out,
+		"0.D3: beating a boss ends its last card once, after died, not as a timeout")
+	if is_instance_valid(assisted_tank):
+		assisted_tank.queue_free()
 	game.assist = 0
 	tank.queue_free()
 	cat.is_invulnerable = false

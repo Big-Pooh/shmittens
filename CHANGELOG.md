@@ -1,5 +1,8 @@
 # Changelog
 ## Unreleased
+- **More help after a game over** (owner playtest: "the game feels unbalanced"):
+  - each game over on a planet now slows enemy shots by 18% for the retry (was 12%), up to 45% after three; even with Second Wind on top, shots never drop below half speed. RELAXED, which always has one level of help, has shots 18% slower instead of 12%;
+  - the retry banner says what the help is: "HELP ON: slower shots, +1 life, spells clear bullets near you".
 - **Fewer beginner walls** (owner playtest: "the game feels unbalanced"):
   - Drainia's second wave is a ring of 12 mice instead of 16 (the same size as Mousetronica's rings);
   - after a game over, boss spell cards keep their normal timers instead of running 25% longer: running out a card's timer moves you on (and ends the boss on its last card), so the longer timers only kept you under fire longer;
