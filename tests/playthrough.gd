@@ -156,7 +156,7 @@ func _close_level():
 	levels.append(level_stats.duplicate(true))
 
 
-func _on_boss_spawned(boss: Boss) -> void:
+func _on_boss_spawned(boss) -> void:   # untyped: naming Boss here fails to compile before autoloads
 	if boss.is_midboss:
 		boss.died.connect(func(_b): level_stats["mid_timeouts" if boss.card_timed_out else "mid_kills"] += 1)
 		return
@@ -171,7 +171,7 @@ func _count_card(timed_out: bool, captured: bool) -> void:
 
 # Every card, the last one included, emits card_ended once (a beaten boss emits it right after
 # died), so this only counts how the boss went down.
-func _on_boss_died(boss: Boss) -> void:
+func _on_boss_died(boss) -> void:
 	level_stats["boss_timeouts" if boss.card_timed_out else "boss_kills"] += 1
 
 
