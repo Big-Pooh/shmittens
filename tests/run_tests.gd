@@ -1232,9 +1232,12 @@ func _assist_tests():
 	var retried = current_scene
 	check(retried.level_runner.from_wave == 2 and game.assist == 1 and game.lives == game.START_LIVES + 1, "retry resumes at that wave with assist")
 	check(is_equal_approx(game.shot_speed_factor(), 1.0 * (1.0 - game.ASSIST_SHOT_SLOWDOWN)), "assist slows enemy shots")
+	check(game.ASSIST_SHOT_SLOWDOWN >= 0.15, "0.D3: one game over slows enemy shots noticeably (at least 15 percent)")
 	for i in 5:
 		game.add_assist()
 	check(game.assist == game.MAX_ASSIST, "assist is capped")
+	check(is_equal_approx(game.assist_slowdown(), game.ASSIST_SHOT_SLOWDOWN_MAX) and game.shot_speed_factor() >= 0.5,
+		"0.D3: full assist keeps enemy shots at half speed or more (slower shots crowd the screen)")
 	game.reset()
 	check(game.lives == game.START_LIVES + 2, "assist lives are capped at +2")
 	# boss checkpoint

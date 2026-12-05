@@ -101,7 +101,7 @@ func _on_level_started(index: int):
 		var where = "the boss" if level_runner.from_wave >= level.waves.size() else "wave %d" % (level_runner.from_wave + 1)
 		var help = ""
 		if Game.assist > 0:
-			help = "\nASSIST: slower enemy shots, +%d lives" % min(Game.assist, 2)
+			help = "\nASSIST: slower enemy shots, +%d lives, spells puff away nearby bullets" % min(Game.assist, 2)
 		hud.show_message("LEVEL %d - TRY AGAIN from %s%s" % [index + 1, where, help])
 	else:
 		hud.show_message("PLANET %d - %s\n%s" % [index + 1, level.title, level.story])

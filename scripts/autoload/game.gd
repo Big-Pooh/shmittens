@@ -165,7 +165,11 @@ var start_wave = 0
 # Assist (beginner care): each game over on the same level adds one, up to MAX_ASSIST.
 # Effects: enemy shots ASSIST_SHOT_SLOWDOWN slower per level, +1 life per level (up to +2).
 const MAX_ASSIST = 3
-const ASSIST_SHOT_SLOWDOWN = 0.12
+# backlog 0.D3: 0.12 -> 0.18, the only assisted lever that reaches waves (the noob bot's game overs
+# are in waves, not at bosses). Capped so assist 3 keeps shots at 55% speed (was 64%), not 46%:
+# slower shots stay on screen longer, so the cap keeps the field from filling up.
+const ASSIST_SHOT_SLOWDOWN = 0.18
+const ASSIST_SHOT_SLOWDOWN_MAX = 0.45
 const LEVEL_SHOT_SPEED = [1.0, 1.15, 1.3, 1.2, 1.2, 1.25, 1.25, 1.3]   # world 2 (sprint 6) added 4 planets
 const LEVEL_COUNT = 8   # Levels.LEVELS.size() (playtest 4: + Flexor, Sho's planet)   # playtest 1: dodging felt too easy (was 0.8/0.9/1.0)
 var assist = 0
@@ -763,7 +767,12 @@ func set_level(value: int, total_waves: int):
 func shot_speed_factor() -> float:
 	var base = LEVEL_SHOT_SPEED[clamp(level, 0, LEVEL_SHOT_SPEED.size() - 1)]
 	var wind = 1.0 - SECOND_WIND_SLOWDOWN if second_wind_active() else 1.0
-	return base * (1.0 - ASSIST_SHOT_SLOWDOWN * assist) * wind * CHALLENGE_SHOT_SPEED[challenge]
+	return base * (1.0 - assist_slowdown()) * wind * CHALLENGE_SHOT_SPEED[challenge]
+
+
+# Share of enemy shot speed taken off by assist (0 when not assisted).
+func assist_slowdown() -> float:
+	return minf(ASSIST_SHOT_SLOWDOWN * assist, ASSIST_SHOT_SLOWDOWN_MAX)
 
 
 # How many bullets patterns fire (1.0 normal, more on HARD/TOUHOU).
