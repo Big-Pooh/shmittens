@@ -75,6 +75,8 @@ var card_time = 0.0
 var card_intro = 0
 var card_clean = true
 var card_timed_out = false   # the card that just ended ran out of time (HUD: "survived", not "failed")
+var card_start_health = 0.0   # health when the current card started
+var card_progress = 0.0       # share of the card's bar emptied when it ended (1.0 = emptied; bot stats, 0.D4)
 var captures = 0
 var spell_this_card = false   # a drawn spell hit during the current card (mech part on capture)
 
@@ -143,6 +145,8 @@ func _start_card(index: int):
 	# backlog 0.D2: assisted players used to get 1.25x timers; a timeout skips the card (the last
 	# one defeats the boss), so longer timers only kept a struggling player under fire longer
 	card_time = cards[index].seconds
+	card_start_health = health
+	card_progress = 0.0
 	card_intro = CARD_INTRO_BEATS
 	card_clean = true
 	card_timed_out = false
@@ -185,6 +189,8 @@ func _end_card(captured: bool):
 
 func _timeout():
 	card_timed_out = true
+	var bar = card_start_health - card_floor
+	card_progress = clampf((card_start_health - health) / bar, 0.0, 1.0) if bar > 0.0 else 0.0
 	if is_last_card():
 		_end_card(false)
 		die()
