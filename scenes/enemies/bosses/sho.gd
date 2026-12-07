@@ -20,6 +20,7 @@ var counter_angle = 0.0
 
 func _init():
 	build(TEXTURE, 5.0, 90.0, 1000.0)
+	health_scale = 0.8   # backlog 0.D4 (P4, NORMAL only)
 	boss_name = "SHOCIREL, DEMON LORD OF THE MICE"
 	cards = [
 		{"name": "Flex Parade", "share": 0.25, "seconds": 35.0, "armored": false, "weak": "shockwave"},

@@ -12,6 +12,7 @@ const TEXTURE = preload("res://Art/Generated/boss_frostbite.png")
 
 func _init():
 	build(TEXTURE, 5.0, 80.0, 1500.0)
+	health_scale = 0.6   # backlog 0.D4 (P7, NORMAL only)
 	boss_name = "CAPTAIN FROSTBITE"
 	cards = [
 		{"name": "Snowfall", "share": 0.34, "seconds": 35.0, "armored": false, "weak": "shockwave"},

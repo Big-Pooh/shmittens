@@ -14,6 +14,7 @@ const TEXTURE = preload("res://Art/Generated/boss_tank.png")
 
 func _init():
 	build(TEXTURE, 5.0, 78.0, 380.0)   # playtest 3: x2 again - card timers now cap the fight for beginners
+	health_scale = 0.6   # backlog 0.D4 (P1, NORMAL only)
 	boss_name = "TANKY THE MECHA-MOUSE"
 	cards = [
 		{"name": "Toy Cannon Parade", "share": 0.5, "seconds": 30.0, "armored": false, "weak": "laser"},

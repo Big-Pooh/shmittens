@@ -55,6 +55,7 @@ const DRIFT_RANGE = Vector2(170.0, 550.0)
 const CARD_INTRO_BEATS = 2
 const CAPTURE_SCORE = 3000
 const SKILL_MIN_FRACTION = 0.05        # a spell always takes at least 5% of a boss's health
+const ASSIST_SKILL_MIN_FRACTION = 0.08 # backlog 0.D4: with any assist, at least 8%
 const SKILL_ARMOR_CRACK = 2.0
 const BOMB_FRACTION = 0.04             # per charge spent on a bomb
 const CARD_END_CHEESE = 6   # balance 2026-11-29: was 8 (a card-ending cast nearly paid for itself)
@@ -67,6 +68,10 @@ var stunned_beats = 0
 var spiral_angle = 0.0
 var _note_count = 0
 var hit_radius = 80.0
+# Backlog 0.D4: the share of its scripted health a planet boss keeps on NORMAL (set per boss in its
+# _init; numbers and reasons in docs/AUDIT_LOG.md phase 27). HARD/TOUHOU, Endless, mid-bosses
+# and the tutorial's practice boss keep the full scripted health.
+var health_scale = 1.0
 # spell cards: [{"name", "share" (of max health), "seconds", "armored"}]
 var cards: Array = []
 var card = -1
@@ -75,6 +80,8 @@ var card_time = 0.0
 var card_intro = 0
 var card_clean = true
 var card_timed_out = false   # the card that just ended ran out of time (HUD: "survived", not "failed")
+var card_start_health = 0.0   # health when the current card started
+var card_progress = 0.0       # bot stats (0.D4): share of the bar emptied when the card timed out (only set on a timeout)
 var captures = 0
 var spell_this_card = false   # a drawn spell hit during the current card (mech part on capture)
 
@@ -99,6 +106,8 @@ func build(texture: Texture2D, sprite_scale: float, radius: float, health: float
 
 func _ready():
 	max_health *= (1.0 - ASSIST_HEALTH_CUT * Game.assist) * Game.CHALLENGE_BOSS_HEALTH[Game.challenge]
+	if not is_midboss and not tutorial_exempt() and not Game.endless_mode and Game.challenge == Game.Challenge.NORMAL:
+		max_health *= health_scale
 	super()
 	add_to_group("bosses")
 	health_changed.emit(health, max_health)
@@ -143,6 +152,8 @@ func _start_card(index: int):
 	# backlog 0.D2: assisted players used to get 1.25x timers; a timeout skips the card (the last
 	# one defeats the boss), so longer timers only kept a struggling player under fire longer
 	card_time = cards[index].seconds
+	card_start_health = health
+	card_progress = 0.0
 	card_intro = CARD_INTRO_BEATS
 	card_clean = true
 	card_timed_out = false
@@ -185,6 +196,8 @@ func _end_card(captured: bool):
 
 func _timeout():
 	card_timed_out = true
+	var bar = card_start_health - card_floor
+	card_progress = clampf((card_start_health - health) / bar, 0.0, 1.0) if bar > 0.0 else 0.0
 	if is_last_card():
 		_end_card(false)
 		die()
@@ -250,12 +263,17 @@ func weak_spell() -> String:
 	return cards[card].get("weak", "") if card >= 0 and card < cards.size() else ""
 
 
+# The least share of max health a spell takes (more for assisted players, backlog 0.D4).
+func skill_min_fraction() -> float:
+	return ASSIST_SKILL_MIN_FRACTION if Game.assist > 0 else SKILL_MIN_FRACTION
+
+
 func take_skill_damage(amount: float, spell: String = ""):
 	if card_intro > 0:
 		return
 	Game.track("spell_hits_boss")
 	spell_this_card = true
-	amount = max(amount, max_health * SKILL_MIN_FRACTION)
+	amount = max(amount, max_health * skill_min_fraction())
 	if spell != "" and spell == weak_spell():
 		amount *= WEAK_MULTIPLIER   # each card shows which spell it's weak to
 		Game.track("weak_hits")

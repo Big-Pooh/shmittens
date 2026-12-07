@@ -133,8 +133,9 @@ def boss_outcomes(rs):
     out = ["", "Boss endings (per run that played the planet): cards captured / broken (hit or bomb) / timed out,",
            "and how the boss went down (beaten = last card emptied, outlasted = last card timed out). Game-over attempts",
            "count too. Mid-bosses are counted apart (beaten / outlasted).", "",
-           "| Level | cards captured | cards broken | cards timed out | timed-out share | boss beaten | boss outlasted | mid-boss beaten / outlasted |",
-           "|---|---|---|---|---|---|---|---|"]
+           "Bar emptied at timeout: on a timed-out card, the average share of its health bar the player had emptied.", "",
+           "| Level | cards captured | cards broken | cards timed out | timed-out share | bar emptied at timeout | boss beaten | boss outlasted | mid-boss beaten / outlasted |",
+           "|---|---|---|---|---|---|---|---|---|"]
     rows = 0
     for i in range(LEVELS):
         played = [lv for r in rs for lv in r["levels"] if lv["level"] == i + 1 and "cards" in lv]
@@ -145,9 +146,11 @@ def boss_outcomes(rs):
         total = cap + brk + tout
         if not total:
             continue
+        progress = [p for lv in played for p in lv.get("timeout_progress", [])]
         rows += 1
-        out.append("| %d | %.1f | %.1f | %.1f | %d%% | %.2f | %.2f | %.2f / %.2f |" % (
+        out.append("| %d | %.1f | %.1f | %.1f | %d%% | %s | %.2f | %.2f | %.2f / %.2f |" % (
             i + 1, cap / k, brk / k, tout / k, 100 * tout / total,
+            "%d%%" % round(100 * sum(progress) / len(progress)) if progress else "-",
             sum(lv["boss_kills"] for lv in played) / k, sum(lv["boss_timeouts"] for lv in played) / k,
             sum(lv["mid_kills"] for lv in played) / k, sum(lv["mid_timeouts"] for lv in played) / k))
     out.append("")

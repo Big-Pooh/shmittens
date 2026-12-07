@@ -44,7 +44,9 @@ func _new_level_stats(index: int) -> Dictionary:
 		# backlog 0.D3: how boss cards and bosses end, to see whether beginners outlast bosses
 		# (timeouts) instead of beating them (captures and kills). Planet boss only; mid-bosses apart.
 		"cards": {"captured": 0, "broken": 0, "timed_out": 0}, "boss_kills": 0, "boss_timeouts": 0,
-		"mid_kills": 0, "mid_timeouts": 0}
+		"mid_kills": 0, "mid_timeouts": 0,
+		# backlog 0.D4: for each timed-out boss card, the share of its bar the bot had emptied
+		"timeout_progress": []}
 
 
 # Where in the level the bot is: "w<n>" while a wave (or the gap after it) runs, "boss" from the
@@ -160,13 +162,15 @@ func _on_boss_spawned(boss) -> void:   # untyped: naming Boss here fails to comp
 	if boss.is_midboss:
 		boss.died.connect(func(_b): level_stats["mid_timeouts" if boss.card_timed_out else "mid_kills"] += 1)
 		return
-	boss.card_ended.connect(func(_i, captured): _count_card(boss.card_timed_out, captured))
+	boss.card_ended.connect(func(_i, captured): _count_card(boss.card_timed_out, captured, boss.card_progress))
 	boss.died.connect(func(_b): _on_boss_died(boss))
 
 
-func _count_card(timed_out: bool, captured: bool) -> void:
+func _count_card(timed_out: bool, captured: bool, progress: float) -> void:
 	var key = "timed_out" if timed_out else ("captured" if captured else "broken")
 	level_stats.cards[key] += 1
+	if timed_out:
+		level_stats.timeout_progress.append(snappedf(progress, 0.01))
 
 
 # Every card, the last one included, emits card_ended once (a beaten boss emits it right after
