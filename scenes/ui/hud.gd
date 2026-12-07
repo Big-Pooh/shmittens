@@ -441,11 +441,14 @@ var _last_weak = ""
 
 # Backlog 0.D2: outlasting a card's timer is a way through (the tip says so), so it reads as
 # "survived", not "failed"; "NO CAPTURE" is for a card emptied after a hit or a bomb.
+# 0.D4: the timeout line also says how to beat the card.
 func _on_card_ended(_index: int, captured: bool, boss: Boss):
 	if captured:
 		_flash_text("SPELL CARD CAPTURED!  +BONUS", GOLD)
 	elif is_instance_valid(boss) and boss.card_timed_out:
-		_flash_text("TIME UP - YOU SURVIVED THE CARD!", Color(0.55, 0.8, 1.0))
+		# backlog 0.D4 (first-time player): "survived" alone read as a win, so nobody learned that
+		# emptying the bar in time is how you beat a card (and capture it)
+		_flash_text("TIME UP - SURVIVED. Empty the bar in time to beat it!", Color(0.55, 0.8, 1.0))
 	else:
 		_flash_text("NO CAPTURE", Color(0.7, 0.7, 0.8))
 

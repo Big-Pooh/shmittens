@@ -55,6 +55,14 @@ const DRIFT_RANGE = Vector2(170.0, 550.0)
 const CARD_INTRO_BEATS = 2
 const CAPTURE_SCORE = 3000
 const SKILL_MIN_FRACTION = 0.05        # a spell always takes at least 5% of a boss's health
+const ASSIST_SKILL_MIN_FRACTION = 0.08 # backlog 0.D4: with any assist, at least 8%
+# Backlog 0.D4: planet bosses keep this share of the health written in their scripts. Those
+# numbers date from before the 2026-11-29 weapon pass and the game-time cast grace (PR #5), and
+# the average bot emptied only 54-78% of a card's bar before its timer ran out (P1 65%, P2 56%,
+# P5/P6 54%), so it outlasted 93-100% of the cards on P1/P2/P5/P6 and never beat those bosses.
+# HARD/TOUHOU keep their multipliers on top (CHALLENGE_BOSS_HEALTH). Mid-bosses and the
+# tutorial's practice boss are not scaled.
+const PLANET_BOSS_HEALTH = 0.6
 const SKILL_ARMOR_CRACK = 2.0
 const BOMB_FRACTION = 0.04             # per charge spent on a bomb
 const CARD_END_CHEESE = 6   # balance 2026-11-29: was 8 (a card-ending cast nearly paid for itself)
@@ -101,6 +109,8 @@ func build(texture: Texture2D, sprite_scale: float, radius: float, health: float
 
 func _ready():
 	max_health *= (1.0 - ASSIST_HEALTH_CUT * Game.assist) * Game.CHALLENGE_BOSS_HEALTH[Game.challenge]
+	if not is_midboss and not tutorial_exempt():
+		max_health *= PLANET_BOSS_HEALTH
 	super()
 	add_to_group("bosses")
 	health_changed.emit(health, max_health)
@@ -256,12 +266,17 @@ func weak_spell() -> String:
 	return cards[card].get("weak", "") if card >= 0 and card < cards.size() else ""
 
 
+# The least share of max health a spell takes (more for assisted players, backlog 0.D4).
+func skill_min_fraction() -> float:
+	return ASSIST_SKILL_MIN_FRACTION if Game.assist > 0 else SKILL_MIN_FRACTION
+
+
 func take_skill_damage(amount: float, spell: String = ""):
 	if card_intro > 0:
 		return
 	Game.track("spell_hits_boss")
 	spell_this_card = true
-	amount = max(amount, max_health * SKILL_MIN_FRACTION)
+	amount = max(amount, max_health * skill_min_fraction())
 	if spell != "" and spell == weak_spell():
 		amount *= WEAK_MULTIPLIER   # each card shows which spell it's weak to
 		Game.track("weak_hits")

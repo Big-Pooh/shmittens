@@ -1287,7 +1287,15 @@ func _boss_assist_tests():
 	await frames(1)
 	check(_count("enemy_shots") - shots == 3, "assist 2 thins boss fans (5 -> 3)")
 	var assisted_tank = await _make_boss("res://scenes/enemies/bosses/mecha_tank.gd")
-	check(is_equal_approx(assisted_tank.max_health, 380.0 * 0.7), "assist 2 cuts boss health by 30%")
+	check(is_equal_approx(assisted_tank.max_health, 380.0 * assisted_tank.PLANET_BOSS_HEALTH * 0.7), "assist 2 cuts boss health by 30%")
+	# 0.D4: assisted spells take at least 8% of a boss's health (5% without assist)
+	var assisted_hp = assisted_tank.health
+	assisted_tank.card_intro = 0
+	assisted_tank.take_skill_damage(0.1)
+	check(is_equal_approx(assisted_hp - assisted_tank.health, assisted_tank.max_health * 0.08) and assisted_tank.skill_min_fraction() > assisted_tank.SKILL_MIN_FRACTION,
+		"0.D4: with assist, a spell takes at least 8% of a boss's health")
+	assisted_tank.health = assisted_hp
+	assisted_tank.spell_this_card = false
 	# backlog 0.D2: assisted card timers are the normal ones (a longer timer kept a beginner under fire)
 	check(is_equal_approx(assisted_tank.card_time, assisted_tank.cards[0].seconds), "assisted spell cards keep the normal timer")
 	var timed_out_seen = []
@@ -1779,14 +1787,28 @@ func _playtest3_tests():
 	boss.card_intro = 0
 	var ended = []
 	boss.card_ended.connect(func(i, captured): ended.append([i, captured]))
+	boss.take_damage(boss.max_health * 0.35 * 0.25)   # a quarter of the first card's bar
+	var progress_seen = []
+	boss.card_ended.connect(func(_i, _c): progress_seen.append(boss.card_progress))
 	boss.card_time = 0.01
 	await frames(3)
 	check(boss.card == 1 and ended == [[0, false]] and is_equal_approx(boss.health, boss.max_health * 0.65), "timer out ends the card without a capture")
+	check(progress_seen.size() == 1 and is_equal_approx(progress_seen[0], 0.25), "0.D4 bot stats: a timed-out card records how much of its bar was emptied (%s)" % [progress_seen])
 	boss.card_intro = 0
 	var score = game.score
 	boss.take_damage(boss.health - boss.card_floor)
 	check(boss.card == 2 and ended[-1] == [1, true] and game.score >= score + boss.CAPTURE_SCORE, "clearing a card without getting hit captures it (+bonus)")
+	check(is_equal_approx(boss.max_health, 700.0 * boss.PLANET_BOSS_HEALTH) and boss.PLANET_BOSS_HEALTH < 1.0,
+		"0.D4: a planet boss has %.0f%% of its scripted health" % (100.0 * boss.PLANET_BOSS_HEALTH))
 	boss.queue_free()
+	await _clear_world()
+
+	var mid = Levels.create_midboss({"enemy": "midboss", "boss": "tanky_jr"})
+	mid.drops = false
+	main.add_child(mid)
+	await frames(2)
+	check(mid.is_midboss and is_equal_approx(mid.max_health, 150.0), "0.D4: mid-bosses keep their scripted health (%.0f)" % mid.max_health)
+	mid.queue_free()
 	await _clear_world()
 
 	# bomb: spends every charge, clears bullets, protects, hits bosses
@@ -1947,7 +1969,7 @@ func _playtest4_tests():
 	boss.drops = false
 	main.add_child(boss)
 	await frames(2)
-	check(is_equal_approx(boss.max_health, 380.0 * 2.0), "TOUHOU bosses have 2x health")
+	check(is_equal_approx(boss.max_health, 380.0 * boss.PLANET_BOSS_HEALTH * 2.0), "TOUHOU bosses have 2x health")
 	var shots = _count("enemy_shots")
 	boss.ring(10, 100.0)
 	await frames(1)
