@@ -8,11 +8,14 @@ class_name Frostbite
 #   2 "Blizzard"        - BEAT ARMOUR: freeze rings that re-aim, split orbs and a bounce fan.
 
 const TEXTURE = preload("res://Art/Generated/boss_frostbite.png")
-# Backlog 0.D5: Snowfall killed the average bot 3.4 times a minute, about 3x any other boss card.
-# On NORMAL story its curtains have 9 columns instead of 11 (wider lanes between the orbs);
-# HARD/TOUHOU and Endless keep 11.
-const SNOWFALL_COLUMNS = 9
-const SNOWFALL_COLUMNS_FULL = 11
+# Backlog 0.D5: Snowfall killed the average bot 3.4 times a minute, about 2.6x the next worst boss
+# card. Its rows slant left or right, and the slant changed every bar (0.25 * sin(bar * 1.3)), so
+# the lanes between the orbs jumped about 65 px a bar and rows crossed. On NORMAL story the slant
+# is smaller and turns slowly (lanes move about 20 px a bar). HARD/TOUHOU and Endless keep the old one.
+const SNOWFALL_DRIFT = 0.15
+const SNOWFALL_DRIFT_TURN = 0.65
+const SNOWFALL_DRIFT_FULL = 0.25
+const SNOWFALL_DRIFT_TURN_FULL = 1.3
 
 
 func _init():
@@ -32,7 +35,7 @@ func on_beat(n: int):
 	match card:
 		0:
 			if beat == 0 or beat == 2:
-				curtain(SNOWFALL_COLUMNS if normal_tuning() else SNOWFALL_COLUMNS_FULL, 130.0, 300.0 + 220.0 * sin(bar * 0.6), EnemyShot.Kind.ORB, 0.25 * sin(bar * 1.3))
+				curtain(11, 130.0, 300.0 + 220.0 * sin(bar * 0.6), EnemyShot.Kind.ORB, snowfall_drift(bar))
 		1:
 			if beat == 0:
 				pincer(10, 150.0, 320.0 + 200.0 * sin(bar * 0.9))
@@ -49,6 +52,13 @@ func on_beat(n: int):
 		drift_to(360.0 + 160.0 * sin(bar * 0.5), Conductor.seconds_per_beat * 8.0)
 	if beat == 3:
 		telegraph()
+
+
+# Sideways slant of Snowfall's rows for this bar (see SNOWFALL_DRIFT).
+func snowfall_drift(bar: int) -> float:
+	if normal_tuning():
+		return SNOWFALL_DRIFT * sin(bar * SNOWFALL_DRIFT_TURN)
+	return SNOWFALL_DRIFT_FULL * sin(bar * SNOWFALL_DRIFT_TURN_FULL)
 
 
 func on_lead_note(pitch: int, _length: int):

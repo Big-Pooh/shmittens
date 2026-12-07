@@ -134,7 +134,8 @@ def boss_outcomes(rs):
            "and how the boss went down (beaten = last card emptied, outlasted = last card timed out). Game-over attempts",
            "count too. Mid-bosses are counted apart (beaten / outlasted).", "",
            "Bar emptied at timeout: on a timed-out card, the average share of its health bar the player had emptied.",
-           "Bar emptied, all cards: the same over every card that ended (an emptied bar counts as 100%).", "",
+           "Bar emptied, all cards: the same over every card that ended (an emptied bar counts as 100%; a card cut",
+           "short by a game over is left out).", "",
            "| Level | cards captured | cards broken | cards timed out | timed-out share | bar emptied at timeout | bar emptied, all cards | boss beaten | boss outlasted | mid-boss beaten / outlasted |",
            "|---|---|---|---|---|---|---|---|---|---|"]
     rows = 0
@@ -167,8 +168,8 @@ def boss_cards(rs):
            "minute on that card and game overs. \"intro\" is the time before the first card starts.", ""]
     rows = []
     for i in range(LEVELS):
-        played = [lv for r in rs for lv in r["levels"] if lv["level"] == i + 1 and lv.get("boss_cards")]
-        if not played:
+        played = [lv for r in rs for lv in r["levels"] if lv["level"] == i + 1 and "boss_cards" in lv]
+        if not any(lv["boss_cards"] for lv in played):
             continue
         k = len(played)
         total = {}

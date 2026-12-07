@@ -520,6 +520,14 @@ func _count(group: String, filter := Callable()) -> int:
 	return nodes.size()
 
 
+# 0.D5 test helper: average change of Snowfall's slant from one bar to the next, over 40 bars.
+func _mean_turn(frost) -> float:
+	var total = 0.0
+	for bar in 40:
+		total += absf(frost.snowfall_drift(bar + 1) - frost.snowfall_drift(bar))
+	return snappedf(total / 40.0, 0.001)
+
+
 func _clear_world():
 	for g in ["enemies", "pickups", "enemy_shots"]:
 		for node in get_nodes_in_group(g):
@@ -1858,8 +1866,8 @@ func _playtest3_tests():
 	mid.queue_free()
 	await _clear_world()
 
-	# 0.D5: Snowfall (Frostbite's first card) drops 9-column curtains on NORMAL story, 11 in Endless
-	var snow_counts = []
+	# 0.D5: Snowfall (Frostbite's first card) rows slant less and turn slowly on NORMAL story; Endless keeps the old slant
+	var snow = []
 	var endless_before = game.endless_mode
 	for endless in [false, true]:
 		game.endless_mode = endless
@@ -1869,14 +1877,24 @@ func _playtest3_tests():
 		main.add_child(frost)
 		await frames(2)
 		frost.card = 0
-		var shots_before = get_nodes_in_group("enemy_shots").size()
-		frost.on_beat(0)   # synchronous: the difference is exactly this beat's curtain
-		snow_counts.append([frost.normal_tuning(), get_nodes_in_group("enemy_shots").size() - shots_before])
+		var before_ids = {}
+		for shot in get_nodes_in_group("enemy_shots"):
+			before_ids[shot.get_instance_id()] = true
+		frost.on_beat(4)   # bar 1, beat 0: synchronous, so the new shots are exactly this curtain
+		var slant = 0.0
+		var count = 0
+		for shot in get_nodes_in_group("enemy_shots"):
+			if not before_ids.has(shot.get_instance_id()):
+				count += 1
+				slant = maxf(slant, absf(shot.velocity.normalized().x))
+		snow.append([frost.normal_tuning(), count, snappedf(slant, 0.001), _mean_turn(frost)])
 		frost.queue_free()
 		await _clear_world()
 	game.endless_mode = endless_before
-	check(snow_counts[0][0] and not snow_counts[1][0] and snow_counts[0][1] > 0 and snow_counts[0][1] < snow_counts[1][1],
-		"0.D5: Snowfall curtains are thinner on NORMAL story than in Endless (%s)" % [snow_counts])
+	check(snow[0][0] and not snow[1][0] and snow[0][1] == snow[1][1] and snow[0][1] > 0,
+		"0.D5: Snowfall keeps its orb count on NORMAL story, and only NORMAL story uses the re-fit (%s)" % [snow])
+	check(snow[0][2] > 0.0 and snow[0][2] < snow[1][2] and snow[0][3] < 0.5 * snow[1][3],
+		"0.D5: on NORMAL story Snowfall rows slant less and the slant changes less from bar to bar (%s)" % [snow])
 
 	# bomb: spends every charge, clears bullets, protects, hits bosses
 	game.charges = 0
