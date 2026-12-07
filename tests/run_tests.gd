@@ -1854,8 +1854,29 @@ func _playtest3_tests():
 	main.add_child(mid)
 	await frames(2)
 	check(mid.is_midboss and is_equal_approx(mid.max_health, 150.0), "0.D4: mid-bosses keep their scripted health (%.0f)" % mid.max_health)
+	check(not mid.normal_tuning(), "0.D5: a mid-boss never uses the NORMAL re-fit")
 	mid.queue_free()
 	await _clear_world()
+
+	# 0.D5: Snowfall (Frostbite's first card) drops 9-column curtains on NORMAL story, 11 in Endless
+	var snow_counts = []
+	var endless_before = game.endless_mode
+	for endless in [false, true]:
+		game.endless_mode = endless
+		var frost = load("res://scenes/enemies/bosses/frostbite.gd").new()
+		frost.position = Vector2(1000, 360)
+		frost.drops = false
+		main.add_child(frost)
+		await frames(2)
+		frost.card = 0
+		var shots_before = get_nodes_in_group("enemy_shots").size()
+		frost.on_beat(0)   # synchronous: the difference is exactly this beat's curtain
+		snow_counts.append([frost.normal_tuning(), get_nodes_in_group("enemy_shots").size() - shots_before])
+		frost.queue_free()
+		await _clear_world()
+	game.endless_mode = endless_before
+	check(snow_counts[0][0] and not snow_counts[1][0] and snow_counts[0][1] > 0 and snow_counts[0][1] < snow_counts[1][1],
+		"0.D5: Snowfall curtains are thinner on NORMAL story than in Endless (%s)" % [snow_counts])
 
 	# bomb: spends every charge, clears bullets, protects, hits bosses
 	game.charges = 0

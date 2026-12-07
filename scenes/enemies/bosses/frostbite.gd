@@ -8,6 +8,11 @@ class_name Frostbite
 #   2 "Blizzard"        - BEAT ARMOUR: freeze rings that re-aim, split orbs and a bounce fan.
 
 const TEXTURE = preload("res://Art/Generated/boss_frostbite.png")
+# Backlog 0.D5: Snowfall killed the average bot 3.4 times a minute, about 3x any other boss card.
+# On NORMAL story its curtains have 9 columns instead of 11 (wider lanes between the orbs);
+# HARD/TOUHOU and Endless keep 11.
+const SNOWFALL_COLUMNS = 9
+const SNOWFALL_COLUMNS_FULL = 11
 
 
 func _init():
@@ -27,7 +32,7 @@ func on_beat(n: int):
 	match card:
 		0:
 			if beat == 0 or beat == 2:
-				curtain(11, 130.0, 300.0 + 220.0 * sin(bar * 0.6), EnemyShot.Kind.ORB, 0.25 * sin(bar * 1.3))
+				curtain(SNOWFALL_COLUMNS if normal_tuning() else SNOWFALL_COLUMNS_FULL, 130.0, 300.0 + 220.0 * sin(bar * 0.6), EnemyShot.Kind.ORB, 0.25 * sin(bar * 1.3))
 		1:
 			if beat == 0:
 				pincer(10, 150.0, 320.0 + 200.0 * sin(bar * 0.9))
