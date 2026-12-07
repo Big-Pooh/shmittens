@@ -176,22 +176,22 @@ BEATS_PER_BAR = 4
 
 # name: (bpm, root midi note, chord roots as semitones from root, minor scale lead pattern)
 TRACKS = {
-    "level1": (92, 57, [0, -4, 3, -2]),   # A minor: Am F C G
-    "level2": (104, 50, [0, -4, 3, -2]),   # D minor: Dm Bb F C
-    "level3": (116, 52, [0, -4, -2, 0]),   # E minor: Em C D Em
-    "boss1": (100, 57, [0, 1, 0, -1]),     # tense: i bII i VII
-    "boss2": (112, 50, [0, 1, -2, -5]),
-    "level4": (120, 53, [0, -4, -5, -2]),   # F minor: Fm Db C Eb
-    "boss4": (128, 53, [0, 1, -1, 1]),     # final boss: tense half-steps
-    "level5": (108, 55, [0, -4, -2, 3]),   # G minor
-    "boss5": (116, 55, [0, 1, -2, 1]),
-    "level6": (124, 48, [0, 3, -2, 5]),    # C minor, disco
-    "boss6": (132, 48, [0, 3, 5, -2]),
-    "level7": (112, 50, [0, -5, -2, -4]),  # D minor, icy
-    "boss7": (120, 50, [0, 1, -5, 1]),
-    "level8": (128, 53, [0, -4, 3, 5]),    # F minor, heroic finale
-    "boss8": (136, 53, [0, 1, 3, 1]),
-    "boss3": (124, 52, [0, 1, 3, -1]),
+    "level1": (78, 57, [0, -4, 3, -2]),   # A minor: Am F C G
+    "level2": (88, 50, [0, -4, 3, -2]),   # D minor: Dm Bb F C
+    "level3": (98, 52, [0, -4, -2, 0]),   # E minor: Em C D Em
+    "boss1": (85, 57, [0, 1, 0, -1]),     # tense: i bII i VII
+    "boss2": (95, 50, [0, 1, -2, -5]),
+    "level4": (102, 53, [0, -4, -5, -2]),   # F minor: Fm Db C Eb
+    "boss4": (108, 53, [0, 1, -1, 1]),     # final boss: tense half-steps
+    "level5": (92, 55, [0, -4, -2, 3]),   # G minor
+    "boss5": (98, 55, [0, 1, -2, 1]),
+    "level6": (105, 48, [0, 3, -2, 5]),    # C minor, disco
+    "boss6": (112, 48, [0, 3, 5, -2]),
+    "level7": (95, 50, [0, -5, -2, -4]),  # D minor, icy
+    "boss7": (102, 50, [0, 1, -5, 1]),
+    "level8": (108, 53, [0, -4, 3, 5]),    # F minor, heroic finale
+    "boss8": (115, 53, [0, 1, 3, 1]),
+    "boss3": (105, 52, [0, 1, 3, -1]),
 }
 MINOR_PENTATONIC = [0, 3, 5, 7, 10, 12, 15, 17]
 # Presentation pass: every PLANET has its own lead motif (4 bars), and its BOSS track plays a

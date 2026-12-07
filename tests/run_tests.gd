@@ -241,39 +241,43 @@ func _rhythm_tests():
 	# the restart test reloaded the scene, so grab fresh references
 	await _start_main()
 	var spb = conductor.seconds_per_beat
-	check(is_equal_approx(spb, 60.0 / 92.0), "level1 plays at 92 BPM (playtest 2: slower start)")
+	check(is_equal_approx(spb, 60.0 / 78.0), "level1 plays at 78 BPM (owner 2026-12-07: slower again)")
 
-	# judging windows (time_override drives the clock)
+	# judging windows (time_override drives the clock). Owner 2026-12-07 ("missing a lot of shots"):
+	# NORMAL is wider (PERFECT 70 ms; GOOD 200/180 ms on planets 1-2, 150 ms after; 220 ms assisted
+	# and in the tutorial). HARD, TOUHOU and Endless keep the strict 50/100 ms windows.
 	var saved_offset = conductor.offset_ms
 	conductor.offset_ms = 0.0
-	conductor.time_override = 4 * spb + 0.02
-	check(conductor.judge() == conductor.Judgement.PERFECT, "20 ms late = PERFECT")
-	conductor.time_override = 4 * spb - 0.08
-	check(conductor.judge() == conductor.Judgement.GOOD, "80 ms early = GOOD")
-	conductor.time_override = 4 * spb + 0.2
-	check(conductor.judge() == conductor.Judgement.MISS, "200 ms late = MISS")
-	var saved_level = game.level
-	game.level = 2   # planets 1-2 have a wider GOOD window (backlog 0.G, tested below)
-	game.assist = 1
-	conductor.time_override = 4 * spb + 0.12
-	check(conductor.judge() == conductor.Judgement.GOOD, "assisted players get a wider GOOD window (120 ms)")
-	game.assist = 0
-	check(conductor.judge() == conductor.Judgement.MISS, "normal GOOD window is 100 ms")
-	# Backlog 0.G rhythm on-ramp: GOOD is 140 ms on planet 1, 120 ms on planet 2, PERFECT unchanged
-	conductor.time_override = 4 * spb + 0.13
-	game.level = 0
-	check(conductor.judge() == conductor.Judgement.GOOD, "planet 1: 130 ms off is still GOOD (140 ms window)")
-	game.level = 1
-	check(conductor.judge() == conductor.Judgement.MISS, "planet 2: 130 ms off is a MISS (120 ms window)")
-	conductor.time_override = 4 * spb - 0.11
-	check(conductor.judge() == conductor.Judgement.GOOD, "planet 2: 110 ms early is GOOD")
-	game.level = 2
-	check(conductor.judge() == conductor.Judgement.MISS, "planet 3 on: back to the 100 ms window")
-	game.level = 0
+	var web = conductor.WEB_EXTRA if OS.has_feature("web") else 0.0
 	conductor.time_override = 4 * spb + 0.06
-	check(conductor.judge() == conductor.Judgement.GOOD, "planet 1: the PERFECT window stays 50 ms")
-	conductor.time_override = 4 * spb + 0.13
+	check(conductor.judge() == conductor.Judgement.PERFECT, "60 ms late = PERFECT on NORMAL")
+	conductor.time_override = 4 * spb - 0.14
+	check(conductor.judge() == conductor.Judgement.GOOD, "140 ms early = GOOD")
+	conductor.time_override = 4 * spb + 0.3
+	check(conductor.judge() == conductor.Judgement.MISS, "300 ms late = MISS")
+	var saved_level = game.level
+	game.level = 2   # planets 1-2 have a wider GOOD window (tested below)
+	game.assist = 1
+	conductor.time_override = 4 * spb + 0.2
+	check(conductor.judge() == conductor.Judgement.GOOD, "assisted players get a wider GOOD window (220 ms)")
+	game.assist = 0
+	check(conductor.judge() == conductor.Judgement.MISS, "normal GOOD window from planet 3 is 150 ms")
+	conductor.time_override = 4 * spb + 0.19
+	game.level = 0
+	check(conductor.judge() == conductor.Judgement.GOOD, "planet 1: 190 ms off is still GOOD (200 ms window)")
+	game.level = 1
+	check(conductor.judge() == conductor.Judgement.MISS, "planet 2: 190 ms off is a MISS (180 ms window)")
+	conductor.time_override = 4 * spb - 0.17
+	check(conductor.judge() == conductor.Judgement.GOOD, "planet 2: 170 ms early is GOOD")
+	game.level = 2
+	check(conductor.judge() == conductor.Judgement.MISS, "planet 3 on: the 150 ms window")
+	game.level = 0
+	conductor.time_override = 4 * spb + 0.08 + web
+	check(conductor.judge() == conductor.Judgement.GOOD, "planet 1: the PERFECT window is 70 ms")
+	conductor.time_override = 4 * spb + 0.06
 	game.challenge = game.Challenge.HARD
+	check(conductor.judge() == conductor.Judgement.GOOD or OS.has_feature("web"), "HARD keeps the 50 ms PERFECT window")
+	conductor.time_override = 4 * spb + 0.13
 	check(conductor.judge() == conductor.Judgement.MISS and is_equal_approx(conductor.good_window(), 0.10), "HARD keeps the 100 ms window on planet 1")
 	game.challenge = game.Challenge.NORMAL
 	game.endless_mode = true
@@ -281,10 +285,10 @@ func _rhythm_tests():
 	game.endless_mode = false
 	game.tutorial_mode = true
 	game.level = 5
-	check(is_equal_approx(conductor.good_window(), 0.14), "the tutorial uses the wide window")
+	check(is_equal_approx(conductor.good_window(), 0.22), "the tutorial uses the widest window")
 	game.tutorial_mode = false
 	game.assist = 1
-	check(is_equal_approx(conductor.good_window(), 0.14), "assist keeps the wide window on planet 3 on")
+	check(is_equal_approx(conductor.good_window(), 0.22), "assist keeps the widest window on planet 3 on")
 	game.assist = 0
 	game.level = saved_level
 	conductor.offset_ms = 60.0

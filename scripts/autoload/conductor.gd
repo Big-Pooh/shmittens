@@ -21,19 +21,24 @@ enum Judgement { MISS, GOOD, PERFECT }
 
 const LAYERS = ["drums", "bass", "arp", "lead"]
 const BEATS_PER_BAR = 4
-const PERFECT_WINDOW = 0.05
-const GOOD_WINDOW = 0.10          # planet 3 on, and in HARD, TOUHOU and Endless
-const ASSIST_GOOD_WINDOW = 0.14   # beginner care: wider GOOD window while assisted (and in the tutorial)
+# Owner 2026-12-07 ("I'm missing a lot of shots"): wider windows on NORMAL/RELAXED.
+# HARD, TOUHOU and Endless keep the old strict windows (50 ms PERFECT, 100 ms GOOD).
+const PERFECT_WINDOW = 0.07       # NORMAL / RELAXED story (was 0.05)
+const STRICT_PERFECT_WINDOW = 0.05   # HARD, TOUHOU, Endless
+const GOOD_WINDOW = 0.15          # NORMAL story, planet 3 on (was 0.10)
+const STRICT_GOOD_WINDOW = 0.10   # HARD, TOUHOU and Endless
+const ASSIST_GOOD_WINDOW = 0.22   # beginner care: wider GOOD window while assisted (and in the tutorial) (was 0.14)
 # Backlog 0.G rhythm on-ramp (owner playtest 2026-11-30: "too unforgiving, doesn't ease you in"):
 # the story's first planets are kinder. PERFECT stays the same everywhere.
-const PLANET_GOOD_WINDOW = [0.14, 0.12]   # planet 1, planet 2 (NORMAL story only)
+const PLANET_GOOD_WINDOW = [0.20, 0.18]   # planet 1, planet 2 (NORMAL story only) (was 0.14, 0.12)
 const TRACK_BPM = {
-	# playtest 2: slower to start (was 110/125/140, bosses 120/135/150); keep in sync with tools/gen_audio.py
-	"level1": 92, "level2": 104, "level3": 116,
-	"boss1": 100, "boss2": 112, "boss3": 124,
-	"level4": 120, "boss4": 128,
-	"level5": 108, "boss5": 116, "level6": 124, "boss6": 132,
-	"level7": 112, "boss7": 120, "level8": 128, "boss8": 136,
+	# owner 2026-12-07 ("I'm missing a lot of shots"): every track ~15% slower again
+	# (was level1 92 ... boss8 136; before that 110/125/140). Keep in sync with tools/gen_audio.py.
+	"level1": 78, "level2": 88, "level3": 98,
+	"boss1": 85, "boss2": 95, "boss3": 105,
+	"level4": 102, "boss4": 108,
+	"level5": 92, "boss5": 98, "level6": 105, "boss6": 112,
+	"level7": 95, "boss7": 102, "level8": 108, "boss8": 115,
 }
 const SETTINGS_PATH = "user://settings.cfg"
 const SILENT_DB = -60.0
@@ -172,15 +177,22 @@ func beat_error(t: float = song_time()) -> float:
 # Browsers add audio jitter: the PERFECT window is WEB_EXTRA s wider in the web build.
 const WEB_EXTRA = 0.015
 
+func _strict() -> bool:
+	return Game.endless_mode or Game.challenge != Game.Challenge.NORMAL
+
+
 func perfect_window() -> float:
-	return PERFECT_WINDOW + (WEB_EXTRA if OS.has_feature("web") else 0.0)
+	var base = PERFECT_WINDOW
+	if _strict() and not Game.tutorial_mode and Game.assist == 0:
+		base = STRICT_PERFECT_WINDOW
+	return base + (WEB_EXTRA if OS.has_feature("web") else 0.0)
 
 
 func good_window() -> float:
 	if Game.assist > 0 or Game.tutorial_mode:
 		return ASSIST_GOOD_WINDOW
-	if Game.endless_mode or Game.challenge != Game.Challenge.NORMAL:
-		return GOOD_WINDOW
+	if _strict():
+		return STRICT_GOOD_WINDOW
 	if Game.level >= 0 and Game.level < PLANET_GOOD_WINDOW.size():
 		return PLANET_GOOD_WINDOW[Game.level]
 	return GOOD_WINDOW
