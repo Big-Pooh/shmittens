@@ -1,5 +1,6 @@
 # Changelog
 ## Unreleased
+- **Captain Frostbite's "Snowfall" is fairer** (owner playtest: "the game feels unbalanced"): on NORMAL, the falling snowballs slant less and change direction slowly, so the gaps between them stay put instead of jumping every bar. It was by far the deadliest boss attack in the bot playthroughs. HARD, BULLET HELL and Endless are unchanged.
 - **Bosses you can beat** (owner playtest: "the game feels unbalanced"): on NORMAL, the eight planet bosses have 55-80% of their old health, depending on the boss. Before this, most players ran out every spell card's timer and never actually beat a boss. HARD, BULLET HELL, Endless and mid-bosses are unchanged.
   - after a game over, a spell takes at least 8% of a boss's health (was 5%);
   - when a card's timer runs out, the first few times the screen says how to win it: "TIME UP - SURVIVED. Empty the bar in time to beat it!". When the last card runs out it says "BOSS OUTLASTED!".

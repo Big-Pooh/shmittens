@@ -106,7 +106,7 @@ func build(texture: Texture2D, sprite_scale: float, radius: float, health: float
 
 func _ready():
 	max_health *= (1.0 - ASSIST_HEALTH_CUT * Game.assist) * Game.CHALLENGE_BOSS_HEALTH[Game.challenge]
-	if not is_midboss and not tutorial_exempt() and not Game.endless_mode and Game.challenge == Game.Challenge.NORMAL:
+	if normal_tuning():
 		max_health *= health_scale
 	super()
 	add_to_group("bosses")
@@ -136,6 +136,12 @@ func _process(delta):
 		if card_time <= 0.0:
 			_timeout()
 	queue_redraw()
+
+
+# Backlog 0.D4/0.D5: a planet boss on NORMAL story (not HARD/TOUHOU, Endless, a mid-boss or the
+# tutorial's practice boss). Only then does it use its re-fitted health and patterns.
+func normal_tuning() -> bool:
+	return not is_midboss and not tutorial_exempt() and not Game.endless_mode and Game.challenge == Game.Challenge.NORMAL
 
 
 func is_last_card() -> bool:
