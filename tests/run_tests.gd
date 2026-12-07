@@ -294,6 +294,13 @@ func _rhythm_tests():
 	conductor.offset_ms = 60.0
 	conductor.time_override = 4 * spb + 0.06
 	check(conductor.judge() == conductor.Judgement.PERFECT, "offset setting shifts the judgement")
+	# owner 2026-12-07: beat ring + EARLY/LATE hints
+	var ring_cat = get_first_node_in_group("player")
+	check(ring_cat != null and is_equal_approx(ring_cat.beat_ring_radius(0.0), ring_cat.BEAT_RING_FAR) and is_equal_approx(ring_cat.beat_ring_radius(1.0), ring_cat.BEAT_RING_NEAR), "the beat ring closes from far to the cat as the beat arrives")
+	check(ring_cat != null and ring_cat.beat_ring_radius(0.5) < ring_cat.beat_ring_radius(0.25), "the beat ring keeps shrinking toward the beat")
+	var CrosshairScript = load("res://scenes/ui/crosshair.gd")
+	check(CrosshairScript.timing_hint(-0.08) == "EARLY" and CrosshairScript.timing_hint(0.08) == "LATE", "EARLY/LATE hint follows the sign of the beat error")
+	check(game.beat_ring, "the beat ring is on by default")
 	conductor.offset_ms = 0.0
 
 	# combo + multiplier + music layers
