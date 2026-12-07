@@ -8,7 +8,7 @@ extends SceneTree
 # skills, time, plus whether the game was finished.
 
 const MAX_RETRIES = 6
-const MAX_GAME_SECONDS = 2400.0
+const MAX_GAME_SECONDS = 3600.0   # 0.D5: was 2400; the average bot reached P7 at about minute 34 and ran out of time there, so P8 was never measured
 
 var persona = "average"
 var seed_value = 1
