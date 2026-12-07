@@ -56,13 +56,6 @@ const CARD_INTRO_BEATS = 2
 const CAPTURE_SCORE = 3000
 const SKILL_MIN_FRACTION = 0.05        # a spell always takes at least 5% of a boss's health
 const ASSIST_SKILL_MIN_FRACTION = 0.08 # backlog 0.D4: with any assist, at least 8%
-# Backlog 0.D4: planet bosses keep this share of the health written in their scripts. Those
-# numbers date from before the 2026-11-29 weapon pass and the game-time cast grace (PR #5), and
-# the average bot emptied only 54-78% of a card's bar before its timer ran out (P1 65%, P2 56%,
-# P5/P6 54%), so it outlasted 93-100% of the cards on P1/P2/P5/P6 and never beat those bosses.
-# HARD/TOUHOU keep their multipliers on top (CHALLENGE_BOSS_HEALTH). Mid-bosses and the
-# tutorial's practice boss are not scaled.
-const PLANET_BOSS_HEALTH = 0.6
 const SKILL_ARMOR_CRACK = 2.0
 const BOMB_FRACTION = 0.04             # per charge spent on a bomb
 const CARD_END_CHEESE = 6   # balance 2026-11-29: was 8 (a card-ending cast nearly paid for itself)
@@ -75,6 +68,10 @@ var stunned_beats = 0
 var spiral_angle = 0.0
 var _note_count = 0
 var hit_radius = 80.0
+# Backlog 0.D4: the share of its scripted health a planet boss keeps on NORMAL (set per boss in its
+# _init; numbers and reasons in docs/AUDIT_LOG.md phase 27). HARD/TOUHOU, Endless, mid-bosses
+# and the tutorial's practice boss keep the full scripted health.
+var health_scale = 1.0
 # spell cards: [{"name", "share" (of max health), "seconds", "armored"}]
 var cards: Array = []
 var card = -1
@@ -84,7 +81,7 @@ var card_intro = 0
 var card_clean = true
 var card_timed_out = false   # the card that just ended ran out of time (HUD: "survived", not "failed")
 var card_start_health = 0.0   # health when the current card started
-var card_progress = 0.0       # share of the card's bar emptied when it ended (1.0 = emptied; bot stats, 0.D4)
+var card_progress = 0.0       # bot stats (0.D4): share of the bar emptied when the card timed out (only set on a timeout)
 var captures = 0
 var spell_this_card = false   # a drawn spell hit during the current card (mech part on capture)
 
@@ -109,8 +106,8 @@ func build(texture: Texture2D, sprite_scale: float, radius: float, health: float
 
 func _ready():
 	max_health *= (1.0 - ASSIST_HEALTH_CUT * Game.assist) * Game.CHALLENGE_BOSS_HEALTH[Game.challenge]
-	if not is_midboss and not tutorial_exempt():
-		max_health *= PLANET_BOSS_HEALTH
+	if not is_midboss and not tutorial_exempt() and not Game.endless_mode and Game.challenge == Game.Challenge.NORMAL:
+		max_health *= health_scale
 	super()
 	add_to_group("bosses")
 	health_changed.emit(health, max_health)

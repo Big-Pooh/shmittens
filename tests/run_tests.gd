@@ -1136,6 +1136,7 @@ func _tutorial_tests():
 	check(tutorial.step == 6 and tutorial.practice_boss != null, "after the spells comes the spell-card step (a practice boss)")
 	await frames(3)
 	var trainer = tutorial.practice_boss
+	check(is_equal_approx(trainer.max_health, tutorial.PRACTICE_HEALTH), "0.D4: the practice boss keeps its health (no planet scale)")
 	trainer.entering = false
 	await frames(2)
 	trainer.card_intro = 0
@@ -1287,13 +1288,13 @@ func _boss_assist_tests():
 	await frames(1)
 	check(_count("enemy_shots") - shots == 3, "assist 2 thins boss fans (5 -> 3)")
 	var assisted_tank = await _make_boss("res://scenes/enemies/bosses/mecha_tank.gd")
-	check(is_equal_approx(assisted_tank.max_health, 380.0 * assisted_tank.PLANET_BOSS_HEALTH * 0.7), "assist 2 cuts boss health by 30%")
+	check(is_equal_approx(assisted_tank.max_health, 380.0 * assisted_tank.health_scale * 0.7), "assist 2 cuts boss health by 30%")
 	# 0.D4: assisted spells take at least 8% of a boss's health (5% without assist)
 	var assisted_hp = assisted_tank.health
 	assisted_tank.card_intro = 0
 	assisted_tank.take_skill_damage(0.1)
-	check(is_equal_approx(assisted_hp - assisted_tank.health, assisted_tank.max_health * 0.08) and assisted_tank.skill_min_fraction() > assisted_tank.SKILL_MIN_FRACTION,
-		"0.D4: with assist, a spell takes at least 8% of a boss's health")
+	check(is_equal_approx(assisted_hp - assisted_tank.health, assisted_tank.max_health * 0.08), "0.D4: with assist, a spell takes at least 8% of a boss's health")
+	check(assisted_tank.skill_min_fraction() > assisted_tank.SKILL_MIN_FRACTION, "0.D4: the assisted spell minimum is above the normal one")
 	assisted_tank.health = assisted_hp
 	assisted_tank.spell_this_card = false
 	# backlog 0.D2: assisted card timers are the normal ones (a longer timer kept a beginner under fire)
@@ -1787,19 +1788,30 @@ func _playtest3_tests():
 	boss.card_intro = 0
 	var ended = []
 	boss.card_ended.connect(func(i, captured): ended.append([i, captured]))
-	boss.take_damage(boss.max_health * 0.35 * 0.25)   # a quarter of the first card's bar
+	boss.take_damage(boss.max_health * boss.cards[0].share * 0.25)   # a quarter of the first card's bar
 	var progress_seen = []
 	boss.card_ended.connect(func(_i, _c): progress_seen.append(boss.card_progress))
 	boss.card_time = 0.01
 	await frames(3)
 	check(boss.card == 1 and ended == [[0, false]] and is_equal_approx(boss.health, boss.max_health * 0.65), "timer out ends the card without a capture")
 	check(progress_seen.size() == 1 and is_equal_approx(progress_seen[0], 0.25), "0.D4 bot stats: a timed-out card records how much of its bar was emptied (%s)" % [progress_seen])
+	var hud_script = main.hud.get_script()
+	var shown_before = hud_script.timeout_hints_shown
+	hud_script.timeout_hints_shown = 0
+	var hints = []
+	for i in hud_script.TIMEOUT_HINTS + 1:
+		hints.append(main.hud._timeout_text(boss))
+	check(hints[0].contains("Empty the bar") and not hints[-1].contains("Empty the bar"), "0.D4: the timeout hint says how to beat a card, a few times a session (%s)" % [hints])
+	boss.card = boss.cards.size() - 1
+	check(main.hud._timeout_text(boss) == "TIME UP - BOSS OUTLASTED!", "0.D4: on the last card the timeout line says the boss is outlasted")
+	boss.card = 1
+	hud_script.timeout_hints_shown = shown_before
 	boss.card_intro = 0
 	var score = game.score
 	boss.take_damage(boss.health - boss.card_floor)
 	check(boss.card == 2 and ended[-1] == [1, true] and game.score >= score + boss.CAPTURE_SCORE, "clearing a card without getting hit captures it (+bonus)")
-	check(is_equal_approx(boss.max_health, 700.0 * boss.PLANET_BOSS_HEALTH) and boss.PLANET_BOSS_HEALTH < 1.0,
-		"0.D4: a planet boss has %.0f%% of its scripted health" % (100.0 * boss.PLANET_BOSS_HEALTH))
+	check(boss.health_scale < 1.0 and is_equal_approx(boss.max_health, 700.0 * boss.health_scale),
+		"0.D4: on NORMAL a planet boss has %.0f%% of its scripted health" % (100.0 * boss.health_scale))
 	boss.queue_free()
 	await _clear_world()
 
@@ -1969,7 +1981,18 @@ func _playtest4_tests():
 	boss.drops = false
 	main.add_child(boss)
 	await frames(2)
-	check(is_equal_approx(boss.max_health, 380.0 * boss.PLANET_BOSS_HEALTH * 2.0), "TOUHOU bosses have 2x health")
+	check(is_equal_approx(boss.max_health, 380.0 * 2.0), "TOUHOU bosses have 2x health (the 0.D4 NORMAL health scale doesn't apply)")
+	var endless_saved = game.endless_mode
+	game.endless_mode = true
+	game.challenge = game.Challenge.NORMAL
+	var endless_boss = load("res://scenes/enemies/bosses/mecha_tank.gd").new()
+	endless_boss.drops = false
+	main.add_child(endless_boss)
+	await frames(2)
+	check(is_equal_approx(endless_boss.max_health, 380.0), "0.D4: Endless bosses keep their full health (scores stay comparable)")
+	endless_boss.queue_free()
+	game.endless_mode = endless_saved
+	game.challenge = game.Challenge.TOUHOU
 	var shots = _count("enemy_shots")
 	boss.ring(10, 100.0)
 	await frames(1)

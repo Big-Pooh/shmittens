@@ -19,6 +19,7 @@ var counter_angle = 0.0
 
 func _init():
 	build(TEXTURE, 6.0, 84.0, 700.0)
+	health_scale = 0.75   # backlog 0.D4 (P3, NORMAL only)
 	boss_name = "KING RATBERT"
 	cards = [
 		{"name": "Royal Decree", "share": 0.35, "seconds": 35.0, "armored": false, "weak": "laser"},

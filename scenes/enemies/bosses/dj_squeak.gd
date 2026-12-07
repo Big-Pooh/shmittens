@@ -12,6 +12,7 @@ const TEXTURE = preload("res://Art/Generated/boss_dj_squeak.png")
 
 func _init():
 	build(TEXTURE, 5.0, 80.0, 1350.0)
+	health_scale = 0.55   # backlog 0.D4 (P6, NORMAL only)
 	boss_name = "DJ SQUEAK"
 	cards = [
 		{"name": "Drop the Beat", "share": 0.34, "seconds": 35.0, "armored": false, "weak": "laser"},

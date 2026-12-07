@@ -441,16 +441,33 @@ var _last_weak = ""
 
 # Backlog 0.D2: outlasting a card's timer is a way through (the tip says so), so it reads as
 # "survived", not "failed"; "NO CAPTURE" is for a card emptied after a hit or a bomb.
-# 0.D4: the timeout line also says how to beat the card.
+# 0.D4: the timeout line also says how to beat the card (see _timeout_text).
 func _on_card_ended(_index: int, captured: bool, boss: Boss):
 	if captured:
 		_flash_text("SPELL CARD CAPTURED!  +BONUS", GOLD)
 	elif is_instance_valid(boss) and boss.card_timed_out:
-		# backlog 0.D4 (first-time player): "survived" alone read as a win, so nobody learned that
-		# emptying the bar in time is how you beat a card (and capture it)
-		_flash_text("TIME UP - SURVIVED. Empty the bar in time to beat it!", Color(0.55, 0.8, 1.0))
+		var text = _timeout_text(boss)
+		var hold = 2.0 * Conductor.seconds_per_beat if text.ends_with("beat it!") else 0.0   # the hint needs time to read
+		queue_banner(text, Color(0.55, 0.8, 1.0), 32, hold)
 	else:
 		_flash_text("NO CAPTURE", Color(0.7, 0.7, 0.8))
+
+
+# Backlog 0.D4 (first-time player): "survived" alone read as a win, so nobody learned that emptying
+# the bar in time is how you beat a card. The hint shows on the first TIMEOUT_HINTS timeouts of a
+# session (so it doesn't nag a player who outlasts every card) and stays up for two beats; the
+# last card says the boss is outlasted, since the boss goes down as the line appears.
+const TIMEOUT_HINTS = 3
+static var timeout_hints_shown = 0
+
+
+func _timeout_text(boss: Boss) -> String:
+	if boss.is_last_card():
+		return "TIME UP - BOSS OUTLASTED!"
+	if timeout_hints_shown < TIMEOUT_HINTS:
+		timeout_hints_shown += 1
+		return "TIME UP - SURVIVED. Empty the bar in time to beat it!"
+	return "TIME UP - SURVIVED!"
 
 
 # Backlog 0.G: the 3-2-1-GO count-in before a planet's first wave (LevelRunner.count_in).

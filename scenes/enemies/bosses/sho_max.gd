@@ -15,6 +15,7 @@ var counter_angle = 0.0
 
 func _init():
 	build(TEXTURE, 5.0, 92.0, 2200.0)
+	health_scale = 0.6   # backlog 0.D4 (P8, NORMAL only)
 	boss_name = "SHO, MAXIMUM FLEX"
 	cards = [
 		{"name": "Flex Supreme", "share": 0.25, "seconds": 38.0, "armored": false, "weak": "shockwave"},
