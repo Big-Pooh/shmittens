@@ -1,5 +1,8 @@
 # Changelog
 ## Unreleased
+- **Bosses you can beat** (owner playtest: "the game feels unbalanced"): on NORMAL, the eight planet bosses have 55-80% of their old health, depending on the boss. Before this, most players ran out every spell card's timer and never actually beat a boss. HARD, BULLET HELL, Endless and mid-bosses are unchanged.
+  - after a game over, a spell takes at least 8% of a boss's health (was 5%);
+  - when a card's timer runs out, the first few times the screen says how to win it: "TIME UP - SURVIVED. Empty the bar in time to beat it!". When the last card runs out it says "BOSS OUTLASTED!".
 - **More help after a game over** (owner playtest: "the game feels unbalanced"):
   - each game over on a planet now slows enemy shots by 18% for the retry (was 12%), up to 45% after three; even with Second Wind on top, shots never drop below half speed. RELAXED, which always has one level of help, has shots 18% slower instead of 12%;
   - the retry banner says what the help is: "HELP ON: slower shots, +1 life, spells clear bullets near you".

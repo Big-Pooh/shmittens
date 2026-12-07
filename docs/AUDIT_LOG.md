@@ -1653,3 +1653,50 @@ Left open (backlog D, D4, item 10):
 - Possible medal-star exploit on checkpoint retries, existing before this PR and not confirmed (game-balance) → backlog item 10.
 
 **Tests:** 493 passing (5 new checks).
+
+## Phase 27: bosses you can beat, fourth slice of 0.D (auto-iteration loop, branch `auto/2026-12-07-beatable-bosses`, PR #10)
+**Item:** backlog D4. Measured by the share of boss cards that time out and by bosses beaten by the average bot on P1/P2/P5/P6. The four owner playtest items (2026-11-30) were already in the backlog (F done, G done, H open, I merged into D), so none were added.
+
+**Step 0 of this run:** no open loop PRs. PR #9 was merged on 2026-12-05, so D3 is marked done.
+
+**Diagnosis (new stat, main):** for each timed-out card, the bots now record how much of the card's bar they had emptied. The average bot emptied 65/56/70/78/54/54/65% on P1-P7 before the timer ran out. The boss health numbers date from before the 2026-11-29 weapon pass (PR #3) and the game-time cast grace (PR #5). The bosses never got re-fitted to the weaker guns and rarer batteries. The noob emptied 21/12/31/31% on P1-P4.
+
+**Changes:**
+- Planet bosses on NORMAL keep a share of their scripted health (`health_scale`, set in each boss's `_init`): P1 Mecha Tank 0.6, P2 Mothership 0.55, P3 Rat King 0.75, P4 Sho 0.8, P5 Big Cheese 0.55, P6 DJ Squeak 0.55, P7 Frostbite 0.6, P8 Sho Max 0.6. Each value is the average bot's bar-emptied share divided by about 1.1. P8 has no bot data, so it takes P7's value. HARD/TOUHOU, Endless, mid-bosses and the tutorial's practice boss keep their full health.
+- With any assist, a spell takes at least 8% of a boss's health (`ASSIST_SKILL_MIN_FRACTION`; 5% without assist).
+- Timeout line: the first 3 timeouts of a session say "TIME UP - SURVIVED. Empty the bar in time to beat it!" and hold for two beats. Later ones say "TIME UP - SURVIVED!". On the last card the line is "TIME UP - BOSS OUTLASTED!", because the boss goes down as it appears.
+- Bot stats: `Boss.card_progress`; playthrough `timeout_progress`; the montecarlo Boss endings table has a "bar emptied at timeout" column.
+
+**Bot playthroughs** (`montecarlo --runs 8`, same seeds; main = main + the stats commit only):
+
+| Average bot | main | branch, uniform 0.6 (first try) | branch, per boss (final) |
+|---|---|---|---|
+| bosses beaten per run P1..P7 | 0.00/0.12/0.88/0.75/0.00/0.12/0.00 | 0.75/0.88/1.00/1.00/0.88/0.62/0.50 | 0.75/0.88/1.00/0.88/0.62/0.88/0.12 |
+| timed-out card share P1..P7 | 93/93/56/42/100/95/100% | 31/37/0/3/40/54/73% | 31/31/23/8/64/37/96% |
+| P7 cleared / P8 reached | 25% / 25% | 75% / 75% | 87% / 87% |
+| P7 boss deaths per run | 0.2 | 3.0 | 3.0 |
+| fun P1..P7 | 87/88/80/80/77/79/79 | 89/89/81/81/79/80/74 | 89/90/81/79/80/78/79 |
+
+- Noob: still times out 100% of cards on P1-P4. Bar emptied at timeout 21/12/31/31% → 35/21/38/39%. It still stops in P5 at the 40-minute cap. Deaths and game overs are within noise. **The D4 noob target (under 70% timed out on P1-P2) is not met.** Two reviewers say no health cut can meet it: the noob would need 2-5x its damage. Its time goes to waves.
+- Speedrunner: 100% captures as before. Boss minutes 0.3-0.6 → 0.2-0.5, fun unchanged or up to +3.
+- P7 is now the average bot's wall. It reaches Frostbite more often (0.38 → 0.88 of runs) and dies there 3.0 times a run. game-balance: this is a survival wall, not a damage wall. Frostbite kills about 1.3 times a minute against 0.6 for DJ Squeak, and deaths drop the gun level (4.1 → 3.4 on P7). More health cuts would only move the timeouts → D5.
+
+**Reviewer panel** (6 independent agents). Every verdict was "ship" or "ship with fixes", and none blocks the merge. Tests were re-run by 3 reviewers. Fixed before merging:
+- HARD/TOUHOU lost 40% of their boss health too (4 reviewers): the scale is NORMAL only. The TOUHOU test is back at 2.0x.
+- Endless bosses were scaled without saying so (3 reviewers): Endless is excluded, so its scores stay comparable. A test was added.
+- One value flattened the curve: P3/P4 became trivial, while P1 is beaten 0.75 of the time (designer, game-balance). The scale is now per boss, from the measured shares.
+- "Empty the bar in time to beat it!" appeared as the boss exploded on the last card (3 reviewers): the last card says "BOSS OUTLASTED!".
+- The hint got about 0.6 s on screen and would nag a noob on every card (first-time player, rhythm, designer). It holds for two beats, 3 times a session.
+- The `card_progress` comment was wrong. Tests: the practice boss is unscaled, Endless is unscaled, the share comes from the card data, and the bundled check is split.
+
+Left open (backlog D5 and items 11-12):
+- Noob bosses: a 2-beat "shatter window" after an assisted card times out with 35%+ of its bar emptied (designer). Or put the next noob slice into waves.
+- P7 Frostbite: record deaths per card. Then try Snowfall `curtain(11→9)` and P7 mid-boss health 320→270 (game-balance).
+- Mid-bosses weren't scaled, so on P3/P4 they now ask for more damage per second than the planet boss (game-balance).
+- S rank: `level_seconds` includes boss time and par wasn't retuned, so S rank is a little easier (QA).
+- Rhythm polish: cards end mid-beat and the 2-beat intro can be 1-2 beats; the Mothership beam isn't cleared at a card end and can fire into the next card's intro; the spell floor erases the on-beat spell bonus at bosses; bar-gated signature attacks count from the song start, so short cards rarely show them.
+- Existing exploit (game-balance): every Spread pellet cracks beat armour on its own, so one close PERFECT click at gun 5 can stun a boss → item 11.
+- A boss-bar tick at the card's floor would show the "slice" (first-time player) → item 12.
+- The "bar emptied at timeout" stat only covers timed-out cards, so it can fall while the game gets easier. Add an all-cards average (designer).
+
+**Tests:** 502 passing (9 new checks).
