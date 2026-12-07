@@ -100,7 +100,7 @@ E. `owner-only` decisions from PR #3: click-rate limit (input change), whether c
 3. `merged into 0.C` **Set-piece waves:** 4 Chicken-Invaders-style formation entries (swoop-in, spiral, marching line, split-and-converge) mixed into waves 4–10.
 4. `open` **Mid-planet surprise events:** a rare bonus event per planet (cheese UFO to chase, a mouse heist that steals your combo until you catch it), about once per planet.
 5. `open` **3 more interludes** (there are 3), so a full story run rarely repeats one.
-6. `open` **Between-planet upgrade choice:** pick 1 of 3 small run perks after each boss (e.g. +1 companion shot, wider PERFECT sparkle radius, cheese magnet). Off in BULLET HELL mode.
+6. `merged into 13` **Between-planet upgrade choice:** pick 1 of 3 small run perks after each boss (e.g. +1 companion shot, wider PERFECT sparkle radius, cheese magnet). Off in BULLET HELL mode.
 
 ## 2. Polish and tech
 7. `open` **Localisation prep:** move inline texts to a CSV and use `tr()` (English only for now).
@@ -111,7 +111,16 @@ E. `owner-only` decisions from PR #3: click-rate limit (input change), whether c
 11. `open` **Spread cracks beat armour per pellet** (game-balance, PR #10; existing before it). Each Spread pellet calls `take_hit` and cracks armour separately (`player_shot.gd`). At gun level 5, one close PERFECT click can break all 5 pips and stun the boss. Fix: crack armour once per `fire()`.
 12. `open` **Show the card's slice on the boss bar** (first-time player, PR #10): a 2 px tick at `card_floor`, so "empty the bar" means something you can see. The tip says "slice", the timeout line says "bar".
 
+## 3. Long-term depth (owner, 2026-12-07): the streamlined 80/20 path toward a 5–10 h Early Access game
+Owner goal: grow replay value through systems, not by making levels longer. Each item is the smallest version that proves the idea; bigger versions wait for sales data. Placed after sections 0–2 and the owner's beat-sync priority; the senior-game-designer may reorder within this section and must say why in the PR.
+13. `open` **Run mode (MVP), absorbs item 6:** a ~30-minute run of 4 planets drawn from the existing 8 (seeded), using the existing waves and bosses. Between planets, pick 1 of 3 perks (start with about 8 small perks, e.g. +1 companion shot, cheese magnet, wider PERFECT sparkle). Off in BULLET HELL. No new art or music.
+14. `open` **Cats as builds (MVP): one second playable cat.** First make cats data-driven (a cat = spell set + weapon + one passive), then add one cat that plays clearly differently, reusing existing sprites with a palette swap. More cats later become data, not code.
+15. `open` **Mastery: daily seeded run + boss rush.** Daily run = run mode with a date seed and a local best score. Boss rush = the existing bosses back to back with a timer. Online leaderboards stay owner-only (they need Steam).
+16. `open` **Player-made levels (foundation only):** move wave and boss-pattern definitions to a documented data format (JSON) that the game loads, with a loader that validates custom files from user:// and a test that round-trips the built-in levels. No editor UI and no Workshop yet.
+17. `open` **Campaign worlds 3–4: design doc only.** One page per world: theme, planet twists, 1–2 new mice, boss idea, and the music/art it needs (a shopping list for commissions). Building them is owner-only until the budget is approved.
+
 ## Owner-only (the loop never does these)
 - `owner-only` Steam Direct fee, "Coming Soon" page, Next Fest dates, press@ alias
 - `owner-only` cold external playtests; trailer cut; macOS notarization and Windows signing
 - `owner-only` every release (`tools/release.sh`)
+- `owner-only` building worlds 3–4, commissioning music/art, online leaderboards and Steam Workshop (after Early Access sales data)
