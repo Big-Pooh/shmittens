@@ -8,10 +8,10 @@ class_name Frostbite
 #   2 "Blizzard"        - BEAT ARMOUR: freeze rings that re-aim, split orbs and a bounce fan.
 
 const TEXTURE = preload("res://Art/Generated/boss_frostbite.png")
-# Backlog 0.D5: Snowfall killed the average bot 3.4 times a minute, about 2.6x the next worst boss
-# card. Its rows slant left or right, and the slant changed every bar (0.25 * sin(bar * 1.3)), so
-# the lanes between the orbs jumped about 65 px a bar and rows crossed. On NORMAL story the slant
-# is smaller and turns slowly (lanes move about 20 px a bar). HARD/TOUHOU and Endless keep the old one.
+# Backlog 0.D5: Snowfall killed the bots 2.5 (average) and 4.0 (noob) times a minute, about 2-3x
+# the next worst boss card (AUDIT_LOG phase 28). Its rows slant left or right, and the slant changed
+# every bar (0.25 * sin(bar * 1.3)), so the lanes between the orbs jumped every bar and rows crossed.
+# On NORMAL story the slant is smaller and turns slowly. HARD/TOUHOU and Endless keep the old one.
 const SNOWFALL_DRIFT = 0.15
 const SNOWFALL_DRIFT_TURN = 0.65
 const SNOWFALL_DRIFT_FULL = 0.25

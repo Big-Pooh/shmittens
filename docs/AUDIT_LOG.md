@@ -1700,3 +1700,44 @@ Left open (backlog D5 and items 11-12):
 - The "bar emptied at timeout" stat only covers timed-out cards, so it can fall while the game gets easier. Add an all-cards average (designer).
 
 **Tests:** 502 passing (9 new checks).
+
+## Phase 28: the P7 wall, first slice of 0.D5 (auto-iteration loop, branch `auto/2026-12-07-frostbite-wall`, PR #14)
+**Item:** backlog D5, first bullet (P7 Frostbite). The four owner playtest items (2026-11-30) were already in the backlog (F done, G done, H open, I merged into D), so none were added.
+
+**Step 0 of this run:** no open loop PRs. PR #10 (D4) was merged by the owner on 2026-12-07, so D4 is marked done. While this run was working, the owner merged PRs #11 (tutorial on first launch), #12 (music ~15% slower, wider NORMAL windows) and #13 (beat ring, EARLY/LATE). The branch was rebased onto that main and every number below was measured again on it.
+
+**New bot stats:** deaths, game overs and seconds per planet-boss card (`boss_cards` in the run JSON, a "Boss cards" table in the montecarlo report), and "bar emptied, all cards" (every card that ended; an emptied bar counts as 100%).
+
+**Harness change:** bot runs stop at 60 minutes of game time (was 40). On the old main every average-bot run hit the 40-minute cap: it reached P7 at about minute 34, so PR #10's "P7 cleared 87% / P8 reached 87%" was partly the cap, and P8 was never really played. With 60 minutes the average bot finishes 8/8 runs. Per-run totals for P7/P8 and "finished" are not comparable with phases 27 and earlier; per-minute rates are.
+
+**Diagnosis (main after PR #13, 60-minute cap, `--runs 8`):** one card is the outlier. Snowfall (Frostbite's first card): average bot 2.0 deaths a run, 2.5 a minute, 0.4 game overs; noob 2.8 a run, 4.0 a minute. Every other boss card: at most 1.3 a minute (average) and 1.5 (noob). Frostbite's other two cards: 0.0-0.2 a minute. Before PR #12 (faster music) Snowfall was 3.4 and 2.2 a minute in two runs of the same build, so the bot runs are not exactly repeatable.
+
+**Change:** on NORMAL story (not HARD/TOUHOU, Endless, mid-bosses or the tutorial), Snowfall's rows slant less and the slant turns slowly: `0.25 * sin(bar * 1.3)` → `0.15 * sin(bar * 0.65)` (`Frostbite.snowfall_drift`). Orb count, speed, gap and timing are unchanged. The old slant changed every bar, so rows from neighbouring bars crossed and the lanes between orbs jumped by more than half a lane each bar; Icicle Lattice, with the same notes and non-slanted columns, sits at 0.2 a minute. `Boss.normal_tuning()` is the shared "NORMAL story planet boss" test, also used by the D4 health scale.
+- First try, dropped: 9 columns instead of 11 (the backlog's suggestion). The panel worked out that it covers only 17% less of each row, and often makes the safe hole narrower (one missing orb instead of two), because `curtain()` cuts a fixed 150 px gap.
+- Not done: P7 mid-boss health 320 → 270. The deaths are not there (P7 waves 1.2-1.6 deaths a run).
+
+**Bot playthroughs** (`montecarlo --runs 8`, 60-minute cap; main = main + this branch's stats and cap commits only):
+
+| | main | branch |
+|---|---|---|
+| Average: Snowfall deaths per run (per minute) | 2.0 (2.5) | 0.6 (1.1) |
+| Average: P7 boss deaths / boss game overs per run | 2.1 / 0.4 | 0.9 / 0.1 |
+| Average: P7 boss beaten / outlasted | 0.50 / 0.50 | 0.75 / 0.25 |
+| Average: P7 deaths per run, fun | 3.4, 81 | 2.5, 79 |
+| Average: finished, modelled players still playing | 100%, 78% | 100%, 80% |
+| Noob: P7 reached / cleared | 100% / 37% | 100% / 0% |
+| Noob: Snowfall deaths per run (per minute) | 2.8 (4.0), 0.7 min a run | 0.2 (1.5), 0.2 min a run |
+| Speedrunner | no deaths, every card captured | same |
+
+- `--runs 4` on main (40-minute cap, the routine baseline): average P7 2.0 deaths, P7 cleared 100%, P8 cut by the cap; noob stops in P5 at the cap.
+- The noob result is not a measurement of Snowfall: on the branch run it spent longer on P5 (5.0 vs 4.2 deaths, no gameplay change there, so noise) and reached the P7 boss for only 0.2 minutes a run before the cap. Whether Snowfall got easier for a beginner is for the owner's playtest.
+
+**Reviewer panel** (6 independent agents, on the 9-column version before the rebase): all "ship" or "ship with fixes", nothing serious. Fixed in this PR:
+- 9 columns was the wrong lever; the slant is (game-balance, designer, code reviewer, first-time player). Switched to the slant; 11 columns kept.
+- The Boss cards table divided by runs that reached the boss, not runs that played the planet (QA, code reviewer).
+- "Bar emptied, all cards" leaves out cards cut short by a game over: said in the caption (code reviewer).
+- Tests: Snowfall keeps its orb count, slants less on NORMAL story, and its slant changes less from bar to bar; a mid-boss never uses the re-fit.
+
+Left open (backlog D5): a start-level harness and shot kinds in death causes, so single cards can be measured (game-balance, designer); curtains and pincers don't thin with assist (game-balance); mark Snowfall's safe hole or hold it for a phrase, and a P7 tip about the hitbox (first-time player, rhythm); a game over at a boss is charged to the card seen on the last boss frame, not the card of the fatal hit (QA, rare).
+
+**Tests:** 513 passing (3 new checks).
