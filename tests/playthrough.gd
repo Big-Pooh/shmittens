@@ -22,6 +22,8 @@ var bot = null
 var relaxed = false   # tester picked RELAXED at the first-start prompt
 var mode = "normal"   # relaxed | normal | hard
 var last_segment = ""  # the runner stops before a game over is seen, so game overs go to the last segment
+var planet_boss = null   # the current level's planet boss (not a mid-boss), for per-card stats (0.D5)
+var last_card_key = ""
 
 
 func _initialize():
@@ -46,7 +48,10 @@ func _new_level_stats(index: int) -> Dictionary:
 		"cards": {"captured": 0, "broken": 0, "timed_out": 0}, "boss_kills": 0, "boss_timeouts": 0,
 		"mid_kills": 0, "mid_timeouts": 0,
 		# backlog 0.D4: for each timed-out boss card, the share of its bar the bot had emptied
-		"timeout_progress": []}
+		"timeout_progress": [],
+		# backlog 0.D5: the same share for every card that ended (1.0 when the bar was emptied), and
+		# per planet-boss card: "c1".."cN" (and "intro" before the first card) -> seconds, deaths, game overs
+		"card_progress": [], "boss_cards": {}}
 
 
 # Where in the level the bot is: "w<n>" while a wave (or the gap after it) runs, "boss" from the
@@ -62,6 +67,19 @@ func _segment() -> String:
 		runner.State.BOSS_INTRO, runner.State.BOSS:
 			return "boss"
 	return ""
+
+
+# Which planet-boss card is running: "c1".."cN", "intro" before the first card starts.
+func _card_key() -> String:
+	if planet_boss == null or not is_instance_valid(planet_boss):
+		return "intro"
+	return "c%d" % (planet_boss.card + 1) if planet_boss.card >= 0 else "intro"
+
+
+func _card_add(key: String, field: String, amount: Variant) -> void:
+	var c = level_stats.boss_cards.get(key, {"s": 0.0, "d": 0, "go": 0})
+	c[field] += amount
+	level_stats.boss_cards[key] = c
 
 
 func _segment_add(key: String, field: String, amount: Variant) -> void:
@@ -121,15 +139,21 @@ func _run():
 		_segment_add(segment, "s", 1.0 / 60.0)
 		if segment == "boss":   # from the boss intro on, like the death map
 			level_stats.boss_seconds += 1.0 / 60.0
+			last_card_key = _card_key()
+			_card_add(last_card_key, "s", 1.0 / 60.0)
 		# level finished -> start a new record
 		if game.level + 1 > level_stats.level:
 			level_stats.cleared = true
 			_close_level()
 			level_stats = _new_level_stats(game.level)
 			last_segment = ""
+			planet_boss = null
+			last_card_key = ""
 		if game.is_game_over:
 			level_stats.game_overs += 1
 			_segment_add(last_segment, "go", 1)
+			if last_segment == "boss":
+				_card_add(last_card_key, "go", 1)
 			if level_stats.game_overs > MAX_RETRIES:
 				break
 			conductor.time_override = 0.0
@@ -151,6 +175,8 @@ func _close_level():
 	level_stats.erase("gun_level_seconds")
 	for key in level_stats.segments:
 		level_stats.segments[key].s = snappedf(level_stats.segments[key].s, 0.1)
+	for key in level_stats.boss_cards:
+		level_stats.boss_cards[key].s = snappedf(level_stats.boss_cards[key].s, 0.1)
 	for key in ["clicks", "casts", "empowered", "fizzles", "fizzle_unrecognised", "fizzle_no_charge"]:
 		level_stats[key] = stats.get(key, 0)
 	stats.clear()
@@ -162,6 +188,7 @@ func _on_boss_spawned(boss) -> void:   # untyped: naming Boss here fails to comp
 	if boss.is_midboss:
 		boss.died.connect(func(_b): level_stats["mid_timeouts" if boss.card_timed_out else "mid_kills"] += 1)
 		return
+	planet_boss = boss
 	boss.card_ended.connect(func(_i, captured): _count_card(boss.card_timed_out, captured, boss.card_progress))
 	boss.died.connect(func(_b): _on_boss_died(boss))
 
@@ -171,6 +198,7 @@ func _count_card(timed_out: bool, captured: bool, progress: float) -> void:
 	level_stats.cards[key] += 1
 	if timed_out:
 		level_stats.timeout_progress.append(snappedf(progress, 0.01))
+	level_stats.card_progress.append(snappedf(progress, 0.01) if timed_out else 1.0)
 
 
 # Every card, the last one included, emits card_ended once (a beaten boss emits it right after
@@ -193,3 +221,5 @@ func _on_hit(cause: String):
 	var key = "%s@%s" % [cause, phase]
 	level_stats.causes[key] = level_stats.causes.get(key, 0) + 1
 	_segment_add(segment, "d", 1)
+	if segment == "boss":
+		_card_add(_card_key(), "d", 1)

@@ -133,9 +133,10 @@ def boss_outcomes(rs):
     out = ["", "Boss endings (per run that played the planet): cards captured / broken (hit or bomb) / timed out,",
            "and how the boss went down (beaten = last card emptied, outlasted = last card timed out). Game-over attempts",
            "count too. Mid-bosses are counted apart (beaten / outlasted).", "",
-           "Bar emptied at timeout: on a timed-out card, the average share of its health bar the player had emptied.", "",
-           "| Level | cards captured | cards broken | cards timed out | timed-out share | bar emptied at timeout | boss beaten | boss outlasted | mid-boss beaten / outlasted |",
-           "|---|---|---|---|---|---|---|---|---|"]
+           "Bar emptied at timeout: on a timed-out card, the average share of its health bar the player had emptied.",
+           "Bar emptied, all cards: the same over every card that ended (an emptied bar counts as 100%).", "",
+           "| Level | cards captured | cards broken | cards timed out | timed-out share | bar emptied at timeout | bar emptied, all cards | boss beaten | boss outlasted | mid-boss beaten / outlasted |",
+           "|---|---|---|---|---|---|---|---|---|---|"]
     rows = 0
     for i in range(LEVELS):
         played = [lv for r in rs for lv in r["levels"] if lv["level"] == i + 1 and "cards" in lv]
@@ -147,14 +148,46 @@ def boss_outcomes(rs):
         if not total:
             continue
         progress = [p for lv in played for p in lv.get("timeout_progress", [])]
+        every = [p for lv in played for p in lv.get("card_progress", [])]
         rows += 1
-        out.append("| %d | %.1f | %.1f | %.1f | %d%% | %s | %.2f | %.2f | %.2f / %.2f |" % (
+        out.append("| %d | %.1f | %.1f | %.1f | %d%% | %s | %s | %.2f | %.2f | %.2f / %.2f |" % (
             i + 1, cap / k, brk / k, tout / k, 100 * tout / total,
             "%d%%" % round(100 * sum(progress) / len(progress)) if progress else "-",
+            "%d%%" % round(100 * sum(every) / len(every)) if every else "-",
             sum(lv["boss_kills"] for lv in played) / k, sum(lv["boss_timeouts"] for lv in played) / k,
             sum(lv["mid_kills"] for lv in played) / k, sum(lv["mid_timeouts"] for lv in played) / k))
     out.append("")
     return out if rows else []
+
+
+def boss_cards(rs):
+    """Per planet: deaths and game overs on each planet-boss card (backlog 0.D5), to tell a survival
+    wall (deaths on one card) from a damage wall (timeouts)."""
+    out = ["", "Boss cards (per run that played the planet): deaths per run on each planet-boss card, with deaths per",
+           "minute on that card and game overs. \"intro\" is the time before the first card starts.", ""]
+    rows = []
+    for i in range(LEVELS):
+        played = [lv for r in rs for lv in r["levels"] if lv["level"] == i + 1 and lv.get("boss_cards")]
+        if not played:
+            continue
+        k = len(played)
+        total = {}
+        for lv in played:
+            for key, c in lv["boss_cards"].items():
+                dst = total.setdefault(key, {"s": 0.0, "d": 0, "go": 0})
+                for f in dst:
+                    dst[f] += c[f]
+        cells = []
+        for key in ["intro"] + sorted((x for x in total if x != "intro"), key=lambda x: int(x[1:])):
+            c = total.get(key)
+            if c is None or (key == "intro" and not c["d"]):
+                continue
+            cells.append("%s %.1f d (%.1f/min, %.1f min), %.1f go" % (
+                key, c["d"] / k, c["d"] / max(c["s"] / 60, 0.01), c["s"] / k / 60, c["go"] / k))
+        rows.append("| %d | %s |" % (i + 1, "; ".join(cells)))
+    if not rows:
+        return []
+    return out + ["| Level | per card: deaths per run (deaths/min, minutes per run), game overs per run |", "|---|---|"] + rows + [""]
 
 
 def analyze():
@@ -202,6 +235,7 @@ def analyze():
         lines.append("")
         lines.extend(death_map(rs))
         lines.extend(boss_outcomes(rs))
+        lines.extend(boss_cards(rs))
         lines.append("Finished the game (bot, with retries): %d%%. Modelled players still playing at the end: %d%%." % (
             100 * sum(r["finished"] for r in rs) / n, 100 * finish_sum / n))
         lines.append("")
