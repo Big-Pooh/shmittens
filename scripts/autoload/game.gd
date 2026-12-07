@@ -201,6 +201,9 @@ var reduce_effects = false   # accessibility: no screen shake, softer flashes
 var relaxed_mode = false     # accessibility: always at least assist 1 (slower shots, +1 life, guardian)
 var meows_enabled = true     # Settings -> "Cat meows"
 var high_contrast = false    # Settings -> high-contrast bullets (colour-blind friendly)
+# owner 2026-12-07 ("keeping the rhythm feels clunky"): a ring closes in on the cat and lands
+# on each beat, plus EARLY/LATE on judged clicks. Settings -> Beat ring.
+var beat_ring = true
 var bindings = {}            # action -> physical keycode (rebinding, sprint 5)
 var _default_keys = {}
 
@@ -872,6 +875,7 @@ func load_settings():
 	relaxed_mode = c.get_value("access", "relaxed_mode", relaxed_mode)
 	meows_enabled = c.get_value("audio", "meows", meows_enabled)
 	high_contrast = c.get_value("access", "high_contrast", high_contrast)
+	beat_ring = c.get_value("access", "beat_ring", beat_ring)
 	bindings = c.get_value("controls", "bindings", bindings)
 	apply_bindings()
 	challenge = c.get_value("access", "challenge", challenge)
@@ -901,6 +905,7 @@ func save_settings():
 	c.set_value("access", "relaxed_mode", relaxed_mode)
 	c.set_value("audio", "meows", meows_enabled)
 	c.set_value("access", "high_contrast", high_contrast)
+	c.set_value("access", "beat_ring", beat_ring)
 	c.set_value("controls", "bindings", bindings)
 	c.set_value("access", "challenge", challenge)
 	c.set_value("progress", "hard_cleared", hard_cleared)

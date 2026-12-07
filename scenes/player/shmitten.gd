@@ -264,7 +264,30 @@ func apply_movement(accel):
 	velocity = velocity.limit_length(max_speed * (FOCUS_SPEED if focused else 1.0) * (MECH_SPEED if is_mech() else 1.0))
 
 
+# Beat ring (owner 2026-12-07): a ring shrinks onto the cat and lands exactly on each beat, so the
+# timing is visible where the player is already looking. Brighter on the bar's downbeat.
+const BEAT_RING_FAR = 74.0
+const BEAT_RING_NEAR = 30.0
+
+func beat_ring_radius(phase: float) -> float:
+	return lerpf(BEAT_RING_FAR, BEAT_RING_NEAR, phase)
+
+
+func _draw_beat_ring():
+	if not Game.beat_ring or is_dead or Game.is_game_over or not Conductor.playing:
+		return
+	var phase = Conductor.beat_phase()
+	var next_beat = int(floor(Conductor.beat_position())) + 1
+	var downbeat = next_beat % Conductor.BEATS_PER_BAR == 0
+	var c = Color(1, 0.85, 0.35) if downbeat else Color(0.75, 0.9, 1.0)
+	# the target the ring lands on
+	draw_arc(Vector2(4, 4), BEAT_RING_NEAR, 0, TAU, 40, Color(c, 0.28), 2.0)
+	# the closing ring: fades in as it approaches, flashes when it lands
+	draw_arc(Vector2(4, 4), beat_ring_radius(phase), 0, TAU, 48, Color(c, 0.25 + 0.6 * phase), 3.0 if downbeat else 2.5)
+
+
 func _draw():
+	_draw_beat_ring()
 	if companion_bubble:
 		draw_arc(Vector2(4, 4), 32.0, 0, TAU, 32, Color(0.7, 0.8, 1, 0.75), 3.0)
 	if guardian_ready:

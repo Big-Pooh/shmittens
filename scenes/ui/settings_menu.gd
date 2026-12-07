@@ -15,6 +15,7 @@ var reduce: CheckButton
 var relaxed: CheckButton
 var meows: CheckButton
 var contrast: CheckButton
+var beat_ring: CheckButton
 
 
 func _ready():
@@ -36,6 +37,7 @@ func _ready():
 	sfx = _slider(box, "Sound effects volume", Game.sfx_volume, func(v): Game.sfx_volume = v; _changed())
 	meows = _check(box, "Cat meows", Game.meows_enabled, func(on): Game.meows_enabled = on; _changed())
 	contrast = _check(box, "High-contrast bullets (colour-blind friendly)", Game.high_contrast, func(on): Game.high_contrast = on; _changed())
+	beat_ring = _check(box, "Beat ring around the cat + EARLY/LATE hints", Game.beat_ring, func(on): Game.beat_ring = on; _changed())
 	var controls = Button.new()
 	controls.text = "Controls (rebind keys)..."
 	controls.pressed.connect(func(): get_tree().root.add_child(ControlsMenu.new()))
