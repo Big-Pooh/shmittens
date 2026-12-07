@@ -14,6 +14,7 @@ var time = 0.0
 
 func _ready():
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	call_deferred("_maybe_auto_tutorial")
 	Engine.time_scale = 1.0
 	Conductor.play("level1", 1)
 	# the space scene: nebulae, stars, shooting stars, the moon (title redesign)
@@ -130,6 +131,15 @@ func _ready():
 	var controls = _label("WASD move  ·  mouse aims  ·  SPACE on the beat to shoot  ·  hold a mouse button and draw to cast spells  ·  Esc pause", 16, Color(0.7, 0.7, 0.8))
 	controls.position = Vector2(0, 670)
 	add_child(controls)
+
+
+# Owner request 2026-12-07: first-time players start in the tutorial, not on the menu.
+# Once per session, only while the tutorial is not done (finishing or TAB-skipping marks it done;
+# TUTORIAL in the menu replays it any time).
+func _maybe_auto_tutorial():
+	if Game.auto_start_tutorial and not Game.tutorial_auto_started and not Tutorial.is_done():
+		Game.tutorial_auto_started = true
+		start_tutorial()
 
 
 func _label(text: String, size: int, color: Color) -> Label:

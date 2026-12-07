@@ -288,6 +288,11 @@ func open_feedback():
 func open_bug_report():
 	OS.shell_open(BUG_URL)
 var skip_intro = false   # tests and simulations start games without the story
+# Owner request 2026-12-07: a first-time player lands straight in the tutorial when the game
+# opens (title screen auto-starts it once per session while the tutorial is not done).
+# Tests turn this off so the title screen can be tested on its own.
+var auto_start_tutorial = true
+var tutorial_auto_started = false
 # Button prompts follow the last input device (store page claims gamepad support).
 var using_pad = false
 

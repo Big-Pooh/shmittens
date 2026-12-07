@@ -101,6 +101,8 @@ func _run():
 	FormationMoves = load("res://scripts/formation_moves.gd")
 	# the opening story plays before the very first game; tests start games directly
 	root.get_node("Game").skip_intro = true
+	# the title screen auto-starts the tutorial for first-time players; tests drive it explicitly
+	root.get_node("Game").auto_start_tutorial = false
 	# tests assume NORMAL difficulty regardless of the player's saved choice (restored after)
 	root.get_node("Game").challenge = 0
 	root.get_node("Game").relaxed_mode = false
@@ -1187,6 +1189,27 @@ func _tutorial_tests():
 	for i in 4:
 		await process_frame
 	check(current_scene.get_node_or_null("Tutorial") == null, "later Starts go straight to level 1")
+	# owner request 2026-12-07: a first-time player lands straight in the tutorial (once per session)
+	TutorialScript.set_done(false)
+	game.auto_start_tutorial = true
+	game.tutorial_auto_started = false
+	change_scene_to_file("res://scenes/ui/title.tscn")
+	for i in 6:
+		await process_frame
+	check(current_scene.name == "Main" and game.tutorial_mode and current_scene.get_node_or_null("Tutorial") != null, "first launch opens straight into the tutorial")
+	change_scene_to_file("res://scenes/ui/title.tscn")
+	for i in 6:
+		await process_frame
+	check(current_scene.name == "Title", "the title does not re-launch the tutorial in the same session")
+	TutorialScript.set_done(true)
+	game.tutorial_auto_started = false
+	change_scene_to_file("res://scenes/ui/title.tscn")
+	for i in 6:
+		await process_frame
+	check(current_scene.name == "Title", "players who finished or skipped the tutorial see the menu")
+	game.auto_start_tutorial = false
+	game.tutorial_auto_started = false
+	game.tutorial_mode = false
 	TutorialScript.set_done(was_done)
 	# first START asks for the difficulty once
 	game.difficulty_chosen = false
