@@ -3,9 +3,12 @@ extends Node
 # The beat clock (autoload "Conductor").
 #
 # Plays a track's 4 layers (drums, bass, arp, lead) in sync with AudioStreamSynchronized and
-# emits beat/bar signals. Timing follows the wall clock since play() was called, corrected for
-# audio latency (Godot's recommended way to sync gameplay to music). It runs in real time, so
-# beats keep coming during slow motion (Engine.time_scale) and while the tree is paused they stop.
+# emits beat/bar signals. Timing is a BeatClock: the wall clock since play() (latency measured
+# once, at play), steered gently toward the music's own playback position every frame so it never
+# jitters with the audio mix and never drifts from what you hear (owner web playtest 2026-12-07).
+# Everything that judges or shows the beat (judge(), EARLY/LATE, the beat ring, the beat bar, the
+# crosshair pulse) reads the same song_time(). It runs in real time, so beats keep coming during
+# slow motion (Engine.time_scale) and while the tree is paused they stop.
 #
 # judge() rates an input against the nearest beat: PERFECT / GOOD / MISS (good_window() widens
 # GOOD on the first two planets and while assisted).
@@ -57,7 +60,12 @@ var sim_clock = false
 
 var _player: AudioStreamPlayer
 var _stream: AudioStreamSynchronized
-var _start_usec = 0
+var _clock = BeatClock.new()
+# the headless "Dummy" driver (tests, bot playthroughs) mixes ahead of real time and nobody hears
+# it: the clock keeps to the wall clock there
+var audio_sync = true
+# beat error (s, offset applied) of the last judge() call: the EARLY/LATE hint shows this one
+var last_error = 0.0
 var _pause_started_usec = -1
 # bumped by play(); lets the beat loop notice a track change made by a beat listener
 var _generation = 0
@@ -72,6 +80,7 @@ func _ready():
 	# keep ticking while paused so we can track pause time and resume in sync
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_setup_bus()
+	audio_sync = AudioServer.get_driver_name() != "Dummy"
 	_player = AudioStreamPlayer.new()
 	_player.bus = "Music"
 	add_child(_player)
@@ -109,7 +118,8 @@ func play(track_name: String, layers: int = 2):
 	_layer_count = -1
 	set_layers(layers)
 	_player.play()
-	_start_usec = Time.get_ticks_usec()
+	# the music's first sample is heard after the next mix + the output latency: measured once here
+	_clock.start(Time.get_ticks_usec(), AudioServer.get_time_to_next_mix() + output_latency())
 	_last_beat = -1
 	_last_eighth = -1
 	_generation += 1
@@ -153,9 +163,28 @@ func song_time() -> float:
 	if not playing:
 		return 0.0
 	var now = _pause_started_usec if _pause_started_usec >= 0 else Time.get_ticks_usec()
-	var t = (now - _start_usec) / 1_000_000.0
-	t -= AudioServer.get_time_to_next_mix() + AudioServer.get_output_latency()
-	return t - offset_ms / 1000.0
+	return _clock.time(now) - offset_ms / 1000.0
+
+
+# Browsers often report a missing or silly output latency; fall back to a typical web value.
+const WEB_FALLBACK_LATENCY = 0.08
+const MAX_SANE_LATENCY = 0.5
+
+func output_latency() -> float:
+	return sane_latency(AudioServer.get_output_latency(), OS.has_feature("web"))
+
+
+static func sane_latency(reported: float, web: bool) -> float:
+	if reported > 0.0 and reported <= MAX_SANE_LATENCY:
+		return reported
+	return WEB_FALLBACK_LATENCY if web else 0.0
+
+
+# Once per frame: steer the clock toward where the music actually is.
+func _sync_to_audio():
+	if not audio_sync or _stream == null or not _player.playing or _player.stream_paused:
+		return
+	_clock.sync(Time.get_ticks_usec(), _player.get_playback_position(), AudioServer.get_time_since_last_mix(), output_latency(), _stream.get_length())
 
 
 func beat_position(t: float = song_time()) -> float:
@@ -199,7 +228,8 @@ func good_window() -> float:
 
 
 func judge(t: float = song_time()) -> Judgement:
-	var error = absf(beat_error(t))
+	last_error = beat_error(t)
+	var error = absf(last_error)
 	if error <= perfect_window():
 		return Judgement.PERFECT
 	if error <= good_window():
@@ -213,18 +243,21 @@ var frame_phase = 0.0
 
 
 func _process(_delta):
-	frame_phase = beat_phase() if playing or time_override >= 0.0 else 0.0
 	# While the game is paused: pause the music and freeze the clock; on resume, shift the
 	# start time by the paused duration so beats continue exactly where they left off.
 	if get_tree().paused:
 		if playing and _pause_started_usec < 0:
 			_pause_started_usec = Time.get_ticks_usec()
 			_player.stream_paused = true
+		frame_phase = beat_phase() if playing or time_override >= 0.0 else 0.0
 		return
 	if _pause_started_usec >= 0:
-		_start_usec += Time.get_ticks_usec() - _pause_started_usec
+		_clock.shift(Time.get_ticks_usec() - _pause_started_usec)
 		_pause_started_usec = -1
 		_player.stream_paused = false
+	elif playing and time_override < 0.0:
+		_sync_to_audio()
+	frame_phase = beat_phase() if playing or time_override >= 0.0 else 0.0
 	if sim_clock and time_override >= 0.0:
 		time_override += _delta / max(Engine.time_scale, 0.01)
 	if not playing and time_override < 0.0:

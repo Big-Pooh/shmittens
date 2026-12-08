@@ -111,9 +111,20 @@ func play(sound_name: String, volume_db: float = 0.0):
 	if not SOUNDS.has(sound_name):
 		push_warning("Unknown sound: %s" % sound_name)
 		return
+	var player = free_player()
+	player.stream = SOUNDS[sound_name]
+	player.volume_db = volume_db
+	player.pitch_scale = 1.0
+	player.play()
+
+
+# A free voice, or (all 12 busy in a hectic fight) the one that has played longest, so a shot's
+# sound is never silently dropped (owner web playtest 2026-12-07: beat vs shooting desync).
+func free_player() -> AudioStreamPlayer:
+	var oldest = pool[0]
 	for player in pool:
 		if not player.playing:
-			player.stream = SOUNDS[sound_name]
-			player.volume_db = volume_db
-			player.play()
-			return
+			return player
+		if player.get_playback_position() > oldest.get_playback_position():
+			oldest = player
+	return oldest

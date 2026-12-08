@@ -103,6 +103,8 @@ func _run():
 	root.get_node("Game").skip_intro = true
 	# the title screen auto-starts the tutorial for first-time players; tests drive it explicitly
 	root.get_node("Game").auto_start_tutorial = false
+	# the beat calibration offered after the tutorial would wait for 8 taps (tested on its own)
+	root.get_node("Game").offer_calibration = false
 	# tests assume NORMAL difficulty regardless of the player's saved choice (restored after)
 	root.get_node("Game").challenge = 0
 	root.get_node("Game").relaxed_mode = false
@@ -223,6 +225,7 @@ func _run():
 	await _v012_tests()
 	await _twist_tests()
 	await _formation_tests()
+	await _beat_sync_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -3228,3 +3231,147 @@ func _formation_tests():
 	check(spinner.position.distance_to(spin_start + expected) < 1.0, "the ring step lands where the shape says (off by %.1f px)" % spinner.position.distance_to(spin_start + expected))
 	spinner.queue_free()
 
+
+
+# ---------------------------------------------------------------- owner web playtest 2026-12-07: beat sync
+# "I still find a desync between the beat and shooting": the song clock (BeatClock) measures the
+# audio delay once, follows the music's own position without jitter, and the offset is applied once.
+func _beat_sync_tests():
+	var Clock = load("res://scripts/beat_clock.gd")
+	var Calibration = load("res://scenes/ui/beat_calibration.gd")
+	var conductor = root.get_node("Conductor")
+	var frame = 16_667
+	var clock = Clock.new()
+	clock.start(1_000_000, 0.05)
+	check(is_equal_approx(clock.time(1_050_000), 0.0) and is_equal_approx(clock.time(1_550_000), 0.5), "beat clock: song time 0 comes `delay` after play, then follows the wall clock")
+	clock.shift(250_000)
+	check(is_equal_approx(clock.time(1_800_000), 0.5), "beat clock: a pause shifts the clock, no time passes in the song")
+	check(is_equal_approx(clock.time(1_700_000), 0.5), "beat clock: never runs backwards")
+
+	# a web mix buffer (46 ms) + noisy "time since last mix": the clock stays smooth and on the audio
+	clock = Clock.new()
+	clock.start(0, 0.0)
+	var noise = RandomNumberGenerator.new()
+	noise.seed = 7
+	var prev = -1.0
+	var monotonic = true
+	var worst_step = 0.0
+	for i in 600:
+		var now = i * frame
+		var heard = now / 1_000_000.0
+		var pos = floor(heard / 0.046) * 0.046
+		clock.sync(now, pos, heard - pos + noise.randf_range(-0.02, 0.02), 0.0, 0.0)
+		var t = clock.time(now)
+		monotonic = monotonic and t >= prev
+		if prev >= 0.0:
+			worst_step = maxf(worst_step, absf((t - prev) - frame / 1_000_000.0))
+		prev = t
+	check(monotonic, "beat clock: jittery audio readings never make it run backwards")
+	check(worst_step <= Clock.MAX_SLEW * frame / 1_000_000.0 + 0.000002, "beat clock: frame-to-frame it moves like the wall clock (+-2%%), whatever the mix timing (worst %.5f s)" % worst_step)
+	check(absf(clock.time(600 * frame) - 600 * frame / 1_000_000.0) < 0.01, "beat clock: and it stays on the audio (within 10 ms)")
+
+	# the audio runs 1% slow (sound card vs system clock): the clock follows it instead of drifting
+	clock = Clock.new()
+	clock.start(0, 0.0)
+	for i in 1200:
+		var now = i * frame
+		clock.sync(now, 0.99 * now / 1_000_000.0, 0.0, 0.0, 0.0)
+	var drift_gap = clock.time(1199 * frame) - 0.99 * 1199 * frame / 1_000_000.0
+	check(absf(drift_gap) < 0.03, "beat clock: follows audio that drifts 1%% (gap after 20 s: %.3f s, was 0.2 s)" % drift_gap)
+
+	# an audio stall (web underrun / tab switch) delays the music 0.3 s: the clock waits for it
+	clock = Clock.new()
+	clock.start(0, 0.0)
+	prev = -1.0
+	monotonic = true
+	var stall_gap = 1.0
+	for i in 480:
+		var now = i * frame
+		var real = now / 1_000_000.0
+		var audio = real if real < 4.0 else (4.0 if real < 4.3 else real - 0.3)
+		clock.sync(now, audio, 0.0, 0.0, 0.0)
+		var t = clock.time(now)
+		monotonic = monotonic and t >= prev
+		prev = t
+		stall_gap = t - audio
+	check(monotonic and absf(stall_gap) < 0.01, "beat clock: after a 0.3 s audio stall it re-syncs without going backwards (gap %.3f s)" % stall_gap)
+
+	# audio that isn't running (web before the first click, a silent driver): plain wall clock
+	clock = Clock.new()
+	clock.start(0, 0.0)
+	for i in 120:
+		clock.sync(i * frame, 0.0, 0.0, 0.0, 0.0)
+	check(absf(clock.time(120 * frame) - 120 * frame / 1_000_000.0) < 0.001, "beat clock: frozen audio position = keep the wall clock")
+
+	# the music loops (a 10 s track, 25 s in): no false correction
+	clock = Clock.new()
+	clock.start(0, 0.0)
+	clock.sync(24_983_333, 4.983333, 0.0, 0.0, 10.0)
+	var looped = clock.sync(25_000_000, 5.0, 0.0, 0.0, 10.0)
+	check(absf(looped) < 0.0001 and absf(clock.time(25_000_000) - 25.0) < 0.001, "beat clock: a looping track is unwrapped, no false jump")
+
+	# latency readings
+	check(is_equal_approx(conductor.sane_latency(0.0, true), conductor.WEB_FALLBACK_LATENCY) and is_equal_approx(conductor.sane_latency(3.0, false), 0.0) and is_equal_approx(conductor.sane_latency(0.03, true), 0.03), "a missing or absurd output latency falls back (web: 80 ms)")
+
+	# the offset is applied exactly once, and EARLY/LATE reads the judged click's own error
+	var saved_override = conductor.time_override
+	var saved_offset = conductor.offset_ms
+	var spb = conductor.seconds_per_beat
+	conductor.offset_ms = 60.0
+	conductor.time_override = 8 * spb + 0.06
+	conductor.judge()
+	check(absf(conductor.last_error) < 0.000001, "the beat offset is applied once (60 ms offset, 60 ms late tap = dead on)")
+	conductor.offset_ms = 0.0
+	conductor.time_override = 8 * spb - 0.1
+	conductor.judge()
+	var CrosshairScript = load("res://scenes/ui/crosshair.gd")
+	conductor.time_override = 8 * spb + 0.05   # the clock moved on after the click...
+	check(CrosshairScript.timing_hint(conductor.last_error) == "EARLY", "...the EARLY/LATE hint still shows the judged click's error")
+	if conductor.playing:
+		conductor.time_override = -1.0
+		var t1 = conductor.song_time()
+		conductor.offset_ms = 60.0
+		var t2 = conductor.song_time()
+		check(absf((t1 - t2) - 0.06) < 0.003, "real clock: the offset shifts song time by exactly the offset")
+		var t3 = conductor.song_time()
+		await process_frame
+		check(conductor.song_time() >= t3, "real clock: song time never goes backwards across frames")
+	conductor.offset_ms = saved_offset
+	conductor.time_override = saved_override
+
+	# tap-to-calibrate maths
+	var even = Calibration.offset_from_taps([0.05, 0.06, 0.04, 0.05, 0.07, 0.05, 0.06, 0.04], 0.0)
+	check(even.ok and is_equal_approx(even.offset_ms, 50.0), "calibration: taps 50 ms late -> +50 ms offset (got %s)" % str(even))
+	var relative = Calibration.offset_from_taps([-0.02, -0.02, -0.02, -0.02, -0.02, -0.02, -0.02, -0.02], 40.0)
+	check(relative.ok and is_equal_approx(relative.offset_ms, 20.0), "calibration: measured on top of the current offset (40 -> 20 ms)")
+	check(not Calibration.offset_from_taps([0.05, 0.3, -0.2, 0.25, 0.05, -0.3, 0.06, 0.04], 0.0).ok, "calibration: uneven taps change nothing (try again)")
+	check(is_equal_approx(Calibration.offset_from_taps([0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3], 100.0).offset_ms, 200.0), "calibration: the offset stays within +-200 ms")
+	check(is_equal_approx(Calibration.offset_from_taps([0.051, 0.052, 0.052, 0.053, 0.052, 0.052, 0.051, 0.052], 0.0).offset_ms, 50.0), "calibration: snaps to the slider's 5 ms steps")
+
+	# the overlay: 8 taps, Use it sets the offset; held fire is off while it is open
+	saved_offset = conductor.offset_ms
+	var overlay = Calibration.open(self)
+	await process_frame
+	check(Calibration.open_count == 1, "calibration overlay is open")
+	for e in [0.03, 0.03, 0.04, 0.03, 0.02, 0.03, 0.03, 0.03]:
+		overlay.tap(e)
+	check(not overlay.result.is_empty() and overlay.result.ok, "calibration: 8 taps give a result")
+	overlay.apply()
+	await process_frame
+	check(is_equal_approx(conductor.offset_ms, saved_offset + 30.0) or is_equal_approx(conductor.offset_ms, 200.0), "calibration: Use it sets the beat offset (+30 ms)")
+	check(Calibration.open_count == 0, "calibration overlay closes")
+	conductor.set_offset_ms(saved_offset)
+	game.offer_calibration = false
+	check(not Calibration.should_offer(), "the tutorial offers calibration only when enabled (off in tests)")
+
+	# a busy fight: all 12 sound voices playing, a shot still gets a voice
+	var sfx = root.get_node("Sfx")
+	for i in sfx.POOL_SIZE:
+		sfx.play("explode", -80.0)
+	sfx.play("perfect", -80.0)
+	var found = false
+	for player in sfx.pool:
+		found = found or player.stream == sfx.SOUNDS["perfect"]
+	check(found, "a sound is never dropped when all voices are busy (the oldest is reused)")
+	for player in sfx.pool:
+		player.stop()
