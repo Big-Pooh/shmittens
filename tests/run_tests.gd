@@ -3288,6 +3288,15 @@ func _beat_sync_tests():
 	# a hidden browser tab for 10 s (no frames, no mixing): like a pause, no burst of beats after it
 	var hidden = _sim_beat_clock(Clock, 16.0, func(real): return real if real < 4.0 else (4.0 if real < 14.0 else real - 10.0), 4.0, 14.0)
 	check(hidden.jump < 0.05 and hidden.monotonic and absf(hidden.gap) < 0.01 and hidden.seeks == 0, "beat clock: a hidden tab counts as a pause (jump %.3f s, gap %.3f s)" % [hidden.jump, hidden.gap])
+	# the same, but physics/input read the clock in the return frame before the sync runs
+	clock = Clock.new()
+	clock.start(0, 0.0)
+	for i in 240:
+		clock.sync(i * frame, i * frame / 1_000_000.0, 0.0, 0.0, 0.0)
+	var early = clock.time(14_000_000)   # read before sync: still the old timing (10 s ahead)
+	clock.sync(14_000_000, 239 * frame / 1_000_000.0, 0.0, 0.0, 0.0)
+	var after = clock.time(14_016_667)
+	check(early > 13.0 and after < 4.1, "beat clock: an early read in the return frame doesn't pin it 10 s ahead (%.2f s)" % after)
 	# a 1 s hitch while the music kept playing (desktop): the clock catches up within a few frames
 	var hitch = _sim_beat_clock(Clock, 6.0, func(real): return real, 3.0, 4.0)
 	check(hitch.monotonic and absf(hitch.gap) < 0.01 and hitch.seeks == 0, "beat clock: after a hitch with the music still playing it catches up (gap %.3f s)" % hitch.gap)
@@ -3343,8 +3352,10 @@ func _beat_sync_tests():
 	check(not Calibration.offset_from_taps([0.05, 0.3, -0.2, 0.25, 0.05, -0.3, 0.06, 0.04], 0.0).ok, "calibration: uneven taps change nothing (try again)")
 	var clamped = Calibration.offset_from_taps([0.12, 0.12, 0.12, 0.12, 0.12, 0.12, 0.12, 0.12], 100.0)
 	check(clamped.ok and is_equal_approx(clamped.offset_ms, 200.0), "calibration: the offset stays within +-200 ms")
-	var offbeat = Calibration.offset_from_taps([0.3, 0.29, 0.31, 0.3, 0.3, 0.3, 0.3, 0.3], 0.0)
+	var offbeat = Calibration.offset_from_taps([0.37, 0.36, 0.38, 0.37, 0.37, 0.37, 0.37, 0.37], 0.0, 60.0 / 78.0)
 	check(not offbeat.ok and offbeat.reason == "between", "calibration: taps between the beats (hi-hat) change nothing")
+	var bluetooth = Calibration.offset_from_taps([0.18, 0.17, 0.19, 0.18, 0.18, 0.18, 0.18, 0.18], 0.0, 60.0 / 78.0)
+	check(bluetooth.ok and is_equal_approx(bluetooth.offset_ms, 180.0), "calibration: a Bluetooth-sized delay (180 ms) is accepted")
 	check(is_equal_approx(Calibration.offset_from_taps([0.051, 0.052, 0.052, 0.053, 0.052, 0.052, 0.051, 0.052], 0.0).offset_ms, 50.0), "calibration: snaps to the slider's 5 ms steps")
 
 	# the overlay: 8 taps, Use it sets the offset; held fire is off while it is open

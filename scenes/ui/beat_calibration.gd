@@ -18,7 +18,8 @@ const WARMUP = 2           # first taps are usually late: not counted
 const TAPS = 8
 const UNEVEN = 0.09        # s: a tap further than this from the median is "off"
 const MAX_UNEVEN = 2       # more off taps than this: ask to try again instead of guessing
-const MAX_MEDIAN = 0.15    # s: further than this from the beat = tapping between the beats
+const MAX_MEDIAN_BEATS = 0.4   # a median further than 0.4 beat = tapping between the beats
+								# (78 BPM: 310 ms, so Bluetooth's 150-200 ms still calibrates)
 const MIN_GAP_BEATS = 0.5  # a second tap within half a beat is a double tap: ignored
 const STEP_MS = 5.0        # the pause-menu slider's step
 const OFFERED_KEY = "calibration_offered"
@@ -44,7 +45,7 @@ var _again: Button
 
 # The new offset from the counted taps' beat errors (seconds, measured with current_ms applied).
 # {ok, reason ("", "uneven", "between"), offset_ms, median_ms}.
-static func offset_from_taps(tap_errors: Array, current_ms: float) -> Dictionary:
+static func offset_from_taps(tap_errors: Array, current_ms: float, seconds_per_beat := 0.77) -> Dictionary:
 	var sorted = tap_errors.duplicate()
 	sorted.sort()
 	var n = sorted.size()
@@ -56,7 +57,7 @@ static func offset_from_taps(tap_errors: Array, current_ms: float) -> Dictionary
 		if absf(e - median) > UNEVEN:
 			off += 1
 	var reason = ""
-	if absf(median) > MAX_MEDIAN:
+	if absf(median) > MAX_MEDIAN_BEATS * seconds_per_beat:
 		reason = "between"   # e.g. tapping the hi-hat: half a beat off is not a latency
 	elif off > MAX_UNEVEN:
 		reason = "uneven"
@@ -212,7 +213,7 @@ func tap(error: float = NAN) -> void:
 
 
 func _finish():
-	result = offset_from_taps(errors, Conductor.offset_ms)
+	result = offset_from_taps(errors, Conductor.offset_ms, Conductor.seconds_per_beat)
 	_finished_msec = Time.get_ticks_msec()
 	_again.show()
 	match result.reason:

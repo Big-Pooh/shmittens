@@ -70,6 +70,7 @@ const REPORT_AFTER = 4.0
 var _sync_total = 0.0
 var _seeks = 0
 var _reported = false
+var _skip_beats = false
 # beat error (s, offset applied) of the last judge() call: the EARLY/LATE hint shows this one
 var last_error = 0.0
 var _pause_started_usec = -1
@@ -172,8 +173,17 @@ func song_time() -> float:
 		return time_override - offset_ms / 1000.0
 	if not playing:
 		return 0.0
+	if _pause_started_usec >= 0 and not get_tree().paused:
+		_resume()   # unpaused this frame: physics and input may ask before _process runs
 	var now = _pause_started_usec if _pause_started_usec >= 0 else Time.get_ticks_usec()
 	return _clock.time(now) - offset_ms / 1000.0
+
+
+# After a pause: shift the clock by the paused time, so beats continue exactly where they left off.
+func _resume():
+	_clock.shift(Time.get_ticks_usec() - _pause_started_usec)
+	_pause_started_usec = -1
+	_player.stream_paused = false
 
 
 # Browsers often report a missing or silly output latency; fall back to a typical web value.
@@ -197,7 +207,10 @@ func _sync_to_audio():
 	var now = Time.get_ticks_usec()
 	var latency = output_latency()
 	var length = _stream.get_length()
-	_sync_total += _clock.sync(now, _player.get_playback_position(), AudioServer.get_time_since_last_mix(), latency, length)
+	var correction = _clock.sync(now, _player.get_playback_position(), AudioServer.get_time_since_last_mix(), latency, length)
+	_sync_total += correction
+	if correction > 0.5 * seconds_per_beat:
+		_skip_beats = true   # the music ran on without us (e.g. a hidden tab): don't fire the missed beats at once
 	if not is_nan(_clock.seek_to):
 		# the music fell far behind (web audio waiting for a click, a long underrun): move it to the game
 		_player.seek(fposmod(_clock.seek_to + latency, length) if length > 0.0 else maxf(_clock.seek_to + latency, 0.0))
@@ -273,9 +286,7 @@ func _process(_delta):
 		frame_phase = beat_phase() if playing or time_override >= 0.0 else 0.0
 		return
 	if _pause_started_usec >= 0:
-		_clock.shift(Time.get_ticks_usec() - _pause_started_usec)
-		_pause_started_usec = -1
-		_player.stream_paused = false
+		_resume()
 	elif playing and time_override < 0.0:
 		_sync_to_audio()
 	frame_phase = beat_phase() if playing or time_override >= 0.0 else 0.0
@@ -284,6 +295,10 @@ func _process(_delta):
 	if not playing and time_override < 0.0:
 		return
 	var current = int(floor(beat_position()))
+	if _skip_beats:
+		_skip_beats = false
+		_last_beat = maxi(_last_beat, current - 1)
+		_last_eighth = maxi(_last_eighth, int(floor(beat_position() * 2.0)) - 1)
 	var generation = _generation
 	while _last_beat < current:
 		_last_beat += 1

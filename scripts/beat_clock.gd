@@ -73,8 +73,10 @@ func time(now_usec: int) -> float:
 	return t
 
 
-# Pause: the song stood still for `usec` microseconds.
+# Pause: the song stood still for `usec` microseconds. Anything read during the pause (or in the
+# frame it ended, before the shift) doesn't pin the clock.
 func shift(usec: int):
+	_last = -INF
 	origin_usec += usec
 	_last_sync_usec += usec
 	_audio_moved_usec += usec
