@@ -1,5 +1,11 @@
 # Changelog
 ## Unreleased
+- **The beat and your shots stay together** (owner web playtest: "I still find a desync between the beat and shooting"):
+  - the game's beat clock now follows the music itself: no tiny wobble from tap to tap, and no slow slide away from what you hear, especially in the browser;
+  - a hidden browser tab now counts as a pause, and music that only starts on your first click is brought in line, so the beat never freezes and never fires a burst of beats;
+  - EARLY/LATE always describes the same tap as the PERFECT/GOOD/MISS next to it;
+  - in hectic fights a shot's sound is never dropped;
+  - **Tune the beat** (Settings on the title screen, and offered once after the tutorial): listen and tap on the big drum 10 times, and the game sets your Beat offset to match your speakers or headphones.
 - **Captain Frostbite's "Snowfall" is fairer** (owner playtest: "the game feels unbalanced"): on NORMAL, the falling snowballs slant less and change direction slowly, so the gaps between them stay put instead of jumping every bar. It was by far the deadliest boss attack in the bot playthroughs. HARD, BULLET HELL and Endless are unchanged.
 - **Bosses you can beat** (owner playtest: "the game feels unbalanced"): on NORMAL, the eight planet bosses have 55-80% of their old health, depending on the boss. Before this, most players ran out every spell card's timer and never actually beat a boss. HARD, BULLET HELL, Endless and mid-bosses are unchanged.
   - after a game over, a spell takes at least 8% of a boss's health (was 5%);

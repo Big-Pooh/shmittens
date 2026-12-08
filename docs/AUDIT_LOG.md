@@ -1741,3 +1741,41 @@ Left open (backlog D5 and items 11-12):
 Left open (backlog D5): a start-level harness and shot kinds in death causes, so single cards can be measured (game-balance, designer); curtains and pincers don't thin with assist (game-balance); mark Snowfall's safe hole or hold it for a phrase, and a P7 tip about the hitbox (first-time player, rhythm); a game over at a boss is charged to the card seen on the last boss frame, not the card of the fatal hit (QA, rare).
 
 **Tests:** 513 passing (3 new checks).
+
+## Phase 29: beat sync, owner web playtest (auto-iteration loop, branch `auto/2026-12-08-beat-sync`, PR #16)
+**Item:** owner priority from the web playtest on 2026-12-07 at 23:26: "I still find a desync between the beat and shooting." It replaced the top backlog item. The four owner playtest items from 2026-11-30 were already in the backlog (F done, G done, H open, I merged into D), so none were added.
+
+**Step 0 of this run:** no open loop PRs (#14 and #15 were already merged), so there was nothing to merge.
+
+**Diagnosis** (`scripts/autoload/conductor.gd` on main):
+- `song_time()` = wall clock since `play()` − (`get_time_to_next_mix()` + `get_output_latency()`), re-read on every call. The mix delay changes by up to one mix buffer between calls (Godot web: about 46-93 ms), so two taps at the same musical moment could be judged differently. The clock also never looked at the music again: on the web (no-threads export, music mixed by Godot on the main thread) an underrun or a stall delays the music for good, and the judged beat drifts from the heard one.
+- The music is an `AudioStreamSynchronized` (checked in the engine source: it is a meta stream, so on the web it plays through Godot's mixer even in Sample playback mode). Its playback position is the furthest of its layers and is seekable. The tracks loop at their full length (smpl chunk 0 → end).
+- Shots already fire in `gun.gd` `_unhandled_input` and play their sound in the same call. The real gap: `Sfx.play()` silently dropped a sound when all 12 voices were busy.
+- The crosshair's EARLY/LATE re-read the clock instead of using the judged click's error, so it could disagree with the judgement near a window edge.
+- `docs/PROGRESS.md` listed "web/first-launch tap calibration ✅", but no calibration was in the code on main.
+
+**Change:**
+- `scripts/beat_clock.gd` (BeatClock, pure maths, unit-tested). The delay is measured once at `play()`. Each frame the gap to `position + time since last mix − latency` is low-pass filtered (0.5 s) and caught up at no more than 2% of real time. The music loop is unwrapped. A gap over 120 ms for 3 readings is fixed at once: the clock jumps forward if the music is ahead, waits at most 0.3 s if it is a little behind, and if the music is further behind, Conductor seeks the music to the clock (no freeze). A frame longer than 0.25 s counts as a pause (hidden tab: no burst of beats). The clock never runs backwards, except after a pause or a long frame, so an early read can't pin it. While the music isn't moving (web before the first click, the headless Dummy driver) the clock runs on the wall clock.
+- Conductor: latency fallback of 80 ms on the web when the browser reports none or an absurd value; the audio sync is off on the Dummy driver (tests and bots unchanged); `judge()` stores `last_error`; a pause that ends is applied the first time anything reads the clock; after a forward correction of half a beat or more, the missed beats are not fired at once; one `[beat sync]` console line per song (correction in the first 4 s, seeks, latency) for the owner's web retest.
+- Crosshair EARLY/LATE uses `Conductor.last_error`. `Sfx.play` reuses the oldest voice when all are busy.
+- `scenes/ui/beat_calibration.gd` "Tune the beat":
+  - 2 warm-up taps, then 8 counted; the median beat error becomes the Beat offset (±200 ms, 5 ms steps);
+  - it refuses scattered taps (more than 2 off by over 90 ms) and taps between the beats (median over 0.4 beat);
+  - the screen is dimmed to 92% and nothing pulses, so the player calibrates to the sound;
+  - it is offered once, 2 s after the tutorial's "YOU'RE READY!" (`calibration_offered` in settings.cfg, skippable), and is in title-screen Settings (greyed out under the pause menu, where the music is paused);
+  - while it is open, held fire stops and it takes all input.
+
+**Bot playthroughs** (`montecarlo --runs 4`, main → branch). There was no change to bot timing; the bots use the simulated clock:
+
+| Persona | fun | deaths | minutes | on-beat | P8 cleared |
+|---|---|---|---|---|---|
+| noob | 73 → 72 | 37.8 → 40.0 | 61.8 → 60.4 | 73% → 72% | 0% → 0% |
+| average | 82 → 83 | 10.4 → 10.2 | 43.0 → 41.2 | 88% → 88% | 100% → 100% |
+| speedrunner | 81 → 81 | 0.0 → 0.0 | 16.9 → 17.5 | 98% → 98% | 100% → 100% |
+
+**Reviewer panel** (6 independent agents):
+- **Serious:** godot-code-reviewer, qa-bug-hunter, game-balance and senior-game-designer all found that the first version's backward snap held the clock for as long as the music had stalled (an 8 s wait for the first click, or a 20 s hidden tab), and that the beats from a hidden tab came out in one burst. Fixed (seek, hidden tab = pause, a 0.3 s hold cap, beat-burst cap). The QA reviewer re-ran its simulation on the fix: fixed, plus two follow-ups, also fixed (early reads in the return frame; Bluetooth-sized delays had been rejected by a 150 ms limit).
+- Also fixed: Skip couldn't be clicked; extra taps answered the result (guard 1.5 s); the overlay wasn't fully modal; a freed overlay could leave the tutorial waiting; wording (first-time player); dim too light; no warm-up; off-beat tapping accepted.
+- Left open, in backlog 2: schedule held fire on `song_time + output latency`, so its sound isn't late by the SFX latency (rhythm); calibration from the pause menu (un-pause only the music); separate audio and visual offsets (owner decision); voice stealing in web Sample mode unverified; a "hear your offset" check after calibrating.
+
+**Tests:** 547 passing (34 new checks).
