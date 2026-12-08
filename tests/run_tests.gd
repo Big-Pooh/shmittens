@@ -816,6 +816,8 @@ func _boss_tests():
 	check(is_equal_approx(tank.health, full - 30.0), "skills do full damage to a boss")
 
 	# tank pattern: 5-shot left-pointing arc on the downbeat (not aimed)
+	# pin the clock: a real downbeat or lead note in the 1-frame wait adds shots (CI, PR #16)
+	conductor.time_override = 0.0
 	var shots = _count("enemy_shots")
 	tank.on_beat(4)
 	await frames(1)
@@ -829,6 +831,7 @@ func _boss_tests():
 	await frames(1)
 	var melody = get_nodes_in_group("enemy_shots").slice(-2)
 	check(_count("enemy_shots") - shots == 2 and melody[0].position.y < melody[1].position.y and is_zero_approx(melody[0].velocity.y), "lead notes are staff notes: straight left, higher pitch higher up")
+	conductor.time_override = -1.0
 	# phase 2: beat armour
 	var phases = []
 	tank.phase_changed.connect(func(p): phases.append(p))
