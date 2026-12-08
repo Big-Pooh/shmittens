@@ -295,6 +295,9 @@ var skip_intro = false   # tests and simulations start games without the story
 # opens (title screen auto-starts it once per session while the tutorial is not done).
 # Tests turn this off so the title screen can be tested on its own.
 var auto_start_tutorial = true
+# Tap-to-calibrate the beat is offered once at the end of the tutorial (owner web playtest
+# 2026-12-07); tests turn it off so the tutorial runs straight into level 1.
+var offer_calibration = true
 var tutorial_auto_started = false
 # Button prompts follow the last input device (store page claims gamepad support).
 var using_pad = false

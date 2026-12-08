@@ -103,6 +103,8 @@ func _run():
 	root.get_node("Game").skip_intro = true
 	# the title screen auto-starts the tutorial for first-time players; tests drive it explicitly
 	root.get_node("Game").auto_start_tutorial = false
+	# the beat calibration offered after the tutorial would wait for 8 taps (tested on its own)
+	root.get_node("Game").offer_calibration = false
 	# tests assume NORMAL difficulty regardless of the player's saved choice (restored after)
 	root.get_node("Game").challenge = 0
 	root.get_node("Game").relaxed_mode = false
@@ -223,6 +225,7 @@ func _run():
 	await _v012_tests()
 	await _twist_tests()
 	await _formation_tests()
+	await _beat_sync_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -813,6 +816,8 @@ func _boss_tests():
 	check(is_equal_approx(tank.health, full - 30.0), "skills do full damage to a boss")
 
 	# tank pattern: 5-shot left-pointing arc on the downbeat (not aimed)
+	# pin the clock: a real downbeat or lead note in the 1-frame wait adds shots (CI, PR #16)
+	conductor.time_override = 0.0
 	var shots = _count("enemy_shots")
 	tank.on_beat(4)
 	await frames(1)
@@ -826,6 +831,7 @@ func _boss_tests():
 	await frames(1)
 	var melody = get_nodes_in_group("enemy_shots").slice(-2)
 	check(_count("enemy_shots") - shots == 2 and melody[0].position.y < melody[1].position.y and is_zero_approx(melody[0].velocity.y), "lead notes are staff notes: straight left, higher pitch higher up")
+	conductor.time_override = -1.0
 	# phase 2: beat armour
 	var phases = []
 	tank.phase_changed.connect(func(p): phases.append(p))
@@ -3228,3 +3234,209 @@ func _formation_tests():
 	check(spinner.position.distance_to(spin_start + expected) < 1.0, "the ring step lands where the shape says (off by %.1f px)" % spinner.position.distance_to(spin_start + expected))
 	spinner.queue_free()
 
+
+
+# ---------------------------------------------------------------- owner web playtest 2026-12-07: beat sync
+# "I still find a desync between the beat and shooting": the song clock (BeatClock) measures the
+# audio delay once, follows the music's own position without jitter, and the offset is applied once.
+func _beat_sync_tests():
+	var Clock = load("res://scripts/beat_clock.gd")
+	var Calibration = load("res://scenes/ui/beat_calibration.gd")
+	var conductor = root.get_node("Conductor")
+	var frame = 16_667
+	var clock = Clock.new()
+	clock.start(1_000_000, 0.05)
+	check(is_equal_approx(clock.time(1_050_000), 0.0) and is_equal_approx(clock.time(1_550_000), 0.5), "beat clock: song time 0 comes `delay` after play, then follows the wall clock")
+	clock.shift(250_000)
+	check(is_equal_approx(clock.time(1_800_000), 0.5), "beat clock: a pause shifts the clock, no time passes in the song")
+	check(is_equal_approx(clock.time(1_700_000), 0.5), "beat clock: never runs backwards")
+
+	# a web mix buffer (46 ms) + noisy "time since last mix": the clock stays smooth and on the audio
+	clock = Clock.new()
+	clock.start(0, 0.0)
+	var noise = RandomNumberGenerator.new()
+	noise.seed = 7
+	var prev = -1.0
+	var monotonic = true
+	var worst_step = 0.0
+	for i in 600:
+		var now = i * frame
+		var heard = now / 1_000_000.0
+		var pos = floor(heard / 0.046) * 0.046
+		clock.sync(now, pos, heard - pos + noise.randf_range(-0.02, 0.02), 0.0, 0.0)
+		var t = clock.time(now)
+		monotonic = monotonic and t >= prev
+		if prev >= 0.0:
+			worst_step = maxf(worst_step, absf((t - prev) - frame / 1_000_000.0))
+		prev = t
+	check(monotonic, "beat clock: jittery audio readings never make it run backwards")
+	check(worst_step <= Clock.MAX_SLEW * frame / 1_000_000.0 + 0.000002, "beat clock: frame-to-frame it moves like the wall clock (+-2%%), whatever the mix timing (worst %.5f s)" % worst_step)
+	check(absf(clock.time(600 * frame) - 600 * frame / 1_000_000.0) < 0.01, "beat clock: and it stays on the audio (within 10 ms)")
+
+	# the audio runs 1% slow (sound card vs system clock): the clock follows it instead of drifting
+	clock = Clock.new()
+	clock.start(0, 0.0)
+	for i in 1200:
+		var now = i * frame
+		clock.sync(now, 0.99 * now / 1_000_000.0, 0.0, 0.0, 0.0)
+	var drift_gap = clock.time(1199 * frame) - 0.99 * 1199 * frame / 1_000_000.0
+	check(absf(drift_gap) < 0.03, "beat clock: follows audio that drifts 1%% (gap after 20 s: %.3f s, was 0.2 s)" % drift_gap)
+
+	# an audio stall (web underrun) delays the music 0.2 s: the clock waits for it, never backwards
+	var stall = _sim_beat_clock(Clock, 8.0, func(real): return real if real < 4.0 else (4.0 if real < 4.2 else real - 0.2))
+	check(stall.monotonic and absf(stall.gap) < 0.01 and stall.longest_hold < 0.3, "beat clock: after a 0.2 s audio stall it re-syncs without going backwards (gap %.3f s, held %.2f s)" % [stall.gap, stall.longest_hold])
+	# web audio that only starts on the first click, 8 s in: the music is moved to the game, no freeze
+	var suspended = _sim_beat_clock(Clock, 12.0, func(real): return 0.0 if real < 8.0 else real - 8.0)
+	check(suspended.seeks == 1 and suspended.monotonic and suspended.longest_hold < 0.3 and absf(suspended.gap) < 0.01, "beat clock: music that starts late is moved to the game, the beat never freezes (seeks %d, held %.2f s, gap %.3f s)" % [suspended.seeks, suspended.longest_hold, suspended.gap])
+	# a hidden browser tab for 10 s (no frames, no mixing): like a pause, no burst of beats after it
+	var hidden = _sim_beat_clock(Clock, 16.0, func(real): return real if real < 4.0 else (4.0 if real < 14.0 else real - 10.0), 4.0, 14.0)
+	check(hidden.jump < 0.05 and hidden.monotonic and absf(hidden.gap) < 0.01 and hidden.seeks == 0, "beat clock: a hidden tab counts as a pause (jump %.3f s, gap %.3f s)" % [hidden.jump, hidden.gap])
+	# the same, but physics/input read the clock in the return frame before the sync runs
+	clock = Clock.new()
+	clock.start(0, 0.0)
+	for i in 240:
+		clock.sync(i * frame, i * frame / 1_000_000.0, 0.0, 0.0, 0.0)
+	var early = clock.time(14_000_000)   # read before sync: still the old timing (10 s ahead)
+	clock.sync(14_000_000, 239 * frame / 1_000_000.0, 0.0, 0.0, 0.0)
+	var after = clock.time(14_016_667)
+	check(early > 13.0 and after < 4.1, "beat clock: an early read in the return frame doesn't pin it 10 s ahead (%.2f s)" % after)
+	# a 1 s hitch while the music kept playing (desktop): the clock catches up within a few frames
+	var hitch = _sim_beat_clock(Clock, 6.0, func(real): return real, 3.0, 4.0)
+	check(hitch.monotonic and absf(hitch.gap) < 0.01 and hitch.seeks == 0, "beat clock: after a hitch with the music still playing it catches up (gap %.3f s)" % hitch.gap)
+
+	# audio that isn't running (web before the first click, a silent driver): plain wall clock
+	clock = Clock.new()
+	clock.start(0, 0.0)
+	for i in 120:
+		clock.sync(i * frame, 0.0, 0.0, 0.0, 0.0)
+	check(absf(clock.time(120 * frame) - 120 * frame / 1_000_000.0) < 0.001, "beat clock: frozen audio position = keep the wall clock")
+
+	# the music loops (a 10 s track, 25 s in): no false correction
+	clock = Clock.new()
+	clock.start(0, 0.0)
+	clock.sync(24_983_333, 4.983333, 0.0, 0.0, 10.0)
+	var looped = clock.sync(25_000_000, 5.0, 0.0, 0.0, 10.0)
+	check(absf(looped) < 0.0001 and absf(clock.time(25_000_000) - 25.0) < 0.001, "beat clock: a looping track is unwrapped, no false jump")
+
+	# latency readings
+	check(is_equal_approx(conductor.sane_latency(0.0, true), conductor.WEB_FALLBACK_LATENCY) and is_equal_approx(conductor.sane_latency(3.0, false), 0.0) and is_equal_approx(conductor.sane_latency(0.03, true), 0.03), "a missing or absurd output latency falls back (web: 80 ms)")
+
+	# the offset is applied exactly once, and EARLY/LATE reads the judged click's own error
+	var saved_override = conductor.time_override
+	var saved_offset = conductor.offset_ms
+	var spb = conductor.seconds_per_beat
+	conductor.offset_ms = 60.0
+	conductor.time_override = 8 * spb + 0.06
+	conductor.judge()
+	check(absf(conductor.last_error) < 0.000001, "the beat offset is applied once (60 ms offset, 60 ms late tap = dead on)")
+	conductor.offset_ms = 0.0
+	conductor.time_override = 8 * spb - 0.1
+	conductor.judge()
+	var CrosshairScript = load("res://scenes/ui/crosshair.gd")
+	conductor.time_override = 8 * spb + 0.05   # the clock moved on after the click...
+	check(CrosshairScript.timing_hint(conductor.last_error) == "EARLY", "...the EARLY/LATE hint still shows the judged click's error")
+	if conductor.playing:
+		conductor.time_override = -1.0
+		var t1 = conductor.song_time()
+		conductor.offset_ms = 60.0
+		var t2 = conductor.song_time()
+		check(absf((t1 - t2) - 0.06) < 0.003, "real clock: the offset shifts song time by exactly the offset")
+		var t3 = conductor.song_time()
+		await process_frame
+		check(conductor.song_time() >= t3, "real clock: song time never goes backwards across frames")
+	conductor.offset_ms = saved_offset
+	conductor.time_override = saved_override
+
+	# tap-to-calibrate maths
+	var even = Calibration.offset_from_taps([0.05, 0.06, 0.04, 0.05, 0.07, 0.05, 0.06, 0.04], 0.0)
+	check(even.ok and is_equal_approx(even.offset_ms, 50.0), "calibration: taps 50 ms late -> +50 ms offset (got %s)" % str(even))
+	var relative = Calibration.offset_from_taps([-0.02, -0.02, -0.02, -0.02, -0.02, -0.02, -0.02, -0.02], 40.0)
+	check(relative.ok and is_equal_approx(relative.offset_ms, 20.0), "calibration: measured on top of the current offset (40 -> 20 ms)")
+	check(not Calibration.offset_from_taps([0.05, 0.3, -0.2, 0.25, 0.05, -0.3, 0.06, 0.04], 0.0).ok, "calibration: uneven taps change nothing (try again)")
+	var clamped = Calibration.offset_from_taps([0.12, 0.12, 0.12, 0.12, 0.12, 0.12, 0.12, 0.12], 100.0)
+	check(clamped.ok and is_equal_approx(clamped.offset_ms, 200.0), "calibration: the offset stays within +-200 ms")
+	var offbeat = Calibration.offset_from_taps([0.37, 0.36, 0.38, 0.37, 0.37, 0.37, 0.37, 0.37], 0.0, 60.0 / 78.0)
+	check(not offbeat.ok and offbeat.reason == "between", "calibration: taps between the beats (hi-hat) change nothing")
+	var bluetooth = Calibration.offset_from_taps([0.18, 0.17, 0.19, 0.18, 0.18, 0.18, 0.18, 0.18], 0.0, 60.0 / 78.0)
+	check(bluetooth.ok and is_equal_approx(bluetooth.offset_ms, 180.0), "calibration: a Bluetooth-sized delay (180 ms) is accepted")
+	check(is_equal_approx(Calibration.offset_from_taps([0.051, 0.052, 0.052, 0.053, 0.052, 0.052, 0.051, 0.052], 0.0).offset_ms, 50.0), "calibration: snaps to the slider's 5 ms steps")
+
+	# the overlay: 8 taps, Use it sets the offset; held fire is off while it is open
+	saved_offset = conductor.offset_ms
+	var overlay = Calibration.open(self)
+	await process_frame
+	check(Calibration.open_count == 1, "calibration overlay is open")
+	overlay.tap(0.2)
+	overlay.tap(-0.2)   # two warm-up taps are not counted
+	for e in [0.03, 0.03, 0.04, 0.03, 0.02, 0.03, 0.03]:
+		overlay.tap(e)
+	check(overlay.result.is_empty(), "calibration: 2 warm-up taps + 7 is not enough")
+	overlay.tap(0.03)
+	check(not overlay.result.is_empty() and overlay.result.ok, "calibration: 2 warm-up taps + 8 counted give a result")
+	overlay.apply()
+	await process_frame
+	check(is_equal_approx(conductor.offset_ms, saved_offset + 30.0) or is_equal_approx(conductor.offset_ms, 200.0), "calibration: Use it sets the beat offset (+30 ms)")
+	check(Calibration.open_count == 0, "calibration overlay closes")
+	# freed without close() (e.g. a scene change): whoever waits for it is still released
+	var waiting = [false]
+	overlay = Calibration.open(self)
+	await process_frame
+	overlay.closed.connect(func(): waiting[0] = true)
+	overlay.queue_free()
+	await process_frame
+	check(waiting[0] and Calibration.open_count == 0, "calibration: freeing the overlay still releases the tutorial")
+	conductor.set_offset_ms(saved_offset)
+	game.offer_calibration = false
+	check(not Calibration.should_offer(), "the tutorial offers calibration only when enabled (off in tests)")
+
+	# a busy fight: all 12 sound voices playing, a shot still gets a voice
+	var sfx = root.get_node("Sfx")
+	for i in sfx.POOL_SIZE:
+		sfx.play("explode", -80.0)
+	sfx.play("perfect", -80.0)
+	var found = false
+	for player in sfx.pool:
+		found = found or player.stream == sfx.SOUNDS["perfect"]
+	check(found, "a sound is never dropped when all voices are busy (the oldest is reused)")
+	for player in sfx.pool:
+		player.stop()
+
+
+# Drives a BeatClock at 60 fps against a made-up music position `heard(real seconds)` and models
+# Conductor's seek: when the clock asks, the music jumps to the clock. No frames run between
+# gap_from and gap_to (a hidden tab / a hitch). Returns monotonic, gap (clock - music at the end),
+# seeks, longest_hold (s the clock stood still) and jump (song time across the frame gap).
+func _sim_beat_clock(Clock, seconds: float, heard: Callable, gap_from := -1.0, gap_to := -1.0) -> Dictionary:
+	var clock = Clock.new()
+	clock.start(0, 0.0)
+	var moved = 0.0   # how far seeks moved the music
+	var out = {"monotonic": true, "gap": 0.0, "seeks": 0, "longest_hold": 0.0, "jump": 0.0}
+	var prev = -1.0
+	var held_since = -1.0
+	var before_gap = 0.0
+	var real = 0.0
+	while real < seconds:
+		var now = int(real * 1_000_000.0)
+		var audio = heard.call(real) + moved
+		clock.sync(now, audio, 0.0, 0.0, 0.0)
+		if not is_nan(clock.seek_to):
+			moved += clock.seek_to - audio
+			clock.seeked(now)
+			out.seeks += 1
+		var t = clock.time(now)
+		out.monotonic = out.monotonic and t >= prev
+		if t == prev:
+			held_since = real if held_since < 0.0 else held_since
+			out.longest_hold = maxf(out.longest_hold, real - held_since + 1.0 / 60.0)
+		else:
+			held_since = -1.0
+		if gap_from >= 0.0 and real >= gap_to and before_gap >= 0.0 and out.jump == 0.0:
+			out.jump = t - before_gap
+		prev = t
+		out.gap = t - (heard.call(real) + moved)
+		if gap_from >= 0.0 and real < gap_from and real + 1.0 / 60.0 >= gap_from:
+			before_gap = t
+			real = gap_to
+		else:
+			real += 1.0 / 60.0
+	return out

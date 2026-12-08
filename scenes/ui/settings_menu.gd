@@ -16,6 +16,7 @@ var relaxed: CheckButton
 var meows: CheckButton
 var contrast: CheckButton
 var beat_ring: CheckButton
+var calibrate: Button
 
 
 func _ready():
@@ -38,6 +39,11 @@ func _ready():
 	meows = _check(box, "Cat meows", Game.meows_enabled, func(on): Game.meows_enabled = on; _changed())
 	contrast = _check(box, "High-contrast bullets (colour-blind friendly)", Game.high_contrast, func(on): Game.high_contrast = on; _changed())
 	beat_ring = _check(box, "Beat ring around the cat + EARLY/LATE hints", Game.beat_ring, func(on): Game.beat_ring = on; _changed())
+	# owner web playtest 2026-12-07 (beat vs shooting desync): measure this device's audio delay
+	calibrate = Button.new()
+	calibrate.text = "Tune the beat (tap along)..."
+	calibrate.pressed.connect(func(): BeatCalibration.open(get_tree()))
+	box.add_child(calibrate)
 	var controls = Button.new()
 	controls.text = "Controls (rebind keys)..."
 	controls.pressed.connect(func(): get_tree().root.add_child(ControlsMenu.new()))
@@ -127,6 +133,10 @@ func open():
 	meows.set_pressed_no_signal(Game.meows_enabled)
 	reduce.set_pressed_no_signal(Game.reduce_effects)
 	_sync_difficulty()
+	# it listens to the music, which is paused under the pause menu
+	calibrate.disabled = get_tree().paused or not Conductor.playing
+	calibrate.text = "Tune the beat: from the title screen's Settings" if calibrate.disabled else "Tune the beat (tap along)..."
+	calibrate.tooltip_text = "The music is paused here." if calibrate.disabled else ""
 	panel.show()
 
 

@@ -33,7 +33,7 @@ Resume a session by reading this file and `docs/PLAN.md` only. The full history 
   - physics layer constants;
   - `SCREEN` rect.
 - **`scripts/autoload/sfx.gd`** (`Sfx`): sound effects.
-- **`scripts/autoload/conductor.gd`** (`Conductor`): music layers, beat clock, `beat`/`bar` signals, `judge()`, offset, muffle.
+- **`scripts/autoload/conductor.gd`** (`Conductor`): music layers, beat clock (`scripts/beat_clock.gd`: wall clock steered to the music's position), `beat`/`bar` signals, `judge()`, offset, muffle. Tap-to-calibrate: `scenes/ui/beat_calibration.gd`.
 - **`scenes/ui/beat_bar.gd`:** the rhythm guide in the HUD.
 - **`scenes/gestures/`:**
   - `gesture_input.gd`: right-click drawing, slow motion, casting;
@@ -88,7 +88,7 @@ Designer v0.11 scores: core loop 7, feel 7, onboarding 6, content 4, presentatio
 
 **Checklist** (✅ done · ⬜ to build · 👤 needs the owner or real players):
 - **Onboarding**
-  - ✅ web/first-launch tap calibration (8–16 taps → `offset_ms`)
+  - ✅ tap-to-calibrate ("Tune the beat", 2 + 8 taps → `offset_ms`; offered after the tutorial and in title Settings). Listed as done earlier but not in the code until PR #16 (2026-12-08)
   - ✅ first-unlock tips: companions (planet 2), mech (planet 3), weakness icon
   - ✅ Ratopolis easing (turret health 6, shield mice −1)
   - ◐ beginner who never picks Relaxed: drop 4 / 22 / 18 / 26% (model floor: 22% quit per game over)

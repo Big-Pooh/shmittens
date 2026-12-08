@@ -60,9 +60,11 @@ func _show_judgement(judgement: int):
 		# safe phase) is a soft grey "miss", not the red MISS that reads as "combo lost"
 		label.text = PROTECTED_MISS_TEXT
 		label.add_theme_color_override("font_color", PROTECTED_MISS_COLOR)
-	# owner 2026-12-07: say WHICH way the click was off, so the player can correct
+	# owner 2026-12-07: say WHICH way the click was off, so the player can correct. It uses the
+	# error of the judged click itself (not a fresh clock reading), so the hint always agrees
+	# with the judgement.
 	if Game.beat_ring and judgement != Conductor.Judgement.PERFECT and label.text != PROTECTED_MISS_TEXT:
-		label.text += "  " + timing_hint(Conductor.beat_error())
+		label.text += "  " + timing_hint(Conductor.last_error)
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
 	label.add_theme_constant_override("outline_size", 5)
 	# PERFECT / GOOD / MISS appear in one fixed spot just above the beat bar (rhythm-game
