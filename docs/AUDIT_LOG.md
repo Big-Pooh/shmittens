@@ -1778,4 +1778,6 @@ Left open (backlog D5): a start-level harness and shot kinds in death causes, so
 - Also fixed: Skip couldn't be clicked; extra taps answered the result (guard 1.5 s); the overlay wasn't fully modal; a freed overlay could leave the tutorial waiting; wording (first-time player); dim too light; no warm-up; off-beat tapping accepted.
 - Left open, in backlog 2: schedule held fire on `song_time + output latency`, so its sound isn't late by the SFX latency (rhythm); calibration from the pause menu (un-pause only the music); separate audio and visual offsets (owner decision); voice stealing in web Sample mode unverified; a "hear your offset" check after calibrating.
 
+**CI:** the first CI runs failed "tank fires a 5-shot arc on the downbeat" in 2 of 4 runs (it passed locally every time). The boss tests run on the real clock, and a real downbeat or lead note in the test's 1-frame wait adds shots. The clock is now pinned for those checks, as the hi-hat test already was (line 2181). After that, CI was green on both the push and the PR run.
+
 **Tests:** 547 passing (34 new checks).
