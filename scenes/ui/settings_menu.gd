@@ -135,7 +135,8 @@ func open():
 	_sync_difficulty()
 	# it listens to the music, which is paused under the pause menu
 	calibrate.disabled = get_tree().paused or not Conductor.playing
-	calibrate.tooltip_text = "Tune the beat from Settings on the title screen (the music is paused here)." if calibrate.disabled else ""
+	calibrate.text = "Tune the beat: from the title screen's Settings" if calibrate.disabled else "Tune the beat (tap along)..."
+	calibrate.tooltip_text = "The music is paused here." if calibrate.disabled else ""
 	panel.show()
 
 

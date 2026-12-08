@@ -286,8 +286,11 @@ func _finish_later():
 	# owner web playtest 2026-12-07 (beat vs shooting desync): offer tap-to-calibrate once, right
 	# after the player has learned to tap on the beat. Skippable; also in Settings.
 	if BeatCalibration.should_offer():
+		await get_tree().create_timer(2.0, false).timeout   # time to read "YOU'RE READY!"
+		if done:
+			return
 		BeatCalibration.mark_offered()
-		var calibration = BeatCalibration.open(get_tree())
+		var calibration = BeatCalibration.open(get_tree(), true)
 		await calibration.closed
 	finish()
 

@@ -64,6 +64,12 @@ var _clock = BeatClock.new()
 # the headless "Dummy" driver (tests, bot playthroughs) mixes ahead of real time and nobody hears
 # it: the clock keeps to the wall clock there
 var audio_sync = true
+var _web = false
+# one console line per track a few seconds in, for the owner's web retest (browser console)
+const REPORT_AFTER = 4.0
+var _sync_total = 0.0
+var _seeks = 0
+var _reported = false
 # beat error (s, offset applied) of the last judge() call: the EARLY/LATE hint shows this one
 var last_error = 0.0
 var _pause_started_usec = -1
@@ -81,6 +87,7 @@ func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_setup_bus()
 	audio_sync = AudioServer.get_driver_name() != "Dummy"
+	_web = OS.has_feature("web")
 	_player = AudioStreamPlayer.new()
 	_player.bus = "Music"
 	add_child(_player)
@@ -120,6 +127,9 @@ func play(track_name: String, layers: int = 2):
 	_player.play()
 	# the music's first sample is heard after the next mix + the output latency: measured once here
 	_clock.start(Time.get_ticks_usec(), AudioServer.get_time_to_next_mix() + output_latency())
+	_sync_total = 0.0
+	_seeks = 0
+	_reported = false
 	_last_beat = -1
 	_last_eighth = -1
 	_generation += 1
@@ -171,7 +181,7 @@ const WEB_FALLBACK_LATENCY = 0.08
 const MAX_SANE_LATENCY = 0.5
 
 func output_latency() -> float:
-	return sane_latency(AudioServer.get_output_latency(), OS.has_feature("web"))
+	return sane_latency(AudioServer.get_output_latency(), _web)
 
 
 static func sane_latency(reported: float, web: bool) -> float:
@@ -184,7 +194,18 @@ static func sane_latency(reported: float, web: bool) -> float:
 func _sync_to_audio():
 	if not audio_sync or _stream == null or not _player.playing or _player.stream_paused:
 		return
-	_clock.sync(Time.get_ticks_usec(), _player.get_playback_position(), AudioServer.get_time_since_last_mix(), output_latency(), _stream.get_length())
+	var now = Time.get_ticks_usec()
+	var latency = output_latency()
+	var length = _stream.get_length()
+	_sync_total += _clock.sync(now, _player.get_playback_position(), AudioServer.get_time_since_last_mix(), latency, length)
+	if not is_nan(_clock.seek_to):
+		# the music fell far behind (web audio waiting for a click, a long underrun): move it to the game
+		_player.seek(fposmod(_clock.seek_to + latency, length) if length > 0.0 else maxf(_clock.seek_to + latency, 0.0))
+		_clock.seeked(now)
+		_seeks += 1
+	if not _reported and _clock.time(now) > REPORT_AFTER:
+		_reported = true
+		print("[beat sync] %s: clock moved %+d ms toward the music in the first %d s, music moved %d time(s), latency %d ms" % [track, int(_sync_total * 1000.0), int(REPORT_AFTER), _seeks, int(latency * 1000.0)])
 
 
 func beat_position(t: float = song_time()) -> float:
