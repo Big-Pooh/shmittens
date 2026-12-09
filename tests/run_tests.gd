@@ -657,6 +657,8 @@ func _enemy_tests():
 	dasher.position = Vector2(1150, 200)
 	main.add_child(dasher)
 	await frames(2)
+	# pin the clock: a real beat in the waits below adds a beat (or a downbeat dash) (flaky, PR for 0.D5)
+	root.get_node("Conductor").time_override = 0.0
 	for n in range(1, 4):
 		dasher._on_conductor_beat(n)
 		await wait(0.15)
@@ -666,6 +668,7 @@ func _enemy_tests():
 	var x0 = dasher.position.x
 	await wait(0.2)
 	check(dasher.position.x < x0 - 100, "dasher moves fast when charging")
+	root.get_node("Conductor").time_override = -1.0
 
 	# shield mouse: plate blocks off-beat frontal shots; beat, angle and skills get through
 	var conductor = root.get_node("Conductor")
@@ -825,11 +828,14 @@ func _boss_tests():
 	# tank pattern: 5-shot left-pointing arc on the downbeat (not aimed)
 	# pin the clock: a real downbeat or lead note in the 1-frame wait adds shots (CI, PR #16)
 	conductor.time_override = 0.0
+	await frames(1)   # a pinned clock still fires beat 0 once if the song hadn't reached it: let it pass
 	var shots = _count("enemy_shots")
+	var older = get_nodes_in_group("enemy_shots")
 	tank.on_beat(4)
 	await frames(1)
-	check(_count("enemy_shots") - shots == 5, "tank fires a 5-shot arc on the downbeat")
-	var arc_shots = get_nodes_in_group("enemy_shots").slice(-5)
+	# count only the new arc's shots: an older shot leaving the screen in that frame changed the total (flaky)
+	var arc_shots = get_nodes_in_group("enemy_shots").filter(func(e): return not older.has(e) and e.source == "mecha_tank.arc")
+	check(arc_shots.size() == 5, "tank fires a 5-shot arc on the downbeat (%d)" % arc_shots.size())
 	check(arc_shots.all(func(e): return e.velocity.x < 0.0), "the arc points left, away from the boss")
 	# the melody is a stave: notes fly straight left, higher pitch = higher on screen
 	shots = _count("enemy_shots")
@@ -2015,9 +2021,11 @@ func _playtest3_tests():
 	boss = await _make_boss("res://scenes/enemies/bosses/mecha_tank.gd")
 	hp = boss.health
 	check(gestures.bomb(), "the bomb goes off with charges")
+	# read right away: the boss runs on the real clock, and a card that starts in the next frames resets card_clean
+	var clean_after_bomb = boss.card_clean
 	await frames(2)
 	check(game.charges == 0 and old_bullets.all(func(b): return not is_instance_valid(b)) and cat.is_invulnerable, "the bomb spends all charges, clears bullets and protects the cat")
-	check(is_equal_approx(hp - boss.health, boss.max_health * boss.BOMB_FRACTION * 3) and not boss.card_clean, "the bomb hits the boss (4% per charge) and fails the capture")
+	check(is_equal_approx(hp - boss.health, boss.max_health * boss.BOMB_FRACTION * 3) and not clean_after_bomb, "the bomb hits the boss (4%% per charge) and fails the capture (took %.2f, expected %.2f)" % [hp - boss.health, boss.max_health * boss.BOMB_FRACTION * 3])
 	check(not gestures.bomb(), "no bomb without charges")
 	boss.queue_free()
 	cat.is_invulnerable = true
