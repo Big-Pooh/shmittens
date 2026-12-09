@@ -43,11 +43,11 @@ static func parse_args(args: Array) -> Dictionary:
 	for arg in args:
 		var text = str(arg)
 		if text.begins_with("planet="):
-			out.planet = maxi(int(text.substr(7)), 1)
+			out.planet = clampi(int(text.substr(7)), 1, 8) if text.substr(7).is_valid_int() else 0   # 8 planets
 		elif text == "boss":
 			out.boss = true
 		elif text.begins_with("gun="):
-			out.gun = maxi(int(text.substr(4)), 1)
+			out.gun = clampi(int(text.substr(4)), 1, 5) if text.substr(4).is_valid_int() else 0   # Game.MAX_GUN_LEVEL
 		else:
 			positional.append(text)
 	if positional.size() > 0:

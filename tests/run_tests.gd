@@ -835,7 +835,8 @@ func _boss_tests():
 	await frames(1)
 	# count only the new arc's shots: an older shot leaving the screen in that frame changed the total (flaky)
 	var arc_shots = get_nodes_in_group("enemy_shots").filter(func(e): return not older.has(e) and e.source == "mecha_tank.arc")
-	check(arc_shots.size() == 5, "tank fires a 5-shot arc on the downbeat (%d)" % arc_shots.size())
+	var new_shots = get_nodes_in_group("enemy_shots").filter(func(e): return not older.has(e)).size()
+	check(arc_shots.size() == 5 and new_shots == 5, "tank fires a 5-shot arc on the downbeat (%d arc, %d new)" % [arc_shots.size(), new_shots])
 	check(arc_shots.all(func(e): return e.velocity.x < 0.0), "the arc points left, away from the boss")
 	# the melody is a stave: notes fly straight left, higher pitch = higher on screen
 	shots = _count("enemy_shots")
@@ -1975,6 +1976,7 @@ func _playtest3_tests():
 	game.assist = 0
 	for boss_name in ["big_cheese", "dj_squeak", "frostbite", "mecha_tank", "mothership", "rat_king", "royal_guard",
 			"saucer_scout", "sho", "sho_max", "tanky_jr"]:
+		var shots_at_start = get_nodes_in_group("enemy_shots").size()
 		var lab_boss = load("res://scenes/enemies/bosses/%s.gd" % boss_name).new()
 		lab_boss.position = Vector2(1000, 360)
 		lab_boss.drops = false
@@ -1989,6 +1991,8 @@ func _playtest3_tests():
 				if lab_boss.shot_tag != "":
 					untagged.append("%s c%d beat %d left tag %s" % [boss_name, c + 1, n, lab_boss.shot_tag])
 					lab_boss.shot_tag = ""
+		if get_nodes_in_group("enemy_shots").size() <= shots_at_start:
+			untagged.append("%s fired nothing" % boss_name)
 		for shot in get_nodes_in_group("enemy_shots"):
 			if not shot.source.begins_with(boss_name + ".") or shot.source.ends_with(".other"):
 				if not untagged.has(shot.source):
@@ -2007,8 +2011,21 @@ func _playtest3_tests():
 		"0.D5: a playthrough without focus arguments plays the whole game (%s)" % [plain])
 	var lab = Playthrough.parse_args(["average", "7", "hard", "planet=4", "boss", "gun=3"])
 	check(lab.mode == "hard" and lab.planet == 4 and lab.boss and lab.gun == 3, "0.D5: planet=4 boss gun=3 starts a boss focus run (%s)" % [lab])
-	var lab2 = Playthrough.parse_args(["noob", "1", "boss", "planet=0"])
+	var lab2 = Playthrough.parse_args(["noob", "1", "boss", "planet=abc"])
 	check(lab2.mode == "normal" and lab2.planet == 1 and lab2.boss, "0.D5: boss without a valid planet means planet 1, mode stays normal (%s)" % [lab2])
+	var lab3 = Playthrough.parse_args(["noob", "1", "planet=99", "gun=9"])
+	check(lab3.planet == 8 and lab3.gun == 5, "0.D5: planet and gun are clamped to the game's range (%s)" % [lab3])
+	# a bomber's bomb bursts into pieces that keep its name
+	var bomb_shot = EnemyShot.create(Vector2(600, 300), Vector2.LEFT, 1.0)
+	bomb_shot.source = "bomber"
+	bomb_shot.burst_ring = 4
+	main.add_child(bomb_shot)
+	await frames(1)
+	var before_burst = get_nodes_in_group("enemy_shots")
+	bomb_shot._burst(0)
+	var burst = get_nodes_in_group("enemy_shots").filter(func(x): return not before_burst.has(x))
+	check(burst.size() == 4 and burst.all(func(x): return x.source == "bomber"), "0.D5: a bomb's burst keeps the bomber's name")
+	await _clear_world()
 
 	# bomb: spends every charge, clears bullets, protects, hits bosses
 	game.charges = 0

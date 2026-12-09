@@ -11,3 +11,6 @@ montecarlo/focus/
 
 # exported builds (published as GitHub Releases / Pages)
 build/
+
+# Python caches
+__pycache__/
