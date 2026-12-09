@@ -315,7 +315,7 @@ func _on_hitbox_area_entered(area):
 		if hit("shot", area.source):
 			area.queue_free()
 	elif area is EnemyBase:
-		if hit("ram", area.source_name()):
+		if hit("ram", area.source_name() + ".ram"):
 			area.die()
 
 
