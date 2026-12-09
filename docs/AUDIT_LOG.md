@@ -1781,3 +1781,47 @@ Left open (backlog D5): a start-level harness and shot kinds in death causes, so
 **CI:** the first CI runs failed "tank fires a 5-shot arc on the downbeat" in 2 of 4 runs (it passed locally every time). The boss tests run on the real clock, and a real downbeat or lead note in the test's 1-frame wait adds shots. The clock is now pinned for those checks, as the hi-hat test already was (line 2181). After that, CI was green on both the push and the PR run.
 
 **Tests:** 547 passing (34 new checks).
+
+## Phase 30: the boss lab, tooling slice of 0.D5 (auto-iteration loop, branch `auto/2026-12-09-boss-lab`, PR #17)
+**Item:** the top open backlog item, 0.D5 ("the noob at bosses"). Its first bullet said "tooling first": a start-level argument for `tests/playthrough.gd`, so one planet or boss can be played 30+ times in minutes, and the shot kind or pattern in the death cause. The owner's beat-sync priority (2026-12-07) was already fixed and merged in PR #16 (AUTOMATION_LOG 2026-12-08), so this run went back to the backlog. The four owner playtest items from 2026-11-30 were already in the backlog (F and G done, H open, I merged into D), so none were added.
+
+**Step 0 of this run:** no open loop PRs (#14, #15 and #16 were already merged), so there was nothing to merge. Bookkeeping: D5a still said `in PR #14` and is now `done`.
+
+**Change (no gameplay value changed):**
+- Every `EnemyShot` has a `source`: the mouse's script name (`grunt`, `gunner`, `bomber`), `<mouse>.elite` for crowned bursts, and `<boss>.<pattern>` for boss shots (`frostbite.curtain`, `sho.staff_note`, `rat_king.counter_spiral`). Boss pattern helpers set and restore `shot_tag`; the outermost helper names the shots, so a flower's rings are `flower`. Split and burst pieces keep their parent's name. Beams are `dasher.beam` / `mothership.beam`, rams `<mouse>.ram`.
+- `Game.player_hit` now carries `(cause, source)`. Its one game listener (a boss's `card_clean`) was updated.
+- `tests/playthrough.gd`: `planet=N` plays only planet N and stops when it is cleared or the retries run out; `boss` starts at its planet boss (the checkpoint path, without assist); `gun=N` sets the first attempt's gun level (a game over resets it to 1, as in play). Each level record has `killers`: `"<source>|<w3 or c1>"` → deaths.
+- `tools/montecarlo.py`: `--planet/--boss/--gun/--personas/--mode`. Focus runs are saved in `montecarlo/focus/` (ignored by git), the full-game runs are untouched. Without `--gun`, a focus run starts at the gun level a persona typically has there (`FOCUS_GUN`: at a boss, noob 2, average 5, speedrunner 5). New Killers table in every report; the report says which mode it used.
+- Tests: 14 new checks, including every boss's cards driven for 32 beats with no shot left unnamed. Three real-clock tests were flaky on the branch (and before it on CI) and are now deterministic: the dasher check pins the clock; the tank arc check lets a pinned beat 0 pass and then counts only the new arc's shots; the bomb check reads `card_clean` right after the (synchronous) bomb, before a new card can reset it.
+
+**Bot playthroughs, full game** (`montecarlo --runs 4`, main → branch). No gameplay change, so the difference is bot noise (bot runs are not repeatable: the game-balance reviewer replayed the same seed twice on each build and each build differed from itself).
+
+| Persona | deaths per run | P7 cleared | P8 reached | game finished |
+|---|---|---|---|---|
+| noob | 39.4 → 37.0 | 25% → 0% | 25% → 0% | 0% → 0% |
+| average | 12.1 → 12.2 | 100% → 100% | 100% → 100% | 100% → 100% |
+| speedrunner | 0 → 0 | 100% → 100% | 100% → 100% | 100% → 100% |
+
+**First lab results** (all 8 planet bosses, `--boss --personas noob,average --runs 12`; P4 and P7 again at `--runs 30`). Cold start: noob gun 2, average gun 5, no charges; retries from the boss with assist and gun 1.
+
+| Planet | noob boss deaths a run | noob worst card (deaths/min) | noob top killers (deaths a run) | average deaths a run | average boss beaten |
+|---|---|---|---|---|---|
+| 1 Mecha Tank | 2.1 | c1 2.5 | staff_note 1.25, arc 0.58 | 0.4 | 100% |
+| 2 Mothership | 2.8 | c1 2.0 | wall 0.83, bounce_fan 0.50, beam 0.42 | 1.2 | 100% |
+| 3 Rat King | 3.2 | c2 2.2 | staff_note 1.50, freeze_ring 1.25 | 1.3 | 100% |
+| 4 Sho (30 runs) | 6.4 | c2 2.9 | staff_note 2.23, aimed 1.33, curtain 1.33 | 1.8 | 97% |
+| 5 Big Cheese | 3.7 | c1 1.8 | staff_note 2.08, wall 0.75 | 1.1 | 67% |
+| 6 DJ Squeak | 3.8 | c1 2.8 | staff_note 2.58, aimed 0.92 | 1.4 | 100% |
+| 7 Frostbite (30 runs) | 9.1 | c1 5.1 | curtain 6.73, pincer 1.27, staff_note 1.07 | 2.6 | 43% |
+| 8 Sho MAX | 4.4 | c1 2.2 | staff_note 2.17, aimed 0.92 | 2.1 | 75% |
+
+- The noob timed out 100% of cards at every boss, emptied 19-31% of a bar and beat no boss.
+- Snowfall (`frostbite.curtain`, card 1) is still the one wall for the noob: 5.1 deaths a minute against at most 2.9 on any other card. For the average bot it is 1.9 deaths a run and Frostbite is beaten in 43% of runs.
+- `staff_note`, the lead melody fired as bullets (shared by every boss), is the noob's top killer at 6 of 8 bosses.
+
+**Reviewer panel** (6 independent agents; no serious regression found by any):
+- godot-code-reviewer: **serious, fixed before the merge**: a local dict named `killers` in `analyze()` shadowed the new `killers()` function, so every report crashed (full-game runs included). Also fixed: `player_hit` carries the source instead of a `Game` variable read between emit and listeners; per-persona gun defaults; an every-boss tag test; mode in the report header; `--gun` needs `--planet`; types; `montecarlo/focus/` ignored.
+- qa-bug-hunter (ship), rhythm-specialist (approve), first-time-player (no visible change), senior-game-designer (merge), game-balance (tune): fixed a committed `tools/__pycache__` file and the regenerated `montecarlo/report.md` (both removed from the diff; `__pycache__/` ignored); argument clamping; the tank check also counts all new shots; each boss must fire in the every-boss test; a bomb-burst source test.
+- Not done, now backlog D5 steps 1-4: lab fidelity (arrival state, killers by assist, volleys per source, sim-clock timers for repeatable seeds, the bot's staff-note model), Snowfall assist-only columns, `aimed()` assist relief, staff-note readability and musical thinning (rhythm: assist drops notes by count, not by beat; same-pitch 8ths form 55 px walls). The designer's question for the owner (is "BOSS OUTLASTED" a win for beginners?) is in the backlog and the PR.
+
+**Tests:** 561 passing (14 new checks), green 5 runs in a row before the review fixes and twice after.
