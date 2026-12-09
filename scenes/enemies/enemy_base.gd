@@ -353,7 +353,7 @@ func fire_shot(direction: Vector2, speed: float = 320.0, kind: int = 0) -> Enemy
 
 # backlog 0.D5: names for the bot death causes. source_name() is the enemy's script ("gunner",
 # "frostbite"); shot_source() is what its shots are called (bosses add the pattern).
-var _source_name = ""
+var _source_name: String = ""
 
 func source_name() -> String:
 	if _source_name == "":

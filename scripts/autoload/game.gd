@@ -24,10 +24,9 @@ signal level_changed(level: int)
 signal shake_requested(strength: float)
 signal fever_changed(active: bool)
 signal second_wind_changed(active: bool)
-signal player_hit(cause: String)   # "shot", "ram", "beam" (for stats)
-# backlog 0.D5: what dealt the hit being emitted ("gunner", "frostbite.curtain", "dasher.beam"); set
-# right before player_hit, so a listener can read it. Only the bot runs use it for now.
-var last_hit_source = ""
+# cause: "shot", "ram", "beam" (for stats). source (backlog 0.D5): what dealt it ("gunner",
+# "frostbite.curtain", "dasher.beam"); only the bot runs use it for now.
+signal player_hit(cause: String, source: String)
 
 const START_LIVES = 3
 const CHEESE_PER_CHARGE = 15   # balance 2026-11-29: was 10 (spells came too easily; 20 starved beginners)

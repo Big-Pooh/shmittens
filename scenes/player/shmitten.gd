@@ -355,8 +355,7 @@ func hit(cause: String = "", source: String = "") -> bool:
 	sprite.hide()
 	Sfx.play("player_hit")
 	Sfx.meow("hit")
-	Game.last_hit_source = source
-	Game.player_hit.emit(cause)
+	Game.player_hit.emit(cause, source)
 	Game.level_hits += 1
 	Game.track("deaths_" + (cause if cause != "" else "other"))
 	Game.shake(12.0)

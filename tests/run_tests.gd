@@ -163,8 +163,8 @@ func _run():
 
 	# --- enemy shot hits the cat
 	var lives = game.lives
-	var heard = []   # 0.D5: Game.last_hit_source is set before player_hit, so a listener sees it
-	var on_hit = func(cause): heard.append([cause, game.last_hit_source])
+	var heard = []   # 0.D5: player_hit says what dealt the hit
+	var on_hit = func(cause, source): heard.append([cause, source])
 	game.player_hit.connect(on_hit)
 	var first_shot = EnemyShot.create(cat.global_position + cat.get_node("Hitbox").position, Vector2.LEFT, 1.0)
 	first_shot.source = "frostbite.curtain"
@@ -1174,7 +1174,7 @@ func _tutorial_tests():
 	trainer.entering = false
 	await frames(2)
 	trainer.card_intro = 0
-	game.player_hit.emit("shot")   # got hit during the card: not captured
+	game.player_hit.emit("shot", "")   # got hit during the card: not captured
 	trainer.take_damage(trainer.max_health)
 	await frames(3)
 	check(tutorial.step == 6 and tutorial.card_attempts == 1, "a card cleared after being hit doesn't count: try again")
@@ -1926,9 +1926,12 @@ func _playtest3_tests():
 		"0.D5: a boss pattern names its shots (frostbite.curtain) and the tag is cleared after it (%s)" % [sources])
 	frost_tag.flower(2, 6, 150.0)
 	var flower_ok = true
+	var flower_shots = 0
 	for shot in get_nodes_in_group("enemy_shots"):
 		if not sources.has(shot.source):
+			flower_shots += 1
 			flower_ok = flower_ok and shot.source == "frostbite.flower"
+	flower_ok = flower_ok and flower_shots > 0
 	check(flower_ok and frost_tag.shot_tag == "", "0.D5: a pattern built from another one keeps the outer name (flower, not ring)")
 	var direct = frost_tag.fire_shot(Vector2.LEFT, 100.0)
 	check(direct.source == "frostbite.other", "0.D5: a boss shot outside a pattern helper is boss.other (%s)" % direct.source)
@@ -1959,6 +1962,35 @@ func _playtest3_tests():
 	check(pieces.size() >= 3 and pieces.all(func(x): return x.source == "grunt"), "0.D5: split pieces keep the name of what fired them")
 	tagger.queue_free()
 	await _clear_world()
+	# every boss, every card, two bars of beats, hats and lead notes: no pattern leaves its name behind,
+	# and no shot falls outside a named pattern (".other" would hide it in the bot death causes)
+	var untagged = []
+	var saved_assist_all = game.assist
+	game.assist = 0
+	for boss_name in ["big_cheese", "dj_squeak", "frostbite", "mecha_tank", "mothership", "rat_king", "royal_guard",
+			"saucer_scout", "sho", "sho_max", "tanky_jr"]:
+		var lab_boss = load("res://scenes/enemies/bosses/%s.gd" % boss_name).new()
+		lab_boss.position = Vector2(1000, 360)
+		lab_boss.drops = false
+		main.add_child(lab_boss)
+		await frames(1)
+		for c in lab_boss.cards.size():
+			lab_boss.card = c
+			for n in 32:
+				lab_boss.on_beat(n)
+				lab_boss.on_hat(2 * n + 1)
+				lab_boss.on_lead_note(n % 7, 1)
+				if lab_boss.shot_tag != "":
+					untagged.append("%s c%d beat %d left tag %s" % [boss_name, c + 1, n, lab_boss.shot_tag])
+					lab_boss.shot_tag = ""
+		for shot in get_nodes_in_group("enemy_shots"):
+			if not shot.source.begins_with(boss_name + ".") or shot.source.ends_with(".other"):
+				if not untagged.has(shot.source):
+					untagged.append(shot.source)
+		lab_boss.free()
+		await _clear_world()
+	game.assist = saved_assist_all
+	check(untagged.is_empty(), "0.D5: every boss pattern names its shots and clears its tag (%s)" % [untagged])
 	var beam_dasher = load("res://scenes/enemies/dasher.tscn").instantiate()
 	check(beam_dasher.source_name() == "dasher", "0.D5: a dasher's beam is named after it")
 	beam_dasher.free()

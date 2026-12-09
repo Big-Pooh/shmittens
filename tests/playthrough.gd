@@ -267,7 +267,7 @@ func _on_judged(judgement: int):
 		_: level_stats.miss += 1
 
 
-func _on_hit(cause: String):
+func _on_hit(cause: String, source: String):
 	level_stats.deaths += 1
 	var segment = _segment()
 	var phase = "boss" if segment == "boss" else "waves"   # the boss intro counts as the boss (death map)
@@ -276,6 +276,5 @@ func _on_hit(cause: String):
 	_segment_add(segment, "d", 1)
 	if segment == "boss":
 		_card_add(_card_key(), "d", 1)
-	var source = game.last_hit_source if game.last_hit_source != "" else cause
-	var killer = "%s|%s" % [source, _card_key() if segment == "boss" else (segment if segment != "" else "-")]
+	var killer = "%s|%s" % [source if source != "" else cause, _card_key() if segment == "boss" else (segment if segment != "" else "-")]
 	level_stats.killers[killer] = level_stats.killers.get(killer, 0) + 1

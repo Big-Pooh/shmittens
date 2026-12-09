@@ -51,6 +51,9 @@ BOREDOM_QUIT = {"noob": 0.0, "average": 0.02, "speedrunner": 0.05}
 PAR = [55.0, 52.0, 52.0, 60.0, 60.0, 60.0, 60.0, 70.0]
 DEATHS_PER_MIN_SWEET = {"noob": 0.8, "average": 0.6, "speedrunner": 0.35}
 PACE_RANGE = {"noob": (60, 240), "average": (45, 180), "speedrunner": (25, 90)}
+# Focus runs without --gun start at the gun level a persona typically has there (death map "gun level"
+# column, main on 2026-12-09, --runs 4: the noob averages 1-2 because game overs reset the gun).
+FOCUS_GUN = {"planet": {"noob": 1, "average": 4, "speedrunner": 5}, "boss": {"noob": 2, "average": 5, "speedrunner": 5}}
 
 
 def run_one(persona, seed, extra=(), runs_dir=None):
@@ -197,7 +200,7 @@ def boss_cards(rs):
     return out + ["| Level | per card: deaths per run (deaths/min, minutes per run), game overs per run |", "|---|---|"] + rows + [""]
 
 
-def killers(rs):
+def killer_table(rs):
     """Per planet: what dealt the deaths (backlog 0.D5): the boss pattern ("frostbite.curtain") or the mouse
     ("gunner"), with deaths per run and where they mostly happened (wave "w3" or boss card "c1")."""
     out = ["", "Killers (per run that played the planet): what dealt the deaths, and where most of them happened",
@@ -233,12 +236,15 @@ def analyze(runs_dir=None, report_path=None):
     for f in glob.glob(os.path.join(runs_dir, "*.json")):
         r = json.load(open(f))
         runs[r["persona"]].append(r)
-    focus = next((r.get("focus") for rs in runs.values() for r in rs if r.get("focus", {}).get("planet")), None)
-    lines = ["# Smittens Monte Carlo report", ""]
+    first = next((r for rs in runs.values() for r in rs), {})
+    focus = first.get("focus") if first.get("focus", {}).get("planet") else None
+    lines = ["# Smittens Monte Carlo report", "", "Mode: %s." % first.get("focus", {}).get("mode", "normal"), ""]
     if focus:
-        lines += ["Focus run: planet %d%s, %s, first attempt at gun level %s. Retries start from the checkpoint with" % (
-            focus["planet"], " from its boss" if focus["boss"] else "", focus["mode"], focus["gun"] or 1),
-            "assist, as in play. Drop rate and fun treat the planet as if reached normally.", ""]
+        guns = ", ".join("%s %s" % (p, rs[0]["focus"]["gun"] or 1) for p, rs in runs.items() if rs)
+        lines += ["Focus run: planet %d%s. First attempt at gun level (per persona): %s. Retries start from the" % (
+            focus["planet"], " from its boss" if focus["boss"] else "", guns),
+            "checkpoint with assist and gun level 1, as in play; charges start at 0. Drop rate and fun treat the",
+            "planet as if it were reached normally.", ""]
     for persona in PERSONAS:
         rs = runs[persona]
         if not rs:
@@ -279,7 +285,7 @@ def analyze(runs_dir=None, report_path=None):
         lines.extend(death_map(rs))
         lines.extend(boss_outcomes(rs))
         lines.extend(boss_cards(rs))
-        lines.extend(killers(rs))
+        lines.extend(killer_table(rs))
         if not focus:
             lines.append("Finished the game (bot, with retries): %d%%. Modelled players still playing at the end: %d%%." % (
                 100 * sum(r["finished"] for r in rs) / n, 100 * finish_sum / n))
@@ -299,10 +305,11 @@ def main():
     ap.add_argument("--mode", default="normal", choices=["normal", "relaxed", "hard"])
     ap.add_argument("--planet", type=int, default=0, help="focus run: play only this planet (1-%d)" % LEVELS)
     ap.add_argument("--boss", action="store_true", help="focus run: start the planet at its boss")
-    ap.add_argument("--gun", type=int, default=0, help="focus run: gun level of the first attempt (1-5)")
+    ap.add_argument("--gun", type=int, default=0,
+                    help="focus run: gun level of the first attempt (1-5); default per persona, see FOCUS_GUN")
     args = ap.parse_args()
-    if args.boss and not args.planet:
-        ap.error("--boss needs --planet")
+    if (args.boss or args.gun) and not args.planet:
+        ap.error("--boss and --gun need --planet")
     if args.planet and not 1 <= args.planet <= LEVELS:
         ap.error("--planet must be 1-%d" % LEVELS)
     personas = [p for p in args.personas.split(",") if p]
@@ -312,16 +319,18 @@ def main():
     base = os.path.join(OUT, "focus") if focus else OUT
     runs_dir = os.path.join(base, "runs")
     os.makedirs(runs_dir, exist_ok=True)
-    extra = [args.mode]
-    if focus:
-        extra += ["planet=%d" % args.planet] + (["boss"] if args.boss else []) + (["gun=%d" % args.gun] if args.gun else [])
+    def extra(persona):
+        if not focus:
+            return [args.mode]
+        gun = args.gun or FOCUS_GUN["boss" if args.boss else "planet"][persona]
+        return [args.mode, "planet=%d" % args.planet, "gun=%d" % gun] + (["boss"] if args.boss else [])
     if not args.analyze_only:
         for f in glob.glob(os.path.join(runs_dir, "*.json")):
             os.remove(f)
         jobs = [(p, s) for p in personas for s in range(1, args.runs + 1)]
         done = 0
         with cf.ThreadPoolExecutor(max_workers=args.jobs) as pool:
-            for _ in cf.as_completed([pool.submit(run_one, p, s, extra, runs_dir) for p, s in jobs]):
+            for _ in cf.as_completed([pool.submit(run_one, p, s, extra(p), runs_dir) for p, s in jobs]):
                 done += 1
                 if done % 20 == 0 or done == len(jobs):
                     print("  %d/%d runs" % (done, len(jobs)), file=sys.stderr)

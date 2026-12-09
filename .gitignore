@@ -7,7 +7,7 @@
 # Monte Carlo raw runs (regenerable; the report is kept)
 montecarlo/runs/
 montecarlo/panel_runs/
-montecarlo/focus/runs/
+montecarlo/focus/
 
 # exported builds (published as GitHub Releases / Pages)
 build/

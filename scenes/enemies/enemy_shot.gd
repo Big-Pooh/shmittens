@@ -26,7 +26,7 @@ const BOUNDS = Rect2(-40, -40, 1360, 800)   # Game.SCREEN grown by 40 (precomput
 
 var velocity: Vector2
 var volley = ""   # shots fired together share this (simulated players read a volley as one pattern)
-var source = ""   # backlog 0.D5: what fired it ("gunner", "frostbite.curtain"), for the bot death causes
+var source: String = ""   # backlog 0.D5: what fired it ("gunner", "frostbite.curtain"), for the bot death causes
 var kind = Kind.CANDY
 var stop_after = -1.0
 var stop_for = 0.0

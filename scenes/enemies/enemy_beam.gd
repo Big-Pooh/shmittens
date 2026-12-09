@@ -13,7 +13,7 @@ var right_x = 1280.0
 var warn_time = 0.5
 var active_time = 0.4
 var time = 0.0
-var source = "beam"   # backlog 0.D5: who fired it ("dasher.beam"), for the bot death causes
+var source: String = "beam"   # backlog 0.D5: who fired it ("dasher.beam"), for the bot death causes
 
 
 static func create(from_right_x: float, y: float, warning: float, active: float) -> EnemyBeam:

@@ -120,7 +120,7 @@ func _ready():
 	if cards.is_empty():
 		cards = [{"name": "", "share": 0.5, "seconds": 60.0, "armored": false},
 				 {"name": "", "share": 0.5, "seconds": 60.0, "armored": true}]
-	Game.player_hit.connect(func(_c): card_clean = false)
+	Game.player_hit.connect(func(_c, _s): card_clean = false)
 	var gestures = get_tree().current_scene.get_node_or_null("GestureInput")
 	if gestures:
 		gestures.bombed.connect(func(): card_clean = false)
@@ -399,11 +399,11 @@ func staff_note(pitch: int, speed: float, count: int = 1):
 
 # backlog 0.D5: the pattern helper that is firing ("curtain"), for the bot death causes. The
 # outermost helper names the shots (a flower's rings are "flower"); "other" = fired directly.
-var shot_tag = ""
+var shot_tag: String = ""
 
 
 func _tag(pattern: String) -> String:
-	var outer = shot_tag
+	var outer: String = shot_tag
 	if outer == "":
 		shot_tag = pattern
 	return outer
