@@ -61,6 +61,7 @@ func on_beat(n: int):
 		var y = clamp(player_position().y, 120.0, 600.0)
 		telegraph()
 		var beam = EnemyBeam.create(global_position.x - 80, y, Conductor.seconds_per_beat * Game.warning_beats(2), Conductor.seconds_per_beat * 0.8)
+		beam.source = source_name() + ".beam"
 		get_tree().current_scene.add_child(beam)
 	if beat == 2 and bar % 2 == 1:
 		drift_to(300.0 if (bar / 2) % 2 == 0 else 420.0, Conductor.seconds_per_beat * 4.0)

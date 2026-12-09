@@ -389,10 +389,28 @@ func on_lead_note(pitch: int, _length: int):
 # The melody as a stave: a note flies straight left at a height set by its pitch
 # (higher note = higher on screen). `count` > 1 stacks a chord (tight vertical pair/triple).
 func staff_note(pitch: int, speed: float, count: int = 1):
+	var outer = _tag("staff_note")
 	var y = global_position.y - (pitch - (MusicPatterns.SCALE_STEPS - 1) / 2.0) * STAFF_SPACING
 	for i in count:
 		var at = Vector2(global_position.x - hit_radius * 0.6, y + (i - (count - 1) / 2.0) * 16.0)
 		_spawn_shot(at, Vector2.LEFT, speed)
+	shot_tag = outer
+
+
+# backlog 0.D5: the pattern helper that is firing ("curtain"), for the bot death causes. The
+# outermost helper names the shots (a flower's rings are "flower"); "other" = fired directly.
+var shot_tag = ""
+
+
+func _tag(pattern: String) -> String:
+	var outer = shot_tag
+	if outer == "":
+		shot_tag = pattern
+	return outer
+
+
+func shot_source() -> String:
+	return "%s.%s" % [source_name(), shot_tag if shot_tag != "" else "other"]
 
 
 # Evenly spaced fan around `center_degrees` (180 = straight left). Not aimed.
@@ -402,6 +420,7 @@ static func dense(n: int) -> int:
 
 
 func arc(count: int, spread_degrees: float, speed: float, center_degrees: float = 180.0):
+	var outer = _tag("arc")
 	center_degrees = 180.0 + (center_degrees - 180.0) * mirror   # flips every 4-bar phrase
 	if Game.density() > 1.0:
 		spread_degrees /= Game.density()
@@ -412,21 +431,25 @@ func arc(count: int, spread_degrees: float, speed: float, center_degrees: float 
 	for i in count:
 		var angle = deg_to_rad(center_degrees + (i - (count - 1) / 2.0) * spread_degrees)
 		fire_shot(Vector2.from_angle(angle), speed)
+	shot_tag = outer
 
 
 # Rotating arms: each call fires one shot per arm and turns the spiral by step_degrees.
 func spiral(arms: int, speed: float, step_degrees: float, kind: int = EnemyShot.Kind.RICE):
+	var outer = _tag("spiral")
 	arms = dense(arms)
 	if Game.assist >= 2 and arms > 1:
 		arms -= 1
 	for i in arms:
 		fire_shot(Vector2.from_angle(spiral_angle + TAU * i / arms), speed, kind)
 	spiral_angle += deg_to_rad(step_degrees)
+	shot_tag = outer
 
 
 # A column of bullets across the screen at the boss's front, leaving a gap of gap_size pixels
 # centred on gap_y. Bullets travel straight left.
 func wall(gap_y: float, gap_size: float, speed: float, spacing: float = 46.0):
+	var outer = _tag("wall")
 	spacing /= sqrt(Game.density())
 	if Game.assist > 0:
 		gap_size *= 1.25
@@ -436,39 +459,47 @@ func wall(gap_y: float, gap_size: float, speed: float, spacing: float = 46.0):
 		if absf(y - gap_y) > gap_size / 2.0:
 			_spawn_shot(Vector2(x, y), Vector2.LEFT, speed)
 		y += spacing
+	shot_tag = outer
 
 
 # Aimed spread (only used by endless-mode extras now).
 func fan(count: int, spread_degrees: float, speed: float):
+	var outer = _tag("fan")
 	if Game.assist >= 2:
 		count = max(count - 2, 3)
 	var base = (player_position() - global_position).angle()
 	for i in count:
 		var angle = base + deg_to_rad((i - (count - 1) / 2.0) * spread_degrees)
 		fire_shot(Vector2.from_angle(angle), speed)
+	shot_tag = outer
 
 
 func ring(count: int, speed: float, offset_angle: float = 0.0, kind: int = 0):
+	var outer = _tag("ring")
 	count = dense(count)
 	if Game.assist >= 2:
 		count = max(count - 4, 6)
 	for i in count:
 		fire_shot(Vector2.from_angle(offset_angle + TAU * i / count), speed, kind)
+	shot_tag = outer
 
 
 # Touhou-style helpers -------------------------------------------------------------------
 # A "flower": `petals` rings fired at once at slightly different speeds, so the burst opens
 # into layered petals. Kind ORB/RICE/CANDY.
 func flower(petals: int, count: int, speed: float, kind: int = EnemyShot.Kind.RICE, offset: float = 0.0):
+	var outer = _tag("flower")
 	if Game.assist >= 1:
 		petals = max(petals - 1, 1)
 	for p in petals:
 		ring(count, speed * (1.0 - 0.18 * p), offset + p * PI / count, kind)
+	shot_tag = outer
 
 
 # Freeze-and-scatter: a ring that flies out, stops dead on the next beat, holds for a beat,
 # then every bullet re-aims at the cat (with `then_turn` radians of fan per bullet).
 func freeze_ring(count: int, speed: float, then_speed: float, kind: int = EnemyShot.Kind.ORB, offset: float = 0.0):
+	var outer = _tag("freeze_ring")
 	count = dense(count)
 	if Game.assist >= 1:
 		count = max(count - 4, 4)
@@ -476,11 +507,13 @@ func freeze_ring(count: int, speed: float, then_speed: float, kind: int = EnemyS
 	for i in count:
 		var shot = fire_shot(Vector2.from_angle(offset + TAU * i / count), speed, kind)
 		shot.freeze(spb * 0.9, spb, then_speed, true, (i - (count - 1) / 2.0) * 0.06)
+	shot_tag = outer
 
 
 # ROSE (playtest 4: "closer to Touhou"): a ring whose bullet speeds follow a rose curve,
 # so it blooms into `petals` petals as it expands.
 func rose(count: int, speed: float, petals: int, offset: float = 0.0, kind: int = EnemyShot.Kind.RICE):
+	var outer = _tag("rose")
 	count = dense(count)
 	if Game.assist >= 1:
 		count = max(count - 6, 8)
@@ -488,11 +521,13 @@ func rose(count: int, speed: float, petals: int, offset: float = 0.0, kind: int 
 		var a = offset + TAU * i / count
 		var k = 0.45 + 0.55 * absf(cos(petals * a / 2.0))
 		fire_shot(Vector2.from_angle(a), speed * k, kind)
+	shot_tag = outer
 
 
 # CURTAIN ("rain"): bullets drop from the top edge across the screen in columns, with a
 # gentle sideways drift; `gap_x` leaves a safe column you can sit in.
 func curtain(columns: int, speed: float, gap_x: float, kind: int = EnemyShot.Kind.ORB, drift: float = 0.0):
+	var outer = _tag("curtain")
 	columns = dense(columns)
 	var gap = 150.0 * (1.25 if Game.assist > 0 else 1.0)
 	for i in columns:
@@ -500,6 +535,7 @@ func curtain(columns: int, speed: float, gap_x: float, kind: int = EnemyShot.Kin
 		if absf(x - gap_x) < gap / 2.0:
 			continue
 		_spawn_shot(Vector2(x, 24.0), Vector2(drift, 1.0).normalized(), speed, kind)
+	shot_tag = outer
 
 
 # SUN: a spiral that reverses its spin every bar, drawing a zigzag lattice.
@@ -507,6 +543,7 @@ var spin_dir = 1.0
 var _sun_bar = -1
 
 func sun(arms: int, speed: float, step_degrees: float, bar: int, kind: int = EnemyShot.Kind.RICE):
+	var outer = _tag("sun")
 	if bar != _sun_bar:
 		_sun_bar = bar
 		spin_dir = -spin_dir
@@ -516,28 +553,34 @@ func sun(arms: int, speed: float, step_degrees: float, bar: int, kind: int = Ene
 	for i in arms:
 		fire_shot(Vector2.from_angle(spiral_angle + TAU * i / arms), speed, kind)
 	spiral_angle += deg_to_rad(step_degrees) * spin_dir
+	shot_tag = outer
 
 
 # AIMED: `count` bullets in a tight fan straight at the cat (the classic "move or die" stream).
 func aimed(count: int, speed: float, spread_degrees: float = 6.0, kind: int = EnemyShot.Kind.CANDY):
+	var outer = _tag("aimed")
 	var base = (player_position() - global_position).angle()
 	for i in count:
 		fire_shot(Vector2.from_angle(base + deg_to_rad((i - (count - 1) / 2.0) * spread_degrees)), speed, kind)
+	shot_tag = outer
 
 
 # --- pattern-diversity pass (generic danmaku archetypes) ---------------------------------
 # BUTTERFLY: two mirrored fans of rice that curve in opposite directions, opening like wings.
 func butterfly(count: int, speed: float, curve_rad: float):
+	var outer = _tag("butterfly")
 	count = dense(count)
 	for side in [-1.0, 1.0]:
 		for i in count:
 			var a = PI + side * deg_to_rad(15.0 + i * 12.0)
 			var shot = fire_shot(Vector2.from_angle(a), speed, EnemyShot.Kind.RICE)
 			shot.curve = -side * curve_rad
+	shot_tag = outer
 
 
 # GALAXY: a spiral that starts crawling and then accelerates outward.
 func galaxy(arms: int, accel: float, step_degrees: float):
+	var outer = _tag("galaxy")
 	arms = dense(arms)
 	if Game.assist >= 2 and arms > 1:
 		arms -= 1
@@ -546,46 +589,56 @@ func galaxy(arms: int, accel: float, step_degrees: float):
 		shot.accel = accel
 		shot.max_speed = 300.0 * Game.shot_speed_factor()
 	spiral_angle += deg_to_rad(step_degrees) * mirror
+	shot_tag = outer
 
 
 # BOUNCE FAN: a wide fan toward the top and bottom edges that bounces once - the screen edges
 # become part of the pattern.
 func bounce_fan(count: int, speed: float):
+	var outer = _tag("bounce_fan")
 	count = dense(count)
 	for i in count:
 		var a = PI + deg_to_rad(lerp(-70.0, 70.0, float(i) / max(count - 1, 1)))
 		var shot = fire_shot(Vector2.from_angle(a), speed, EnemyShot.Kind.CANDY)
 		shot.bounces = 1
+	shot_tag = outer
 
 
 # SPLIT ORBS: slow orbs that burst into a small cross of rice on the next off-beat hi-hat.
 func split_orbs(count: int, speed: float, pieces: int = 4):
+	var outer = _tag("split_orbs")
 	count = dense(count)
 	if Game.assist >= 1:
 		pieces = 3
 	for i in count:
 		var shot = fire_shot(Vector2.from_angle(PI + deg_to_rad((i - (count - 1) / 2.0) * 22.0)), speed, EnemyShot.Kind.ORB)
 		shot.split = pieces
+	shot_tag = outer
 
 
 # SNAKE: one rice bullet aimed at the cat with a sinusoidal wobble - called on every hi-hat it
 # draws a wriggling stream that follows you (step = the call counter).
 func snake(step: int, speed: float, wobble_degrees: float = 18.0):
+	var outer = _tag("snake")
 	var aim = (player_position() - global_position).angle()
 	fire_shot(Vector2.from_angle(aim + deg_to_rad(sin(step * 0.8) * wobble_degrees)), speed, EnemyShot.Kind.RICE)
+	shot_tag = outer
 
 
 # SEARCHLIGHT: a short fan of `count` bullets whose centre sweeps up and down over a bar
 # (angle from `phase` 0..1) - a moving beam made of bullets.
 func searchlight(phase: float, count: int, speed: float):
+	var outer = _tag("searchlight")
 	var center = PI + sin(phase * TAU) * deg_to_rad(55.0)
 	for i in dense(count):
 		fire_shot(Vector2.from_angle(center + deg_to_rad((i - (count - 1) / 2.0) * 3.0)), speed, EnemyShot.Kind.CANDY)
+	shot_tag = outer
 
 
 # PINCER: bullets drop from the top and rise from the bottom in matching columns, closing on
 # the middle; `gap_x` leaves a safe column.
 func pincer(columns: int, speed: float, gap_x: float):
+	var outer = _tag("pincer")
 	columns = dense(columns)
 	for i in columns:
 		var x = 80.0 + (global_position.x - 180.0) * (i + 0.5) / columns
@@ -593,14 +646,17 @@ func pincer(columns: int, speed: float, gap_x: float):
 			continue
 		_spawn_shot(Vector2(x, 24.0), Vector2.DOWN, speed, EnemyShot.Kind.RICE)
 		_spawn_shot(Vector2(x, 696.0), Vector2.UP, speed, EnemyShot.Kind.RICE)
+	shot_tag = outer
 
 
 # A few loose random shots toward the left half of the screen (spice, not the main pattern).
 func spray(count: int, speed: float, kind: int = EnemyShot.Kind.CANDY):
+	var outer = _tag("spray")
 	if Game.assist >= 1:
 		count = max(count / 2, 1)
 	for i in dense(count):
 		fire_shot(Vector2.from_angle(PI + randf_range(-0.9, 0.9)), speed * randf_range(0.7, 1.2), kind)
+	shot_tag = outer
 
 
 # Music ties (playtest 5): every boss bullet pulses with the beat; the boss bounces on the
@@ -634,6 +690,7 @@ func _spawn_shot(at: Vector2, direction: Vector2, speed: float, kind: int = 0):
 	var shot = EnemyShot.create(at, direction, speed * Game.shot_speed_factor(), kind)
 	shot.pulse = true
 	shot.volley = "%d:%d" % [get_instance_id(), Engine.get_physics_frames()]
+	shot.source = shot_source()
 	get_tree().current_scene.add_child(shot)
 
 

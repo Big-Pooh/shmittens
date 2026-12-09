@@ -13,6 +13,7 @@ var right_x = 1280.0
 var warn_time = 0.5
 var active_time = 0.4
 var time = 0.0
+var source = "beam"   # backlog 0.D5: who fired it ("dasher.beam"), for the bot death causes
 
 
 static func create(from_right_x: float, y: float, warning: float, active: float) -> EnemyBeam:
@@ -41,7 +42,7 @@ func _process(delta):
 	if is_active():
 		var player = get_tree().get_first_node_in_group("player")
 		if player and hits(player.global_position):
-			player.hit("beam")
+			player.hit("beam", source)
 	queue_redraw()
 	if time >= warn_time + active_time:
 		queue_free()

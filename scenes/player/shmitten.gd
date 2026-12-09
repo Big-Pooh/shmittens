@@ -312,10 +312,10 @@ func has_shield() -> bool:
 
 func _on_hitbox_area_entered(area):
 	if area is EnemyShot:
-		if hit("shot"):
+		if hit("shot", area.source):
 			area.queue_free()
 	elif area is EnemyBase:
-		if hit("ram"):
+		if hit("ram", area.source_name()):
 			area.die()
 
 
@@ -325,7 +325,7 @@ func _on_pickup_area_entered(area):
 
 
 # Returns true if the hit counted.
-func hit(cause: String = "") -> bool:
+func hit(cause: String = "", source: String = "") -> bool:
 	if is_dead or is_invulnerable or has_shield() or Game.safe_phase:
 		return false
 	if mech_armor > 0:
@@ -355,6 +355,7 @@ func hit(cause: String = "") -> bool:
 	sprite.hide()
 	Sfx.play("player_hit")
 	Sfx.meow("hit")
+	Game.last_hit_source = source
 	Game.player_hit.emit(cause)
 	Game.level_hits += 1
 	Game.track("deaths_" + (cause if cause != "" else "other"))

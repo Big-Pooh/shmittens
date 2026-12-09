@@ -53,7 +53,9 @@ func on_beat(n: int):
 			if beat == 1 or beat == 3:
 				spiral(1, 150.0, 29.0)
 				if Game.assist < 2:
+					var outer = _tag("counter_spiral")
 					fire_shot(Vector2.from_angle(PI + counter_angle), 150.0, EnemyShot.Kind.RICE)
+					shot_tag = outer
 					counter_angle -= deg_to_rad(29.0)
 	if beat == 0 and bar % 2 == 0:
 		drift_to(360.0 + 160.0 * sin(bar * 0.6), Conductor.seconds_per_beat * 8.0)

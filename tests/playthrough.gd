@@ -1,8 +1,13 @@
 extends SceneTree
 
 # Sped-up complete playthroughs with an automated player persona.
-#   Godot --headless --fixed-fps 60 --path . -s tests/playthrough.gd -- <persona> <seed>
+#   Godot --headless --fixed-fps 60 --path . -s tests/playthrough.gd -- <persona> <seed> [mode] [planet=N] [boss] [gun=N]
 # personas: noob, average, speedrunner. Runs as fast as the CPU allows (game time is simulated).
+# mode: normal (default), relaxed or hard.
+# Focus runs (backlog 0.D5, the "boss lab"): planet=N plays only planet N (1-8) and stops when it is
+# cleared or the retries run out; boss starts it at the planet boss (like a checkpoint retry, but
+# without assist); gun=N sets the first attempt's gun level (a game over resets it to 1, as in play).
+# Every death also records what dealt it ("killers": "frostbite.curtain|c1", "gunner|w3").
 # Retries a level after game over (like a real player) up to MAX_RETRIES per level.
 # Prints one JSON line per run: per-level deaths (by cause), game overs, judgements, combo,
 # skills, time, plus whether the game was finished.
@@ -24,16 +29,47 @@ var mode = "normal"   # relaxed | normal | hard
 var last_segment = ""  # the runner stops before a game over is seen, so game overs go to the last segment
 var planet_boss = null   # the current level's planet boss (not a mid-boss), for per-card stats (0.D5)
 var last_card_key = ""
+var focus_planet = 0     # 0.D5 focus run: 1-8 = play only this planet (0 = the whole game)
+var focus_boss = false   # start the focus planet at its boss
+var start_gun = 0        # gun level of the first attempt (0 = the normal start)
+var focus_done = false   # the focus planet was cleared
+
+
+# Command line after "--": persona, seed and mode by position; planet=N, boss and gun=N anywhere
+# after the seed. "boss" without a planet means planet 1.
+static func parse_args(args: Array) -> Dictionary:
+	var out = {"persona": "average", "seed": 1, "mode": "normal", "planet": 0, "boss": false, "gun": 0}
+	var positional = []
+	for arg in args:
+		var text = str(arg)
+		if text.begins_with("planet="):
+			out.planet = maxi(int(text.substr(7)), 1)
+		elif text == "boss":
+			out.boss = true
+		elif text.begins_with("gun="):
+			out.gun = maxi(int(text.substr(4)), 1)
+		else:
+			positional.append(text)
+	if positional.size() > 0:
+		out.persona = positional[0]
+	if positional.size() > 1:
+		out.seed = int(positional[1])
+	if positional.size() > 2:
+		out.mode = positional[2]
+	if out.boss and out.planet == 0:
+		out.planet = 1
+	return out
 
 
 func _initialize():
-	var args = OS.get_cmdline_user_args()
-	if args.size() > 0:
-		persona = args[0]
-	if args.size() > 1:
-		seed_value = int(args[1])
-	relaxed = args.size() > 2 and args[2] == "relaxed"
-	mode = args[2] if args.size() > 2 else "normal"
+	var args = parse_args(OS.get_cmdline_user_args())
+	persona = args.persona
+	seed_value = args.seed
+	mode = args.mode
+	relaxed = mode == "relaxed"
+	focus_planet = args.planet
+	focus_boss = args.boss
+	start_gun = args.gun
 	seed(seed_value)
 	_run.call_deferred()
 
@@ -51,7 +87,9 @@ func _new_level_stats(index: int) -> Dictionary:
 		"timeout_progress": [],
 		# backlog 0.D5: the same share for every card that ended (1.0 when the bar was emptied), and
 		# per planet-boss card: "c1".."cN" (and "intro" before the first card) -> seconds, deaths, game overs
-		"card_progress": [], "boss_cards": {}}
+		"card_progress": [], "boss_cards": {},
+		# backlog 0.D5: deaths by what dealt them and where: "<source>|<w3 or c1>" -> deaths
+		"killers": {}}
 
 
 # Where in the level the bot is: "w<n>" while a wave (or the gap after it) runs, "boss" from the
@@ -100,7 +138,10 @@ func _run():
 	conductor.sim_clock = true
 	conductor.time_override = 0.0
 	game.tutorial_mode = false
-	game.start_level = 0
+	var first = clampi(focus_planet - 1, 0, game.LEVEL_COUNT - 1) if focus_planet > 0 else 0
+	game.start_level = first
+	# a resume wave past the last wave starts at the boss (LevelRunner.start_level clamps it)
+	game.start_wave = load("res://scenes/levels/levels.gd").LEVELS[first].waves.size() if focus_boss else 0
 	game.hard_cleared = false
 	game.set_difficulty(mode)
 	game.skip_intro = true
@@ -110,7 +151,7 @@ func _run():
 	game.combo_changed.connect(func(c, _m): level_stats.max_combo = max(level_stats.get("max_combo", 0), c))
 	game.reward.connect(func(kind): level_stats[kind] = level_stats.get(kind, 0) + 1)   # combo / yarn-count rewards
 	game.fever_changed.connect(func(on): level_stats.fever_triggers += int(on))   # starts and refreshes
-	level_stats = _new_level_stats(0)
+	level_stats = _new_level_stats(first)
 	change_scene_to_file("res://scenes/main.tscn")
 	var finished = false
 	while sim_seconds < MAX_GAME_SECONDS:
@@ -131,6 +172,13 @@ func _run():
 			scene.add_child(bot)
 			if not scene.level_runner.boss_spawned.is_connected(_on_boss_spawned):
 				scene.level_runner.boss_spawned.connect(_on_boss_spawned)
+			if focus_planet > 0 and not scene.level_runner.level_cleared.is_connected(_on_focus_cleared):
+				scene.level_runner.level_cleared.connect(_on_focus_cleared)
+			if start_gun > 0 and levels.is_empty() and level_stats.game_overs == 0:
+				game.add_gun_level(start_gun - game.gun_level)   # first attempt only: Game.reset() sets 1 on a retry
+		if focus_done:
+			level_stats.cleared = true
+			break
 		level_stats.seconds += 1.0 / 60.0
 		level_stats.gun_level_seconds += game.gun_level / 60.0
 		var segment = _segment()
@@ -163,7 +211,8 @@ func _run():
 				await process_frame
 	_close_level()
 	var summary = {"persona": persona, "seed": seed_value, "finished": finished,
-		"game_seconds": snappedf(sim_seconds, 0.1), "score": game.score, "levels": levels}
+		"game_seconds": snappedf(sim_seconds, 0.1), "score": game.score, "levels": levels,
+		"focus": {"planet": focus_planet, "boss": focus_boss, "gun": start_gun, "mode": mode}}
 	print("RESULT " + JSON.stringify(summary))
 	quit()
 
@@ -182,6 +231,10 @@ func _close_level():
 	stats.clear()
 	level_stats["score_at_clear"] = game.score
 	levels.append(level_stats.duplicate(true))
+
+
+func _on_focus_cleared(_index: int) -> void:
+	focus_done = true
 
 
 func _on_boss_spawned(boss) -> void:   # untyped: naming Boss here fails to compile before autoloads
@@ -223,3 +276,6 @@ func _on_hit(cause: String):
 	_segment_add(segment, "d", 1)
 	if segment == "boss":
 		_card_add(_card_key(), "d", 1)
+	var source = game.last_hit_source if game.last_hit_source != "" else cause
+	var killer = "%s|%s" % [source, _card_key() if segment == "boss" else (segment if segment != "" else "-")]
+	level_stats.killers[killer] = level_stats.killers.get(killer, 0) + 1

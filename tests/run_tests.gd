@@ -163,9 +163,16 @@ func _run():
 
 	# --- enemy shot hits the cat
 	var lives = game.lives
-	main.add_child(EnemyShot.create(cat.global_position + cat.get_node("Hitbox").position, Vector2.LEFT, 1.0))
+	var heard = []   # 0.D5: Game.last_hit_source is set before player_hit, so a listener sees it
+	var on_hit = func(cause): heard.append([cause, game.last_hit_source])
+	game.player_hit.connect(on_hit)
+	var first_shot = EnemyShot.create(cat.global_position + cat.get_node("Hitbox").position, Vector2.LEFT, 1.0)
+	first_shot.source = "frostbite.curtain"
+	main.add_child(first_shot)
 	await frames(3)
+	game.player_hit.disconnect(on_hit)
 	check(game.lives == lives - 1, "enemy shot costs a life")
+	check(heard == [["shot", "frostbite.curtain"]], "0.D5: a death says which pattern dealt it (%s)" % [heard])
 	check(game.gun_level == 1, "dying loses a gun level")
 	check(not cat.hit(), "can't be hit again while dead")
 	await wait(1.2)
@@ -1901,6 +1908,69 @@ func _playtest3_tests():
 		"0.D5: Snowfall keeps its orb count on NORMAL story, and only NORMAL story uses the re-fit (%s)" % [snow])
 	check(snow[0][2] > 0.0 and snow[0][2] < snow[1][2] and snow[0][3] < 0.5 * snow[1][3],
 		"0.D5: on NORMAL story Snowfall rows slant less and the slant changes less from bar to bar (%s)" % [snow])
+
+	# 0.D5 boss lab: every shot says what fired it, so bot deaths can be traced to a pattern or a mouse
+	var tagged = []
+	var frost_tag = load("res://scenes/enemies/bosses/frostbite.gd").new()
+	frost_tag.position = Vector2(1000, 360)
+	frost_tag.drops = false
+	main.add_child(frost_tag)
+	await frames(2)
+	frost_tag.card = 0
+	frost_tag.on_beat(4)   # Snowfall's curtain
+	var sources = {}
+	for shot in get_nodes_in_group("enemy_shots"):
+		sources[shot.source] = sources.get(shot.source, 0) + 1
+	tagged.append(sources)
+	check(sources.has("frostbite.curtain") and frost_tag.shot_tag == "",
+		"0.D5: a boss pattern names its shots (frostbite.curtain) and the tag is cleared after it (%s)" % [sources])
+	frost_tag.flower(2, 6, 150.0)
+	var flower_ok = true
+	for shot in get_nodes_in_group("enemy_shots"):
+		if not sources.has(shot.source):
+			flower_ok = flower_ok and shot.source == "frostbite.flower"
+	check(flower_ok and frost_tag.shot_tag == "", "0.D5: a pattern built from another one keeps the outer name (flower, not ring)")
+	var direct = frost_tag.fire_shot(Vector2.LEFT, 100.0)
+	check(direct.source == "frostbite.other", "0.D5: a boss shot outside a pattern helper is boss.other (%s)" % direct.source)
+	frost_tag.queue_free()
+	var rat = load("res://scenes/enemies/bosses/rat_king.gd").new()
+	var saved_assist = game.assist
+	game.assist = 0   # heavy assist skips the counter-spiral arm
+	rat.position = Vector2(1000, 360)
+	rat.drops = false
+	main.add_child(rat)
+	await frames(2)
+	var shots_before = get_nodes_in_group("enemy_shots")
+	rat._counter_spiral()
+	var counter = get_nodes_in_group("enemy_shots").filter(func(x): return not shots_before.has(x))
+	check(counter.size() == 1 and counter[0].source == "rat_king.counter_spiral" and rat.shot_tag == "",
+		"0.D5: the counter-spiral arm is named (%s)" % [counter.map(func(x): return x.source)])
+	rat.queue_free()
+	game.assist = saved_assist
+	await _clear_world()
+	var tagger = _spawn_grunt(Vector2(900, 200), 5)
+	await frames(1)
+	var grunt_shot = tagger.fire_shot(Vector2.LEFT, 100.0)
+	check(tagger.source_name() == "grunt" and grunt_shot.source == "grunt", "0.D5: a mouse's shots carry its name (%s)" % grunt_shot.source)
+	grunt_shot.split = 3
+	grunt_shot.age = 1.0
+	grunt_shot._split(1)
+	var pieces = get_nodes_in_group("enemy_shots").filter(func(x): return x != grunt_shot and not x.is_queued_for_deletion())
+	check(pieces.size() >= 3 and pieces.all(func(x): return x.source == "grunt"), "0.D5: split pieces keep the name of what fired them")
+	tagger.queue_free()
+	await _clear_world()
+	var beam_dasher = load("res://scenes/enemies/dasher.tscn").instantiate()
+	check(beam_dasher.source_name() == "dasher", "0.D5: a dasher's beam is named after it")
+	beam_dasher.free()
+	# focus-run arguments for tests/playthrough.gd (one planet or one boss, many times)
+	var Playthrough = load("res://tests/playthrough.gd")
+	var plain = Playthrough.parse_args(["noob", "3"])
+	check(plain.persona == "noob" and plain.seed == 3 and plain.mode == "normal" and plain.planet == 0 and not plain.boss and plain.gun == 0,
+		"0.D5: a playthrough without focus arguments plays the whole game (%s)" % [plain])
+	var lab = Playthrough.parse_args(["average", "7", "hard", "planet=4", "boss", "gun=3"])
+	check(lab.mode == "hard" and lab.planet == 4 and lab.boss and lab.gun == 3, "0.D5: planet=4 boss gun=3 starts a boss focus run (%s)" % [lab])
+	var lab2 = Playthrough.parse_args(["noob", "1", "boss", "planet=0"])
+	check(lab2.mode == "normal" and lab2.planet == 1 and lab2.boss, "0.D5: boss without a valid planet means planet 1, mode stays normal (%s)" % [lab2])
 
 	# bomb: spends every charge, clears bullets, protects, hits bosses
 	game.charges = 0
