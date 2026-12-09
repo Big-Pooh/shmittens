@@ -263,7 +263,8 @@ def analyze(runs_dir=None, report_path=None):
         for i in range(LEVELS):
             played = [lv for r in rs for lv in r["levels"] if lv["level"] == i + 1]
             if not played:
-                lines.append("| %d | 0%% | - | - | - | - | - | - | - | - | - |" % (i + 1))
+                if not focus:
+                    lines.append("| %d | 0%% | - | - | - | - | - | - | - | - | - |" % (i + 1))
                 continue
             k = len(played)
             fun = [level_fun(persona, lv)[0] for lv in played]
