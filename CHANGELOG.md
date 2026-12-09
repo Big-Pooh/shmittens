@@ -1,5 +1,6 @@
 # Changelog
 ## Unreleased
+- **Behind the scenes: a "boss lab" for the test bots.** The automated players can now replay one planet or one boss dozens of times in a few minutes, and every death is traced to the attack that caused it (for example Captain Frostbite's falling snow, or the melody notes every boss fires). Nothing changes in the game itself; it shows where beginners get stuck, so the next fixes can aim at those spots.
 - **The beat and your shots stay together** (owner web playtest: "I still find a desync between the beat and shooting"):
   - the game's beat clock now follows the music itself: no tiny wobble from tap to tap, and no slow slide away from what you hear, especially in the browser;
   - a hidden browser tab now counts as a pause, and music that only starts on your first click is brought in line, so the beat never freezes and never fires a burst of beats;

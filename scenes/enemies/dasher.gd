@@ -37,4 +37,6 @@ func on_beat(n: int):
 	if beats_alive >= Conductor.BEATS_PER_BAR - 2 and phase == Conductor.BEATS_PER_BAR - warn:
 		locked = true
 		telegraph()
-		get_tree().current_scene.add_child(EnemyBeam.create(position.x - 40, target_y, Conductor.seconds_per_beat * warn, 0.0))
+		var beam = EnemyBeam.create(position.x - 40, target_y, Conductor.seconds_per_beat * warn, 0.0)
+		beam.source = source_name() + ".beam"
+		get_tree().current_scene.add_child(beam)

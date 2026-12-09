@@ -26,6 +26,7 @@ const BOUNDS = Rect2(-40, -40, 1360, 800)   # Game.SCREEN grown by 40 (precomput
 
 var velocity: Vector2
 var volley = ""   # shots fired together share this (simulated players read a volley as one pattern)
+var source: String = ""   # backlog 0.D5: what fired it ("gunner", "frostbite.curtain"), for the bot death causes
 var kind = Kind.CANDY
 var stop_after = -1.0
 var stop_for = 0.0
@@ -101,6 +102,7 @@ func _split(n: int):
 	for i in split:
 		var shot = EnemyShot.create(global_position, Vector2.from_angle(base + TAU * i / split + PI / split), 160.0 * Game.shot_speed_factor(), Kind.RICE)
 		shot.pulse = true
+		shot.source = source
 		get_tree().current_scene.add_child(shot)
 	queue_free()
 
@@ -111,6 +113,7 @@ func _burst(_n: int):
 	for i in burst_ring:
 		var shot = EnemyShot.create(global_position, Vector2.from_angle(TAU * i / burst_ring), 170.0 * Game.shot_speed_factor(), Kind.RICE)
 		shot.pulse = true
+		shot.source = source
 		get_tree().current_scene.add_child(shot)
 	Game.shake(4.0)
 	queue_free()

@@ -65,7 +65,9 @@ func on_beat(n: int):
 func _counter_spiral():
 	if Game.assist >= 2:
 		return
+	var outer = _tag("counter_spiral")
 	fire_shot(Vector2.from_angle(PI + counter_angle), 150.0, EnemyShot.Kind.RICE)
+	shot_tag = outer
 	counter_angle -= deg_to_rad(31.0)
 
 

@@ -163,9 +163,16 @@ func _run():
 
 	# --- enemy shot hits the cat
 	var lives = game.lives
-	main.add_child(EnemyShot.create(cat.global_position + cat.get_node("Hitbox").position, Vector2.LEFT, 1.0))
+	var heard = []   # 0.D5: player_hit says what dealt the hit
+	var on_hit = func(cause, source): heard.append([cause, source])
+	game.player_hit.connect(on_hit)
+	var first_shot = EnemyShot.create(cat.global_position + cat.get_node("Hitbox").position, Vector2.LEFT, 1.0)
+	first_shot.source = "frostbite.curtain"
+	main.add_child(first_shot)
 	await frames(3)
+	game.player_hit.disconnect(on_hit)
 	check(game.lives == lives - 1, "enemy shot costs a life")
+	check(heard == [["shot", "frostbite.curtain"]], "0.D5: a death says which pattern dealt it (%s)" % [heard])
 	check(game.gun_level == 1, "dying loses a gun level")
 	check(not cat.hit(), "can't be hit again while dead")
 	await wait(1.2)
@@ -650,6 +657,8 @@ func _enemy_tests():
 	dasher.position = Vector2(1150, 200)
 	main.add_child(dasher)
 	await frames(2)
+	# pin the clock: a real beat in the waits below adds a beat (or a downbeat dash) (flaky, PR for 0.D5)
+	root.get_node("Conductor").time_override = 0.0
 	for n in range(1, 4):
 		dasher._on_conductor_beat(n)
 		await wait(0.15)
@@ -659,6 +668,7 @@ func _enemy_tests():
 	var x0 = dasher.position.x
 	await wait(0.2)
 	check(dasher.position.x < x0 - 100, "dasher moves fast when charging")
+	root.get_node("Conductor").time_override = -1.0
 
 	# shield mouse: plate blocks off-beat frontal shots; beat, angle and skills get through
 	var conductor = root.get_node("Conductor")
@@ -818,11 +828,15 @@ func _boss_tests():
 	# tank pattern: 5-shot left-pointing arc on the downbeat (not aimed)
 	# pin the clock: a real downbeat or lead note in the 1-frame wait adds shots (CI, PR #16)
 	conductor.time_override = 0.0
+	await frames(1)   # a pinned clock still fires beat 0 once if the song hadn't reached it: let it pass
 	var shots = _count("enemy_shots")
+	var older = get_nodes_in_group("enemy_shots")
 	tank.on_beat(4)
 	await frames(1)
-	check(_count("enemy_shots") - shots == 5, "tank fires a 5-shot arc on the downbeat")
-	var arc_shots = get_nodes_in_group("enemy_shots").slice(-5)
+	# count only the new arc's shots: an older shot leaving the screen in that frame changed the total (flaky)
+	var arc_shots = get_nodes_in_group("enemy_shots").filter(func(e): return not older.has(e) and e.source == "mecha_tank.arc")
+	var new_shots = get_nodes_in_group("enemy_shots").filter(func(e): return not older.has(e)).size()
+	check(arc_shots.size() == 5 and new_shots == 5, "tank fires a 5-shot arc on the downbeat (%d arc, %d new)" % [arc_shots.size(), new_shots])
 	check(arc_shots.all(func(e): return e.velocity.x < 0.0), "the arc points left, away from the boss")
 	# the melody is a stave: notes fly straight left, higher pitch = higher on screen
 	shots = _count("enemy_shots")
@@ -1167,7 +1181,7 @@ func _tutorial_tests():
 	trainer.entering = false
 	await frames(2)
 	trainer.card_intro = 0
-	game.player_hit.emit("shot")   # got hit during the card: not captured
+	game.player_hit.emit("shot", "")   # got hit during the card: not captured
 	trainer.take_damage(trainer.max_health)
 	await frames(3)
 	check(tutorial.step == 6 and tutorial.card_attempts == 1, "a card cleared after being hit doesn't count: try again")
@@ -1902,6 +1916,117 @@ func _playtest3_tests():
 	check(snow[0][2] > 0.0 and snow[0][2] < snow[1][2] and snow[0][3] < 0.5 * snow[1][3],
 		"0.D5: on NORMAL story Snowfall rows slant less and the slant changes less from bar to bar (%s)" % [snow])
 
+	# 0.D5 boss lab: every shot says what fired it, so bot deaths can be traced to a pattern or a mouse
+	var tagged = []
+	var frost_tag = load("res://scenes/enemies/bosses/frostbite.gd").new()
+	frost_tag.position = Vector2(1000, 360)
+	frost_tag.drops = false
+	main.add_child(frost_tag)
+	await frames(2)
+	frost_tag.card = 0
+	frost_tag.on_beat(4)   # Snowfall's curtain
+	var sources = {}
+	for shot in get_nodes_in_group("enemy_shots"):
+		sources[shot.source] = sources.get(shot.source, 0) + 1
+	tagged.append(sources)
+	check(sources.has("frostbite.curtain") and frost_tag.shot_tag == "",
+		"0.D5: a boss pattern names its shots (frostbite.curtain) and the tag is cleared after it (%s)" % [sources])
+	frost_tag.flower(2, 6, 150.0)
+	var flower_ok = true
+	var flower_shots = 0
+	for shot in get_nodes_in_group("enemy_shots"):
+		if not sources.has(shot.source):
+			flower_shots += 1
+			flower_ok = flower_ok and shot.source == "frostbite.flower"
+	flower_ok = flower_ok and flower_shots > 0
+	check(flower_ok and frost_tag.shot_tag == "", "0.D5: a pattern built from another one keeps the outer name (flower, not ring)")
+	var direct = frost_tag.fire_shot(Vector2.LEFT, 100.0)
+	check(direct.source == "frostbite.other", "0.D5: a boss shot outside a pattern helper is boss.other (%s)" % direct.source)
+	frost_tag.queue_free()
+	var rat = load("res://scenes/enemies/bosses/rat_king.gd").new()
+	var saved_assist = game.assist
+	game.assist = 0   # heavy assist skips the counter-spiral arm
+	rat.position = Vector2(1000, 360)
+	rat.drops = false
+	main.add_child(rat)
+	await frames(2)
+	var shots_before = get_nodes_in_group("enemy_shots")
+	rat._counter_spiral()
+	var counter = get_nodes_in_group("enemy_shots").filter(func(x): return not shots_before.has(x))
+	check(counter.size() == 1 and counter[0].source == "rat_king.counter_spiral" and rat.shot_tag == "",
+		"0.D5: the counter-spiral arm is named (%s)" % [counter.map(func(x): return x.source)])
+	rat.queue_free()
+	game.assist = saved_assist
+	await _clear_world()
+	var tagger = _spawn_grunt(Vector2(900, 200), 5)
+	await frames(1)
+	var grunt_shot = tagger.fire_shot(Vector2.LEFT, 100.0)
+	check(tagger.source_name() == "grunt" and grunt_shot.source == "grunt", "0.D5: a mouse's shots carry its name (%s)" % grunt_shot.source)
+	grunt_shot.split = 3
+	grunt_shot.age = 1.0
+	grunt_shot._split(1)
+	var pieces = get_nodes_in_group("enemy_shots").filter(func(x): return x != grunt_shot and not x.is_queued_for_deletion())
+	check(pieces.size() >= 3 and pieces.all(func(x): return x.source == "grunt"), "0.D5: split pieces keep the name of what fired them")
+	tagger.queue_free()
+	await _clear_world()
+	# every boss, every card, two bars of beats, hats and lead notes: no pattern leaves its name behind,
+	# and no shot falls outside a named pattern (".other" would hide it in the bot death causes)
+	var untagged = []
+	var saved_assist_all = game.assist
+	game.assist = 0
+	for boss_name in ["big_cheese", "dj_squeak", "frostbite", "mecha_tank", "mothership", "rat_king", "royal_guard",
+			"saucer_scout", "sho", "sho_max", "tanky_jr"]:
+		var shots_at_start = get_nodes_in_group("enemy_shots").size()
+		var lab_boss = load("res://scenes/enemies/bosses/%s.gd" % boss_name).new()
+		lab_boss.position = Vector2(1000, 360)
+		lab_boss.drops = false
+		main.add_child(lab_boss)
+		await frames(1)
+		for c in lab_boss.cards.size():
+			lab_boss.card = c
+			for n in 32:
+				lab_boss.on_beat(n)
+				lab_boss.on_hat(2 * n + 1)
+				lab_boss.on_lead_note(n % 7, 1)
+				if lab_boss.shot_tag != "":
+					untagged.append("%s c%d beat %d left tag %s" % [boss_name, c + 1, n, lab_boss.shot_tag])
+					lab_boss.shot_tag = ""
+		if get_nodes_in_group("enemy_shots").size() <= shots_at_start:
+			untagged.append("%s fired nothing" % boss_name)
+		for shot in get_nodes_in_group("enemy_shots"):
+			if not shot.source.begins_with(boss_name + ".") or shot.source.ends_with(".other"):
+				if not untagged.has(shot.source):
+					untagged.append(shot.source)
+		lab_boss.free()
+		await _clear_world()
+	game.assist = saved_assist_all
+	check(untagged.is_empty(), "0.D5: every boss pattern names its shots and clears its tag (%s)" % [untagged])
+	var beam_dasher = load("res://scenes/enemies/dasher.tscn").instantiate()
+	check(beam_dasher.source_name() == "dasher", "0.D5: a dasher's beam is named after it")
+	beam_dasher.free()
+	# focus-run arguments for tests/playthrough.gd (one planet or one boss, many times)
+	var Playthrough = load("res://tests/playthrough.gd")
+	var plain = Playthrough.parse_args(["noob", "3"])
+	check(plain.persona == "noob" and plain.seed == 3 and plain.mode == "normal" and plain.planet == 0 and not plain.boss and plain.gun == 0,
+		"0.D5: a playthrough without focus arguments plays the whole game (%s)" % [plain])
+	var lab = Playthrough.parse_args(["average", "7", "hard", "planet=4", "boss", "gun=3"])
+	check(lab.mode == "hard" and lab.planet == 4 and lab.boss and lab.gun == 3, "0.D5: planet=4 boss gun=3 starts a boss focus run (%s)" % [lab])
+	var lab2 = Playthrough.parse_args(["noob", "1", "boss", "planet=abc"])
+	check(lab2.mode == "normal" and lab2.planet == 1 and lab2.boss, "0.D5: boss without a valid planet means planet 1, mode stays normal (%s)" % [lab2])
+	var lab3 = Playthrough.parse_args(["noob", "1", "planet=99", "gun=9"])
+	check(lab3.planet == 8 and lab3.gun == 5, "0.D5: planet and gun are clamped to the game's range (%s)" % [lab3])
+	# a bomber's bomb bursts into pieces that keep its name
+	var bomb_shot = EnemyShot.create(Vector2(600, 300), Vector2.LEFT, 1.0)
+	bomb_shot.source = "bomber"
+	bomb_shot.burst_ring = 4
+	main.add_child(bomb_shot)
+	await frames(1)
+	var before_burst = get_nodes_in_group("enemy_shots")
+	bomb_shot._burst(0)
+	var burst = get_nodes_in_group("enemy_shots").filter(func(x): return not before_burst.has(x))
+	check(burst.size() == 4 and burst.all(func(x): return x.source == "bomber"), "0.D5: a bomb's burst keeps the bomber's name")
+	await _clear_world()
+
 	# bomb: spends every charge, clears bullets, protects, hits bosses
 	game.charges = 0
 	game.add_charge(3)
@@ -1913,9 +2038,11 @@ func _playtest3_tests():
 	boss = await _make_boss("res://scenes/enemies/bosses/mecha_tank.gd")
 	hp = boss.health
 	check(gestures.bomb(), "the bomb goes off with charges")
+	# read right away: the boss runs on the real clock, and a card that starts in the next frames resets card_clean
+	var clean_after_bomb = boss.card_clean
 	await frames(2)
 	check(game.charges == 0 and old_bullets.all(func(b): return not is_instance_valid(b)) and cat.is_invulnerable, "the bomb spends all charges, clears bullets and protects the cat")
-	check(is_equal_approx(hp - boss.health, boss.max_health * boss.BOMB_FRACTION * 3) and not boss.card_clean, "the bomb hits the boss (4% per charge) and fails the capture")
+	check(is_equal_approx(hp - boss.health, boss.max_health * boss.BOMB_FRACTION * 3) and not clean_after_bomb, "the bomb hits the boss (4%% per charge) and fails the capture (took %.2f, expected %.2f)" % [hp - boss.health, boss.max_health * boss.BOMB_FRACTION * 3])
 	check(not gestures.bomb(), "no bomb without charges")
 	boss.queue_free()
 	cat.is_invulnerable = true

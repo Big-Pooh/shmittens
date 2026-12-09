@@ -276,6 +276,7 @@ func _elite_burst():
 		return
 	for i in 6:
 		var shot = EnemyShot.create(global_position, Vector2.from_angle(TAU * i / 6.0 + 0.3), 120.0 * Game.shot_speed_factor(), EnemyShot.Kind.RICE)
+		shot.source = source_name() + ".elite"
 		PlanetTwists.apply_to_shot(shot)
 		get_tree().current_scene.add_child(shot)
 
@@ -342,11 +343,26 @@ func _drop():
 func fire_shot(direction: Vector2, speed: float = 320.0, kind: int = 0) -> EnemyShot:
 	var shot = EnemyShot.create(global_position + direction.normalized() * 24, direction, speed * Game.shot_speed_factor(), kind)
 	shot.volley = "%d:%d" % [get_instance_id(), Engine.get_physics_frames()]
+	shot.source = shot_source()
 	if not self is Boss:
 		PlanetTwists.apply_to_shot(shot)
 	get_tree().current_scene.add_child(shot)
 	Sfx.play("enemy_shoot", -10.0)
 	return shot
+
+
+# backlog 0.D5: names for the bot death causes. source_name() is the enemy's script ("gunner",
+# "frostbite"); shot_source() is what its shots are called (bosses add the pattern).
+var _source_name: String = ""
+
+func source_name() -> String:
+	if _source_name == "":
+		_source_name = get_script().resource_path.get_file().get_basename()
+	return _source_name
+
+
+func shot_source() -> String:
+	return source_name()
 
 
 func is_off_screen_left() -> bool:
