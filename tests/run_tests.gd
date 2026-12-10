@@ -2016,14 +2016,14 @@ func _playtest3_tests():
 	var lab3 = Playthrough.parse_args(["noob", "1", "planet=99", "gun=9"])
 	check(lab3.planet == 8 and lab3.gun == 5, "0.D5: planet and gun are clamped to the game's range (%s)" % [lab3])
 	# 0.D5c lab fidelity: the arrival state and bot-model switches
-	var lab4 = Playthrough.parse_args(["noob", "2", "planet=7", "boss", "gun=1", "charges=2", "assist=1", "guardian", "model=notebar,offaxis,bogus"])
-	check(lab4.charges == 2 and lab4.assist == 1 and lab4.guardian and lab4.model == ["notebar", "offaxis"],
-		"0.D5c: charges=, assist=, guardian and model= set a focus run's start and bot model (%s)" % [lab4])
+	var lab4 = Playthrough.parse_args(["noob", "2", "planet=7", "boss", "gun=1", "charges=2", "lives=2", "assist=1", "guardian", "model=notebar,offaxis,bogus"])
+	check(lab4.charges == 2 and lab4.lives == 2 and lab4.assist == 1 and lab4.guardian and lab4.model == ["notebar", "offaxis"],
+		"0.D5c: charges=, lives=, assist=, guardian and model= set a focus run's start and bot model (%s)" % [lab4])
 	var lab5 = Playthrough.parse_args(["noob", "2", "charges=9", "assist=7", "assist=x"])
 	check(lab5.charges == 3 and lab5.assist == -1 and not lab5.guardian and lab5.model.is_empty(),
 		"0.D5c: charges are clamped, a bad assist means the normal start (%s)" % [lab5])
 	var lab6 = Playthrough.parse_args(["noob", "2", "assist=7"])
-	check(lab6.assist == 3 and plain.assist == -1 and plain.charges == 0, "0.D5c: assist is clamped to 0-3, unset by default (%s)" % [lab6])
+	check(lab6.assist == 3 and plain.assist == -1 and plain.charges == 0 and plain.lives == 0, "0.D5c: assist is clamped to 0-3, unset by default (%s)" % [lab6])
 	# gameplay timers on the simulated clock: the same seed replays the same run
 	var saved_sim = conductor.sim_clock
 	var saved_sim_msec = conductor.sim_msec

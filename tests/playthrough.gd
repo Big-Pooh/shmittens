@@ -2,13 +2,13 @@ extends SceneTree
 
 # Sped-up complete playthroughs with an automated player persona.
 #   Godot --headless --fixed-fps 60 --path . -s tests/playthrough.gd -- <persona> <seed> [mode] [planet=N] [boss] [gun=N]
-#       [charges=N] [assist=N] [guardian] [model=notebar,offaxis]
+#       [charges=N] [lives=N] [assist=N] [guardian] [model=notebar,offaxis]
 # personas: noob, average, speedrunner. Runs as fast as the CPU allows (game time is simulated).
 # mode: normal (default), relaxed or hard.
 # Focus runs (backlog 0.D5, the "boss lab"): planet=N plays only planet N (1-8) and stops when it is
 # cleared or the retries run out; boss starts it at the planet boss (like a checkpoint retry, but
 # without assist); gun=N sets the first attempt's gun level (a game over resets it to 1, as in play).
-# 0.D5c: charges=N and assist=N set the first attempt's spell charges and assist level, guardian
+# 0.D5c: charges=N, lives=N and assist=N set the first attempt's spell charges, lives and assist level, guardian
 # switches on the early guardian (as after a death in the level), so a focus run can start in the
 # state a persona usually reaches that boss with ("arrivals" records it in full runs).
 # model=notebar (the bot reads a bar of staff notes as one pattern) and model=offaxis (at a boss
@@ -42,6 +42,7 @@ var focus_boss = false   # start the focus planet at its boss
 var start_gun = 0        # gun level of the first attempt (0 = the normal start)
 var focus_done = false   # the focus planet was cleared
 var start_charges = 0    # spell charges of the first attempt
+var start_lives = 0      # lives of the first attempt (0 = the normal start)
 var start_assist = -1    # assist level of the first attempt (-1 = the normal start)
 var start_guardian = false   # first attempt starts with the early guardian on
 var bot_model = []       # bot-model switches: "notebar", "offaxis"
@@ -52,7 +53,7 @@ var seen_volleys = {}    # volley ids counted in the current level
 # after the seed. "boss" without a planet means planet 1.
 static func parse_args(args: Array) -> Dictionary:
 	var out = {"persona": "average", "seed": 1, "mode": "normal", "planet": 0, "boss": false, "gun": 0,
-		"charges": 0, "assist": -1, "guardian": false, "model": []}
+		"charges": 0, "lives": 0, "assist": -1, "guardian": false, "model": []}
 	var positional = []
 	for arg in args:
 		var text = str(arg)
@@ -64,6 +65,8 @@ static func parse_args(args: Array) -> Dictionary:
 			out.gun = clampi(int(text.substr(4)), 1, 5) if text.substr(4).is_valid_int() else 0   # Game.MAX_GUN_LEVEL
 		elif text.begins_with("charges="):
 			out.charges = clampi(int(text.substr(8)), 0, 3) if text.substr(8).is_valid_int() else 0   # Game.MAX_CHARGES
+		elif text.begins_with("lives="):
+			out.lives = clampi(int(text.substr(6)), 1, 9) if text.substr(6).is_valid_int() else 0
 		elif text.begins_with("assist="):
 			out.assist = clampi(int(text.substr(7)), 0, 3) if text.substr(7).is_valid_int() else -1   # Game.MAX_ASSIST
 		elif text == "guardian":
@@ -93,6 +96,7 @@ func _initialize():
 	focus_boss = args.boss
 	start_gun = args.gun
 	start_charges = args.charges
+	start_lives = args.lives
 	start_assist = args.assist
 	start_guardian = args.guardian
 	bot_model = args.model
@@ -218,6 +222,9 @@ func _run():
 					game.add_gun_level(start_gun - game.gun_level)
 				if start_charges > 0:
 					game.add_charge(start_charges)
+				if start_lives > 0:
+					game.lives = start_lives
+					game.lives_changed.emit(game.lives)
 				if start_guardian:
 					game.level_deaths = maxi(game.level_deaths, 1)   # Shmitten.EARLY_GUARDIAN_DEATHS
 		if focus_done:
@@ -257,7 +264,7 @@ func _run():
 	var summary = {"persona": persona, "seed": seed_value, "finished": finished,
 		"game_seconds": snappedf(sim_seconds, 0.1), "score": game.score, "levels": levels,
 		"focus": {"planet": focus_planet, "boss": focus_boss, "gun": start_gun, "mode": mode,
-			"charges": start_charges, "assist": start_assist, "guardian": start_guardian, "model": bot_model}}
+			"charges": start_charges, "lives": start_lives, "assist": start_assist, "guardian": start_guardian, "model": bot_model}}
 	print("RESULT " + JSON.stringify(summary))
 	quit()
 

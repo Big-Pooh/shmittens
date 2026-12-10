@@ -11,7 +11,7 @@ attempt's gun level). A boss attempt takes seconds, so one card can get 30+ runs
 montecarlo/focus/runs/ and reported in montecarlo/focus/report.md (the full-game runs are untouched).
 0.D5c lab fidelity: a --boss run starts in the state the persona usually reaches that boss with in
 full games (FOCUS_ARRIVAL: median gun level, charges and assist, and whether the early guardian is
-on); --cold keeps the old cold start (gun FOCUS_GUN, no charges, no assist), the worst case.
+on, lives); --cold keeps the old cold start (gun FOCUS_GUN, no charges, no assist), the worst case.
 Gameplay timers run on the simulated clock, so the same seed replays the same run on the same build:
 seeds are 1..runs, so two builds are compared on paired seeds. Focus reports give standard errors.
 --model notebar,offaxis switches bot-model variants on (see tests/persona_bot.gd).
@@ -60,15 +60,17 @@ PACE_RANGE = {"noob": (60, 240), "average": (45, 180), "speedrunner": (25, 90)}
 # Focus runs without --gun start at the gun level a persona typically has there (death map "gun level"
 # column, main on 2026-12-09, --runs 4: the noob averages 1-2 because game overs reset the gun).
 FOCUS_GUN = {"planet": {"noob": 1, "average": 4, "speedrunner": 5}, "boss": {"noob": 2, "average": 5, "speedrunner": 5}}
-# 0.D5c: the median state at a persona's FIRST arrival at each planet boss in full games
-# ("Arrival at the boss" table; main 2026-12-10, see AUDIT_LOG phase 31): planet -> gun, charges,
-# assist, early guardian on. Planets a persona rarely reaches use the nearest measured planet.
+# 0.D5c: the state at a persona's FIRST arrival at each planet boss in full games ("Arrival at the boss"
+# table, branch auto/2026-12-10-lab-fidelity, montecarlo --runs 10, AUDIT_LOG phase 31): planet ->
+# (gun level, charges, lives, assist, early guardian on). Lower medians (a .5 rounds down, the harder
+# side); guardian = on in more than half of the runs. Noob P8 (never reached) copies P7.
 FOCUS_ARRIVAL = {
-    "noob": {1: (1, 1, 0, True), 2: (1, 1, 1, True), 3: (1, 1, 1, True), 4: (1, 1, 1, True),
-             5: (1, 1, 1, True), 6: (1, 1, 1, True), 7: (1, 1, 1, True), 8: (1, 1, 1, True)},
-    "average": {1: (4, 1, 0, True), 2: (4, 1, 0, True), 3: (4, 1, 0, True), 4: (4, 1, 0, True),
-                5: (4, 1, 0, True), 6: (4, 1, 0, True), 7: (4, 1, 0, True), 8: (4, 1, 0, True)},
-    "speedrunner": {k: (5, 1, 0, False) for k in range(1, 9)},
+    "noob": {1: (1, 0, 2, 0, True), 2: (1, 0, 2, 0, True), 3: (1, 1, 2, 1, True), 4: (1, 0, 2, 1, True),
+             5: (1, 0, 3, 1, True), 6: (1, 0, 2, 1, True), 7: (1, 0, 2, 2, True), 8: (1, 0, 2, 2, True)},
+    "average": {1: (2, 1, 3, 0, True), 2: (5, 1, 3, 0, False), 3: (5, 0, 3, 0, False), 4: (5, 1, 2, 0, True),
+                5: (5, 1, 2, 0, False), 6: (5, 0, 3, 0, False), 7: (5, 0, 2, 0, True), 8: (5, 1, 3, 0, True)},
+    "speedrunner": {1: (3, 3, 3, 0, False), 2: (5, 0, 3, 0, False), 3: (5, 1, 3, 0, False), 4: (5, 2, 3, 0, False),
+                    5: (5, 1, 3, 0, False), 6: (5, 1, 3, 0, False), 7: (5, 1, 3, 0, False), 8: (5, 1, 3, 0, False)},
 }
 
 
@@ -354,8 +356,9 @@ def analyze(runs_dir=None, report_path=None):
     lines = ["# Smittens Monte Carlo report", "", "Mode: %s." % first.get("focus", {}).get("mode", "normal"), ""]
     if focus:
         def start(f):
-            return "gun %s, charges %s, assist %s%s" % (f["gun"] or 1, f.get("charges", 0), max(f.get("assist", 0), 0),
-                                                        ", guardian" if f.get("guardian") else "")
+            return "gun %s, charges %s, %sassist %s%s" % (
+                f["gun"] or 1, f.get("charges", 0), "lives %d, " % f["lives"] if f.get("lives") else "",
+                max(f.get("assist", 0), 0), ", guardian" if f.get("guardian") else "")
         starts = "; ".join("%s: %s" % (p, start(rs[0]["focus"])) for p, rs in runs.items() if rs)
         model = first["focus"].get("model") or []
         lines += ["Focus run: planet %d%s. First attempt (per persona): %s. Retries start from the" % (
@@ -454,8 +457,8 @@ def main():
             return [args.mode] + model
         out = [args.mode, "planet=%d" % args.planet] + model
         if args.boss and not args.cold:
-            gun, charges, assist, guardian = FOCUS_ARRIVAL[persona][args.planet]
-            out += ["boss", "gun=%d" % (args.gun or gun), "charges=%d" % charges, "assist=%d" % assist]
+            gun, charges, lives, assist, guardian = FOCUS_ARRIVAL[persona][args.planet]
+            out += ["boss", "gun=%d" % (args.gun or gun), "charges=%d" % charges, "lives=%d" % lives, "assist=%d" % assist]
             return out + (["guardian"] if guardian else [])
         gun = args.gun or FOCUS_GUN["boss" if args.boss else "planet"][persona]
         return out + ["gun=%d" % gun] + (["boss"] if args.boss else [])
