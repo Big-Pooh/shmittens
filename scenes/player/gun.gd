@@ -144,7 +144,7 @@ func _on_beat(_n: int):
 func pulse():
 	if BeatCalibration.open_count > 0:
 		return   # SPACE taps the beat-calibration overlay, it doesn't shoot
-	if Input.is_action_pressed("shoot") and Time.get_ticks_msec() - last_click_msec > CLICK_SUPPRESS_MSEC:
+	if Input.is_action_pressed("shoot") and Conductor.ticks_msec() - last_click_msec > CLICK_SUPPRESS_MSEC:
 		fire(HELD_DAMAGE)
 
 
@@ -159,7 +159,7 @@ func unleash_overdrive() -> bool:
 func click():
 	if not player.can_shoot():
 		return
-	last_click_msec = Time.get_ticks_msec()
+	last_click_msec = Conductor.ticks_msec()
 	var judgement = Conductor.judge()
 	Game.register_judgement(judgement)
 	fire(CLICK_DAMAGE * JUDGEMENT_DAMAGE[judgement], judgement)

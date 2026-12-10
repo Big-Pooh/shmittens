@@ -2015,6 +2015,43 @@ func _playtest3_tests():
 	check(lab2.mode == "normal" and lab2.planet == 1 and lab2.boss, "0.D5: boss without a valid planet means planet 1, mode stays normal (%s)" % [lab2])
 	var lab3 = Playthrough.parse_args(["noob", "1", "planet=99", "gun=9"])
 	check(lab3.planet == 8 and lab3.gun == 5, "0.D5: planet and gun are clamped to the game's range (%s)" % [lab3])
+	# 0.D5c lab fidelity: the arrival state and bot-model switches
+	var lab4 = Playthrough.parse_args(["noob", "2", "planet=7", "boss", "gun=1", "charges=2", "lives=2", "assist=1", "guardian", "model=notebar,offaxis,bogus"])
+	check(lab4.charges == 2 and lab4.lives == 2 and lab4.assist == 1 and lab4.guardian and lab4.model == ["notebar", "offaxis"],
+		"0.D5c: charges=, lives=, assist=, guardian and model= set a focus run's start and bot model (%s)" % [lab4])
+	var lab5 = Playthrough.parse_args(["noob", "2", "charges=9", "assist=7", "assist=x"])
+	check(lab5.charges == 3 and lab5.assist == -1 and not lab5.guardian and lab5.model.is_empty(),
+		"0.D5c: charges are clamped, a bad assist means the normal start (%s)" % [lab5])
+	var lab6 = Playthrough.parse_args(["noob", "2", "assist=7"])
+	check(lab6.assist == 3 and plain.assist == -1 and plain.charges == 0 and plain.lives == 0, "0.D5c: assist is clamped to 0-3, unset by default (%s)" % [lab6])
+	# gameplay timers on the simulated clock: the same seed replays the same run
+	var saved_sim = conductor.sim_clock
+	var saved_sim_msec = conductor.sim_msec
+	conductor.sim_clock = false
+	check(absi(conductor.ticks_msec() - Time.get_ticks_msec()) <= 1, "0.D5c: in play, gameplay timers read the real clock")
+	conductor.sim_clock = true
+	conductor.sim_msec = 1234.9
+	check(conductor.ticks_msec() == 1234, "0.D5c: in bot runs, gameplay timers read the simulated clock")
+	var saved_scale = Engine.time_scale
+	Engine.time_scale = 0.25   # a spell being drawn slows the game; the timers count unscaled time
+	conductor.advance_sim_msec(0.25 / 60.0)
+	Engine.time_scale = saved_scale
+	check(absi(conductor.ticks_msec() - (1234 + 17)) <= 1, "0.D5c: the simulated clock counts unscaled time, like the real one (%d)" % conductor.ticks_msec())
+	# a spell drawing ends at MAX_DRAW_TIME of simulated time (it ran ~100x too long in bot runs)
+	conductor.sim_msec = 50000.0
+	gestures.begin(Vector2(900, 360))
+	var began = gestures.drawing
+	conductor.sim_msec += gestures.MAX_DRAW_TIME * 1000.0 - 100.0
+	gestures._process(0.0)
+	var still = gestures.drawing
+	conductor.sim_msec += 200.0
+	gestures._process(0.0)
+	check(began and still and not gestures.drawing, "0.D5c: in bot runs a drawing ends after MAX_DRAW_TIME of simulated time")
+	if gestures.drawing:
+		gestures.cancel()
+	Engine.time_scale = 1.0
+	conductor.sim_clock = saved_sim
+	conductor.sim_msec = saved_sim_msec
 	# a bomber's bomb bursts into pieces that keep its name
 	var bomb_shot = EnemyShot.create(Vector2(600, 300), Vector2.LEFT, 1.0)
 	bomb_shot.source = "bomber"

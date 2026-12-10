@@ -74,7 +74,7 @@ var _last_event = {}
 func meow(kind: String) -> bool:
 	if not Game.meows_enabled:
 		return false
-	var now = Time.get_ticks_msec() / 1000.0
+	var now = Conductor.ticks_msec() / 1000.0
 	if kind != "pet":   # petting the cat on the title screen always answers
 		if now - _last_meow < MEOW_GLOBAL_COOLDOWN or now - _last_event.get(kind, -100.0) < MEOW_EVENT_COOLDOWN:
 			return false

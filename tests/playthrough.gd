@@ -2,12 +2,20 @@ extends SceneTree
 
 # Sped-up complete playthroughs with an automated player persona.
 #   Godot --headless --fixed-fps 60 --path . -s tests/playthrough.gd -- <persona> <seed> [mode] [planet=N] [boss] [gun=N]
+#       [charges=N] [lives=N] [assist=N] [guardian] [model=notebar,offaxis]
 # personas: noob, average, speedrunner. Runs as fast as the CPU allows (game time is simulated).
 # mode: normal (default), relaxed or hard.
 # Focus runs (backlog 0.D5, the "boss lab"): planet=N plays only planet N (1-8) and stops when it is
 # cleared or the retries run out; boss starts it at the planet boss (like a checkpoint retry, but
 # without assist); gun=N sets the first attempt's gun level (a game over resets it to 1, as in play).
-# Every death also records what dealt it ("killers": "frostbite.curtain|c1", "gunner|w3").
+# 0.D5c: charges=N, lives=N and assist=N set the first attempt's spell charges, lives and assist level, guardian
+# switches on the early guardian (as after a death in the level), so a focus run can start in the
+# state a persona usually reaches that boss with ("arrivals" records it in full runs).
+# model=notebar (the bot reads a bar of staff notes as one pattern) and model=offaxis (at a boss
+# it doesn't park level with it) are bot-model switches for comparing the staff-note deaths.
+# Every death records what dealt it and the assist level ("killers": "frostbite.curtain|c1|a0",
+# "gunner|w3|a1"); "volleys" counts what was fired the same way, for deaths per 100 volleys.
+# Gameplay timers run on the simulated clock (Conductor.ticks_msec), so a seed replays the same run.
 # Retries a level after game over (like a real player) up to MAX_RETRIES per level.
 # Prints one JSON line per run: per-level deaths (by cause), game overs, judgements, combo,
 # skills, time, plus whether the game was finished.
@@ -33,12 +41,19 @@ var focus_planet = 0     # 0.D5 focus run: 1-8 = play only this planet (0 = the 
 var focus_boss = false   # start the focus planet at its boss
 var start_gun = 0        # gun level of the first attempt (0 = the normal start)
 var focus_done = false   # the focus planet was cleared
+var start_charges = 0    # spell charges of the first attempt
+var start_lives = 0      # lives of the first attempt (0 = the normal start)
+var start_assist = -1    # assist level of the first attempt (-1 = the normal start)
+var start_guardian = false   # first attempt starts with the early guardian on
+var bot_model = []       # bot-model switches: "notebar", "offaxis"
+var seen_volleys = {}    # volley ids counted in the current level
 
 
 # Command line after "--": persona, seed and mode by position; planet=N, boss and gun=N anywhere
 # after the seed. "boss" without a planet means planet 1.
 static func parse_args(args: Array) -> Dictionary:
-	var out = {"persona": "average", "seed": 1, "mode": "normal", "planet": 0, "boss": false, "gun": 0}
+	var out = {"persona": "average", "seed": 1, "mode": "normal", "planet": 0, "boss": false, "gun": 0,
+		"charges": 0, "lives": 0, "assist": -1, "guardian": false, "model": []}
 	var positional = []
 	for arg in args:
 		var text = str(arg)
@@ -48,6 +63,16 @@ static func parse_args(args: Array) -> Dictionary:
 			out.boss = true
 		elif text.begins_with("gun="):
 			out.gun = clampi(int(text.substr(4)), 1, 5) if text.substr(4).is_valid_int() else 0   # Game.MAX_GUN_LEVEL
+		elif text.begins_with("charges="):
+			out.charges = clampi(int(text.substr(8)), 0, 3) if text.substr(8).is_valid_int() else 0   # Game.MAX_CHARGES
+		elif text.begins_with("lives="):
+			out.lives = clampi(int(text.substr(6)), 1, 9) if text.substr(6).is_valid_int() else 0
+		elif text.begins_with("assist="):
+			out.assist = clampi(int(text.substr(7)), 0, 3) if text.substr(7).is_valid_int() else -1   # Game.MAX_ASSIST
+		elif text == "guardian":
+			out.guardian = true
+		elif text.begins_with("model="):
+			out.model = Array(text.substr(6).split(",", false)).filter(func(m): return m in ["notebar", "offaxis"])
 		else:
 			positional.append(text)
 	if positional.size() > 0:
@@ -70,6 +95,11 @@ func _initialize():
 	focus_planet = args.planet
 	focus_boss = args.boss
 	start_gun = args.gun
+	start_charges = args.charges
+	start_lives = args.lives
+	start_assist = args.assist
+	start_guardian = args.guardian
+	bot_model = args.model
 	seed(seed_value)
 	_run.call_deferred()
 
@@ -88,8 +118,12 @@ func _new_level_stats(index: int) -> Dictionary:
 		# backlog 0.D5: the same share for every card that ended (1.0 when the bar was emptied), and
 		# per planet-boss card: "c1".."cN" (and "intro" before the first card) -> seconds, deaths, game overs
 		"card_progress": [], "boss_cards": {},
-		# backlog 0.D5: deaths by what dealt them and where: "<source>|<w3 or c1>" -> deaths
-		"killers": {}}
+		# backlog 0.D5: deaths by what dealt them, where and at which assist: "<source>|<w3 or c1>|a<n>" -> deaths
+		"killers": {},
+		# 0.D5c: volleys fired, keyed the same way (shots fired together count once; a beam is one volley)
+		"volleys": {},
+		# 0.D5c: the state at each planet-boss arrival (one per attempt that reached the boss)
+		"arrivals": []}
 
 
 # Where in the level the bot is: "w<n>" while a wave (or the gap after it) runs, "boss" from the
@@ -146,6 +180,14 @@ func _run():
 	game.set_difficulty(mode)
 	game.skip_intro = true
 	game.clear_assist()
+	if game.challenge != game.Challenge.NORMAL:
+		start_assist = -1   # HARD / TOUHOU: no assist and no guardian (Game.add_assist, Shmitten._process),
+		start_guardian = false   # so the report doesn't claim help the game didn't give
+	elif start_assist >= 0:
+		game.assist = maxi(start_assist, game.assist)   # RELAXED keeps 1; before main.tscn: Game.reset() gives +1 life per assist level (max 2)
+		start_assist = game.assist
+	conductor.sim_msec = 100000.0   # as if the game had been running a while (throttles start open, like in play)
+	node_added.connect(_on_node_added)
 	game.judged.connect(_on_judged)
 	game.player_hit.connect(_on_hit)
 	game.combo_changed.connect(func(c, _m): level_stats.max_combo = max(level_stats.get("max_combo", 0), c))
@@ -169,13 +211,22 @@ func _run():
 		if bot == null or not is_instance_valid(bot):
 			bot = load("res://tests/persona_bot.gd").new()
 			bot.setup(persona, seed_value * 1000 + levels.size() * 10 + level_stats.game_overs, stats)
+			bot.model = bot_model
 			scene.add_child(bot)
 			if not scene.level_runner.boss_spawned.is_connected(_on_boss_spawned):
 				scene.level_runner.boss_spawned.connect(_on_boss_spawned)
 			if focus_planet > 0 and not scene.level_runner.level_cleared.is_connected(_on_focus_cleared):
 				scene.level_runner.level_cleared.connect(_on_focus_cleared)
-			if start_gun > 0 and levels.is_empty() and level_stats.game_overs == 0:
-				game.add_gun_level(start_gun - game.gun_level)   # first attempt only: Game.reset() sets 1 on a retry
+			if levels.is_empty() and level_stats.game_overs == 0:   # first attempt only: a retry resets these, as in play
+				if start_gun > 0:
+					game.add_gun_level(start_gun - game.gun_level)
+				if start_charges > 0:
+					game.add_charge(start_charges)
+				if start_lives > 0:
+					game.lives = start_lives
+					game.lives_changed.emit(game.lives)
+				if start_guardian:
+					game.level_deaths = maxi(game.level_deaths, 1)   # Shmitten.EARLY_GUARDIAN_DEATHS
 		if focus_done:
 			level_stats.cleared = true
 			break
@@ -212,7 +263,8 @@ func _run():
 	_close_level()
 	var summary = {"persona": persona, "seed": seed_value, "finished": finished,
 		"game_seconds": snappedf(sim_seconds, 0.1), "score": game.score, "levels": levels,
-		"focus": {"planet": focus_planet, "boss": focus_boss, "gun": start_gun, "mode": mode}}
+		"focus": {"planet": focus_planet, "boss": focus_boss, "gun": start_gun, "mode": mode,
+			"charges": start_charges, "lives": start_lives, "assist": start_assist, "guardian": start_guardian, "model": bot_model}}
 	print("RESULT " + JSON.stringify(summary))
 	quit()
 
@@ -230,6 +282,7 @@ func _close_level():
 		level_stats[key] = stats.get(key, 0)
 	stats.clear()
 	level_stats["score_at_clear"] = game.score
+	seen_volleys.clear()
 	levels.append(level_stats.duplicate(true))
 
 
@@ -242,6 +295,9 @@ func _on_boss_spawned(boss) -> void:   # untyped: naming Boss here fails to comp
 		boss.died.connect(func(_b): level_stats["mid_timeouts" if boss.card_timed_out else "mid_kills"] += 1)
 		return
 	planet_boss = boss
+	level_stats.arrivals.append({"gun": game.gun_level, "charges": game.charges, "lives": game.lives,
+		"assist": game.assist, "overdrive": game.overdrive, "attempt": level_stats.game_overs,
+		"guardian": game.challenge == game.Challenge.NORMAL and (game.assist > 0 or game.level_deaths >= 1)})   # Shmitten._process
 	boss.card_ended.connect(func(_i, captured): _count_card(boss.card_timed_out, captured, boss.card_progress))
 	boss.died.connect(func(_b): _on_boss_died(boss))
 
@@ -276,5 +332,39 @@ func _on_hit(cause: String, source: String):
 	_segment_add(segment, "d", 1)
 	if segment == "boss":
 		_card_add(_card_key(), "d", 1)
-	var killer = "%s|%s" % [source if source != "" else cause, _card_key() if segment == "boss" else (segment if segment != "" else "-")]
+	var killer = "%s|%s" % [source if source != "" else cause, _where()]
 	level_stats.killers[killer] = level_stats.killers.get(killer, 0) + 1
+
+
+# "<w3 or c1>|a<assist>": the second half of a killers / volleys key
+func _where() -> String:
+	var segment = _segment()
+	return "%s|a%d" % [_card_key() if segment == "boss" else (segment if segment != "" else "-"), game.assist]
+
+
+const SHOT_SCRIPT = "res://scenes/enemies/enemy_shot.gd"
+const BEAM_SCRIPT = "res://scenes/enemies/enemy_beam.gd"
+
+# 0.D5c exposure: count each volley once, by what fired it (deaths per 100 volleys in the report).
+# A volley is the shots one source fires in one physics frame: the shot's volley id ("<shooter>:<frame>")
+# plus its source, since a boss can fire two patterns on the same frame. Split, burst and elite pieces
+# have no volley id, so their pieces fired in one frame are grouped by source and frame.
+func _on_node_added(node: Node) -> void:
+	var script = node.get_script()
+	if script == null or (script.resource_path != SHOT_SCRIPT and script.resource_path != BEAM_SCRIPT):
+		return
+	if script.resource_path == SHOT_SCRIPT and node.source.ends_with(".staff_note"):
+		node.set_meta("fired_bar", int(floor(conductor.beat_position() / 4.0)))   # bot model "notebar"
+	var id = node.get("volley") if script.resource_path == SHOT_SCRIPT else ""
+	if id == null:
+		id = ""
+	if script.resource_path == BEAM_SCRIPT:
+		id = "beam:%d" % node.get_instance_id()   # a beam is one volley
+	elif id == "":
+		id = "%d" % Engine.get_physics_frames()
+	id = "%s|%s" % [id, node.source]
+	if seen_volleys.has(id):
+		return
+	seen_volleys[id] = true
+	var key = "%s|%s" % [node.source if node.source != "" else "other", _where()]
+	level_stats.volleys[key] = level_stats.volleys.get(key, 0) + 1

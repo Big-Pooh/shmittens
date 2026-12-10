@@ -160,9 +160,9 @@ func _on_mech_core():
 var _last_graze_msec = 0
 
 func _on_grazed(at: Vector2, on_beat: bool):
-	if Time.get_ticks_msec() - _last_graze_msec < 80:
+	if Conductor.ticks_msec() - _last_graze_msec < 80:
 		return
-	_last_graze_msec = Time.get_ticks_msec()
+	_last_graze_msec = Conductor.ticks_msec()
 	var spark = Label.new()
 	spark.text = "✦" if on_beat else "·"
 	spark.add_theme_font_size_override("font_size", 22 if on_beat else 18)

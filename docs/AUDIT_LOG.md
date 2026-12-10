@@ -1825,3 +1825,53 @@ Left open (backlog D5): a start-level harness and shot kinds in death causes, so
 - Not done, now backlog D5 steps 1-4: lab fidelity (arrival state, killers by assist, volleys per source, sim-clock timers for repeatable seeds, the bot's staff-note model), Snowfall assist-only columns, `aimed()` assist relief, staff-note readability and musical thinning (rhythm: assist drops notes by count, not by beat; same-pitch 8ths form 55 px walls). The designer's question for the owner (is "BOSS OUTLASTED" a win for beginners?) is in the backlog and the PR.
 
 **Tests:** 561 passing (14 new checks), green 5 runs in a row before the review fixes and twice after.
+
+## Phase 31: lab fidelity, tooling slice of 0.D5 (auto-iteration loop, branch `auto/2026-12-10-lab-fidelity`)
+**Item:** the top open backlog item, 0.D5, step 1 "D5c, lab fidelity" (order set by the PR #17 panel). The owner's beat-sync priority (2026-12-07) was already fixed and merged in PR #16 (AUTOMATION_LOG 2026-12-08), so this run went back to the backlog. The four owner playtest items from 2026-11-30 were already in the backlog (F and G done, H open, I merged into D), so none were added.
+
+**Step 0 of this run:** no open loop PRs (#17 was merged by the loop on 2026-12-09), so there was nothing to merge.
+
+**Change (no gameplay value changed; nothing changes for a player):**
+- `Conductor.ticks_msec()`: the real clock in play, simulated unscaled milliseconds in bot runs. The gameplay timers that read `Time.get_ticks_msec()` now call it: the spell draw limit and cast-grace minimum (`gesture_input.gd`), held-fire suppression after a click (`gun.gd`), the graze, armour-ping, progression-check and spread-hint throttles, and the meow cooldown (`sfx.gd`, which also draws from the global random numbers). Bot runs play about 100x faster than real time, so these timers lasted about 100x too long in game time (the 250 ms cast-grace minimum about 25 s) and depended on the host's speed. Now the same seed replays the same run (checked: identical RESULT lines twice, also by two reviewers).
+- `tests/playthrough.gd`: `charges=`, `lives=`, `assist=`, `guardian` (the first attempt's state; HARD ignores assist and guardian, as the game does) and `model=notebar,offaxis`. Full runs record the state at each planet-boss arrival (`arrivals`). Killers and the new `volleys` are keyed `source|where|a<assist>`; a volley is what one source fires in one physics frame (split and burst pieces grouped the same way, a beam is one volley).
+- `tests/persona_bot.gd`: two bot-model switches, off by default. `notebar`: a boss's staff notes are noticed once per bar they were fired in (stamped at fire time). `offaxis`: at a boss the bot holds a row 150 px above or below it instead of parking level with it.
+- `tools/montecarlo.py`: an "Arrival at the boss" table in full reports; `--boss` focus runs start from `FOCUS_ARRIVAL` (the measured lower medians; `--cold` keeps the old cold start); a lab summary with standard errors; the Killers table adds deaths per 100 volleys and deaths without/with assist (`?` for older runs); `--model`.
+- Tests: 7 new checks (arguments, the sim clock in play and in bot runs, unscaled time during slow motion, the draw limit on the sim clock). 568 passing.
+
+**Arrival at the boss** (full games on this branch, `--runs 10`; medians of the first arrival per run): the noob arrives at gun 1 everywhere (game overs reset the gun), with 0-1 charges, 2-3 lives, assist 0 on P1/P2, 1 on P3-P6 and 2 on P7, and the early guardian on in 100% of runs (it never reached P8, so P8 copies P7). The average bot arrives at gun 5 from P2 (gun 2 at P1), 0-1 charges, 2-3 lives, no assist. The PR #17 lab's cold start (noob gun 2, no assist, 3 lives) was wrong in both directions: a stronger gun, but no assisted shot speed.
+
+**Bot playthroughs, full game** (`montecarlo --runs 4`, same seeds, main → branch). The timer fix changes bot behaviour slightly, so lab numbers from before this branch are not comparable with new ones.
+
+| Persona | deaths per run | game overs per run | furthest planet | game finished | bosses beaten |
+|---|---|---|---|---|---|
+| noob | 37.0 → 39.8 | 7.5 → 7.8 | 7.2 → 7.5 | 0% → 0% | 0.2 → 0.0 |
+| average | 11.2 → 11.5 | 1.5 → 1.5 | 8 → 8 | 100% → 100% | 6.8 → 6.8 |
+| speedrunner | 0 → 0 | 0 → 0 | 8 → 8 | 100% → 100% | 8 → 8 |
+
+**Lab at every boss from the arrival state** (`--planet N --boss --personas noob,average --runs 30`, deaths a run ± standard error):
+
+| Planet | noob deaths | noob top killers (a run, per 100 volleys) | average deaths | average boss beaten |
+|---|---|---|---|---|
+| 1 Mecha Tank | 0.77 ± 0.12 | staff_note 0.60 (0.8) | 0.40 ± 0.11 | 63% |
+| 2 Mothership | 1.77 ± 0.21 | wall 0.60 (4.7), staff_note 0.37 (0.4) | 1.13 ± 0.18 | 100% |
+| 3 Rat King | 1.43 ± 0.19 | arc 0.43 (4.2), ring 0.30 (1.4) | 0.97 ± 0.19 | 100% |
+| 4 Sho | 4.47 ± 0.52 | staff_note 1.50 (0.8), curtain 1.30 (5.6) | 0.83 ± 0.17 | 100% |
+| 5 Big Cheese | 1.50 ± 0.20 | wall 0.70 (4.5), staff_note 0.57 (0.8) | 1.23 ± 0.14 | 83% |
+| 6 DJ Squeak | 1.70 ± 0.28 | staff_note 1.17 (1.3), aimed 0.47 (1.0) | 1.30 ± 0.17 | 100% |
+| 7 Frostbite | 4.73 ± 0.52 | curtain 3.57 (7.5), pincer 0.80 (4.9) | 1.70 ± 0.30 | 73% |
+| 8 Sho MAX (noob extrapolated) | 1.03 ± 0.23 | staff_note 0.33 (0.2), wall 0.30 (1.5) | 1.20 ± 0.20 | 90% |
+
+- Cold start → arrival state: P4 noob 6.10 → 4.47, average 2.03 → 0.83; P7 noob 9.40 → 4.73, average 2.40 → 1.70 (the average has charges and the guardian at P7). The noob still beats almost no boss (0-10%).
+- Snowfall (`frostbite.curtain`) stays the one wall: 3.57 noob deaths a run, 7.5 per 100 volleys, all of them with assist on (P4 `sho.curtain`: 1.30, also all assisted). Assist slows the curtain but doesn't thin it.
+- Staff notes kill 0.2-1.3 per 100 volleys (curtains 3.6-9.5), but they fire so many volleys that they are the top per-run killer in 11 of 16 persona×planet cells (game-balance). Per 100 volleys only compares patterns of similar volley size.
+- Bot model (noob deaths a run, arrival state): Sho 4.47 → 2.87 (notebar) / 2.93 (offaxis), staff notes 1.50 → 0.90 / 0.53; DJ Squeak 1.70 → 1.60 (notebar) / **0.07 (offaxis)**. Staff notes fly in a ±105 px band around the boss's row (`boss.gd` stave), so a cat 150 px off that row can't be hit by them. At DJ Squeak that row is almost completely safe (its aimed shots also fell 0.47 → 0.07, partly a bot dodging effect). Designer and game-balance: a design finding (a habit trap for players who park level with the boss, and a safe row for players who don't), not a bot artefact; the owner's playtest decides which model is closer to people.
+
+**Reviewer panel** (6 independent agents; no serious finding, no gameplay regression):
+- godot-code-reviewer (fix first → fixed), qa-bug-hunter (fix first → fixed): volleys were overcounted for split/burst pieces and merged two patterns fired on the same frame → a volley is now id + source, pieces grouped per source and frame; HARD focus runs claimed assist and guardian the game didn't give → recorded as off; FOCUS_ARRIVAL held placeholders → measured values in this PR; old runs counted all deaths as unassisted → `?`; the lab summary's seed range; `--cold` without `--boss` is an error; the sim clock starts "open" like a running game; a draw-limit test.
+- rhythm-specialist (approve): notebar stamped the bar when the bot first saw a note, not when it was fired → fixed. One bar is the generous bound, one note the harsh one. Read offaxis as "players can ignore the melody", which would hollow out "you can hear the gap".
+- first-time-player (no visible change): staff notes matter most for a first-timer (every boss from P1), then aimed, then Snowfall (P7, most beginners have quit by then). Notes look like every other boss bullet, spawn inside the boss and surge after each beat; tint and stem them, add a tip.
+- senior-game-designer (merge): next run Snowfall assist-only; then back to waves, where the noob loses most of its time and deaths and why it reaches every boss at gun 1 (a game over resets the gun). Demote `aimed()` relief. Staff notes: teach the habit (stave lines, tint, a tip), don't cut numbers; record in session stats how much boss time a player spends within 60 px of the boss's row.
+- game-balance (sound, merge): staff notes are the top per-run killer (not a footnote); the safe row at DJ Squeak; arrival defaults sensible, but medians from 10 runs hide a cliff (noob P4 assist 1.5) → an `--arrival sample` mode later; missing state: Second Wind, bomb used, guardian charge; FOCUS_ARRIVAL goes stale when waves or assist change.
+- Not done, now in the backlog (D5): arrival sampling and drift warning, Second Wind / bomb-used in the arrival record, the row-share session stat.
+
+**Tests:** 568 passing (7 new checks).
