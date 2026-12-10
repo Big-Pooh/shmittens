@@ -59,11 +59,14 @@ DEATHS_PER_MIN_SWEET = {"noob": 0.8, "average": 0.6, "speedrunner": 0.35}
 PACE_RANGE = {"noob": (60, 240), "average": (45, 180), "speedrunner": (25, 90)}
 # Focus runs without --gun start at the gun level a persona typically has there (death map "gun level"
 # column, main on 2026-12-09, --runs 4: the noob averages 1-2 because game overs reset the gun).
+ARRIVAL_EXTRAPOLATED = {("noob", 8)}
 FOCUS_GUN = {"planet": {"noob": 1, "average": 4, "speedrunner": 5}, "boss": {"noob": 2, "average": 5, "speedrunner": 5}}
 # 0.D5c: the state at a persona's FIRST arrival at each planet boss in full games ("Arrival at the boss"
-# table, branch auto/2026-12-10-lab-fidelity, montecarlo --runs 10, AUDIT_LOG phase 31): planet ->
-# (gun level, charges, lives, assist, early guardian on). Lower medians (a .5 rounds down, the harder
-# side); guardian = on in more than half of the runs. Noob P8 (never reached) copies P7.
+# table, measured 2026-12-10 on branch auto/2026-12-10-lab-fidelity (main 208543b + this PR), montecarlo
+# --runs 10, AUDIT_LOG phase 31): planet -> (gun level, charges, lives, assist, early guardian on).
+# Lower medians (a .5 rounds down, the harder side); guardian = on in more than half of the runs.
+# Noob P8 is extrapolated (the noob never reached it): a copy of P7. Re-measure after any change to
+# waves, assist or the economy (the full report prints the arrival table).
 FOCUS_ARRIVAL = {
     "noob": {1: (1, 0, 2, 0, True), 2: (1, 0, 2, 0, True), 3: (1, 1, 2, 1, True), 4: (1, 0, 2, 1, True),
              5: (1, 0, 3, 1, True), 6: (1, 0, 2, 1, True), 7: (1, 0, 2, 2, True), 8: (1, 0, 2, 2, True)},
@@ -304,7 +307,8 @@ def killer_table(rs):
            "(w<n> = wave, c<n> = boss card). Boss shots are named boss.pattern; \"other\" = fired outside a pattern helper.",
            "Per 100 v = deaths per 100 volleys that source fired (shots fired together count once). a0 / a1+ = deaths",
            "per run without / with assist. A staff note (the melody as bullets) is one volley per note or chord, while",
-           "the notebar bot model reads a bar of them as one pattern.", "",
+           "the notebar bot model reads a bar of them as one pattern. Per 100 v only compares patterns of a similar",
+           "volley size (a curtain volley is a whole row, a note 1-2 bullets); rank killers by deaths per run.", "",
            "| Level | top killers: deaths per run [per 100 v; a0 / a1+] (where) |", "|---|---|"]
     rows = 0
     for i in range(LEVELS):
@@ -365,6 +369,8 @@ def analyze(runs_dir=None, report_path=None):
             focus["planet"], " from its boss" if focus["boss"] else "", starts),
             "checkpoint with gun level 1 (and one more assist level on NORMAL), as in play. Drop rate and fun treat the",
             "planet as if it were reached normally. Bot model: %s." % (", ".join(model) if model else "default"), ""]
+        if focus["boss"] and any((p, focus["planet"]) in ARRIVAL_EXTRAPOLATED for p, rs in runs.items() if rs):
+            lines += ["Note: the noob's arrival state at this boss is extrapolated (it never got there in full runs).", ""]
     for persona in PERSONAS:
         rs = runs[persona]
         if not rs:
