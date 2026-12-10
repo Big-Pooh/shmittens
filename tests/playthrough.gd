@@ -346,6 +346,8 @@ func _on_node_added(node: Node) -> void:
 	var script = node.get_script()
 	if script == null or (script.resource_path != SHOT_SCRIPT and script.resource_path != BEAM_SCRIPT):
 		return
+	if script.resource_path == SHOT_SCRIPT and node.source.ends_with(".staff_note"):
+		node.set_meta("fired_bar", int(floor(conductor.beat_position() / 4.0)))   # bot model "notebar"
 	var id = node.get("volley") if script.resource_path == SHOT_SCRIPT else ""
 	if id == null:
 		id = ""

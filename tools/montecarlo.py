@@ -301,7 +301,8 @@ def killer_table(rs):
     out = ["", "Killers (per run that played the planet): what dealt the deaths, and where most of them happened",
            "(w<n> = wave, c<n> = boss card). Boss shots are named boss.pattern; \"other\" = fired outside a pattern helper.",
            "Per 100 v = deaths per 100 volleys that source fired (shots fired together count once). a0 / a1+ = deaths",
-           "per run without / with assist.", "",
+           "per run without / with assist. A staff note (the melody as bullets) is one volley per note or chord, while",
+           "the notebar bot model reads a bar of them as one pattern.", "",
            "| Level | top killers: deaths per run [per 100 v; a0 / a1+] (where) |", "|---|---|"]
     rows = 0
     for i in range(LEVELS):

@@ -61,7 +61,8 @@ var release_at = -1.0
 var sim_time = 0.0
 # 0.D5c bot-model switches (playthrough.gd model=...), off by default:
 #   "notebar": a boss's staff notes (the melody as bullets, 1-2 per volley, many volleys) are read
-#              as one pattern per bar, like a wall, instead of one roll per note;
+#              as one pattern per bar they were fired in, instead of one roll per note (rhythm review:
+#              one bar is the generous bound, one note the harsh one; the truth lies between);
 #   "offaxis": at a boss, hold a row OFFAXIS_ROW px above or below it instead of parking level with
 #              it (a human aims with the mouse and needn't share the boss's row).
 var model = []
@@ -224,9 +225,8 @@ var PER_BULLET = OS.get_environment("SMITTENS_PER_BULLET") == "1"
 func _noticed(node: Node, now: float) -> bool:
 	var id = node.volley if node is EnemyShot and node.volley != "" and not PER_BULLET else node.get_instance_id()
 	if "notebar" in model and node is EnemyShot and node.source.ends_with(".staff_note"):
-		if not node.has_meta("bot_bar"):   # the bar it was first seen in, fixed for the note's life
-			node.set_meta("bot_bar", "%s:%d" % [node.source, int(floor(Conductor.beat_position() / 4.0))])
-		id = node.get_meta("bot_bar")
+		# the bar the note was fired in (stamped by playthrough.gd), so the groups follow the music
+		id = "%s:%d" % [node.source, node.get_meta("fired_bar", int(floor(Conductor.beat_position() / 4.0)))]
 	if not seen_threats.has(id):
 		seen_threats[id] = [now, rng.randf() < p.dodge_chance]
 	var info = seen_threats[id]
