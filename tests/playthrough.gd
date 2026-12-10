@@ -176,8 +176,13 @@ func _run():
 	game.set_difficulty(mode)
 	game.skip_intro = true
 	game.clear_assist()
-	if start_assist >= 0 and game.challenge == game.Challenge.NORMAL:
+	if game.challenge != game.Challenge.NORMAL:
+		start_assist = -1   # HARD / TOUHOU: no assist and no guardian (Game.add_assist, Shmitten._process),
+		start_guardian = false   # so the report doesn't claim help the game didn't give
+	elif start_assist >= 0:
 		game.assist = maxi(start_assist, game.assist)   # RELAXED keeps 1; before main.tscn: Game.reset() gives +1 life per assist level (max 2)
+		start_assist = game.assist
+	conductor.sim_msec = 100000.0   # as if the game had been running a while (throttles start open, like in play)
 	node_added.connect(_on_node_added)
 	game.judged.connect(_on_judged)
 	game.player_hit.connect(_on_hit)
@@ -334,15 +339,21 @@ const SHOT_SCRIPT = "res://scenes/enemies/enemy_shot.gd"
 const BEAM_SCRIPT = "res://scenes/enemies/enemy_beam.gd"
 
 # 0.D5c exposure: count each volley once, by what fired it (deaths per 100 volleys in the report).
-# Shots get their volley and source right before add_child; split pieces are added later in the
-# same way, so they count as the parent's volley only when fired in the same frame.
+# A volley is the shots one source fires in one physics frame: the shot's volley id ("<shooter>:<frame>")
+# plus its source, since a boss can fire two patterns on the same frame. Split, burst and elite pieces
+# have no volley id, so their pieces fired in one frame are grouped by source and frame.
 func _on_node_added(node: Node) -> void:
 	var script = node.get_script()
 	if script == null or (script.resource_path != SHOT_SCRIPT and script.resource_path != BEAM_SCRIPT):
 		return
 	var id = node.get("volley") if script.resource_path == SHOT_SCRIPT else ""
-	if id == "" or id == null:
-		id = str(node.get_instance_id())
+	if id == null:
+		id = ""
+	if script.resource_path == BEAM_SCRIPT:
+		id = "beam:%d" % node.get_instance_id()   # a beam is one volley
+	elif id == "":
+		id = "%d" % Engine.get_physics_frames()
+	id = "%s|%s" % [id, node.source]
 	if seen_volleys.has(id):
 		return
 	seen_volleys[id] = true

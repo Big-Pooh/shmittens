@@ -2037,6 +2037,19 @@ func _playtest3_tests():
 	conductor.advance_sim_msec(0.25 / 60.0)
 	Engine.time_scale = saved_scale
 	check(absi(conductor.ticks_msec() - (1234 + 17)) <= 1, "0.D5c: the simulated clock counts unscaled time, like the real one (%d)" % conductor.ticks_msec())
+	# a spell drawing ends at MAX_DRAW_TIME of simulated time (it ran ~100x too long in bot runs)
+	conductor.sim_msec = 50000.0
+	gestures.begin(Vector2(900, 360))
+	var began = gestures.drawing
+	conductor.sim_msec += gestures.MAX_DRAW_TIME * 1000.0 - 100.0
+	gestures._process(0.0)
+	var still = gestures.drawing
+	conductor.sim_msec += 200.0
+	gestures._process(0.0)
+	check(began and still and not gestures.drawing, "0.D5c: in bot runs a drawing ends after MAX_DRAW_TIME of simulated time")
+	if gestures.drawing:
+		gestures.cancel()
+	Engine.time_scale = 1.0
 	conductor.sim_clock = saved_sim
 	conductor.sim_msec = saved_sim_msec
 	# a bomber's bomb bursts into pieces that keep its name

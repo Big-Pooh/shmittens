@@ -182,7 +182,9 @@ def lab_summary(rs):
             ("cleared", [1.0 if lv["cleared"] else 0.0 for lv in played]),
             ("boss beaten", [1.0 if lv.get("boss_kills", 0) else 0.0 for lv in played]),
             ("minutes", [lv["seconds"] / 60 for lv in played])]
-    out = ["", "Lab summary (mean ± standard error over %d runs, seeds 1-%d):" % (len(played), len(played)), "",
+    seeds = sorted(r["seed"] for r in rs)
+    seed_text = "seeds %d-%d" % (seeds[0], seeds[-1]) if seeds == list(range(seeds[0], seeds[-1] + 1)) else "seeds " + ", ".join(map(str, seeds))
+    out = ["", "Lab summary (mean ± standard error over %d runs, %s):" % (len(played), seed_text), "",
            "| measure | mean ± s.e. |", "|---|---|"]
     for name, values in rows:
         m, se = mean_se(values)
@@ -286,9 +288,9 @@ def boss_cards(rs):
 
 
 def split_key(key):
-    """"source|where|a<n>" -> (source, where, assist); older runs have no assist part (counted as a0)."""
+    """"source|where|a<n>" -> (source, where, assist); older runs have no assist part (assist None)."""
     parts = key.split("|")
-    assist = int(parts[2][1:]) if len(parts) > 2 and parts[2][1:].isdigit() else 0
+    assist = int(parts[2][1:]) if len(parts) > 2 and parts[2][1:].isdigit() else None
     return parts[0], parts[1] if len(parts) > 1 else "-", assist
 
 
@@ -315,7 +317,10 @@ def killer_table(rs):
                 total[source] = total.get(source, 0) + n
                 where.setdefault(source, {})
                 where[source][at] = where[source].get(at, 0) + n
-                assisted[source] = assisted.get(source, 0) + (n if assist > 0 else 0)
+                if assist is None:
+                    assisted[source] = None   # an older run: the assist level wasn't recorded
+                elif assisted.get(source, 0) is not None:
+                    assisted[source] = assisted.get(source, 0) + (n if assist > 0 else 0)
             for key, n in lv.get("volleys", {}).items():
                 source = split_key(key)[0]
                 volleys[source] = volleys.get(source, 0) + n
@@ -327,8 +332,9 @@ def killer_table(rs):
         for s, n in top:
             v = volleys.get(s, 0)
             exposure = ("%.1f" % (100.0 * n / v) if v else "-") if has_volleys else "-"
-            cells.append("%s %.2f [%s; %.2f / %.2f] (%s)" % (
-                s, n / k, exposure, (n - assisted[s]) / k, assisted[s] / k,
+            split = "? / ?" if assisted[s] is None else "%.2f / %.2f" % ((n - assisted[s]) / k, assisted[s] / k)
+            cells.append("%s %.2f [%s; %s] (%s)" % (
+                s, n / k, exposure, split,
                 ", ".join(at for at, _ in sorted(where[s].items(), key=lambda kv: -kv[1])[:2])))
         out.append("| %d | %s |" % (i + 1, "; ".join(cells)))
     out.append("")
@@ -353,7 +359,7 @@ def analyze(runs_dir=None, report_path=None):
         model = first["focus"].get("model") or []
         lines += ["Focus run: planet %d%s. First attempt (per persona): %s. Retries start from the" % (
             focus["planet"], " from its boss" if focus["boss"] else "", starts),
-            "checkpoint with one more assist level and gun level 1, as in play. Drop rate and fun treat the",
+            "checkpoint with gun level 1 (and one more assist level on NORMAL), as in play. Drop rate and fun treat the",
             "planet as if it were reached normally. Bot model: %s." % (", ".join(model) if model else "default"), ""]
     for persona in PERSONAS:
         rs = runs[persona]
@@ -425,8 +431,10 @@ def main():
                     help="focus run from a boss: the old cold start (FOCUS_GUN, no charges, no assist)")
     ap.add_argument("--model", default="", help="bot-model switches, comma-separated: notebar, offaxis")
     args = ap.parse_args()
-    if (args.boss or args.gun or args.cold) and not args.planet:
-        ap.error("--boss, --gun and --cold need --planet")
+    if (args.boss or args.gun) and not args.planet:
+        ap.error("--boss and --gun need --planet")
+    if args.cold and not args.boss:
+        ap.error("--cold needs --planet N --boss")
     models = [m for m in args.model.split(",") if m]
     if any(m not in ("notebar", "offaxis") for m in models):
         ap.error("--model must be from notebar,offaxis")
