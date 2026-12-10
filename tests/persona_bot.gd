@@ -59,6 +59,13 @@ var stroke_index = 0
 var drawing_skill = ""
 var release_at = -1.0
 var sim_time = 0.0
+# 0.D5c bot-model switches (playthrough.gd model=...), off by default:
+#   "notebar": a boss's staff notes (the melody as bullets, 1-2 per volley, many volleys) are read
+#              as one pattern per bar, like a wall, instead of one roll per note;
+#   "offaxis": at a boss, hold a row OFFAXIS_ROW px above or below it instead of parking level with
+#              it (a human aims with the mouse and needn't share the boss's row).
+var model = []
+const OFFAXIS_ROW = 150.0
 
 
 # persona = "noob" | "average" | "speedrunner" | "skill:<0..1>" (blend: 0 = noob, 0.5 = average, 1 = speedrunner)
@@ -216,6 +223,10 @@ var PER_BULLET = OS.get_environment("SMITTENS_PER_BULLET") == "1"
 
 func _noticed(node: Node, now: float) -> bool:
 	var id = node.volley if node is EnemyShot and node.volley != "" and not PER_BULLET else node.get_instance_id()
+	if "notebar" in model and node is EnemyShot and node.source.ends_with(".staff_note"):
+		if not node.has_meta("bot_bar"):   # the bar it was first seen in, fixed for the note's life
+			node.set_meta("bot_bar", "%s:%d" % [node.source, int(floor(Conductor.beat_position() / 4.0))])
+		id = node.get_meta("bot_bar")
 	if not seen_threats.has(id):
 		seen_threats[id] = [now, rng.randf() < p.dodge_chance]
 	var info = seen_threats[id]
@@ -228,6 +239,8 @@ func _move(target):
 	var goal = Vector2(p.home_x, cat.global_position.y)
 	if target:
 		goal.y = target.global_position.y
+		if target is Boss and "offaxis" in model:
+			goal.y += OFFAXIS_ROW if target.global_position.y < Game.SCREEN.get_center().y else -OFFAXIS_ROW
 	var pickup = _nearest_pickup()
 	if pickup:
 		goal = pickup.global_position
