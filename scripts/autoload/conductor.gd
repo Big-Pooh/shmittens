@@ -57,6 +57,9 @@ var offset_ms = 0.0
 var time_override = -1.0
 # Simulation (automated playthroughs): advance time_override by unscaled frame time each frame
 var sim_clock = false
+# backlog 0.D5c: unscaled milliseconds of simulated time, so gameplay timers that run on the real
+# clock (draw time limit, click suppression, throttles) replay the same way for the same seed
+var sim_msec = 0.0
 
 var _player: AudioStreamPlayer
 var _stream: AudioStreamSynchronized
@@ -276,7 +279,20 @@ func judge(t: float = song_time()) -> Judgement:
 var frame_phase = 0.0
 
 
+# Milliseconds for gameplay timers: Time.get_ticks_msec() in play, simulated time in bot runs
+# (at ~100x the real clock barely moves between frames and differs from run to run).
+func ticks_msec() -> int:
+	return int(sim_msec) if sim_clock else Time.get_ticks_msec()
+
+
+# Bot runs: frame time is scaled by Engine.time_scale (slow motion while drawing); count it unscaled.
+func advance_sim_msec(delta: float) -> void:
+	if sim_clock:
+		sim_msec += delta / max(Engine.time_scale, 0.01) * 1000.0
+
+
 func _process(_delta):
+	advance_sim_msec(_delta)
 	# While the game is paused: pause the music and freeze the clock; on resume, shift the
 	# start time by the paused duration so beats continue exactly where they left off.
 	if get_tree().paused:

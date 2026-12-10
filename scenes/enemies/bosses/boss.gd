@@ -344,8 +344,8 @@ func _crack(amount: float):
 var _last_ping_msec = 0
 
 func _ping():
-	if Time.get_ticks_msec() - _last_ping_msec > 90:
-		_last_ping_msec = Time.get_ticks_msec()
+	if Conductor.ticks_msec() - _last_ping_msec > 90:
+		_last_ping_msec = Conductor.ticks_msec()
 		Sfx.play("armor_ping", -12.0)
 
 

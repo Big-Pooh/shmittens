@@ -416,7 +416,7 @@ func track(key: String, amount: float = 1.0):
 	# sprint 7 perf: per-frame timing stats never unlock anything; other checks are throttled
 	if key.begins_with("seconds_") or key == "focus_seconds":
 		return
-	var now = Time.get_ticks_msec()
+	var now = Conductor.ticks_msec()
 	if not _checking and (now - _last_check_msec > 500 or key in INSTANT_KEYS):
 		_checking = true
 		_last_check_msec = now
@@ -632,7 +632,7 @@ var _last_spread_hint = -100.0
 func suggest_spread():
 	if weapon == Weapon.SPREAD or tutorial_mode or lifetime.get("seconds_spread", 0.0) > 120.0:
 		return
-	var now = Time.get_ticks_msec() / 1000.0
+	var now = Conductor.ticks_msec() / 1000.0
 	if now - _last_spread_hint < SPREAD_HINT_EVERY:
 		return
 	_last_spread_hint = now

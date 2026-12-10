@@ -127,7 +127,7 @@ func _process(_delta):
 	var player = _player()
 	if player == null or player.is_dead or Game.is_game_over:
 		cancel()
-	elif Time.get_ticks_msec() - started_msec > MAX_DRAW_TIME * 1000.0:
+	elif Conductor.ticks_msec() - started_msec > MAX_DRAW_TIME * 1000.0:
 		finish()
 
 
@@ -138,7 +138,7 @@ func begin(at = null):
 		return
 	drawing = true
 	Game.drawing = true
-	started_msec = Time.get_ticks_msec()
+	started_msec = Conductor.ticks_msec()
 	points.clear()
 	trail.clear_points()
 	trail.modulate.a = 1.0
@@ -166,7 +166,7 @@ const GRACE_MIN_POINTS = 8
 const GRACE_MIN_MSEC = 250
 
 func _stop_drawing():
-	if points.size() >= GRACE_MIN_POINTS or Time.get_ticks_msec() - started_msec >= GRACE_MIN_MSEC:
+	if points.size() >= GRACE_MIN_POINTS or Conductor.ticks_msec() - started_msec >= GRACE_MIN_MSEC:
 		Game.start_cast_grace()   # the combo survives the cast (+ a few beats to get back on the beat)
 	drawing = false
 	Game.drawing = false
