@@ -18,6 +18,7 @@ const ENDING_DELAY = 3.5
 var queen_cage: QueenCage
 var shake_strength = 0.0
 var game_over_checkpoint = 0   # saved before the runner stops
+var game_over_gun = 1          # gun level when that checkpoint began (0.D5 step 2)
 # Dance break rewards: each on-beat tap = DANCE_SCORE points + 1 cheese (max DANCE_CHEESE per break)
 const DANCE_SCORE = 50
 const DANCE_CHEESE = 4
@@ -103,7 +104,8 @@ func _on_level_started(index: int):
 		if Game.assist > 0:
 			var extra = min(Game.assist, 2)
 			help = "\nHELP ON: fewer, slower shots, +%d %s, spells clear bullets near you" % [extra, "life" if extra == 1 else "lives"]
-		hud.show_message("PLANET %d - TRY AGAIN from %s%s" % [index + 1, where, help])
+		var gun = " - gun Lv %d" % Game.gun_level if Game.gun_level > 1 else ""   # kept after the game over (0.D5 step 2)
+		hud.show_message("PLANET %d - TRY AGAIN from %s%s%s" % [index + 1, where, gun, help])
 	else:
 		hud.show_message("PLANET %d - %s\n%s" % [index + 1, level.title, level.story])
 
@@ -213,6 +215,7 @@ func _on_game_over():
 		hud.show_message("GAME OVER - wave %d\nscore %d%s\nR - play again     Esc - title" % [Game.wave, Game.score, "   NEW BEST!" if best else "   (best %d)" % Game.best_scores.get("endless", 0)])
 		return
 	game_over_checkpoint = level_runner.checkpoint()
+	game_over_gun = level_runner.checkpoint_gun
 	level_runner.stop()
 	Conductor.stop()
 	crosshair.set_captured(false)
@@ -254,6 +257,7 @@ func retry():
 		return
 	Game.start_level = Game.level
 	Game.start_wave = game_over_checkpoint
+	Game.retry_gun_level = Game.retry_gun(game_over_gun, Game.level)   # a game over costs at most one gun level
 	Game.add_assist()
 	get_tree().reload_current_scene()
 

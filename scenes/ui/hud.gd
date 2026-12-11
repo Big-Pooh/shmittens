@@ -93,7 +93,8 @@ func _on_gun_level(level: int) -> void:
 	gun_label.text = "Lv %d" % level
 	# at the top level the next yarn does nothing: the bar dims (it still fills, for after a death)
 	yarn_bar.modulate = Color(1, 1, 1, 0.35) if level >= Game.MAX_GUN_LEVEL else Color.WHITE
-	if level > _shown_gun_level and not Game.tutorial_mode and Game.first_time("yarn"):
+	# a checkpoint retry starts above level 1 (0.D5 step 2): that is not a yarn level-up
+	if level > _shown_gun_level and not Game.resetting and not Game.tutorial_mode and Game.first_time("yarn"):
 		show_tip("GUN LEVEL UP!\nYarn makes your shots stronger. Tap on the beat to fill the pink bar under Lv: a full bar (32 on-beat taps) is another yarn.\nAn off-beat tap unravels it a little; you don't need a perfect streak.")
 	_shown_gun_level = level
 

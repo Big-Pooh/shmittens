@@ -1286,14 +1286,20 @@ func _assist_tests():
 	runner.state = runner.State.WAVES
 	runner.wave_index = 2
 	game.lives = 1
+	runner.checkpoint_gun = 4   # 0.D5 step 2: the gun level this wave began with
 	cat.is_invulnerable = false
 	cat.hit("shot")
 	check(game.is_game_over and main.game_over_checkpoint == 2, "game over remembers the current wave")
+	check(main.game_over_gun == 4, "0.D5: game over remembers the gun level its checkpoint began with")
 	main.retry()
 	for i in 4:
 		await process_frame
 	var retried = current_scene
 	check(retried.level_runner.from_wave == 2 and game.assist == 1 and game.lives == game.START_LIVES + 1, "retry resumes at that wave with assist")
+	check(game.gun_level == 3 and game.retry_gun_level == 0 and not game.resetting,
+		"0.D5: a game over costs one gun level from the checkpoint's level, not a reset to 1 (got %d)" % game.gun_level)
+	check(retried.level_runner.checkpoint_gun == 3, "0.D5: the retried checkpoint starts from the kept gun level")
+	_retry_gun_tests()
 	check(is_equal_approx(game.shot_speed_factor(), 1.0 * (1.0 - game.ASSIST_SHOT_SLOWDOWN)), "assist slows enemy shots")
 	check(game.shot_speed_factor() <= 0.85, "0.D3: one game over slows enemy shots by at least 15 percent")
 	game.add_assist()
@@ -1325,6 +1331,35 @@ func _assist_tests():
 	game.clear_assist()
 	game.start_wave = 0
 	conductor.time_override = -1.0
+
+
+# 0.D5 step 2: the retry gun rule on its own (NORMAL / RELAXED only, floor from planet 2).
+func _retry_gun_tests():
+	var was_challenge = game.challenge
+	var was_endless = game.endless_mode
+	game.challenge = game.Challenge.NORMAL
+	game.endless_mode = false
+	check(game.retry_gun(5, 3) == 4 and game.retry_gun(3, 0) == 2 and game.retry_gun(1, 0) == 1,
+		"0.D5: a retry keeps the checkpoint's gun level minus one (level 1 stays 1 on planet 1)")
+	check(game.retry_gun(1, 1) == game.RETRY_GUN_FLOOR and game.retry_gun(2, 6) == game.RETRY_GUN_FLOOR,
+		"0.D5: from planet 2 a retry never starts below the floor")
+	check(game.retry_gun(9, 7) == game.MAX_GUN_LEVEL and game.retry_gun(0, 0) == 1, "0.D5: retry gun stays within 1..max")
+	game.challenge = game.Challenge.HARD
+	check(game.retry_gun(5, 3) == 1, "0.D5: HARD keeps the full gun reset")
+	game.challenge = game.Challenge.NORMAL
+	game.endless_mode = true
+	check(game.retry_gun(5, 3) == 1, "0.D5: Endless keeps the full gun reset")
+	game.endless_mode = was_endless
+	game.challenge = was_challenge
+	# reset() uses a retry gun level once, then new games start at 1 again
+	var keep = [game.gun_level, game.lives]
+	game.retry_gun_level = 4
+	game.reset()
+	check(game.gun_level == 4 and game.retry_gun_level == 0, "0.D5: reset() starts a retry at its gun level")
+	game.reset()
+	check(game.gun_level == 1, "0.D5: the retry gun level is used once")
+	game.gun_level = keep[0]
+	game.lives = keep[1]
 
 
 func _rank_tests():
