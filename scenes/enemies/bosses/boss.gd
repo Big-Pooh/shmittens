@@ -526,7 +526,7 @@ func rose(count: int, speed: float, petals: int, offset: float = 0.0, kind: int 
 
 # CURTAIN ("rain"): bullets drop from the top edge across the screen in columns, with a
 # gentle sideways drift; `gap_x` leaves a safe column you can sit in.
-# Backlog 0.D5 step 1: assisted players also get a thinner curtain (one column fewer per
+# Backlog 0.D5 step 1: assisted players also get a thinner curtain (and pincer: one column fewer per
 # assist level, never below CURTAIN_ASSIST_MIN_COLUMNS). Wider spacing alone could narrow the
 # safe hole (fewer columns fall inside the fixed gap), so when assisted the cut is at least one
 # column spacing either side of gap_x: the hole never gets narrower than unassisted.
@@ -547,7 +547,7 @@ func curtain(columns: int, speed: float, gap_x: float, kind: int = EnemyShot.Kin
 	shot_tag = outer
 
 
-# Columns a curtain fires for this challenge and assist (HARD/TOUHOU never have assist).
+# Columns a curtain or pincer fires for this challenge and assist (HARD/TOUHOU never have assist).
 static func curtain_columns(columns: int) -> int:
 	columns = dense(columns)
 	if Game.assist > 0:
@@ -653,13 +653,17 @@ func searchlight(phase: float, count: int, speed: float):
 
 
 # PINCER: bullets drop from the top and rise from the bottom in matching columns, closing on
-# the middle; `gap_x` leaves a safe column.
+# the middle; `gap_x` leaves a safe column. Assisted: thinner like a curtain (backlog 0.D5 step 1).
 func pincer(columns: int, speed: float, gap_x: float):
 	var outer = _tag("pincer")
-	columns = dense(columns)
+	columns = curtain_columns(columns)
+	var width = global_position.x - 180.0
+	var half_gap = 90.0
+	if Game.assist > 0:
+		half_gap = maxf(90.0 * 1.25, width / columns * 1.01)
 	for i in columns:
-		var x = 80.0 + (global_position.x - 180.0) * (i + 0.5) / columns
-		if absf(x - gap_x) < 90.0 * (1.25 if Game.assist > 0 else 1.0):
+		var x = 80.0 + width * (i + 0.5) / columns
+		if absf(x - gap_x) < half_gap:
 			continue
 		_spawn_shot(Vector2(x, 24.0), Vector2.DOWN, speed, EnemyShot.Kind.RICE)
 		_spawn_shot(Vector2(x, 696.0), Vector2.UP, speed, EnemyShot.Kind.RICE)

@@ -1929,37 +1929,44 @@ func _playtest3_tests():
 		cols.append([curtain_boss.curtain_columns(11), curtain_boss.curtain_columns(9), curtain_boss.curtain_columns(6)])
 	check(cols == [[11, 9, 6], [10, 8, 6], [9, 7, 6], [8, 7, 6]],
 		"0.D5: an assisted curtain drops one column per assist level, never below 7 (or below what it had) (%s)" % [cols])
-	var by_assist = []   # [assist, average shots per curtain, narrowest safe hole]
-	for a in 4:
-		game.assist = a
-		var total = 0
-		var narrowest = 1.0e9
-		for gap_x in range(160, 860, 9):
-			var before_ids = {}
-			for shot in get_nodes_in_group("enemy_shots"):
-				before_ids[shot.get_instance_id()] = true
-			curtain_boss.curtain(11, 130.0, float(gap_x))
-			var left = 60.0
-			var right = 60.0 + (curtain_boss.global_position.x - 140.0)
-			for shot in get_nodes_in_group("enemy_shots"):
-				if before_ids.has(shot.get_instance_id()):
-					continue
-				total += 1
-				var x = shot.position.x
-				if x <= gap_x:
-					left = maxf(left, x)
+	var gaps = range(160, 860, 9)
+	for pattern in ["curtain", "pincer"]:
+		var by_assist = []   # [assist, average orbs per row, narrowest safe hole between two columns]
+		for a in 4:
+			game.assist = a
+			var total = 0
+			var narrowest = 1.0e9
+			for gap_x in gaps:
+				var before_ids = {}
+				for shot in get_nodes_in_group("enemy_shots"):
+					before_ids[shot.get_instance_id()] = true
+				if pattern == "curtain":
+					curtain_boss.curtain(11, 130.0, float(gap_x))
 				else:
-					right = minf(right, x)
-				shot.queue_free()
-			narrowest = minf(narrowest, right - left)
-		by_assist.append([a, snappedf(total / float(len(range(160, 860, 9))), 0.01), snappedf(narrowest, 0.1)])
+					curtain_boss.pincer(10, 150.0, float(gap_x))
+				var left = -1.0e4   # no column on a side = open to the screen edge
+				var right = 1.0e4
+				for shot in get_nodes_in_group("enemy_shots"):
+					if before_ids.has(shot.get_instance_id()):
+						continue
+					shot.queue_free()
+					if shot.velocity.y <= 0.0:
+						continue   # a pincer's rising half mirrors the falling one
+					total += 1
+					var x = shot.position.x
+					if x <= gap_x:
+						left = maxf(left, x)
+					else:
+						right = minf(right, x)
+				narrowest = minf(narrowest, right - left)
+			by_assist.append([a, snappedf(total / float(gaps.size()), 0.01), snappedf(narrowest, 0.1)])
+		check(by_assist[1][1] < by_assist[0][1] and by_assist[2][1] < by_assist[1][1] and by_assist[3][1] < by_assist[2][1],
+			"0.D5: each assist level fires fewer %s orbs (%s)" % [pattern, by_assist])
+		check(by_assist[1][2] >= by_assist[0][2] and by_assist[2][2] >= by_assist[1][2] and by_assist[3][2] >= by_assist[2][2],
+			"0.D5: an assisted %s's safe hole never gets narrower (%s)" % [pattern, by_assist])
 	game.assist = assist_before
 	curtain_boss.queue_free()
 	await _clear_world()
-	check(by_assist[1][1] < by_assist[0][1] and by_assist[2][1] < by_assist[1][1] and by_assist[3][1] < by_assist[2][1],
-		"0.D5: each assist level fires fewer curtain orbs (%s)" % [by_assist])
-	check(by_assist.all(func(r): return r[2] >= by_assist[0][2]),
-		"0.D5: an assisted curtain's safe hole is never narrower than the unassisted one (%s)" % [by_assist])
 
 	# 0.D5 boss lab: every shot says what fired it, so bot deaths can be traced to a pattern or a mouse
 	var tagged = []
@@ -2155,6 +2162,8 @@ func _playtest3_tests():
 	var target = load("res://scenes/enemies/grunt.tscn").instantiate()
 	target.position = Vector2(700, 360)
 	target.max_health = 500
+	target.fire_slots = 1_000_000   # a still, silent target: its shots or a ram could kill the cat before the graze check below (real-clock flake)
+	target.marching = false
 	main.add_child(target)
 	game.aim_override = Vector2(700, 360)
 	check(cat.get_node("Gun").unleash_overdrive() and game.overdrive == 2, "F unleashes the overdrive")
