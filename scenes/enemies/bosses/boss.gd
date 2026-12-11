@@ -526,16 +526,43 @@ func rose(count: int, speed: float, petals: int, offset: float = 0.0, kind: int 
 
 # CURTAIN ("rain"): bullets drop from the top edge across the screen in columns, with a
 # gentle sideways drift; `gap_x` leaves a safe column you can sit in.
+# Backlog 0.D5 step 1: assisted players also get a thinner curtain (and pincer): one column fewer
+# per assist level, never below CURTAIN_ASSIST_MIN_COLUMNS. Wider spacing alone could narrow the
+# safe hole (fewer columns fall inside the fixed gap), so when assisted the cut reaches at least one
+# column spacing either side of gap_x (see _safe_half_gap): the hole is then 2-3 spacings wide
+# instead of 2, so it never gets narrower. Both levers count: at assist 1 most of the relief is the
+# wider hole (PR #19 lab). This holds for bosses firing from their slot (x 1060); far left of it the
+# hole would stop growing with assist.
+const CURTAIN_ASSIST_MIN_COLUMNS = 7
+const ASSIST_GAP_WIDEN = 1.25   # assisted: the fixed cut around gap_x is 25% wider
+
+
+# Half-width of the cut around gap_x: `base_half` unassisted; assisted, the wider cut and at least
+# one column spacing (x1.01, so the strict < also cuts a column sitting exactly one spacing away).
+static func _safe_half_gap(base_half: float, width: float, columns: int) -> float:
+	if Game.assist <= 0:
+		return base_half
+	return maxf(base_half * ASSIST_GAP_WIDEN, width / columns * 1.01)
+
 func curtain(columns: int, speed: float, gap_x: float, kind: int = EnemyShot.Kind.ORB, drift: float = 0.0):
 	var outer = _tag("curtain")
-	columns = dense(columns)
-	var gap = 150.0 * (1.25 if Game.assist > 0 else 1.0)
+	columns = curtain_columns(columns)
+	var width = global_position.x - 140.0
+	var half_gap = _safe_half_gap(75.0, width, columns)
 	for i in columns:
-		var x = 60.0 + (global_position.x - 140.0) * (i + 0.5) / columns
-		if absf(x - gap_x) < gap / 2.0:
+		var x = 60.0 + width * (i + 0.5) / columns
+		if absf(x - gap_x) < half_gap:
 			continue
 		_spawn_shot(Vector2(x, 24.0), Vector2(drift, 1.0).normalized(), speed, kind)
 	shot_tag = outer
+
+
+# Columns a curtain or pincer fires for this challenge and assist (HARD/TOUHOU never have assist).
+static func curtain_columns(columns: int) -> int:
+	columns = dense(columns)
+	if Game.assist > 0:
+		columns = maxi(columns - Game.assist, mini(columns, CURTAIN_ASSIST_MIN_COLUMNS))
+	return columns
 
 
 # SUN: a spiral that reverses its spin every bar, drawing a zigzag lattice.
@@ -636,13 +663,15 @@ func searchlight(phase: float, count: int, speed: float):
 
 
 # PINCER: bullets drop from the top and rise from the bottom in matching columns, closing on
-# the middle; `gap_x` leaves a safe column.
+# the middle; `gap_x` leaves a safe column. Assisted: thinner like a curtain (backlog 0.D5 step 1).
 func pincer(columns: int, speed: float, gap_x: float):
 	var outer = _tag("pincer")
-	columns = dense(columns)
+	columns = curtain_columns(columns)
+	var width = global_position.x - 180.0
+	var half_gap = _safe_half_gap(90.0, width, columns)
 	for i in columns:
-		var x = 80.0 + (global_position.x - 180.0) * (i + 0.5) / columns
-		if absf(x - gap_x) < 90.0 * (1.25 if Game.assist > 0 else 1.0):
+		var x = 80.0 + width * (i + 0.5) / columns
+		if absf(x - gap_x) < half_gap:
 			continue
 		_spawn_shot(Vector2(x, 24.0), Vector2.DOWN, speed, EnemyShot.Kind.RICE)
 		_spawn_shot(Vector2(x, 696.0), Vector2.UP, speed, EnemyShot.Kind.RICE)

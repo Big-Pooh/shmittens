@@ -1916,6 +1916,59 @@ func _playtest3_tests():
 	check(snow[0][2] > 0.0 and snow[0][2] < snow[1][2] and snow[0][3] < 0.5 * snow[1][3],
 		"0.D5: on NORMAL story Snowfall rows slant less and the slant changes less from bar to bar (%s)" % [snow])
 
+	# 0.D5 step 1: assisted curtains have fewer columns, and the safe hole never gets narrower
+	var assist_before = game.assist
+	var boss_script = load("res://scenes/enemies/bosses/boss.gd")
+	var cols = []
+	for a in 4:
+		game.assist = a
+		cols.append([boss_script.curtain_columns(11), boss_script.curtain_columns(9), boss_script.curtain_columns(6)])
+	check(cols == [[11, 9, 6], [10, 8, 6], [9, 7, 6], [8, 7, 6]],
+		"0.D5: an assisted curtain drops one column per assist level, never below 7 (or below what it had) (%s)" % [cols])
+	var curtain_boss = load("res://scenes/enemies/bosses/frostbite.gd").new()
+	curtain_boss.position = Vector2(1060, 360)   # Levels.BOSS_SLOT x: where bosses fire from
+	curtain_boss.drops = false
+	main.add_child(curtain_boss)
+	await frames(2)
+	var gaps = range(160, 900, 18)
+	for pattern in ["curtain", "pincer"]:
+		var by_assist = []   # [assist, average orbs per row, narrowest safe hole between two columns]
+		for a in 4:
+			game.assist = a
+			var total = 0
+			var narrowest = 1.0e9
+			for gap_x in gaps:
+				var before_ids = {}
+				for shot in get_nodes_in_group("enemy_shots"):
+					before_ids[shot.get_instance_id()] = true
+				if pattern == "curtain":
+					curtain_boss.curtain(11, 130.0, float(gap_x))
+				else:
+					curtain_boss.pincer(10, 150.0, float(gap_x))
+				var left = -1.0e4   # no column on a side = open to the screen edge
+				var right = 1.0e4
+				for shot in get_nodes_in_group("enemy_shots"):
+					if before_ids.has(shot.get_instance_id()):
+						continue
+					shot.queue_free()
+					if shot.velocity.y <= 0.0:
+						continue   # a pincer's rising half mirrors the falling one
+					total += 1
+					var x = shot.position.x
+					if x <= gap_x:
+						left = maxf(left, x)
+					else:
+						right = minf(right, x)
+				narrowest = minf(narrowest, right - left)
+			by_assist.append([a, snappedf(total / float(gaps.size()), 0.01), snappedf(narrowest, 0.1)])
+		check(by_assist[1][1] < by_assist[0][1] and by_assist[2][1] < by_assist[1][1] and by_assist[3][1] < by_assist[2][1],
+			"0.D5: each assist level fires fewer %s orbs (%s)" % [pattern, by_assist])
+		check(by_assist[1][2] >= by_assist[0][2] and by_assist[2][2] >= by_assist[1][2] and by_assist[3][2] >= by_assist[2][2],
+			"0.D5: an assisted %s's safe hole never gets narrower (%s)" % [pattern, by_assist])
+	game.assist = assist_before
+	curtain_boss.queue_free()
+	await _clear_world()
+
 	# 0.D5 boss lab: every shot says what fired it, so bot deaths can be traced to a pattern or a mouse
 	var tagged = []
 	var frost_tag = load("res://scenes/enemies/bosses/frostbite.gd").new()
@@ -2110,6 +2163,9 @@ func _playtest3_tests():
 	var target = load("res://scenes/enemies/grunt.tscn").instantiate()
 	target.position = Vector2(700, 360)
 	target.max_health = 500
+	target.fire_slots = 1_000_000   # a still, silent target: its shots or a ram could kill the cat before the graze check below (real-clock flake;
+	target.fire_slot = -1           # this test still runs on the wall clock). Slot -1 never matches bar % fire_slots.
+	target.marching = false
 	main.add_child(target)
 	game.aim_override = Vector2(700, 360)
 	check(cat.get_node("Gun").unleash_overdrive() and game.overdrive == 2, "F unleashes the overdrive")
