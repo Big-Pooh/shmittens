@@ -1918,18 +1918,19 @@ func _playtest3_tests():
 
 	# 0.D5 step 1: assisted curtains have fewer columns, and the safe hole never gets narrower
 	var assist_before = game.assist
-	var curtain_boss = load("res://scenes/enemies/bosses/frostbite.gd").new()
-	curtain_boss.position = Vector2(1000, 360)
-	curtain_boss.drops = false
-	main.add_child(curtain_boss)
-	await frames(2)
+	var boss_script = load("res://scenes/enemies/bosses/boss.gd")
 	var cols = []
 	for a in 4:
 		game.assist = a
-		cols.append([curtain_boss.curtain_columns(11), curtain_boss.curtain_columns(9), curtain_boss.curtain_columns(6)])
+		cols.append([boss_script.curtain_columns(11), boss_script.curtain_columns(9), boss_script.curtain_columns(6)])
 	check(cols == [[11, 9, 6], [10, 8, 6], [9, 7, 6], [8, 7, 6]],
 		"0.D5: an assisted curtain drops one column per assist level, never below 7 (or below what it had) (%s)" % [cols])
-	var gaps = range(160, 860, 9)
+	var curtain_boss = load("res://scenes/enemies/bosses/frostbite.gd").new()
+	curtain_boss.position = Vector2(1060, 360)   # Levels.BOSS_SLOT x: where bosses fire from
+	curtain_boss.drops = false
+	main.add_child(curtain_boss)
+	await frames(2)
+	var gaps = range(160, 900, 18)
 	for pattern in ["curtain", "pincer"]:
 		var by_assist = []   # [assist, average orbs per row, narrowest safe hole between two columns]
 		for a in 4:
@@ -2162,7 +2163,8 @@ func _playtest3_tests():
 	var target = load("res://scenes/enemies/grunt.tscn").instantiate()
 	target.position = Vector2(700, 360)
 	target.max_health = 500
-	target.fire_slots = 1_000_000   # a still, silent target: its shots or a ram could kill the cat before the graze check below (real-clock flake)
+	target.fire_slots = 1_000_000   # a still, silent target: its shots or a ram could kill the cat before the graze check below (real-clock flake;
+	target.fire_slot = -1           # this test still runs on the wall clock). Slot -1 never matches bar % fire_slots.
 	target.marching = false
 	main.add_child(target)
 	game.aim_override = Vector2(700, 360)

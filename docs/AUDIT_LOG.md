@@ -1875,3 +1875,48 @@ Left open (backlog D5): a start-level harness and shot kinds in death causes, so
 - Not done, now in the backlog (D5): arrival sampling and drift warning, Second Wind / bomb-used in the arrival record, the row-share session stat.
 
 **Tests:** 568 passing (7 new checks).
+
+## Phase 32: assisted curtains and pincers, 0.D5 step 1 (auto-iteration loop, branch `auto/2026-12-11-assisted-curtains`)
+**Item:** the top open backlog item, 0.D5 step 1 "Curtains, assist only (S)". The owner's beat-sync priority (2026-12-07) was already fixed and merged in PR #16 (AUTOMATION_LOG 2026-12-08), so this run went back to the backlog. The four owner playtest items from 2026-11-30 were already in the backlog (F and G done, H open, I merged into D), so none were added.
+
+**Step 0 of this run:** no open loop PRs (#18 was merged by the loop on 2026-12-10), so there was nothing to merge.
+
+**Change (only when assisted: after a game over on NORMAL, and always on RELAXED; first attempts, HARD and TOUHOU unchanged):**
+- `Boss.curtain_columns()`: `curtain()` and `pincer()` fire `max(dense(columns) - Game.assist, min(columns, 7))` columns (the backlog said `max(..., 7)`; the `min` keeps a pattern that already has fewer than 7 columns from gaining any).
+- `Boss._safe_half_gap()`: assisted, the cut around `gap_x` is the old 25% wider cut or 1.01 column spacing either side, whichever is larger. Without it, wider spacing at the same fixed cut could narrow the safe hole (the PR #14 finding that sank "Snowfall 9 columns"). The hole is now 2-3 spacings wide instead of 2: both levers count, and at assist 1 most of the relief is the wider hole (designer, code review). The guarantee holds for bosses at their slot (x 1060); a boss firing from far left of it would see the hole stop growing with assist (QA, latent).
+- `pincer()` was not in the backlog step. After the curtain change alone, the noob's P7 deaths moved to card 2 (`frostbite.pincer` 0.80 → 1.00 a run), so the pincer got the same treatment. On main its assisted ×1.25 cut never widened the narrowest hole (264 → 264 px, game-balance); now it does.
+- The retry banner says "HELP ON: fewer, slower shots, ..." (first-time player); PLAYER_GUIDE's assist paragraph mentions the thinner rows.
+- Tests: column counts per assist level; for both patterns, orbs per row fall and the narrowest hole between two columns never shrinks as assist rises (boss at the real slot x). The overdrive test's target grunt is now still and silent (`fire_slots`, `fire_slot = -1`, `marching = false`): its shots or ram killed the cat during that wall-clock test, so the graze check that follows failed whenever the test ran a little longer (it did with this branch's extra checks). That test still runs on the wall clock. 573 passing.
+
+**Geometry** (Frostbite's Snowfall, 11 columns, boss at x 1000; orbs per row averaged over `gap_x` / narrowest hole between two columns): assist 0 9.1 / 156 px (unchanged); assist 1 8.6 / 235 → 7.8 / 258; assist 2 8.6 / 235 → 7.0 / 287; assist 3 8.6 / 235 → 6.0 / 323. Pincer (10 columns): assist 1-3 7.3 / 246 → 6.6 / 273, 5.8 / 308, 5.0 / 351.
+
+**Arrival lab** (`--planet N --boss --personas noob,average --runs 30`, seeds 1-30, main → branch; the noob arrives at P7 with assist 2 and at P4 with assist 1, the average unassisted):
+
+| | noob deaths | noob game overs | noob top killers (a run) | average deaths | average boss beaten |
+|---|---|---|---|---|---|
+| P7, curtain only | 4.73 ± 0.52 → 3.30 ± 0.28 | 0.97 → 0.87 | curtain 3.57 → 1.77, pincer 0.80 → 1.00 | 1.70 → 1.53 | 0.73 → 0.67 |
+| P7, curtain + pincer (this PR) | 4.73 ± 0.52 → **2.07 ± 0.18** | 0.97 ± 0.11 → **0.70 ± 0.09** | curtain 3.57 → 1.67, pincer 0.80 → 0.10, staff_note 0.37 → 0.27 | 1.70 ± 0.30 → 1.53 ± 0.26 | 0.73 → 0.73 |
+| P4 (no pincer at Sho) | 4.47 ± 0.52 → 3.97 ± 0.37 | 1.07 → 0.90 | sho.curtain 1.30 → 0.87, staff_note 1.50 → 1.63 | 0.83 → 0.90 | 1.00 → 1.00 |
+
+- Targets: P7 curtain ≤2.0 **met** (1.67); P4 `sho.curtain` ≤0.8 **borderline** (0.87, within one s.e.); P7 game overs ≤0.6 **not met** (0.70); average unassisted curtain deaths unchanged (0.97 → 0.97). Card 1 is 4.0 → 1.9 deaths a minute, under the 2.5 threshold, so "hold `gap_x` for a 4-bar phrase" was not needed. The noob beats Frostbite in 3% of runs (was 0) and still empties 38% of a card.
+- game-balance: P7 game overs track the share of attempts that outlast all three cards at gun 1; 0.6 needs about a third fewer deaths over all cards, which one card can't give. The target was mis-set for a one-card fix.
+
+**Bot playthroughs, full game** (`montecarlo --runs 4`, same seeds, main → branch; runs diverge after the first assisted boss, so per-planet numbers are noisy at 4 runs):
+
+| Persona | deaths a run | game overs a run | boss deaths a run | minutes | game finished |
+|---|---|---|---|---|---|
+| noob | 40.2 → 36.3 | 8.1 → 7.5 | 12.7 → 7.1 | 61.3 → 60.6 (cap) | 0% → 0% |
+| average | 11.5 → 10.0 | 1.4 → 1.1 | 5.8 → 4.4 | 42.3 → 42.4 | 100% → 100% |
+| speedrunner | 0 → 0 | 0 → 0 | 0 → 0 | 16.8 → 16.8 | 100% → 100% |
+
+- Noob boss deaths fall on P3 (1.8 → 0.5), P5 (1.8 → 0.2), P6 (2.5 → 0.2) and P7 (2.0 → 1.2); bosses beaten on P3 and P6 0 → 0.5. P4 boss deaths 2.8 → 3.2 and P7 wave deaths 5.8 → 8.6 (game overs 1.5 → 2.2) are the noisy cells; the P7 waves have no curtain and their only pincer user (the Royal Guard mid-boss) got easier, so this reads as run divergence, to re-check with `--runs 8` in step 2. Fun: noob P5 76 → 67 and P7 72 → 64 (fewer deaths at P5 moves it off the persona's sweet spot; P7 follows the wave deaths).
+
+**Reviewer panel** (6 independent agents; no serious finding, no regression):
+- senior-game-designer (fix first → fixed): put the pincer numbers in before merging (done: the table above); credit both levers (fewer columns and the wider hole); mark missed targets in the backlog; make the test grunt truly silent (`fire_slot = -1`). Next slice: D5 step 2 (waves and the gun reset), not another boss pattern ("whack-a-mole"). Risk: stacked help at assist 3 makes the curtain nearly a non-event, then `carry_assist()` brings back near-full density at the next boss; lab P8 at assist 1 before D5 is called done.
+- qa-bug-hunter (ship): unassisted output identical to main; floor correct for every caller (9-12 columns); HARD/TOUHOU never assisted; RELAXED always one column fewer (intended). Low: the hole guarantee is tested only at one x (now the real slot); the test grunt's `fire_slot` (fixed).
+- godot-code-reviewer (approve): duplicated half-gap logic and magic numbers → `_safe_half_gap()` and `ASSIST_GAP_WIDEN`; comment on the size of the assist jump; call the static function through the script; the test loop was O(n²) in freed shots → half the gap positions. All done.
+- rhythm-specialist (approve): firing beats unchanged; rows still read as half-note hits. Not done (backlog): the hole is 2 or 3 spacings depending on `gap_x`, so its width varies bar to bar (skip the 2 nearest columns for a steady 3); hold `gap_x` per 4-bar phrase when assisted; drop the beat-2 curtain in bridge bars.
+- first-time-player (partly): fair and noticeable as "the snow got easier"; the banner was incomplete → "fewer, slower shots" (done). Most helpful next: mark the hole with a soft light column one beat early when help is on (not ghost orbs, which read as bullets). The retry banner shows only one bar before "WARNING!" at a boss retry (known, D notes).
+- game-balance (tune, merge): no exploit (assist only rises after a game over and is already counted in the rank; dying on purpose gains less than the existing -15% boss health); Mothership's curtain never fires with assist; Saucer Scout drops to 5 a row at assist 2 (harmless); Royal Guard's pincer (mid-boss P4/P7/P8) changes waves, unmeasured by the lab. Don't fold in `aimed()` relief: Frostbite doesn't use it, and `count - 2` turns a 2-bullet straddle into one bullet aimed at a still cat. Next levers for P7 game overs: step 2 (gun level), then `BOSS_MIN_LIVES` 2 → 3 at assist ≥ 2.
+
+**Tests:** 573 passing (5 new checks), green twice after the review fixes; the P7 lab replays identically after the refactor (same seeds, same numbers).

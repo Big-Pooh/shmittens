@@ -102,7 +102,7 @@ func _on_level_started(index: int):
 		var help = ""
 		if Game.assist > 0:
 			var extra = min(Game.assist, 2)
-			help = "\nHELP ON: slower shots, +%d %s, spells clear bullets near you" % [extra, "life" if extra == 1 else "lives"]
+			help = "\nHELP ON: fewer, slower shots, +%d %s, spells clear bullets near you" % [extra, "life" if extra == 1 else "lives"]
 		hud.show_message("PLANET %d - TRY AGAIN from %s%s" % [index + 1, where, help])
 	else:
 		hud.show_message("PLANET %d - %s\n%s" % [index + 1, level.title, level.story])
