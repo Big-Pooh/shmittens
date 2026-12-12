@@ -101,7 +101,7 @@ func _on_level_started(index: int):
 		return
 	var level = Levels.LEVELS[index]
 	# 0.D5 step 2: a retry gives back the gun level its checkpoint began with, minus one
-	var gun = ("\nGun back to Lv %d" % kept_gun) if kept_gun > 0 else ""
+	var gun = ("\nYour gun: Lv %d" % kept_gun) if kept_gun > 0 else ""
 	kept_gun = 0   # the next planet's intro doesn't repeat it
 	if level_runner.from_wave > 0:
 		var where = "the boss" if level_runner.from_wave >= level.waves.size() else "wave %d" % (level_runner.from_wave + 1)
@@ -219,7 +219,7 @@ func _on_game_over():
 		hud.show_message("GAME OVER - wave %d\nscore %d%s\nR - play again     Esc - title" % [Game.wave, Game.score, "   NEW BEST!" if best else "   (best %d)" % Game.best_scores.get("endless", 0)])
 		return
 	game_over_checkpoint = level_runner.checkpoint()
-	game_over_gun = level_runner.checkpoint_gun
+	game_over_gun = Game.game_over_gun(level_runner.checkpoint_gun, Game.gun_level)
 	level_runner.stop()
 	Conductor.stop()
 	crosshair.set_captured(false)

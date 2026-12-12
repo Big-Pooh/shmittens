@@ -1288,12 +1288,15 @@ func _assist_tests():
 	runner.wave_index = 2
 	game.lives = 1
 	runner.checkpoint_gun = 4   # 0.D5 step 2: the gun level this wave began with
+	game.add_gun_level(3 - game.gun_level)   # the last hit takes it to 2 (signalled, so the HUD keeps up)
 	var had_yarn_tip = game.tips_seen.has("yarn")
 	game.tips_seen.erase("yarn")   # the retry below must not show (and use up) the yarn tip
 	cat.is_invulnerable = false
 	cat.hit("shot")
 	check(game.is_game_over and main.game_over_checkpoint == 2, "game over remembers the current wave")
 	check(main.game_over_gun == 4, "0.D5: game over remembers the gun level its checkpoint began with")
+	check(game.game_over_gun(5, 1) == 3 and game.game_over_gun(5, 2) == 4 and game.game_over_gun(2, 1) == 2,
+		"0.D5: a game over counts from the level before the last hit at most (dying on purpose never pays)")
 	main.retry()
 	for i in 4:
 		await process_frame

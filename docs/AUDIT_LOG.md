@@ -1920,3 +1920,41 @@ Left open (backlog D5): a start-level harness and shot kinds in death causes, so
 - game-balance (tune, merge): no exploit (assist only rises after a game over and is already counted in the rank; dying on purpose gains less than the existing -15% boss health); Mothership's curtain never fires with assist; Saucer Scout drops to 5 a row at assist 2 (harmless); Royal Guard's pincer (mid-boss P4/P7/P8) changes waves, unmeasured by the lab. Don't fold in `aimed()` relief: Frostbite doesn't use it, and `count - 2` turns a 2-bullet straddle into one bullet aimed at a still cat. Next levers for P7 game overs: step 2 (gun level), then `BOSS_MIN_LIVES` 2 → 3 at assist ≥ 2.
 
 **Tests:** 573 passing (5 new checks), green twice after the review fixes; the P7 lab replays identically after the refactor (same seeds, same numbers).
+
+## Phase 33: a game over costs at most one gun level, 0.D5 step 2 (auto-iteration loop, branch `auto/2026-12-12-retry-gun`, PR #20)
+**Item:** the top open backlog item, 0.D5 step 2 "Back to waves: the noob reaches every boss at gun 1". The owner's beat-sync priority (2026-12-07) was already fixed and merged in PR #16 (AUTOMATION_LOG 2026-12-08), so this run went back to the backlog. The four owner playtest items from 2026-11-30 were already in the backlog (F and G done, H open, I merged into D), so none were added.
+
+**Step 0 of this run:** no open loop PRs (#19 was merged by the loop on 2026-12-11), so there was nothing to merge.
+
+**Change (NORMAL and RELAXED only; HARD, BULLET HELL and Endless keep the full reset to level 1):**
+- Before: a game over reset the gun to level 1 (`Game.reset()`), and every hit already costs one level, so a struggling player retried, and met most bosses, at gun 1-2.
+- Now a checkpoint retry starts at `Game.retry_gun()`: the gun level the checkpoint (wave or boss intro) began with (`LevelRunner.checkpoint_gun`), minus `GAME_OVER_GUN_COST` 1, and from planet 2 (`RETRY_GUN_FLOOR_FROM_LEVEL`) never below `RETRY_GUN_FLOOR` 2.
+- Cap (game-balance, "die to refill"): the checkpoint level is capped at the level before the last hit (`Game.game_over_gun()`), so dying on purpose at 1 life never beats limping on. A player who starts a wave at gun 5 and dies at gun 2 retries at 3, not 4. The noob, who dies at gun 1, is not affected (the floor decides).
+- `Game.retry_gun_level` is set in `main.retry()` (also used by T, switch to RELAXED) and consumed once by `reset()`.
+- UI: the game-over screen says "R - try again from here with gun Lv N"; the retry banner (and the planet intro on a wave-1 retry) adds "Your gun: Lv N"; the HUD's Lv label flashes gold. `Game.resetting` keeps the first-time "GUN LEVEL UP!" yarn tip from firing (or being used up) on a reset; the HUD's `_ready` no longer counts the previous scene's level as a level-up (an older latent bug, QA).
+- `tests/playthrough.gd` comments updated: lab retries now keep the gun too, so **lab numbers from this phase on are not comparable with phases 30-32 for retries**, and `FOCUS_ARRIVAL` ("the noob arrives at gun 1") is stale (step 4).
+
+**Bot playthroughs, full game, same seeds, main → branch** (the branch runs were made before the "die to refill" cap, which only changes retries where the gun at death was 3+ below the checkpoint's):
+
+| Persona, runs | deaths a run | game overs a run | gun level by planet P1-P8 | P8 reached |
+|---|---|---|---|---|
+| noob, --runs 8 | 39.0 → 37.3 | 7.9 → 7.5 | 1.0 1.5 1.5 1.5 1.6 2.1 1.6 1.8 → 1.0 1.8 2.0 1.9 1.9 2.7 2.3 2.3 | 62% → 75% |
+| noob, --runs 8, no floor (variant) | 39.0 → 38.1 | 7.9 → 7.8 | → 1.0 1.5 1.5 1.5 2.1 2.4 1.8 1.7 | 62% → 62% |
+| average, --runs 8 | 10.9 → 12.5 | 1.3 → 1.5 | unchanged (4.4-4.9 from P2) | 100% → 100% |
+| all personas, --runs 4 | noob 36.3 → 35.2, average 10.0 → 12.2, speedrunner 0 → 0 | noob 7.5 → 7.1, average 1.1 → 1.4 | | |
+
+- **Read this as within noise** (designer, game-balance). At n = 8, "P8 reached" moves 12.5 points per run (62% → 75% is one run), and the death and game-over deltas are under one standard error. The noob's gun rises by about half a level from P2; its game overs barely move. Merged because a game over should not wipe out progress (a design rule), not as a measured buff.
+- The noob's gun stays low mainly because **every hit costs a level inside an attempt** (about 37 deaths a run, one every ~1.6 minutes, faster than a yarn bar fills), and because of rank (below).
+- Average: P1-P6 identical to main; the extra deaths are at the P7/P8 bosses after the first game over, where paired seeds diverge (seed 2: P7 2 → 7 deaths, seed 3: P7 375 → 319 s). Checked with the boss lab, average persona, arrival state, seeds 1-30, main → branch (with the cap): P7 deaths 1.53 ± 0.26 → 1.57 ± 0.26, game overs 0.40 → 0.40, boss beaten 0.73 → 0.73; P8 deaths 1.20 ± 0.20 → 1.20 ± 0.20, game overs 0.17 → 0.17, boss beaten 0.90 → 0.90. Bosses have no rank, so a higher retry gun can only help there (laser at gun 4 does 1.94x gun 1).
+
+**Fish and rank (game-balance, designer, first-time player, rhythm):** mice get +15% health per gun level (`rank_health`, bosses 0). Fish damage in waves relative to gun 1 is 1.00 / 0.87 / 1.54 / 1.38 / 1.88 for Lv 1-5 (`FISH_COUNT` [0,1,1,2,2,3]), so the floor's Lv 1 → 2 is a 13% nerf in waves for Fish (the default weapon, and the noob bot's), and its only gain is one yarn less to Lv 3. The no-floor variant was not better than the floor in the bot runs, so the floor stays as the backlog specified; the fix both panels recommend is in the backlog as D5 step 2b: on NORMAL, mice ignore one rank level while assisted (`maxi(gun_level - 1 - mini(assist, 1), 0)`), which also removes the Fish Lv2/Lv4 penalty for assisted players without touching owner decision E. It changes RELAXED everywhere, so it gets its own PR.
+
+**Reviewer panel** (6 independent agents; no serious finding, no regression):
+- senior-game-designer (merge): right design, not a measured buff; keep the floor but say it is near neutral; this moves the owner's Fish decision (E) onto D5's path; "Gun back to Lv 2" is wrong when the floor lifts 1 → 2 (fixed: "Your gun: Lv N"). Next: rank off when assisted plus per-hit gun loss, then staff-note readability as the first H2 PR; move H1 (themed bullet art, no balance change) ahead of more lab tooling. Risk: ten-plus beginner aids are now stacked and no human has played the combination since PR #3 (2026-11-29): ask the owner for a release and playtest before D5 goes further.
+- game-balance (tune, then merge): no farming (gun capped, assist capped, score/charges/yarn wiped) but "die to refill" beat limping on (fixed: the cap); the floor is a real Fish nerf in waves (→ rank tied to assist, backlog); the average P7 change is almost certainly divergence (lab above agrees); `FOCUS_ARRIVAL` and `FOCUS_GUN` are stale. Next levers for noob game overs: `ASSIST_FISH_BONUS` 1.5 → 2.0, then `BOSS_MIN_LIVES` 2 → 3 at assist ≥ 2; per-hit gun loss is weak for the noob (Lv1-2 lose no fish).
+- qa-bug-hunter (ship): no leak of the retry gun into a new game (title, Esc, Endless, tutorial, HARD/TOUHOU, T to RELAXED all checked); `checkpoint_gun` always matches `checkpoint()`. Fixed: stale playthrough comment, the gun line on wave-1 retries, the HUD `_ready` tip bug. Tests added for the gaps it listed.
+- godot-code-reviewer (approve): run `_retry_gun_tests` as its own step (done), typed vars and a named floor-start constant (done), tests for the wave/boss snapshots, the yarn tip, RELAXED and TOUHOU (done).
+- rhythm-specialist (yes): no beat-locked code touched; yarn still resets at a game over and the checkpoint is taken at wave start, so no farming loop. The retry message has a short read window (→ the game-over screen now names the level, and the HUD label flashes). Not done: pulse the label on the first downbeat after the retry intro with a soft re-arm sting.
+- first-time-player (partly): the noob dies at Lv 1, so the retry reads as a gift, not something "kept" (copy now "Your gun: Lv N"); put the level on the game-over screen (done) and flash the HUD label (done). Frustration risk: Fish Lv 2 feels no stronger than Lv 1 (→ backlog 2b).
+
+**Tests:** 589 passing (16 new checks over phase 32's 573).

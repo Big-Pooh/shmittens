@@ -846,8 +846,14 @@ func add_assist():
 	assist = min(assist + 1, MAX_ASSIST)
 
 
-# Gun level for a checkpoint retry after a game over at planet index level_index, given the gun level
-# the player had when that checkpoint (wave or boss) began. See GAME_OVER_GUN_COST.
+# The gun level a game over counts from: the level its checkpoint (wave or boss) began with, but no
+# more than the level before the last hit, so dying on purpose never beats limping on (game-balance).
+func game_over_gun(checkpoint_gun: int, gun_at_game_over: int) -> int:
+	return mini(checkpoint_gun, gun_at_game_over + 1 + GAME_OVER_GUN_COST)
+
+
+# Gun level for a checkpoint retry after a game over at planet index level_index, given game_over_gun().
+# See GAME_OVER_GUN_COST.
 func retry_gun(checkpoint_gun: int, level_index: int) -> int:
 	if challenge != Challenge.NORMAL or endless_mode:
 		return 1
