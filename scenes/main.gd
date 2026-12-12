@@ -18,7 +18,8 @@ const ENDING_DELAY = 3.5
 var queen_cage: QueenCage
 var shake_strength = 0.0
 var game_over_checkpoint = 0   # saved before the runner stops
-var game_over_gun = 1          # gun level when that checkpoint began (0.D5 step 2)
+var game_over_gun: int = 1     # gun level when that checkpoint began (0.D5 step 2)
+var kept_gun: int = 0          # > 0: this scene is a retry that started above gun level 1 (banner, once)
 # Dance break rewards: each on-beat tap = DANCE_SCORE points + 1 cheese (max DANCE_CHEESE per break)
 const DANCE_SCORE = 50
 const DANCE_CHEESE = 4
@@ -31,6 +32,7 @@ var banter: Banter
 
 func _ready():
 	Game.reset()
+	kept_gun = Game.gun_level if Game.gun_level > 1 else 0   # only a checkpoint retry starts above 1
 	Game.game_over.connect(_on_game_over)
 	Game.reward.connect(_on_reward)
 	Game.judged.connect(_on_judged)
@@ -98,16 +100,18 @@ func _on_level_started(index: int):
 		hud.show_message("ENDLESS\nbest %d" % Game.best_scores.get("endless", 0))
 		return
 	var level = Levels.LEVELS[index]
+	# 0.D5 step 2: a retry gives back the gun level its checkpoint began with, minus one
+	var gun = ("\nGun back to Lv %d" % kept_gun) if kept_gun > 0 else ""
+	kept_gun = 0   # the next planet's intro doesn't repeat it
 	if level_runner.from_wave > 0:
 		var where = "the boss" if level_runner.from_wave >= level.waves.size() else "wave %d" % (level_runner.from_wave + 1)
 		var help = ""
 		if Game.assist > 0:
 			var extra = min(Game.assist, 2)
 			help = "\nHELP ON: fewer, slower shots, +%d %s, spells clear bullets near you" % [extra, "life" if extra == 1 else "lives"]
-		var gun = " - gun Lv %d" % Game.gun_level if Game.gun_level > 1 else ""   # kept after the game over (0.D5 step 2)
 		hud.show_message("PLANET %d - TRY AGAIN from %s%s%s" % [index + 1, where, gun, help])
 	else:
-		hud.show_message("PLANET %d - %s\n%s" % [index + 1, level.title, level.story])
+		hud.show_message("PLANET %d - %s\n%s%s" % [index + 1, level.title, level.story, gun])
 
 
 func _on_boss_incoming(boss_name: String):
@@ -224,7 +228,9 @@ func _on_game_over():
 	var relax = ""
 	if offers_relaxed():
 		relax = "\nT - switch to RELAXED and try again (slower shots, +1 life, a guardian bubble)"
-	hud.show_message("GAME OVER\n%s\nscore %d\nR - try again from here     Esc - title%s" % [Banter.pick(Banter.GAME_OVER), Game.score, relax])
+	var retry_gun = Game.retry_gun(game_over_gun, Game.level)
+	var with_gun = (" with gun Lv %d" % retry_gun) if retry_gun > 1 else ""
+	hud.show_message("GAME OVER\n%s\nscore %d\nR - try again from here%s     Esc - title%s" % [Banter.pick(Banter.GAME_OVER), Game.score, with_gun, relax])
 
 
 # Beginner care (playtest 3): from the 2nd game over on, offer Relaxed in one key press.

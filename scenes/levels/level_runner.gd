@@ -47,7 +47,7 @@ var last_rank = ""
 var interlude: Interlude
 var interludes_enabled = true   # tests switch them off
 var spares_this_wave = 0        # ASSEMBLY LINE spare mice rolled in during this wave
-var checkpoint_gun = 1          # gun level when the current checkpoint (wave or boss) began (0.D5 step 2)
+var checkpoint_gun: int = 1     # gun level when the current checkpoint (wave or boss) began (0.D5 step 2)
 
 
 func _ready():

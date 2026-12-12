@@ -7,7 +7,8 @@ extends SceneTree
 # mode: normal (default), relaxed or hard.
 # Focus runs (backlog 0.D5, the "boss lab"): planet=N plays only planet N (1-8) and stops when it is
 # cleared or the retries run out; boss starts it at the planet boss (like a checkpoint retry, but
-# without assist); gun=N sets the first attempt's gun level (a game over resets it to 1, as in play).
+# without assist); gun=N sets the first attempt's gun level (on NORMAL a game over keeps it minus one,
+# from planet 2 at least 2, as in play since 0.D5 step 2).
 # 0.D5c: charges=N, lives=N and assist=N set the first attempt's spell charges, lives and assist level, guardian
 # switches on the early guardian (as after a death in the level), so a focus run can start in the
 # state a persona usually reaches that boss with ("arrivals" records it in full runs).
@@ -217,7 +218,7 @@ func _run():
 				scene.level_runner.boss_spawned.connect(_on_boss_spawned)
 			if focus_planet > 0 and not scene.level_runner.level_cleared.is_connected(_on_focus_cleared):
 				scene.level_runner.level_cleared.connect(_on_focus_cleared)
-			if levels.is_empty() and level_stats.game_overs == 0:   # first attempt only: a retry resets these, as in play
+			if levels.is_empty() and level_stats.game_overs == 0:   # first attempt only: a retry resets these (the gun to its retry level), as in play
 				if start_gun > 0:
 					game.add_gun_level(start_gun - game.gun_level)
 				if start_charges > 0:
