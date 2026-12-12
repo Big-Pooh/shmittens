@@ -47,6 +47,7 @@ var last_rank = ""
 var interlude: Interlude
 var interludes_enabled = true   # tests switch them off
 var spares_this_wave = 0        # ASSEMBLY LINE spare mice rolled in during this wave
+var checkpoint_gun: int = 1     # gun level when the current checkpoint (wave or boss) began (0.D5 step 2)
 
 
 func _ready():
@@ -81,6 +82,7 @@ func start_level(index: int, resume_wave: int = 0):
 	boss = null
 	state = State.INTRO
 	level_seconds = 0.0
+	checkpoint_gun = Game.gun_level
 	bars_to_wait = RETRY_INTRO_BARS if from_wave > 0 else INTRO_BARS
 	Game.set_level(level_index, level().waves.size())
 	if Conductor.track == level().track and Conductor.playing:
@@ -203,6 +205,7 @@ func _next_wave():
 	Game.set_wave(wave_index + 1)
 	Game.set_dancing(false)
 	spares_this_wave = 0
+	checkpoint_gun = Game.gun_level
 	var twist = PlanetTwists.for_wave(level(), wave_index)
 	if twist != "" and Game.twist != twist:
 		Game.set_twist(twist)   # the HUD shows the banner and the chip
@@ -242,6 +245,7 @@ func _on_enemy_gone():
 
 func _start_boss_intro():
 	state = State.BOSS_INTRO
+	checkpoint_gun = Game.gun_level
 	bars_to_wait = BOSS_INTRO_BARS
 	Game.set_twist("")   # twists are for the mice; bosses keep their own spell cards
 	boss = Levels.create_boss(level_index)

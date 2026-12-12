@@ -59,6 +59,7 @@ func _ready():
 	score_label.text = "SCORE  %06d" % Game.score
 	_update_wave_label()
 	_on_charges(Game.charges, Game.cheese)
+	_shown_gun_level = Game.gun_level   # the last scene's level is not a level-up (no yarn tip)
 	_on_gun_level(Game.gun_level)
 	yarn_bar.value = Game.yarn_hits
 	_on_weapon(Game.weapon)
@@ -93,7 +94,12 @@ func _on_gun_level(level: int) -> void:
 	gun_label.text = "Lv %d" % level
 	# at the top level the next yarn does nothing: the bar dims (it still fills, for after a death)
 	yarn_bar.modulate = Color(1, 1, 1, 0.35) if level >= Game.MAX_GUN_LEVEL else Color.WHITE
-	if level > _shown_gun_level and not Game.tutorial_mode and Game.first_time("yarn"):
+	# a checkpoint retry starts above level 1 (0.D5 step 2): that is not a yarn level-up, but the
+	# label flashes gold so the player sees the gun level they got back
+	if Game.resetting and level > 1:
+		gun_label.modulate = Color(2.0, 1.7, 0.4)
+		create_tween().tween_property(gun_label, "modulate", Color.WHITE, 1.2)
+	if level > _shown_gun_level and not Game.resetting and not Game.tutorial_mode and Game.first_time("yarn"):
 		show_tip("GUN LEVEL UP!\nYarn makes your shots stronger. Tap on the beat to fill the pink bar under Lv: a full bar (32 on-beat taps) is another yarn.\nAn off-beat tap unravels it a little; you don't need a perfect streak.")
 	_shown_gun_level = level
 

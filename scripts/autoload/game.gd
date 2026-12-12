@@ -172,10 +172,20 @@ const MAX_ASSIST = 3
 # slower shots stay on screen longer, so the cap keeps the field from filling up.
 const ASSIST_SHOT_SLOWDOWN = 0.18
 const ASSIST_SHOT_SLOWDOWN_MAX = 0.45
+# backlog 0.D5 step 2: a game over used to reset the gun to level 1, so beginners fought every
+# retry (and reached most bosses) at gun 1. On NORMAL a checkpoint retry now starts at the gun level
+# the player had when that wave (or the boss) began, minus GAME_OVER_GUN_COST, and from planet 2 on
+# never below RETRY_GUN_FLOOR. HARD / TOUHOU and Endless keep the full reset.
+const GAME_OVER_GUN_COST = 1
+const RETRY_GUN_FLOOR = 2
+const RETRY_GUN_FLOOR_FROM_LEVEL = 1   # level index: the floor starts on planet 2
 const SHOT_SPEED_FLOOR = 0.5   # assist x Second Wind never slows shots below half speed
 const LEVEL_SHOT_SPEED = [1.0, 1.15, 1.3, 1.2, 1.2, 1.25, 1.25, 1.3]   # world 2 (sprint 6) added 4 planets
 const LEVEL_COUNT = 8   # Levels.LEVELS.size() (playtest 4: + Flexor, Sho's planet)   # playtest 1: dodging felt too easy (was 0.8/0.9/1.0)
 var assist = 0
+# gun level the next reset() starts at (set by a checkpoint retry, used once); 0 = the normal level 1
+var retry_gun_level: int = 0
+var resetting: bool = false   # true while reset() announces the fresh values (the HUD shows no level-up tip)
 # per-level rank stats (time is measured by the level runner)
 var level_judged = 0
 var level_perfects = 0
@@ -348,7 +358,8 @@ func reset():
 	lives = START_LIVES + min(assist, 2)
 	charges = 0
 	cheese = 0
-	gun_level = 1
+	gun_level = clampi(retry_gun_level, 1, MAX_GUN_LEVEL)
+	retry_gun_level = 0
 	_set_yarn_hits(0)
 	_forget_yarn_beats()
 	wave = 0
@@ -364,6 +375,7 @@ func reset():
 	bomb_stock = 1 if is_touhou() else 0
 	if overdrive == 2:
 		overdrive = 1   # an overdrive cut short by a restart stays banked
+	resetting = true
 	combo_changed.emit(combo, multiplier())
 	score_changed.emit(score)
 	lives_changed.emit(lives)
@@ -371,6 +383,7 @@ func reset():
 	gun_level_changed.emit(gun_level)
 	weapon_changed.emit(weapon)
 	wave_changed.emit(wave)
+	resetting = false
 
 
 func add_score(points: int):
@@ -831,6 +844,21 @@ func add_assist():
 	if challenge != Challenge.NORMAL:
 		return   # HARD / TOUHOU: no help
 	assist = min(assist + 1, MAX_ASSIST)
+
+
+# The gun level a game over counts from: the level its checkpoint (wave or boss) began with, but no
+# more than the level before the last hit, so dying on purpose never beats limping on (game-balance).
+func game_over_gun(checkpoint_gun: int, gun_at_game_over: int) -> int:
+	return mini(checkpoint_gun, gun_at_game_over + 1 + GAME_OVER_GUN_COST)
+
+
+# Gun level for a checkpoint retry after a game over at planet index level_index, given game_over_gun().
+# See GAME_OVER_GUN_COST.
+func retry_gun(checkpoint_gun: int, level_index: int) -> int:
+	if challenge != Challenge.NORMAL or endless_mode:
+		return 1
+	var lowest = RETRY_GUN_FLOOR if level_index >= RETRY_GUN_FLOOR_FROM_LEVEL else 1
+	return clampi(maxi(checkpoint_gun - GAME_OVER_GUN_COST, lowest), 1, MAX_GUN_LEVEL)
 
 
 # New game: no assist.
