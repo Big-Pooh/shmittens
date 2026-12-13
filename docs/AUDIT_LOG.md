@@ -1958,3 +1958,49 @@ Left open (backlog D5): a start-level harness and shot kinds in death causes, so
 - first-time-player (partly): the noob dies at Lv 1, so the retry reads as a gift, not something "kept" (copy now "Your gun: Lv N"); put the level on the game-over screen (done) and flash the HUD label (done). Frustration risk: Fish Lv 2 feels no stronger than Lv 1 (→ backlog 2b).
 
 **Tests:** 589 passing (16 new checks over phase 32's 573).
+
+## Phase 34: rank off while assisted, 0.D5 step 2b (auto-iteration loop, branch `auto/2026-12-13-rank-assist`, PR #21)
+**Item:** the top open backlog item, 0.D5 step 2b "Rank off while assisted". The owner's beat-sync priority (2026-12-07) was already fixed and merged in PR #16 (AUTOMATION_LOG 2026-12-08), so this run went back to the backlog. The four owner playtest items from 2026-11-30 were already in the backlog (F and G done, H open, I merged into D), so none were added.
+
+**Step 0 of this run:** no open loop PRs (#20 was merged by the loop on 2026-12-12), so there was nothing to merge.
+
+**Change (NORMAL and RELAXED only; HARD, BULLET HELL and Endless keep the full rank; bosses still have none):**
+- Before: mice spawn with `1 + 0.15 × (gun level - 1)` health (rank), so a gun level handed back to a struggling player (PR #20) came back as tougher mice. With Fish (`FISH_COUNT` [0,1,1,2,2,3]) Lv 2 fires the same single fish as Lv 1, so Lv 2 was a 13% nerf in waves.
+- Now `Game.rank_steps()` = gun level - 1, minus `ASSIST_RANK_RELIEF` 1 while assisted (assist > 0: after a game over, always on RELAXED), never below 0; `rank_health()` uses it. Applied once at spawn (`enemy_base._ready`), as before.
+- It stacks with the existing beginner care (-15% mouse health per assist level, max 2, now the named constants `Game.ASSIST_HEALTH_CARE` / `ASSIST_HEALTH_CARE_MAX`). Worst stacked case: assist 2 at gun 5 gives mice 1.45 × 0.70 = 1.02x health.
+- Endless is excluded on purpose (it is the score mode, and D5 has left it unchanged throughout), so RELAXED in Endless keeps the full rank (and the -15% care, as before). Listed as an owner decision.
+- Copy: the retry banner and the RELAXED offer now say "slower **enemy** shots" (first-time player: "fewer, slower shots" next to "Your gun: Lv 2" read as a weaker gun). The player guide's Assist paragraph names both mouse-health helps.
+
+**Effect on time to kill in waves (game-balance; relative to the same weapon at gun 1, unassisted):** every assisted cell from Lv 2 up kills 9-13% faster; assisted Fish Lv 2 now equals Lv 1 (no longer worse). Still left: Fish Lv 4 is slower than Lv 3 in every mode, and unassisted Fish Lv 2 is still a 13-15% nerf; only `FISH_COUNT` or a rank that follows the weapon's power fixes those (next slice).
+
+**Bot playthroughs, full game, paired seeds, main → branch** (success bar written down before reading the `--runs 16` results: noob game overs down by at least one s.e.; block if noob or average got worse by more than two s.e.):
+
+| noob, `--runs 16`, seeds 1-16 | main | branch | delta ± s.e. |
+|---|---|---|---|
+| deaths a run | 37.7 | 38.3 | +0.6 ± 1.0 |
+| game overs a run | 7.3 | 7.5 | +0.2 ± 0.2 |
+| wave game overs | 6.1 | 6.0 | -0.1 ± 0.4 |
+| boss deaths | 9.0 | 9.4 | +0.4 ± 1.4 |
+| P8 reached | 81% | 88% | +6 ± 11 points |
+| wave minutes per cleared planet | 5.74 | 5.45 | **-0.29 ± 0.11** |
+| average gun level, P2-P8 | 2.05 | 2.20 | +0.15 ± 0.10 |
+
+| `--runs 4`, all personas | noob | average | speedrunner |
+|---|---|---|---|
+| deaths a run | 35.0 → 35.5 (+0.5 ± 0.7) | 12.0 → 10.3 (-1.8 ± 1.0) | 0 → 0 |
+| game overs a run | 7.0 → 7.0 | 1.5 → 1.3 (-0.3 ± 0.3) | 0 → 0 |
+| planets cleared | 6.8 → 6.5 | 8 → 8 | 8 → 8 |
+
+- **Read:** the noob's game overs do **not** move (success bar not met); assisted waves end about 5% sooner (the one delta outside noise), and its gun sits a little higher from P2. Nothing got worse beyond noise; the average is unchanged or slightly better; the speedrunner is never assisted. Merged as a design fix (a gun level given back should never make waves harder) that is measured as harmless, not as a buff that cuts game overs.
+- Like D3's slower shots, a damage-side lever does not reach the noob's game overs: its deaths come from bullets, not slow kills (game-balance). The next levers are defensive (below).
+- New in this phase: paired-seed deltas with standard errors for full runs (step 4's first ask), computed from the saved runs (`montecarlo/runs/*.json`, not committed).
+
+**Reviewer panel** (6 independent agents; no serious finding, no regression):
+- senior-game-designer (merge once docs are in): correct and reversible (`ASSIST_RANK_RELIEF = 0`); only half fixes Fish's dead levels; write the success bar down before reading the numbers (done) and report "no measurable change" honestly (done). Next slice: rank follows the weapon's power step, not the raw gun level, for everyone on NORMAL (`RANK_STEPS` table or derived from `FISH_COUNT`). Fine before a human playtest, but ask the tester to note gun level and difficulty, since PR #20, the -15% care and this all apply after a game over.
+- game-balance (merge): the time-to-kill table above; no serious exploit. Found an older loophole: ticking RELAXED on and off in the pause menu leaves assist on for the planet (`settings_menu.gd`), and `record_score` saves best scores while assisted → backlog. Next noob levers, ranked: defence in waves (shooters every other bar at assist 3, grunts `fire_slots + 1`), `ASSIST_FISH_BONUS` 2.0 at assist ≥ 2 only, `BOSS_MIN_LIVES` last.
+- qa-bug-hunter (ship): every assist/challenge/relaxed/endless path checked (title, retry, T, next planet, Endless, tutorial, settings toggle, splitters, summons, elites, mid-bosses). Fixed: the assisted-spawn test could be crowned elite and leaned on earlier state (now pinned); added end-to-end tests through `add_assist` and `carry_assist`.
+- godot-code-reviewer (approve): typed `steps`, named the -15% care constant, blank lines, pinned test state (all done). Endless differs from the backlog's formula: kept and listed as a decision.
+- rhythm-specialist (yes): no timing code touched; the next wave still starts on a bar line. Softer mice die more often during set-piece entries before the on-beat landing; planets get a little shorter in bars. Ideas (not done): while assisted, start the next wave on a 2-bar boundary after an early clear, with an on-key fill on the downbeat.
+- first-time-player (partly): invisible help is right (no one knows about rank); "fewer, slower shots" read as a weaker gun (fixed: "slower enemy shots"); Fish Lv 2 still shows nothing new (→ next slice).
+
+**Tests:** 604 passing (15 new checks over phase 33's 589).

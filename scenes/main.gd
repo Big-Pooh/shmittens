@@ -108,7 +108,7 @@ func _on_level_started(index: int):
 		var help = ""
 		if Game.assist > 0:
 			var extra = min(Game.assist, 2)
-			help = "\nHELP ON: fewer, slower shots, +%d %s, spells clear bullets near you" % [extra, "life" if extra == 1 else "lives"]
+			help = "\nHELP ON: fewer, slower enemy shots, +%d %s, spells clear bullets near you" % [extra, "life" if extra == 1 else "lives"]
 		hud.show_message("PLANET %d - TRY AGAIN from %s%s%s" % [index + 1, where, gun, help])
 	else:
 		hud.show_message("PLANET %d - %s\n%s%s" % [index + 1, level.title, level.story, gun])
@@ -227,7 +227,7 @@ func _on_game_over():
 	Game.save_session("game_over")
 	var relax = ""
 	if offers_relaxed():
-		relax = "\nT - switch to RELAXED and try again (slower shots, +1 life, a guardian bubble)"
+		relax = "\nT - switch to RELAXED and try again (slower enemy shots, +1 life, a guardian bubble)"
 	var retry_gun = Game.retry_gun(game_over_gun, Game.level)
 	var with_gun = (" with gun Lv %d" % retry_gun) if retry_gun > 1 else ""
 	hud.show_message("GAME OVER\n%s\nscore %d\nR - try again from here%s     Esc - title%s" % [Banter.pick(Banter.GAME_OVER), Game.score, with_gun, relax])
