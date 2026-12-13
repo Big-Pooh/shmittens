@@ -54,7 +54,7 @@ func _ready():
 	if not tutorial_exempt() and not is_spare:
 		max_health *= Game.rank_health(self is Boss)
 		if not self is Boss:
-			max_health *= 1.0 - 0.15 * min(Game.assist, 2)   # beginner care after a game over
+			max_health *= 1.0 - Game.ASSIST_HEALTH_CARE * mini(Game.assist, Game.ASSIST_HEALTH_CARE_MAX)   # beginner care after a game over
 	if not tutorial_exempt() and not self is Boss and not is_spare and Game.elite_every() > 0:
 		Game.elite_counter += 1
 		if Game.elite_counter % Game.elite_every() == 0:

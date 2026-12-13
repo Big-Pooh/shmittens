@@ -119,11 +119,14 @@ const BOSS_RANK_PER_GUN_LEVEL = 0.0    # balance 2026-11-29: was 0.075; the weak
 # mice (with Fish, Lv 2 was a 13% nerf in waves). HARD, BULLET HELL (never assisted) and Endless keep
 # the full rank.
 const ASSIST_RANK_RELIEF = 1
+# Beginner care: mice lose this share of health per assist level, up to ASSIST_HEALTH_CARE_MAX levels.
+const ASSIST_HEALTH_CARE = 0.15
+const ASSIST_HEALTH_CARE_MAX = 2
 
 
 # Rank levels the mice count: gun level - 1, minus the assisted relief, never below 0.
 func rank_steps() -> int:
-	var steps = gun_level - 1
+	var steps: int = gun_level - 1
 	if assist > 0 and challenge == Challenge.NORMAL and not endless_mode:
 		steps -= ASSIST_RANK_RELIEF
 	return maxi(steps, 0)
@@ -131,6 +134,8 @@ func rank_steps() -> int:
 
 func rank_health(is_boss: bool) -> float:
 	return 1.0 + (BOSS_RANK_PER_GUN_LEVEL if is_boss else RANK_PER_GUN_LEVEL) * rank_steps()
+
+
 # PLANET CHALLENGES (replay goals, design review): per planet attempt we track hits taken, spell
 # cards captured vs met, and which spell shapes were cast. Best results are saved per planet:
 # planet_records["level1"] = {"rank": "A", "no_hit": true, "all_cards": false, "all_spells": true}

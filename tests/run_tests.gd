@@ -1427,6 +1427,21 @@ func _assist_rank_tests():
 	game.challenge = game.Challenge.NORMAL
 	game.endless_mode = true
 	check(game.rank_steps() == 4, "0.D5 2b: Endless keeps the full rank")
+	game.endless_mode = false
+	# end to end through the game-over and next-planet paths
+	game.challenge = game.Challenge.HARD
+	game.assist = 0
+	game.add_assist()
+	check(game.rank_steps() == 4, "0.D5 2b: a game over on HARD gives no rank relief")
+	game.challenge = game.Challenge.NORMAL
+	game.add_assist()
+	check(game.rank_steps() == 3, "0.D5 2b: a game over on NORMAL turns the relief on")
+	game.carry_assist()
+	check(game.assist == 0 and game.rank_steps() == 4, "0.D5 2b: the relief ends with the help on the next planet")
+	game.relaxed_mode = true
+	game.carry_assist()
+	check(game.rank_steps() == 3, "0.D5 2b: on RELAXED the relief carries to the next planet")
+	game.relaxed_mode = false
 	game.gun_level = keep[0]
 	game.assist = keep[1]
 	game.challenge = keep[2]
@@ -2708,15 +2723,22 @@ func _designer7_tests():
 	check(is_equal_approx(tough.max_health, 10 * (1 + 4 * game.RANK_PER_GUN_LEVEL)), "rank: mice are tougher when your gun is stronger (%.1f)" % tough.max_health)
 	tough.queue_free()
 	# 0.D5 2b: assisted, a spawned mouse ignores one rank level (and keeps the -15% beginner care)
-	var was_assist = game.assist
+	var was_spawn = [game.assist, game.challenge, game.endless_mode, game.elite_counter]
 	game.assist = 1
+	game.challenge = game.Challenge.NORMAL
+	game.endless_mode = false
+	game.elite_counter = 0   # 1 % elite_every() (>= 2) != 0: the spawn is not crowned elite (x2 health)
 	var eased = load("res://scenes/enemies/grunt.tscn").instantiate()
 	eased.max_health = 10
 	main.add_child(eased)
 	await frames(1)
-	check(is_equal_approx(eased.max_health, 10 * (1 + 3 * game.RANK_PER_GUN_LEVEL) * 0.85), "0.D5 2b: an assisted spawn ignores one rank level (%.2f)" % eased.max_health)
+	var care = 1.0 - game.ASSIST_HEALTH_CARE
+	check(is_equal_approx(eased.max_health, 10 * (1 + 3 * game.RANK_PER_GUN_LEVEL) * care), "0.D5 2b: an assisted spawn ignores one rank level (%.2f)" % eased.max_health)
 	eased.queue_free()
-	game.assist = was_assist
+	game.assist = was_spawn[0]
+	game.challenge = was_spawn[1]
+	game.endless_mode = was_spawn[2]
+	game.elite_counter = was_spawn[3]
 	game.gun_level = 1
 	# presentation: per-planet melodies, portraits, hit-pause
 	var MP = load("res://scripts/music_patterns.gd")
