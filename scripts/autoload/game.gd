@@ -109,7 +109,8 @@ var mech_used_this_level = false
 var magnet_until = -1.0
 # RANK (classic shmup dynamic difficulty, content pass): the stronger your gun, the tougher the
 # mice - so skilled players get meatier fights while beginners (who lose gun levels when hit)
-# barely notice. Applied to health when an enemy spawns.
+# barely notice. Applied to health when an enemy spawns. On NORMAL the steps follow the equipped
+# weapon's power (weapon_rank_steps, 0.D5 step 2c).
 const RANK_PER_GUN_LEVEL = 0.15        # mice: up to x1.6 at gun level 5
 const BOSS_RANK_PER_GUN_LEVEL = 0.0    # balance 2026-11-29: was 0.075; the weaker laser scaling keeps boss times
 
@@ -124,12 +125,40 @@ const ASSIST_HEALTH_CARE = 0.15
 const ASSIST_HEALTH_CARE_MAX = 2
 
 
-# Rank levels the mice count: gun level - 1, minus the assisted relief, never below 0.
+# Rank levels the mice count: the equipped weapon's power steps (below), minus the assisted
+# relief, never below 0.
 func rank_steps() -> int:
-	var steps: int = gun_level - 1
+	var steps: int = weapon_rank_steps(weapon, gun_level)
 	if assist > 0 and challenge == Challenge.NORMAL and not endless_mode:
 		steps -= ASSIST_RANK_RELIEF
 	return maxi(steps, 0)
+
+
+# 0.D5 step 2c: on NORMAL (and RELAXED), rank follows the weapon's power, not the raw gun level.
+# A weapon climbs MAX_GUN_LEVEL - 1 rank steps from Lv 1 to Lv 5, spread in proportion to how much
+# its damage per shot really grows (Gun.power in scenes/player/gun.gd). LASER and SPREAD grow every level, so they keep
+# gun level - 1 (no change for them); FISH only adds a fish at Lv 3 and Lv 5 (FISH_COUNT), so its
+# mice wait too: 0, 0, 2, 2, 4. Before, Fish Lv 2 met tougher mice with the same single fish (a 13%
+# nerf in waves) and Lv 4 was weaker than Lv 3. HARD, BULLET HELL and Endless keep gun level - 1.
+func weapon_rank_steps(w: int, level: int) -> int:
+	level = clampi(level, 1, MAX_GUN_LEVEL)
+	if challenge != Challenge.NORMAL or endless_mode:
+		return level - 1
+	var gun_script: GDScript = _gun_script()
+	var low: float = gun_script.power(w, 1)
+	var high: float = gun_script.power(w, MAX_GUN_LEVEL)
+	if high <= low:
+		return level - 1
+	return roundi((MAX_GUN_LEVEL - 1) * (gun_script.power(w, level) - low) / (high - low))
+
+
+# Loaded on first use, not preloaded: gun.gd needs the Conductor autoload, which loads after Game.
+var _gun_script_cache: GDScript = null
+
+func _gun_script() -> GDScript:
+	if _gun_script_cache == null:
+		_gun_script_cache = load("res://scenes/player/gun.gd")
+	return _gun_script_cache
 
 
 func rank_health(is_boss: bool) -> float:
