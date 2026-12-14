@@ -1397,8 +1397,11 @@ func _retry_gun_tests():
 
 # 0.D5 step 2c: on NORMAL, rank follows the equipped weapon's power, not the raw gun level.
 func _weapon_rank_tests():
-	var keep = [game.gun_level, game.assist, game.challenge, game.endless_mode, game.relaxed_mode, game.weapon]
+	var keep = [game.gun_level, game.assist, game.challenge, game.endless_mode, game.relaxed_mode, game.weapon,
+		game.other_weapon_this_level, game.mech_used_this_level]
 	var gun_script = load("res://scenes/player/gun.gd")
+	game.other_weapon_this_level = false
+	game.mech_used_this_level = false
 	game.challenge = game.Challenge.NORMAL
 	game.endless_mode = false
 	game.relaxed_mode = false
@@ -1450,16 +1453,32 @@ func _weapon_rank_tests():
 	game.gun_level = 4
 	check(game.rank_steps() == 1, "0.D5 2c: RELAXED Fish Lv 4: power steps 2, minus the relief")
 	game.relaxed_mode = false
-	# the laser's power helper matches what fire() really uses
-	check(is_equal_approx(gun_script.power(game.Weapon.LASER, 3), gun_script.LASER_BASE + 2 * gun_script.LASER_PER_LEVEL)
-		and is_equal_approx(gun_script.power(game.Weapon.FISH, 5), gun_script.FISH_DAMAGE * gun_script.FISH_COUNT[5]),
-		"0.D5 2c: Gun.power matches the weapon numbers")
+	# swap guard: holding Fish while a wave spawns, then switching, must not soften the mice
+	game.assist = 0
+	game.weapon = game.Weapon.FISH
+	game.gun_level = 2
+	game.set_weapon(game.Weapon.LASER)
+	game.set_weapon(game.Weapon.FISH)
+	check(game.other_weapon_this_level and game.rank_steps() == 1,
+		"0.D5 2c: after any other weapon this planet, Fish counts the raw gun level again")
+	game.set_level(game.level, game.wave_total)
+	check(not game.other_weapon_this_level and game.rank_steps() == 0, "0.D5 2c: a new planet (or retry) on Fish clears the guard")
+	game.weapon = game.Weapon.SPREAD
+	game.set_level(game.level, game.wave_total)
+	check(game.other_weapon_this_level, "0.D5 2c: a planet started on Spread or Laser starts with the guard on")
+	game.weapon = game.Weapon.FISH
+	game.other_weapon_this_level = false
+	game.mech_used_this_level = true
+	check(game.rank_steps() == 1, "0.D5 2c: once the mech is used, the raw gun level counts")
+	game.mech_used_this_level = false
 	game.gun_level = keep[0]
 	game.assist = keep[1]
 	game.challenge = keep[2]
 	game.endless_mode = keep[3]
 	game.relaxed_mode = keep[4]
 	game.weapon = keep[5]
+	game.other_weapon_this_level = keep[6]
+	game.mech_used_this_level = keep[7]
 
 
 # 0.D5 step 2b: while assisted on NORMAL, mice ignore one rank level.

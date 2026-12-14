@@ -120,15 +120,24 @@ const BOSS_RANK_PER_GUN_LEVEL = 0.0    # balance 2026-11-29: was 0.075; the weak
 # mice (with Fish, Lv 2 was a 13% nerf in waves). HARD, BULLET HELL (never assisted) and Endless keep
 # the full rank.
 const ASSIST_RANK_RELIEF = 1
+# 0.D5 step 2c: a weapon other than Fish was equipped on this planet (reset by set_level).
+var other_weapon_this_level = false
+# gun.gd, loaded on first use: preloading it from this autoload does not compile (gun.gd's own
+# references to the autoloads cannot be resolved while Game itself is being compiled).
+var _gun_script_cache: GDScript = null
 # Beginner care: mice lose this share of health per assist level, up to ASSIST_HEALTH_CARE_MAX levels.
 const ASSIST_HEALTH_CARE = 0.15
 const ASSIST_HEALTH_CARE_MAX = 2
 
 
 # Rank levels the mice count: the equipped weapon's power steps (below), minus the assisted
-# relief, never below 0.
+# relief, never below 0. Once another weapon or the mech has been used on this planet, the raw
+# gun level counts (gun level - 1, the highest over the weapons), so holding Fish while a wave
+# spawns and then switching cannot soften the mice for Laser or Spread.
 func rank_steps() -> int:
-	var steps: int = weapon_rank_steps(weapon, gun_level)
+	var steps: int = gun_level - 1
+	if not other_weapon_this_level and not mech_used_this_level:
+		steps = weapon_rank_steps(weapon, gun_level)
 	if assist > 0 and challenge == Challenge.NORMAL and not endless_mode:
 		steps -= ASSIST_RANK_RELIEF
 	return maxi(steps, 0)
@@ -151,9 +160,6 @@ func weapon_rank_steps(w: int, level: int) -> int:
 		return level - 1
 	return roundi((MAX_GUN_LEVEL - 1) * (gun_script.power(w, level) - low) / (high - low))
 
-
-# Loaded on first use, not preloaded: gun.gd needs the Conductor autoload, which loads after Game.
-var _gun_script_cache: GDScript = null
 
 func _gun_script() -> GDScript:
 	if _gun_script_cache == null:
@@ -628,6 +634,8 @@ func set_weapon(w: int):
 	if w == weapon:
 		return
 	weapon = w
+	if w != Weapon.FISH:
+		other_weapon_this_level = true   # rank counts the raw gun level for the rest of the planet
 	weapon_changed.emit(weapon)
 	Sfx.play("weapon_switch", -8.0)
 
@@ -835,6 +843,7 @@ func set_level(value: int, total_waves: int):
 	level_cards_won = []
 	bomb_used_this_level = false
 	mech_used_this_level = false
+	other_weapon_this_level = weapon != Weapon.FISH
 	level_changed.emit(level)
 	wave_changed.emit(wave)
 

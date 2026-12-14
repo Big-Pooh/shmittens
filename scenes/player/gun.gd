@@ -205,8 +205,10 @@ func fire(damage: float = CLICK_DAMAGE, judgement: int = -1):
 
 # Damage one fire() deals at this gun level when every shot connects, before the judgement, crit,
 # falloff and assist bonuses (Game.weapon_rank_steps: rank follows this, 0.D5 step 2c).
+# LASER's number is a damage multiplier and SPREAD's counts pellets at CLICK_DAMAGE: compare levels of
+# one weapon with it, not weapons with each other.
 static func power(w: int, level: int) -> float:
-	level = clampi(level, 1, 5)
+	level = clampi(level, 1, Game.MAX_GUN_LEVEL)
 	match w:
 		Game.Weapon.LASER:
 			return LASER_BASE + LASER_PER_LEVEL * (level - 1)
