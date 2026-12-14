@@ -2004,3 +2004,43 @@ Left open (backlog D5): a start-level harness and shot kinds in death causes, so
 - first-time-player (partly): invisible help is right (no one knows about rank); "fewer, slower shots" read as a weaker gun (fixed: "slower enemy shots"); Fish Lv 2 still shows nothing new (→ next slice).
 
 **Tests:** 604 passing (15 new checks over phase 33's 589).
+
+## Phase 35: rank follows the weapon's power, 0.D5 step 2c (auto-iteration loop, branch `auto/2026-12-14-rank-power`)
+**Item:** the top open backlog item, 0.D5 step 2c "Rank follows the weapon's power, not the raw gun level". The owner's beat-sync priority (2026-12-07) was already fixed and merged in PR #16 (AUTOMATION_LOG 2026-12-08), so this run went back to the backlog. The four owner playtest items from 2026-11-30 were already in the backlog (F and G done, H open, I merged into D), so none were added.
+
+**Step 0 of this run:** no open loop PRs (#21 was merged by the loop on 2026-12-13), so there was nothing to merge.
+
+**Change (NORMAL and RELAXED only; HARD, BULLET HELL and Endless keep gun level - 1; bosses still have no rank):**
+- Before: mice spawn with `1 + 0.15 × (gun level - 1)` health for every weapon. Fish (`FISH_COUNT` [0,1,1,2,2,3]) fires the same fish at Lv 2 as at Lv 1 and at Lv 4 as at Lv 3, so Lv 2 was a 13% nerf in waves and Lv 4 was weaker than Lv 3.
+- Now `Game.weapon_rank_steps(w, level)` = round(4 × (power(L) - power(1)) / (power(5) - power(1))) for the equipped weapon, with `Gun.power(w, level)` (new, the damage per `fire()` before judgement/crit/falloff/assist; the laser's `fire()` now reads it). Laser and Spread grow every level, so they keep 0,1,2,3,4 (identical to main); Fish gives 0,0,2,2,4. The assisted relief (-1, phase 34) still applies on top. If `FISH_COUNT` changes (owner decision E) the Fish steps follow automatically.
+- Why not a weapon-independent table (the backlog's `RANK_STEPS` example): any single table that removes Fish's nerf levels must keep the rank flat from Lv 1→2 and 3→4, which either buffs Laser/Spread at Lv 2-5 (up to ~20%) or gives them nerf levels at 2→3 and 4→5. Following the equipped weapon is the only option with no free buff.
+- **Swap guard** (found by 5 of 6 reviewers): rank is read once at spawn, so holding Fish while a wave spawns at Lv 2/4 and then switching would give Laser/Spread 13-15% / ~10% softer mice. `Game.other_weapon_this_level` is set when any non-Fish weapon is equipped (and at planet start/retry when the planet starts on one), reset by `set_level`; while it is set, or once the mech has been used on the planet (`mech_used_this_level`, the rifle scales with the raw gun level), rank is gun level - 1 again, i.e. the highest over the weapons. Players who stay on Fish keep the fix; anyone who switches is exactly where main was.
+- Copy: the first "GUN LEVEL UP!" tip now says "Yarn powers up your gun (FISH adds a fish at Lv 3 and Lv 5)" instead of "Yarn makes your shots stronger" (first-time player: Fish Lv 2 fires the same shot, so the old line promised something that did not happen); its third sentence (off-beat taps) was dropped, the player guide already says it.
+
+**Time to kill in waves** (game-balance; same weapon at Lv 1 = 1.00, lower is faster): Fish unassisted Lv 2-5 was 1.15 / .65 / .73 / .53, now 1.00 / .65 / .65 / .53; assisted Lv 4 .65 → .58. Laser and Spread are identical to main in every cell. Fish stays well under Laser at every level. No level-up is a nerf for any weapon any more (pinned by a test).
+
+**Bot playthroughs, paired seeds, main → branch** (success bar written down before reading: average and speedrunner unchanged; noob not worse by more than two s.e. on game overs or deaths; the fix is a correctness fix and was expected to land within noise, since the noob is assisted most of the time and assisted Fish only changed at Lv 4):
+
+| noob, `--runs 16`, seeds 1-16 | main | branch | delta ± s.e. |
+|---|---|---|---|
+| deaths a run | 38.3 | 39.1 | +0.8 ± 1.3 |
+| game overs a run | 7.50 | 7.69 | +0.19 ± 0.29 |
+| wave game overs | 6.0 | 6.0 | 0.0 ± 0.5 |
+| boss deaths | 9.4 | 11.9 | +2.6 ± 1.4 |
+| planets cleared | 6.88 | 7.00 | +0.12 ± 0.09 |
+| P8 reached | 88% | 100% | +12 ± 9 points |
+| wave minutes per cleared planet | 5.45 | 5.32 | -0.13 ± 0.12 |
+| average gun level, P2-P8 | 2.20 | 2.12 | -0.08 ± 0.09 |
+
+- `--runs 4`, all personas: **average and speedrunner identical to main seed for seed** (every run file metric equal: the swap guard keeps them on the old rank, since they switch to Laser/Spread). Noob seeds 1-4: game overs 7.0 → 7.5, planets cleared 6.5 → 7.0, wave minutes per cleared planet 5.85 → 5.40.
+- **Read:** nothing moved beyond two s.e. Boss deaths are up 1.8 s.e.; bosses and their cards have no rank, the rise is spread over P3-P8 and P8 is reached more often, so it reads as runs diverging after an early change (the bots are deterministic per seed: main re-run gave identical numbers), not a mechanism. Worth re-checking with the next noob measurement. Merged as a design fix measured as harmless, not as a beginner buff.
+
+**Reviewer panel** (6 independent agents; no serious finding, no regression):
+- senior-game-designer (merge with fixes): correct, small, no core-loop change; docs were missing (done); HARD/BULLET HELL keep the non-monotonic Fish → owner decision; Fish Lv 2/4 are now neutral but still give nothing visible, so `FISH_COUNT` (E) is more urgent. Next: 2d (defence in waves).
+- game-balance (merge with fixes): the table above; swap exploit rated low severity but trivial once known → per-planet flag (done); RELAXED/assist stacking fine (floor 0.70x unchanged, largest new cut assisted Fish Lv 4 0.98x); for 2d use `ASSIST_FISH_BONUS` 1.7, not 2.0 (backlog updated).
+- qa-bug-hunter (ship with fixes): every spawn path goes through `enemy_base._ready`; out-of-range levels clamped; web export includes gun.gd (`all_resources`, and `shmitten.tscn` references it); 1.6 µs per spawn. Fixed: swap exploit, mech rank, comment. Not done: an integration test spawning a real mouse.
+- godot-code-reviewer (approve with nits): fixed the wrong autoload-order comment, the magic 5 (`Game.MAX_GUN_LEVEL`), moved the cache var, dropped a test that repeated the implementation, documented `power()`'s units. Not done (suggested): a small autoload-free weapon data script both files preload, and one `shot_count()` used by `fire()`, `shots_per_fire()` and `power()`.
+- rhythm-specialist (yes): no beat/judgement/audio code touched; waves still start on bar lines (`_on_bar` only); Assembly twist spares may come one fewer when a Fish wave ends a bar early (acceptable). Idea: a downbeat cue when rank steps up.
+- first-time-player (partly): invisible and fine; the yarn tip promised stronger shots at Fish Lv 2 (fixed copy).
+
+**Tests:** 619 passing (15 new checks over phase 34's 604).

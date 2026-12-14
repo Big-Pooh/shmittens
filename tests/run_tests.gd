@@ -1392,11 +1392,99 @@ func _retry_gun_tests():
 	game.gun_level = keep[0]
 	game.lives = keep[1]
 	_assist_rank_tests()
+	_weapon_rank_tests()
+
+
+# 0.D5 step 2c: on NORMAL, rank follows the equipped weapon's power, not the raw gun level.
+func _weapon_rank_tests():
+	var keep = [game.gun_level, game.assist, game.challenge, game.endless_mode, game.relaxed_mode, game.weapon,
+		game.other_weapon_this_level, game.mech_used_this_level]
+	var gun_script = load("res://scenes/player/gun.gd")
+	game.other_weapon_this_level = false
+	game.mech_used_this_level = false
+	game.challenge = game.Challenge.NORMAL
+	game.endless_mode = false
+	game.relaxed_mode = false
+	game.assist = 0
+	var steps = {}
+	for w in [game.Weapon.FISH, game.Weapon.LASER, game.Weapon.SPREAD]:
+		steps[w] = []
+		for level in range(1, game.MAX_GUN_LEVEL + 1):
+			steps[w].append(game.weapon_rank_steps(w, level))
+	check(steps[game.Weapon.FISH] == [0, 0, 2, 2, 4], "0.D5 2c: Fish rank waits for a new fish (0, 0, 2, 2, 4)")
+	check(steps[game.Weapon.LASER] == [0, 1, 2, 3, 4] and steps[game.Weapon.SPREAD] == [0, 1, 2, 3, 4],
+		"0.D5 2c: Laser and Spread keep gun level - 1 (no free buff)")
+	# every level-up is at least as strong against wave mice, for every weapon, assisted or not
+	var never_weaker = true
+	for a in [0, 1]:
+		game.assist = a
+		for w in [game.Weapon.FISH, game.Weapon.LASER, game.Weapon.SPREAD]:
+			game.weapon = w
+			var last = 0.0
+			for level in range(1, game.MAX_GUN_LEVEL + 1):
+				game.gun_level = level
+				var kill_speed = gun_script.power(w, level) / game.rank_health(false)
+				if kill_speed < last - 0.0001:
+					never_weaker = false
+				last = kill_speed
+	check(never_weaker, "0.D5 2c: no gun level-up makes any weapon slower to kill wave mice")
+	game.assist = 0
+	game.weapon = game.Weapon.FISH
+	game.gun_level = 2
+	check(is_equal_approx(game.rank_health(false), 1.0), "0.D5 2c: Fish Lv 2 meets Lv 1 mice")
+	game.gun_level = 4
+	check(game.rank_steps() == 2, "0.D5 2c: Fish Lv 4 meets the same mice as Lv 3")
+	game.assist = 1
+	check(game.rank_steps() == 1, "0.D5 2c: the assisted relief still applies on top")
+	game.assist = 0
+	game.gun_level = 5
+	check(game.rank_steps() == 4, "0.D5 2c: Fish Lv 5 meets the full rank")
+	game.gun_level = 2
+	game.challenge = game.Challenge.HARD
+	check(game.rank_steps() == 1, "0.D5 2c: HARD keeps gun level - 1 for Fish")
+	game.challenge = game.Challenge.TOUHOU
+	check(game.rank_steps() == 1, "0.D5 2c: BULLET HELL keeps gun level - 1 for Fish")
+	game.challenge = game.Challenge.NORMAL
+	game.endless_mode = true
+	check(game.rank_steps() == 1, "0.D5 2c: Endless keeps gun level - 1 for Fish")
+	game.endless_mode = false
+	game.relaxed_mode = true
+	game.clear_assist()
+	game.gun_level = 4
+	check(game.rank_steps() == 1, "0.D5 2c: RELAXED Fish Lv 4: power steps 2, minus the relief")
+	game.relaxed_mode = false
+	# swap guard: holding Fish while a wave spawns, then switching, must not soften the mice
+	game.assist = 0
+	game.weapon = game.Weapon.FISH
+	game.gun_level = 2
+	game.set_weapon(game.Weapon.LASER)
+	game.set_weapon(game.Weapon.FISH)
+	check(game.other_weapon_this_level and game.rank_steps() == 1,
+		"0.D5 2c: after any other weapon this planet, Fish counts the raw gun level again")
+	game.set_level(game.level, game.wave_total)
+	check(not game.other_weapon_this_level and game.rank_steps() == 0, "0.D5 2c: a new planet (or retry) on Fish clears the guard")
+	game.weapon = game.Weapon.SPREAD
+	game.set_level(game.level, game.wave_total)
+	check(game.other_weapon_this_level, "0.D5 2c: a planet started on Spread or Laser starts with the guard on")
+	game.weapon = game.Weapon.FISH
+	game.other_weapon_this_level = false
+	game.mech_used_this_level = true
+	check(game.rank_steps() == 1, "0.D5 2c: once the mech is used, the raw gun level counts")
+	game.mech_used_this_level = false
+	game.gun_level = keep[0]
+	game.assist = keep[1]
+	game.challenge = keep[2]
+	game.endless_mode = keep[3]
+	game.relaxed_mode = keep[4]
+	game.weapon = keep[5]
+	game.other_weapon_this_level = keep[6]
+	game.mech_used_this_level = keep[7]
 
 
 # 0.D5 step 2b: while assisted on NORMAL, mice ignore one rank level.
 func _assist_rank_tests():
-	var keep = [game.gun_level, game.assist, game.challenge, game.endless_mode, game.relaxed_mode]
+	var keep = [game.gun_level, game.assist, game.challenge, game.endless_mode, game.relaxed_mode, game.weapon]
+	game.weapon = game.Weapon.LASER   # rank = gun level - 1 for the laser (0.D5 2c)
 	game.challenge = game.Challenge.NORMAL
 	game.endless_mode = false
 	game.relaxed_mode = false
@@ -1447,6 +1535,7 @@ func _assist_rank_tests():
 	game.challenge = keep[2]
 	game.endless_mode = keep[3]
 	game.relaxed_mode = keep[4]
+	game.weapon = keep[5]
 
 
 func _rank_tests():

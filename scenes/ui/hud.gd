@@ -100,7 +100,7 @@ func _on_gun_level(level: int) -> void:
 		gun_label.modulate = Color(2.0, 1.7, 0.4)
 		create_tween().tween_property(gun_label, "modulate", Color.WHITE, 1.2)
 	if level > _shown_gun_level and not Game.resetting and not Game.tutorial_mode and Game.first_time("yarn"):
-		show_tip("GUN LEVEL UP!\nYarn makes your shots stronger. Tap on the beat to fill the pink bar under Lv: a full bar (32 on-beat taps) is another yarn.\nAn off-beat tap unravels it a little; you don't need a perfect streak.")
+		show_tip("GUN LEVEL UP!\nYarn powers up your gun (FISH adds a fish at Lv 3 and Lv 5). Tap on the beat to fill the pink bar under Lv: a full bar (32 on-beat taps) is another yarn.")
 	_shown_gun_level = level
 
 

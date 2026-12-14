@@ -184,9 +184,9 @@ func fire(damage: float = CLICK_DAMAGE, judgement: int = -1):
 		return
 	match Game.weapon:
 		Game.Weapon.LASER:
-			var power = LASER_BASE + LASER_PER_LEVEL * (Game.gun_level - 1)
+			var laser_power = power(Game.Weapon.LASER, Game.gun_level)
 			var crit = judgement == Conductor.Judgement.PERFECT
-			var bolt = PlayerShot.create(global_position, direction, damage * power * (LASER_CRIT if crit else 1.0), judgement, PlayerShot.Kind.LASER)
+			var bolt = PlayerShot.create(global_position, direction, damage * laser_power * (LASER_CRIT if crit else 1.0), judgement, PlayerShot.Kind.LASER)
 			bolt.crit = crit
 			scene.add_child(bolt)
 		Game.Weapon.FISH:
@@ -201,6 +201,20 @@ func fire(damage: float = CLICK_DAMAGE, judgement: int = -1):
 				var offset = deg_to_rad((i - (streams - 1) / 2.0) * SPREAD_DEGREES)
 				scene.add_child(PlayerShot.create(global_position, Vector2.from_angle(base_angle + offset), damage, judgement))
 	Sfx.play(["shoot", "shoot_laser", "shoot_fish"][Game.weapon], -4.0 if judgement == Conductor.Judgement.PERFECT else -8.0)
+
+
+# Damage one fire() deals at this gun level when every shot connects, before the judgement, crit,
+# falloff and assist bonuses (Game.weapon_rank_steps: rank follows this, 0.D5 step 2c).
+# LASER's number is a damage multiplier and SPREAD's counts pellets at CLICK_DAMAGE: compare levels of
+# one weapon with it, not weapons with each other.
+static func power(w: int, level: int) -> float:
+	level = clampi(level, 1, Game.MAX_GUN_LEVEL)
+	match w:
+		Game.Weapon.LASER:
+			return LASER_BASE + LASER_PER_LEVEL * (level - 1)
+		Game.Weapon.FISH:
+			return FISH_DAMAGE * FISH_COUNT[level]
+	return CLICK_DAMAGE * (2 + level)
 
 
 # How many projectiles one fire() makes with the current weapon (tests, HUD).
