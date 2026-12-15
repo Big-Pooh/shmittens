@@ -51,6 +51,7 @@ func _ready():
 	fullscreen = _check(box, "Fullscreen", Game.fullscreen, func(on): Game.fullscreen = on; _changed())
 	reduce = _check(box, "Reduce effects (no screen shake, softer flashes)", Game.reduce_effects, func(on): Game.reduce_effects = on; _changed())
 	relaxed = _check(box, "Relaxed mode (fewer, slower shots, +1 life, guardian bubble)", Game.relaxed_mode, func(on): _set_relaxed(on))
+	relaxed.tooltip_text = "You can switch this in the middle of a planet. A planet played with help ranks C,\nand its best score is kept apart from your best without help."
 	var row = HBoxContainer.new()
 	var label = Label.new()
 	label.text = "Difficulty"
@@ -92,10 +93,7 @@ func _check(box: VBoxContainer, text: String, value: bool, on_toggle: Callable) 
 
 
 func _set_relaxed(on: bool):
-	Game.relaxed_mode = on
-	if on:
-		Game.challenge = Game.Challenge.NORMAL
-		Game.assist = max(Game.assist, 1)
+	Game.set_relaxed(on)
 	_sync_difficulty()
 	_changed()
 

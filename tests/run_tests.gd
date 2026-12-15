@@ -235,6 +235,7 @@ func _run():
 	await _formation_tests()
 	await _beat_sync_tests()
 	await _wave_rest_tests()
+	await _relaxed_toggle_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -1985,9 +1986,12 @@ func _playtest3_tests():
 	# backlog 0.D2: after a game over the puff reaches 240 px (RELAXED without one keeps 190)
 	var puff = gestures.assist_cast_clear()
 	check(puff == gestures.ASSIST_CAST_CLEAR_AFTER_GAME_OVER, "the puff is bigger after a game over")
-	game.relaxed_mode = true
-	check(gestures.assist_cast_clear() == gestures.ASSIST_CAST_CLEAR, "RELAXED without a game over keeps the small puff")
+	game.set_relaxed(true)
+	check(gestures.assist_cast_clear() == puff, "item 18: switching RELAXED on after a game over keeps the bigger puff")
+	game.clear_assist()
+	check(game.assist == 1 and gestures.assist_cast_clear() == gestures.ASSIST_CAST_CLEAR, "RELAXED without a game over keeps the small puff")
 	game.relaxed_mode = false
+	game.relaxed_assist = 0
 	main.add_child(EnemyShot.create(cat.position + Vector2(puff - 20.0, 0), Vector2.ZERO, 0.0))
 	main.add_child(EnemyShot.create(cat.position + Vector2(puff + 20.0, 0), Vector2.ZERO, 0.0))
 	await frames(1)
@@ -4028,3 +4032,127 @@ func _wave_rest_tests():
 
 func Boss_dense(count: int) -> int:
 	return load("res://scenes/enemies/bosses/boss.gd").dense(count)
+
+
+# ---------------------------------------------------------------- item 18: the RELAXED toggle gives its help back
+
+func _relaxed_toggle_tests():
+	var keep = [game.assist, game.relaxed_assist, game.relaxed_mode, game.challenge, game.endless_mode, game.score,
+		game.best_scores.duplicate(), game.best_scores_help.duplicate(), game.unlocked_level, game.hard_cleared]
+	var records = game.planet_records.duplicate(true)
+	var ranks = game.ranks.duplicate()
+	game.relaxed_mode = false
+	game.challenge = game.Challenge.NORMAL
+	game.endless_mode = false
+	game.clear_assist()
+
+	# the toggle itself, through the real settings menu
+	var menu = load("res://scenes/ui/settings_menu.gd").new()
+	root.add_child(menu)
+	await process_frame
+	menu.relaxed.button_pressed = true
+	check(game.relaxed_mode and game.assist == 1, "item 18: ticking RELAXED turns the help on")
+	menu.relaxed.button_pressed = false
+	check(not game.relaxed_mode and game.assist == 0 and game.relaxed_assist == 0, "item 18: unticking RELAXED takes its help back")
+	game.add_assist()
+	game.add_assist()
+	menu.relaxed.button_pressed = true
+	check(game.assist == 2, "item 18: ticking RELAXED after two game overs changes nothing")
+	menu.relaxed.button_pressed = false
+	check(game.assist == 2, "item 18: unticking it keeps the help earned by game overs")
+	menu._on_difficulty(0)
+	check(game.relaxed_mode and game.assist == 2, "item 18: the Difficulty list keeps earned help on RELAXED too (it dropped to 1)")
+	menu._on_difficulty(1)
+	check(not game.relaxed_mode and game.assist == 2, "item 18: ...and back on NORMAL (it dropped to 0)")
+	menu._on_difficulty(2)
+	check(game.challenge == game.Challenge.HARD and game.assist == 0, "item 18: HARD still has no help")
+	menu.relaxed.button_pressed = true
+	check(game.challenge == game.Challenge.NORMAL and game.assist == 1, "item 18: ticking RELAXED on HARD goes to NORMAL with help")
+	menu.queue_free()
+
+	# a game started on RELAXED: one level is RELAXED's, the rest is earned
+	game.set_relaxed(true)
+	game.clear_assist()
+	game.add_assist()
+	check(game.assist == 2 and game.relaxed_assist == 1, "item 18: a game over on RELAXED adds an earned level")
+	game.set_relaxed(false)
+	check(game.assist == 1, "item 18: switching RELAXED off after one game over leaves one level")
+	game.set_relaxed(true)
+	game.clear_assist()
+	for i in 3:
+		game.add_assist()
+	check(game.assist == game.MAX_ASSIST and game.relaxed_assist == 0, "item 18: three game overs on RELAXED fill the cap on their own")
+	game.carry_assist()
+	game.carry_assist()
+	check(game.assist == 1 and game.relaxed_assist == 0, "item 18: carried help is still the earned one")
+	game.carry_assist()
+	check(game.assist == 1 and game.relaxed_assist == 1, "item 18: ...until only RELAXED's own level is left")
+	game.set_relaxed(false)
+	check(game.assist == 0, "item 18: and that one goes with the toggle")
+
+	# switching the help off late doesn't hide it
+	game.reset()
+	game.set_level(0, 10)
+	check(not game.level_had_help and not game.score_had_help, "item 18: a fresh planet has no help on record")
+	paused = true
+	game.set_relaxed(true)
+	await process_frame
+	await process_frame
+	game.set_relaxed(false)
+	paused = false
+	await process_frame
+	await process_frame
+	check(not game.level_had_help and not game.score_had_help, "item 18: ticking it on and off in the pause menu costs nothing")
+	game.set_relaxed(true)
+	await process_frame
+	await process_frame
+	game.set_relaxed(false)
+	check(game.assist == 0 and game.level_had_help and game.score_had_help, "item 18: help used in play is remembered after it is switched off")
+	var runner = load("res://scenes/levels/level_runner.gd").new()
+	runner.level_index = 0
+	runner.level_seconds = 1.0
+	game.level_judged = 10
+	game.level_perfects = 10
+	game.best_scores = {"level1": 500}
+	game.best_scores_help = {}
+	game.score = 900
+	runner._on_boss_died(null)
+	check(runner.last_rank == "C", "item 18: a planet played with help ranks C even if the help is off at the end (got %s)" % runner.last_rank)
+	check(game.best_scores.level1 == 500 and game.best_scores_help.get("level1", 0) == 900,
+		"item 18: its score goes to the best with help, the clean best stays")
+	check(game.best_score_text("level1") == "500 / 900 with help", "item 18: both bests are shown when the one with help is higher")
+	game.set_level(1, 10)
+	check(not game.level_had_help and game.score_had_help, "item 18: the next planet starts clean, the running score doesn't")
+	game.reset()
+	game.score = 800
+	game.level_had_help = false
+	runner.level_seconds = 1.0
+	game.level_judged = 10
+	game.level_perfects = 10
+	runner._on_boss_died(null)
+	check(runner.last_rank == "S" and game.best_scores.level1 == 800, "item 18: without help the rank and the clean best work as before")
+	game.score_had_help = true
+	game.score = 850
+	check(not game.record_score("level1") and game.best_scores_help.level1 == 900, "item 18: a score with help must beat both bests")
+	game.score_had_help = false
+	game.score = 1000
+	check(game.record_score("level1") and game.best_score_text("level1") == "1000", "item 18: a higher clean best hides the one with help")
+	game.best_scores = {}
+	check(game.best_score_text("level1") == "900 with help" and game.best_score("level1") == 900, "item 18: only a best with help says so")
+	check(game.best_score_text("level2") == "0", "item 18: no best yet shows 0")
+	runner.free()
+
+	game.safe_phase = false
+	game.relaxed_mode = keep[2]
+	game.challenge = keep[3]
+	game.endless_mode = keep[4]
+	game.best_scores = keep[6]
+	game.best_scores_help = keep[7]
+	game.unlocked_level = keep[8]
+	game.hard_cleared = keep[9]
+	game.planet_records = records
+	game.ranks = ranks
+	game.reset()
+	game.assist = keep[0]
+	game.relaxed_assist = keep[1]
+	game.score = keep[5]

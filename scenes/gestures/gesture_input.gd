@@ -269,11 +269,10 @@ func cast_skill(skill: String, empowered: bool, direction: Vector2 = Vector2.RIG
 
 
 # Beginner-care cast puff: erases the bullets near the cat (no cheese).
-# The assisted cast puff's radius: bigger once the player has had a game over (assist above the
-# RELAXED baseline of 1).
+# The assisted cast puff's radius: bigger once the player has had a game over (some of the assist
+# does not come from RELAXED).
 static func assist_cast_clear() -> float:
-	var base_assist = 1 if Game.relaxed_mode else 0
-	return ASSIST_CAST_CLEAR_AFTER_GAME_OVER if Game.assist > base_assist else ASSIST_CAST_CLEAR
+	return ASSIST_CAST_CLEAR_AFTER_GAME_OVER if Game.assist > Game.relaxed_assist else ASSIST_CAST_CLEAR
 
 
 func clear_bullets_near(at: Vector2, radius: float):

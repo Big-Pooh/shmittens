@@ -97,7 +97,7 @@ func _on_level_started(index: int):
 		transition_card.close()
 		transition_card = null
 	if Game.endless_mode:
-		hud.show_message("ENDLESS\nbest %d" % Game.best_scores.get("endless", 0))
+		hud.show_message("ENDLESS\nbest %s" % Game.best_score_text("endless"))
 		return
 	var level = Levels.LEVELS[index]
 	# 0.D5 step 2: a retry gives back the gun level its checkpoint began with, minus one
@@ -210,13 +210,19 @@ func _on_all_levels_cleared():
 	get_tree().change_scene_to_file(ENDING_SCENE)
 
 
+func _best_note(is_best: bool) -> String:
+	if not is_best:
+		return "   (best %s)" % Game.best_score_text("endless")
+	return "   NEW BEST WITH HELP!" if Game.score_had_help else "   NEW BEST!"
+
+
 func _on_game_over():
 	if Game.endless_mode:
 		var best = Game.record_score("endless")
 		level_runner.stop()
 		Conductor.stop()
 		crosshair.set_captured(false)
-		hud.show_message("GAME OVER - wave %d\nscore %d%s\nR - play again     Esc - title" % [Game.wave, Game.score, "   NEW BEST!" if best else "   (best %d)" % Game.best_scores.get("endless", 0)])
+		hud.show_message("GAME OVER - wave %d\nscore %d%s\nR - play again     Esc - title" % [Game.wave, Game.score, _best_note(best)])
 		return
 	game_over_checkpoint = level_runner.checkpoint()
 	game_over_gun = Game.game_over_gun(level_runner.checkpoint_gun, Game.gun_level)
@@ -239,7 +245,7 @@ func offers_relaxed() -> bool:
 
 
 func switch_to_relaxed():
-	Game.relaxed_mode = true
+	Game.set_relaxed(true)
 	Game.save_settings()
 	Game.track("switched_to_relaxed")
 	retry()

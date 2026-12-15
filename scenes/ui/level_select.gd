@@ -47,8 +47,8 @@ func _ready():
 			var open = i <= Game.unlocked_level and not (Game.is_demo() and i >= 4)
 			if open:
 				var st = Game.stars(i)
-				b.text = "%d. %s\n%s\nrank %s\nbest %d" % [i + 1, Levels.LEVELS[i].title, "★".repeat(st) + "☆".repeat(3 - st),
-					Game.planet_records.get("level%d" % (i + 1), {}).get("rank", "-"), Game.best_scores.get("level%d" % (i + 1), 0)]
+				b.text = "%d. %s\n%s\nrank %s\nbest %s" % [i + 1, Levels.LEVELS[i].title, "★".repeat(st) + "☆".repeat(3 - st),
+					Game.planet_records.get("level%d" % (i + 1), {}).get("rank", "-"), Game.best_score_text("level%d" % (i + 1), "\n")]
 				b.pressed.connect(func(): chosen.emit(i); queue_free())
 				if first == null:
 					first = b
