@@ -234,11 +234,10 @@ const ASSIST_SHOT_SLOWDOWN_MAX = 0.45
 const GAME_OVER_GUN_COST = 1
 const RETRY_GUN_FLOOR = 2
 const RETRY_GUN_FLOOR_FROM_LEVEL = 1   # level index: the floor starts on planet 2
-# backlog 0.D5 step 2d: fewer bullets in waves while assisted. The noob bot's wave game overs come
-# from grunt, shield-mouse and gunner volleys, and none of its wave deaths happen at assist 3 (it
-# rarely gets there), so this starts at assist 1, as turrets and bombers already do: grunt formations
-# add ASSIST_GRUNT_REST_BARS silent bars to their firing rotation, and gunners fire every other bar.
-const ASSIST_GRUNT_REST_BARS = 1
+# backlog 0.D5 step 2d: fewer wave volleys while assisted (why: AUDIT_LOG phase 36). Grunt and
+# shield-mouse formations rest on the last bar of each 4-bar phrase; gunners fire every other bar.
+const ASSIST_PHRASE_BARS = 4
+const ASSIST_REST_EVERY_BARS = 2
 const SHOT_SPEED_FLOOR = 0.5   # assist x Second Wind never slows shots below half speed
 const LEVEL_SHOT_SPEED = [1.0, 1.15, 1.3, 1.2, 1.2, 1.25, 1.25, 1.3]   # world 2 (sprint 6) added 4 planets
 const LEVEL_COUNT = 8   # Levels.LEVELS.size() (playtest 4: + Flexor, Sho's planet)   # playtest 1: dodging felt too easy (was 0.8/0.9/1.0)
@@ -862,9 +861,17 @@ func shot_speed_factor() -> float:
 	return base * help * CHALLENGE_SHOT_SPEED[challenge]
 
 
-# 0.D5 step 2d: every-bar wave shooters (gunners, turrets) skip odd bars while assisted.
-func assisted_rest_bar(bar: int) -> bool:
-	return assist > 0 and bar % 2 == 1
+# Every-bar wave shooters skip every other bar while assisted (turrets in every mode, as before).
+# story_only (gunners, 0.D5 step 2d): not in Endless, like the rank relief.
+func assisted_rest_bar(bar: int, story_only := false) -> bool:
+	if story_only and not wave_volley_care():
+		return false
+	return assist > 0 and bar % ASSIST_REST_EVERY_BARS == ASSIST_REST_EVERY_BARS - 1
+
+
+# 0.D5 step 2d: fewer grunt and gunner volleys while assisted on NORMAL/RELAXED story (not Endless).
+func wave_volley_care() -> bool:
+	return assist > 0 and not endless_mode
 
 
 # Share of enemy shot speed taken off by assist (0 when not assisted).

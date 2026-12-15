@@ -227,7 +227,7 @@ func _on_game_over():
 	Game.save_session("game_over")
 	var relax = ""
 	if offers_relaxed():
-		relax = "\nT - switch to RELAXED and try again (slower enemy shots, +1 life, a guardian bubble)"
+		relax = "\nT - switch to RELAXED and try again (fewer, slower enemy shots, +1 life, a guardian bubble)"
 	var retry_gun = Game.retry_gun(game_over_gun, Game.level)
 	var with_gun = (" with gun Lv %d" % retry_gun) if retry_gun > 1 else ""
 	hud.show_message("GAME OVER\n%s\nscore %d\nR - try again from here%s     Esc - title%s" % [Banter.pick(Banter.GAME_OVER), Game.score, with_gun, relax])

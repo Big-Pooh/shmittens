@@ -5,8 +5,8 @@ class_name Grunt
 # Robot mouse grunt: flies in to its formation slot, then marches left one step on every
 # music beat while bobbing. Firing is a fixed rotation (no randomness): on beat 3 of each bar,
 # the grunts whose fire_slot matches (bar % fire_slots) shoot AT THE CAT - in a grid that's
-# one column per bar, sweeping across the formation. While assisted the sweep rests one bar per
-# rotation (firing_turns()).
+# one column per bar, sweeping across the formation. While assisted the sweep rests on the last bar
+# of each 4-bar phrase.
 
 const STEP_DISTANCE = 14.0
 const BOB_AMPLITUDE = 8.0
@@ -16,6 +16,7 @@ var bob_time = 0.0
 var fire_slot = 0
 var marching = true   # tutorial practice mice stay put
 var fire_slots = 1
+const NEVER_FIRES = 1_000_000   # fire_slots for mice that never shoot (tutorial, assisted boss adds)
 var step_distance = STEP_DISTANCE   # Mousetronica's spare mice roll faster (PlanetTwists)
 
 
@@ -48,14 +49,16 @@ func _aim_at_cat() -> Vector2:
 
 
 func should_fire(n: int) -> bool:
-	var bar = n / Conductor.BEATS_PER_BAR
-	return n % Conductor.BEATS_PER_BAR == FIRE_BEAT and bar % firing_turns() == fire_slot
-
-
-# Bars in one firing rotation. While assisted the rotation gains ASSIST_GRUNT_REST_BARS bars that no
-# slot owns, so the formation rests that bar (0.D5 step 2d): a 3-turn formation fires 25% fewer volleys.
-func firing_turns() -> int:
-	return fire_slots + (Game.ASSIST_GRUNT_REST_BARS if Game.assist > 0 else 0)
+	if n % Conductor.BEATS_PER_BAR != FIRE_BEAT or fire_slots >= NEVER_FIRES:
+		return false
+	var bar := n / Conductor.BEATS_PER_BAR
+	if Game.wave_volley_care():
+		# 0.D5 step 2d: rest on the last bar of each phrase, and step the rotation only on the bars
+		# that play, so every rotation length loses the same 25% and every slot keeps its turn
+		if bar % Game.ASSIST_PHRASE_BARS == Game.ASSIST_PHRASE_BARS - 1:
+			return false
+		bar -= bar / Game.ASSIST_PHRASE_BARS
+	return bar % fire_slots == fire_slot
 
 
 func step():

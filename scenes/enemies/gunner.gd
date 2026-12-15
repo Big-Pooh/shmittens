@@ -24,15 +24,15 @@ func _behave(delta):
 
 
 func on_beat(n: int):
-	var bar = n / Conductor.BEATS_PER_BAR
+	var bar := n / Conductor.BEATS_PER_BAR
 	match n % Conductor.BEATS_PER_BAR:
 		3:
-			if not Game.assisted_rest_bar(bar + 1):
+			if not Game.assisted_rest_bar(bar + 1, true):
 				telegraph()
 		0:
 			if not offbeat_repeat:   # NEON NIBBLE double time: one drift per bar, not two
 				create_tween().tween_property(self, "position:x", position.x - DRIFT_PER_BAR, 0.1)
-			if Game.assisted_rest_bar(bar):
+			if Game.assisted_rest_bar(bar, true):
 				return   # beginner care: a quiet bar after a game over / in Relaxed
 			var player = get_tree().get_first_node_in_group("player") as Node2D
 			var target = player.global_position if player else global_position + Vector2.LEFT

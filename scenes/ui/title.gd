@@ -271,7 +271,7 @@ func _ask_difficulty():
 	q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(q)
 	var options = [
-		["RELAXED  -  slower shots, extra life, a guardian bubble", "relaxed"],
+		["RELAXED  -  fewer, slower shots, extra life, a guardian bubble", "relaxed"],
 		["NORMAL  -  the intended challenge", "normal"],
 		["HARD  -  faster, denser patterns, no help", "hard"],
 	]
