@@ -5,7 +5,8 @@ class_name Grunt
 # Robot mouse grunt: flies in to its formation slot, then marches left one step on every
 # music beat while bobbing. Firing is a fixed rotation (no randomness): on beat 3 of each bar,
 # the grunts whose fire_slot matches (bar % fire_slots) shoot AT THE CAT - in a grid that's
-# one column per bar, sweeping across the formation.
+# one column per bar, sweeping across the formation. While assisted the sweep rests one bar per
+# rotation (firing_turns()).
 
 const STEP_DISTANCE = 14.0
 const BOB_AMPLITUDE = 8.0
@@ -48,7 +49,13 @@ func _aim_at_cat() -> Vector2:
 
 func should_fire(n: int) -> bool:
 	var bar = n / Conductor.BEATS_PER_BAR
-	return n % Conductor.BEATS_PER_BAR == FIRE_BEAT and bar % fire_slots == fire_slot
+	return n % Conductor.BEATS_PER_BAR == FIRE_BEAT and bar % firing_turns() == fire_slot
+
+
+# Bars in one firing rotation. While assisted the rotation gains ASSIST_GRUNT_REST_BARS bars that no
+# slot owns, so the formation rests that bar (0.D5 step 2d): a 3-turn formation fires 25% fewer volleys.
+func firing_turns() -> int:
+	return fire_slots + (Game.ASSIST_GRUNT_REST_BARS if Game.assist > 0 else 0)
 
 
 func step():
