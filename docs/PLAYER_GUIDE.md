@@ -32,8 +32,8 @@ a battery and, if a spell hit it, a **mech part**.
 - **PAWFRAME MK-IX:** collect 4 mech parts (spell captures, 75-combos) for 12 s in the mech, with a beam rifle and beam saber.
 
 ## Difficulty
-RELAXED (slower shots, extra life, guardian) · NORMAL · HARD (denser, faster, no help) ·
+RELAXED (fewer, slower shots, extra life, guardian) · NORMAL · HARD (denser, faster, no help) ·
 BULLET HELL (unlocked by beating HARD: twice the bullets, a bomb per life, graze ×3).
 - **The first planets ease you in.** On NORMAL, a tap counts as on the beat (GOOD) up to ±140 ms off on planet 1 and ±120 ms on planet 2, then ±100 ms. PERFECT is always ±50 ms. RELAXED and assist keep ±140 ms everywhere.
-- **Assist** (NORMAL and RELAXED): each game over on a planet adds a level of help, up to 3, for the retry; RELAXED always has at least one. Enemy shots are 18% slower per level (at most 45%, and never below half speed), bosses' falling rows of bullets have one column fewer per level with a wider safe gap, you get +1 life per level (up to +2), beams and dashes warn a beat earlier, casting a spell clears the bullets near you, mice have 15% less health per level (up to 30%), and mice are as tough as if your gun were one level lower. Help drops a level on the next planet. HARD and BULLET HELL give no help.
+- **Assist** (NORMAL and RELAXED): each game over on a planet adds a level of help, up to 3, for the retry; RELAXED always has at least one. Enemy shots are 18% slower per level (at most 45%, and never below half speed), in waves grunts rest on the last bar of every 4 and gunners and turrets fire every other bar, bosses' falling rows of bullets have one column fewer per level with a wider safe gap, you get +1 life per level (up to +2), beams and dashes warn a beat earlier, casting a spell clears the bullets near you, mice have 15% less health per level (up to 30%), and mice are as tough as if your gun were one level lower. Help drops a level on the next planet. HARD and BULLET HELL give no help.
 - Every planet opens with a **3-2-1-GO count-in** in the beat bar's ring; wave 1 arrives on the GO.

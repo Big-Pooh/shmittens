@@ -2044,3 +2044,48 @@ Left open (backlog D5): a start-level harness and shot kinds in death causes, so
 - first-time-player (partly): invisible and fine; the yarn tip promised stronger shots at Fish Lv 2 (fixed copy).
 
 **Tests:** 619 passing (15 new checks over phase 34's 604).
+
+## Phase 36: fewer wave volleys while assisted, 0.D5 step 2d (auto-iteration loop, branch `auto/2026-12-15-wave-rest`)
+**Item:** the top open backlog item, 0.D5 step 2d "Defence in waves for the noob's game overs" (game-balance, PR #21). The owner's beat-sync priority (2026-12-07) was already fixed and merged in PR #16 (AUTOMATION_LOG 2026-12-08), so this run went back to the backlog. The four owner playtest items from 2026-11-30 were already in the backlog (F and G done, H open, I merged into D), so none were added.
+
+**Step 0 of this run:** no open loop PRs (#22 was merged by the loop on 2026-12-14), so there was nothing to merge.
+
+**Measured first (main, noob `--runs 4`):** wave deaths by assist level were a0 11.0, a1 11.0, a2 3.25, **a3 0** a run. The backlog text asked for the relief "at assist 3", which would never have fired. Assisted wave killers a run: grunt 4.25, shield mouse 4.0, gunner 2.25, Royal Guard 1.25, bomber 1.0, Tanky Jr 0.75. So the relief starts at assist 1, as turrets and bombers already do.
+
+**Change (only the first lever of 2d; NORMAL and RELAXED story; HARD/BULLET HELL are never assisted, Endless keeps every volley, like the rank relief):**
+- Grunt and shield-mouse formations rest on the last bar of each 4-bar phrase while assisted, and their firing rotation steps only on the bars that play (`Grunt.should_fire`, `Game.ASSIST_PHRASE_BARS`). Every rotation length loses the same 25% of volleys and every slot still gets its turn. A first version added one silent turn to each rotation (`fire_slots + 1`, as the backlog said); the panel found it cut 14% on planet 1 (6-turn rotations), 50% on 1-turn groups, drifted across phrases, and on a HARD-density formation turned to RELAXED mid-wave it woke a slot meant to stay silent (QA). Replaced before the measurement.
+- Gunners fire every other bar while assisted (`Game.assisted_rest_bar(bar, true)`, the rule turrets already used). They still drift every bar.
+- Gunners and turrets no longer flash their warning before a bar they skip (a warning with no shot teaches players to ignore warnings).
+- Fixed on the way (existed before): grunts with `fire_slots = 1_000_000` (tutorial practice mice, assisted boss adds) fired once when the song's bar number equalled their slot; `Grunt.NEVER_FIRES` now really never fires.
+- Copy: RELAXED is now described as "fewer, slower shots" on the title screen, in Settings and in the game-over T prompt (the retry banner already said "fewer, slower enemy shots"); the player guide lists the new help.
+- Musical side effect (rhythm, code reviewer): gunners and turrets rest on odd bars and grunts on bar 4 of each phrase, so the last bar of every phrase is quiet for all of them together, and the even bars carry the fire. On NEON NIBBLE the double-time bars are bar 4 of each phrase, so assisted mice are quiet exactly on them (QA): the "DOUBLE TIME" flash then has nothing doubled. Left as is (beginner care); a decision for the owner.
+
+**Bot playthroughs, paired seeds, main → branch** (success bar written down before reading, from the game-balance reviewer: noob wave game overs on P1-P7 from 5.5 to at most 4.75 with the drop beyond two s.e.; assisted wave deaths from ~13.5 to at most 11; boss game overs, average and speedrunner within noise):
+
+| noob, `--runs 16`, seeds 1-16 | main | branch | delta ± s.e. |
+|---|---|---|---|
+| grunt + shield + gunner volleys while assisted (waves) | 1305 | 811 | -494 ± 41 (-38%) |
+| deaths to grunts, shield mice and gunners (waves) | 18.75 | 19.00 | +0.25 ± 1.37 |
+| assisted wave deaths, P1-P7 | 14.06 | 12.44 | -1.62 ± 1.35 |
+| wave game overs, P1-P7 | 5.50 | 5.44 | -0.06 ± 0.44 |
+| boss game overs | 1.69 | 1.50 | -0.19 ± 0.38 |
+| game overs a run (all) | 7.69 | 7.19 | -0.50 ± 0.18 |
+| deaths a run | 39.06 | 36.12 | -2.94 ± 0.98 |
+| planets cleared (60-min cap) | 7.00 | 6.88 | -0.12 ± 0.09 |
+| wave minutes per cleared planet | 5.87 | 6.12 | +0.25 ± 0.09 |
+| on-beat share | 73.3% | 72.5% | -0.8 ± 0.6 points |
+
+- Economy unchanged (yarn 1.69 → 1.75, batteries 10.3 → 10.5, casts 92 → 90 a run on P1-P7). Wave deaths per wave minute 0.66 → 0.62.
+- `--runs 4`: speedrunner identical to main seed for seed (never assisted); average finishes 4/4 on both, seeds 1 and 4 identical, seeds 2-3 diverge after an assisted stretch (deaths 10.25 → 11.0, game overs 1.25 → 1.5, minutes 41.8 → 41.7).
+- **Read: the success bar is not met.** The bots got 38% fewer volleys from these mice while assisted and died to them just as often, so the noob bot's wave deaths are not limited by how many bullets fly (the game-balance reviewer's warning: per-volley lethality rose to match). The total game-over and death drops come from bosses and from P8, which fewer runs reached inside the 60-minute cap. They are not a wave effect. Wave minutes per planet rose 4% (2.8 s.e.), driven by P7 (+1.3 min) and P6 (+0.4) with P5 and P8 down. Read as runs diverging after an early change, not a mechanism: fewer enemy shots cannot slow killing, and the economy did not move. Merged as a measured-harmless, reversible beginner aid whose value only a human can judge, as D3 (slower shots) was.
+- Consequence for the backlog: three wave levers in a row (D3 slower shots, 2b rank relief, 2d fewer volleys) did not move the bot's wave game overs. The bot cannot tell us whether wave help works for people. The other 2d levers (`ASSIST_FISH_BONUS` 1.7, `BOSS_MIN_LIVES` 3) wait for a human playtest (designer and game-balance agree), and item 18 (RELAXED toggle loophole), which this change makes a little more valuable, moves up.
+
+**Reviewer panel** (6 independent agents; no serious finding, no regression):
+- senior-game-designer (merge): unassisted play unchanged; the assist-1 start is right (an assist-3 gate is dead code); uneven grunt cut (fixed: phrase rest); "very little left to dodge at assist 1": hold the next two levers until a human has played (done in the backlog); optional hedge: gunner halving from assist 2 (not done, recorded).
+- game-balance (tune before merge): assist 1 is where the deaths are (28 of 36 noob planet starts assisted, 70% of its grunt volleys fired while assisted); Endless on RELAXED would get the cut and keep best scores (fixed: Endless keeps every volley); the RELAXED toggle loophole (item 18) gets a little more valuable (moved up, not fixed here: one item per run); peaks stay the same because gunners and turrets share the odd bars (recorded); success bar above.
+- qa-bug-hunter (ship with fixes): `fire_slots + 1` woke silent slots on HARD-density formations after the mid-wave RELAXED toggle (fixed by the phrase rule, test added); NEON NIBBLE double bars muted while assisted (decision for the owner); missing tests for level 1, density, drift, turret volleys (added).
+- godot-code-reviewer (approve with nits): comment overstated the cut (rewritten); the 1_000_000 sentinel fired on early bars and the test stepped around it (fixed, tested from beat 0); magic `% 2` (named constant); typed `bar` vars; bot reasoning out of the code comment. Not done: the bomber's own every-other-2-bars rule (`(n / 8) % 2`) is a different period from the helper, left as is.
+- rhythm-specialist (partly → fixed): rotations of 5, 3 and 7 bars drifted across phrases; the phrase rest makes the last bar of each phrase a shared breath (done). Not done: a gunner or turret landing from a set-piece entry flashes once on its first beat (existing, `enemy_base._on_conductor_beat`) and can do so before a quiet bar; idea: a silent bob on quiet downbeats.
+- first-time-player (yes): quiet bars read as a breather, honest warnings help; RELAXED copy undersold the help (fixed in three places and the guide); the orange warning flash is never taught (follow-up: a one-time tip).
+
+**Tests:** 633 passing (14 new checks over phase 35's 619).

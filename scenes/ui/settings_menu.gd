@@ -50,7 +50,7 @@ func _ready():
 	box.add_child(controls)
 	fullscreen = _check(box, "Fullscreen", Game.fullscreen, func(on): Game.fullscreen = on; _changed())
 	reduce = _check(box, "Reduce effects (no screen shake, softer flashes)", Game.reduce_effects, func(on): Game.reduce_effects = on; _changed())
-	relaxed = _check(box, "Relaxed mode (slower shots, +1 life, guardian bubble)", Game.relaxed_mode, func(on): _set_relaxed(on))
+	relaxed = _check(box, "Relaxed mode (fewer, slower shots, +1 life, guardian bubble)", Game.relaxed_mode, func(on): _set_relaxed(on))
 	var row = HBoxContainer.new()
 	var label = Label.new()
 	label.text = "Difficulty"

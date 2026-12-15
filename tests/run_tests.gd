@@ -234,6 +234,7 @@ func _run():
 	await _twist_tests()
 	await _formation_tests()
 	await _beat_sync_tests()
+	await _wave_rest_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -3888,3 +3889,142 @@ func _sim_beat_clock(Clock, seconds: float, heard: Callable, gap_from := -1.0, g
 		else:
 			real += 1.0 / 60.0
 	return out
+
+
+# 0.D5 step 2d: while assisted, wave shooters fire fewer volleys (grunt rotations rest a bar,
+# gunners and turrets fire every other bar and only warn before a bar they fire on).
+func _wave_rest_tests():
+	await _start_main()
+	await _clear_world()
+	var keep_assist = game.assist
+	var rest = []
+	for a in [0, 1]:
+		game.assist = a
+		for bar in 4:
+			rest.append(game.assisted_rest_bar(bar))
+	check(rest == [false, false, false, false, false, true, false, true],
+		"0.D5 2d: odd bars rest only while assisted (%s)" % [rest])
+	# grunt rotation: while assisted the formation rests on the last bar of each phrase (25% fewer
+	# volleys for every rotation length) and every slot still fires in turn
+	var grunt = _spawn_grunt(Vector2(900, 300), 50)
+	var volleys = {}
+	for turns in [3, 6, 1, 4]:
+		grunt.fire_slots = turns
+		for a in [0, 1, 3]:
+			game.assist = a
+			var count = 0
+			for slot in turns:
+				grunt.fire_slot = slot
+				for n in 96:
+					if grunt.should_fire(n):
+						count += 1
+			volleys["%d/a%d" % [turns, a]] = count
+	check(volleys["3/a0"] == 24 and volleys["6/a0"] == 24 and volleys["1/a0"] == 24 and volleys["4/a0"] == 24,
+		"0.D5 2d: unassisted formations fire one turn every bar (%s)" % [volleys])
+	check(volleys["3/a1"] == 18 and volleys["6/a1"] == 18 and volleys["1/a1"] == 18 and volleys["4/a1"] == 18 and volleys["3/a3"] == 18,
+		"0.D5 2d: assisted formations of any rotation length fire 25%% fewer volleys (%s)" % [volleys])
+	grunt.fire_slots = 3
+	game.assist = 1
+	var order = []
+	for bar in 8:
+		var who = -1
+		for slot in 3:
+			grunt.fire_slot = slot
+			if grunt.should_fire(bar * 4 + grunt.FIRE_BEAT):
+				who = slot
+		order.append(who)
+	check(order == [0, 1, 2, -1, 0, 1, 2, -1], "0.D5 2d: slots fire in turn, the 4th bar of each phrase rests (%s)" % [order])
+	# HARD-density formations keep a slot with no turn (fire_slots 2, slot 2): assist must not wake it
+	grunt.fire_slots = 2
+	grunt.fire_slot = 2
+	var woke = false
+	for n in 96:
+		if grunt.should_fire(n):
+			woke = true
+	check(not woke, "0.D5 2d: a slot outside the rotation stays silent while assisted")
+	# Endless keeps the full volleys (like the rank relief)
+	game.endless_mode = true
+	grunt.fire_slots = 3
+	var endless_count = 0
+	for slot in 3:
+		grunt.fire_slot = slot
+		for n in 96:
+			if grunt.should_fire(n):
+				endless_count += 1
+	game.endless_mode = false
+	check(endless_count == 24, "0.D5 2d: Endless keeps every grunt volley (%d)" % endless_count)
+	# never-firing grunts (tutorial, assisted boss adds) stay silent from the first beat
+	grunt.fire_slots = grunt.NEVER_FIRES
+	var silent = true
+	for a in [0, 1]:
+		game.assist = a
+		for slot in [0, 1]:
+			grunt.fire_slot = slot
+			for n in 400:
+				if grunt.should_fire(n):
+					silent = false
+	check(silent, "never-firing grunts never fire, even on the song's first bars")
+	grunt.queue_free()
+	# gunner: every other bar while assisted, no warning before a quiet bar
+	var gunner = load("res://scenes/enemies/gunner.tscn").instantiate()
+	gunner.position = Vector2(900, 200)
+	main.add_child(gunner)
+	await frames(2)
+	gunner.entering = false
+	var shots = {}
+	for a in [0, 1]:
+		game.assist = a
+		var before = _count("enemy_shots")
+		for n in 16:
+			gunner.on_beat(n)
+		shots[a] = _count("enemy_shots") - before
+	check(shots[0] == 12 and shots[1] == 6, "0.D5 2d: an assisted gunner fires every other bar (%s)" % [shots])
+	game.assist = 1
+	gunner.sprite.modulate = Color.WHITE
+	gunner.on_beat(3)   # the next bar (1) is quiet
+	var quiet_warn = gunner.sprite.modulate != Color.WHITE
+	gunner.sprite.modulate = Color.WHITE
+	gunner.on_beat(7)   # the next bar (2) fires
+	check(not quiet_warn and gunner.sprite.modulate != Color.WHITE, "0.D5 2d: an assisted gunner warns only before a bar it fires on")
+	game.assist = 0
+	gunner.sprite.modulate = Color.WHITE
+	gunner.on_beat(3)
+	check(gunner.sprite.modulate != Color.WHITE, "0.D5 2d: unassisted gunners still warn every bar")
+	game.assist = 1
+	game.endless_mode = true
+	var endless_before = _count("enemy_shots")
+	for n in 16:
+		gunner.on_beat(n)
+	var endless_shots = _count("enemy_shots") - endless_before
+	game.endless_mode = false
+	check(endless_shots == 12, "0.D5 2d: Endless gunners fire every bar (%d)" % endless_shots)
+	var x0 = gunner.position.x
+	gunner.on_beat(4)   # a quiet bar
+	await wait(0.2)
+	check(gunner.position.x < x0 - 5.0, "0.D5 2d: an assisted gunner still drifts on a quiet bar")
+	gunner.queue_free()
+	# turret: already every other bar; now also no warning before its quiet bar
+	var turret = load("res://scenes/enemies/turret.tscn").instantiate()
+	turret.position = Vector2(1000, 300)
+	main.add_child(turret)
+	await frames(2)
+	turret.entering = false
+	game.assist = 1
+	turret.sprite.modulate = Color.WHITE
+	turret.on_beat(3)
+	var turret_quiet_warn = turret.sprite.modulate != Color.WHITE
+	turret.sprite.modulate = Color.WHITE
+	turret.on_beat(7)
+	check(not turret_quiet_warn and turret.sprite.modulate != Color.WHITE, "0.D5 2d: an assisted turret warns only before a bar it fires on")
+	var turret_before = _count("enemy_shots")
+	for n in 16:
+		turret.on_beat(n)
+	check(_count("enemy_shots") - turret_before == 2 * Boss_dense(3), "0.D5 2d: an assisted turret fires on even bars only")
+	turret.queue_free()
+	game.assist = keep_assist
+	game.endless_mode = false
+	await _clear_world()
+
+
+func Boss_dense(count: int) -> int:
+	return load("res://scenes/enemies/bosses/boss.gd").dense(count)

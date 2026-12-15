@@ -10,11 +10,12 @@ const SHOT_SPEED = 170.0
 
 
 func on_beat(n: int):
-	if n % Conductor.BEATS_PER_BAR == 3:
-		telegraph()
+	var bar := n / Conductor.BEATS_PER_BAR
+	if n % Conductor.BEATS_PER_BAR == 3 and not Game.assisted_rest_bar(bar + 1):
+		telegraph()   # no warning flash before a quiet bar (0.D5 step 2d)
 	if n % Conductor.BEATS_PER_BAR != 0:
 		return
-	if Game.assist > 0 and (n / Conductor.BEATS_PER_BAR) % 2 == 1:
+	if Game.assisted_rest_bar(bar):
 		return   # beginner care: every other bar after a game over / in Relaxed
 	var player = Game.player_ref
 	var aim = (player.global_position - global_position).angle() if player and is_instance_valid(player) else PI
