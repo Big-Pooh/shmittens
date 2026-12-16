@@ -49,7 +49,7 @@ func _ready():
 	add_child(bg)
 	var level = Levels.LEVELS[cleared_index]
 	_text("LEVEL %d CLEAR!" % (cleared_index + 1), 44, GOLD, 18)
-	var helped: String = " (with help)" if Game.level_had_help else ""
+	var helped: String = " (best rank with help)" if Game.planet_had_help() else ""
 	_text("RANK %s%s      time %d:%02d      perfect %d" % [rank, helped, seconds / 60, seconds % 60, perfect_percent] + "%", 22, Color(0.9, 0.9, 1), 76)
 	var line = []
 	var now = Game.challenge_results()

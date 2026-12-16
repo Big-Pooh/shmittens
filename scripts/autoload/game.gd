@@ -245,8 +245,12 @@ var assist = 0
 # Item 18: how much of `assist` is there only because RELAXED is on (0 or 1). The rest was earned by
 # game overs, and stays when RELAXED is switched off in the middle of a planet.
 var relaxed_assist: int = 0
+# RELAXED's level was just taken off by switching it off; switching it back on before the next game
+# over or planet returns it (a mis-click must not cost a struggling player a level of help).
+var relaxed_assist_returns: bool = false
 # Item 18: help was on at some point of this planet / of the run this score belongs to. Switching it
-# off late doesn't hide it: the planet ranks C and the score goes to the "with help" best.
+# off late doesn't hide it: the planet ranks C and the score goes to the "with help" best. The score
+# runs on from planet to planet, so its flag lasts until reset() starts a new score.
 var level_had_help: bool = false
 var score_had_help: bool = false
 # gun level the next reset() starts at (set by a checkpoint retry, used once); 0 = the normal level 1
@@ -408,7 +412,7 @@ var difficulty_chosen = false   # first START asks Relaxed / Normal once
 var unlocked_level = 0       # highest story level the player may start
 var story_complete = false   # unlocks Endless
 var best_scores = {}         # "level1".."level8", "endless" -> best score without help
-var best_scores_help = {}    # same keys: best score with help (assist), kept only while it beats best_scores
+var best_scores_help = {}    # same keys: best score with help (assist), shown only while it beats best_scores
 var endless_mode = false
 # false in simulations (tests/playthrough.gd): never write the player's real save/settings
 var persist = true
@@ -919,12 +923,14 @@ func set_relaxed(on: bool):
 	relaxed_mode = on
 	if on:
 		challenge = Challenge.NORMAL
-		if assist == 0:
-			assist = 1
+		if assist == 0 or relaxed_assist_returns:
+			assist = mini(assist + 1, MAX_ASSIST)
 			relaxed_assist = 1
-	else:
+		relaxed_assist_returns = false
+	elif relaxed_assist > 0:
 		assist = maxi(assist - relaxed_assist, 0)
 		relaxed_assist = 0
+		relaxed_assist_returns = true
 
 
 func second_wind_active() -> bool:
@@ -947,6 +953,7 @@ func _process(delta):
 func add_assist():
 	if challenge != Challenge.NORMAL:
 		return   # HARD / TOUHOU: no help
+	relaxed_assist_returns = false
 	var earned: int = mini(assist - relaxed_assist + 1, MAX_ASSIST)
 	assist = min(assist + 1, MAX_ASSIST)
 	relaxed_assist = maxi(assist - earned, 0)   # at the cap, game overs fill RELAXED's share too
@@ -969,12 +976,14 @@ func retry_gun(checkpoint_gun: int, level_index: int) -> int:
 
 # New game: no assist.
 func clear_assist():
+	relaxed_assist_returns = false
 	relaxed_assist = 1 if relaxed_mode else 0
 	assist = relaxed_assist
 
 
 # Next level: struggling players keep a little help (one level less); others stay at 0.
 func carry_assist():
+	relaxed_assist_returns = false
 	var earned: int = maxi(assist - relaxed_assist - 1, 0)
 	assist = max(assist - 1, 1 if relaxed_mode else 0)
 	relaxed_assist = assist - earned if relaxed_mode else 0
@@ -1137,10 +1146,19 @@ func record_level_clear(level_index: int):
 	save_settings()
 
 
+# Help (assist) is on now, or was on earlier: on this planet / in the run this score belongs to.
+func planet_had_help() -> bool:
+	return assist > 0 or level_had_help
+
+
+func run_had_help() -> bool:
+	return assist > 0 or score_had_help
+
+
 # Item 18: a score made with help (RELAXED, or after a game over) never replaces a best made without
 # it. It is kept on its own, and only counts as a best if it beats both.
 func record_score(key: String) -> bool:
-	var with_help: bool = assist > 0 or score_had_help
+	var with_help: bool = run_had_help()
 	if score <= (best_score(key) if with_help else int(best_scores.get(key, 0))):
 		return false
 	if with_help:
@@ -1156,11 +1174,15 @@ func best_score(key: String) -> int:
 	return maxi(best_scores.get(key, 0), best_scores_help.get(key, 0))
 
 
+func best_is_with_help(key: String) -> bool:
+	return best_scores_help.get(key, 0) > best_scores.get(key, 0)
+
+
 # "5000", "9000 with help", or both when the score with help is the higher one.
 func best_score_text(key: String, separator: String = " / ") -> String:
 	var clean: int = best_scores.get(key, 0)
 	var helped: int = best_scores_help.get(key, 0)
-	if helped <= clean:
+	if not best_is_with_help(key):
 		return str(clean)
 	var text: String = "%d with help" % helped
 	return text if clean == 0 else str(clean) + separator + text

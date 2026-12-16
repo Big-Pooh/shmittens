@@ -2089,3 +2089,33 @@ Left open (backlog D5): a start-level harness and shot kinds in death causes, so
 - first-time-player (yes): quiet bars read as a breather, honest warnings help; RELAXED copy undersold the help (fixed in three places and the guide); the orange warning flash is never taught (follow-up: a one-time tip).
 
 **Tests:** 633 passing (14 new checks over phase 35's 619).
+
+## Phase 37: the RELAXED toggle gives its help back, item 18 = 0.D5 step 2e (auto-iteration loop, branch `auto/2026-12-16-relaxed-toggle`)
+**Item:** the top open backlog item, 18 (game-balance, PR #21). The owner's beat-sync priority (2026-12-07) was already merged in PR #16, and the four owner playtest items of 2026-11-30 were already in the backlog, so none were added.
+
+**Step 0 of this run:** no open loop PRs (#23 was merged by the loop on 2026-12-15), so there was nothing to merge.
+
+**The bug:** ticking RELAXED in the pause menu set `assist = max(assist, 1)`, and unticking never lowered it, so a NORMAL player kept slower shots, softer mice and the guardian for the rest of the planet. The Difficulty list did the opposite: it always reset the help, so a struggling player at assist 3 who chose RELAXED dropped to 1, and choosing NORMAL dropped them to 0.
+
+**Change:**
+- `Game.relaxed_assist` (0 or 1) is the part of `assist` that is there only because RELAXED is on. `Game.set_relaxed(on)` is now the one way to switch the mode (settings check, Difficulty list, T on the game-over screen). Off takes back only that part; game-over help stays. Switching it back on before the next game over or planet returns the level.
+- **Switching off late doesn't hide the help.** With the toggle fixed alone, a player could play a planet with help, untick on the boss's last card and earn an S rank (on main the Difficulty list already allowed this). So `level_had_help` and `score_had_help` are set in play (not while paused: ticking on and off in the menu costs nothing). A planet with help ranks C. They also cover RELAXED → HARD mid-planet.
+- **Best scores with help are kept apart** (`best_scores_help`, new key in `settings.cfg`) instead of skipped, as the backlog had suggested: skipping would have left RELAXED players and beginners with "best 0" for good. A score with help must beat both bests to be stored, and never replaces the clean one. The flag lasts as long as the score, which runs on from planet to planet.
+- Copy: the planet-clear card says "RANK C (best rank with help)"; the planet intro says "HELP STILL ON after your game overs" when help was carried over (it never did); PLANETS and Endless show "with help" bests; the RELAXED check has a tooltip with the rules.
+- The assisted cast puff now looks at earned help (`assist > relaxed_assist`), so ticking RELAXED after a game over no longer shrinks it from 240 to 190 px.
+
+**Unchanged:** how help works in play, for anyone who doesn't touch the toggle or the Difficulty list in the middle of a planet.
+
+**Bot playthroughs** (`--runs 4`, seeds 1-4, all personas, main → branch): all 12 raw result files are byte-identical (bots never use the toggle). Noob 0/4 finished inside the cap, average 4/4, speedrunner 4/4 on both.
+
+**Reviewer panel** (6 independent agents; no serious finding in this change):
+- senior-game-designer (merge with fixes): carried help was never announced, so "RANK C (with help)" would surprise (fixed: intro line); title Endless button hid the label (fixed); separate bests are better than skipping them; take item 10 next.
+- qa-bug-hunter (ship): 200,000 random toggles kept every invariant; off-then-on lost a help level (fixed, tested); missing tests (added: save round trip, T, Endless, HARD).
+- godot-code-reviewer (merge after small fixes): same re-tick finding; duplicated flag checks (two helpers now), wrong comment, round-trip test (done). Not done: storing earned help and deriving `assist` from it, because it would make T after a game over give more help (a balance change). Starting on RELAXED and unticking before any play still ranks C (kept: the extra life stays).
+- first-time-player (partly): why C (fixed: card and intro), tooltip rules and "the extra life comes with your next try" (fixed). Not done: the rules are only in a tooltip, which gamepad players may miss (left for a settings layout pass).
+- rhythm-specialist (good to go): judging windows, warnings and cards hold when help changes mid-planet; one volley can mismatch its flash (existing, backlog); **assisted weavers never shoot** (existing bug, confirmed, new item 20).
+- game-balance (tune → done): no new exploit. Two older holes confirmed: a HARD clear for free from the last clear card (new item 19) and stars after a boss retry (item 10). Help can still carry one extra life and a guardian bubble into the next planet (follow-up in item 18).
+
+**Known limit:** bests saved before this change may have been made with help and can't be told apart; they count as clean.
+
+**Tests:** 672 passing (39 new checks over phase 36's 633).

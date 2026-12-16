@@ -51,7 +51,7 @@ func _ready():
 	fullscreen = _check(box, "Fullscreen", Game.fullscreen, func(on): Game.fullscreen = on; _changed())
 	reduce = _check(box, "Reduce effects (no screen shake, softer flashes)", Game.reduce_effects, func(on): Game.reduce_effects = on; _changed())
 	relaxed = _check(box, "Relaxed mode (fewer, slower shots, +1 life, guardian bubble)", Game.relaxed_mode, func(on): _set_relaxed(on))
-	relaxed.tooltip_text = "You can switch this in the middle of a planet. A planet played with help ranks C,\nand its best score is kept apart from your best without help."
+	relaxed.tooltip_text = "You can switch this any time; the extra life comes with your next try.\nA planet played with help ranks C at best, and the score of that run is saved as a best \"with help\"."
 	var row = HBoxContainer.new()
 	var label = Label.new()
 	label.text = "Difficulty"

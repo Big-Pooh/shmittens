@@ -1682,10 +1682,15 @@ func _iteration1_tests():
 	game.persist = true
 	game.load_settings()
 	var real_music = game.music_volume
+	var real_help = game.best_scores_help.duplicate()
+	game.best_scores_help = {"level1": 77}
 	game.music_volume = 0.3
 	game.save_settings()
 	game.music_volume = 0.9
+	game.best_scores_help = {}
 	game.load_settings()
+	check(game.best_scores_help == {"level1": 77}, "item 18: the bests with help are saved and loaded")
+	game.best_scores_help = real_help
 	check(is_equal_approx(game.music_volume, 0.3), "settings are saved and loaded")
 	game.apply_settings()
 	check(is_equal_approx(db_to_linear(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music"))), 0.3), "music volume applies to the Music bus")
@@ -4036,6 +4041,10 @@ func Boss_dense(count: int) -> int:
 
 # ---------------------------------------------------------------- item 18: the RELAXED toggle gives its help back
 
+func _hud_text() -> String:
+	return main.hud.message_title.text + "\n" + main.hud.message_body.text
+
+
 func _relaxed_toggle_tests():
 	var keep = [game.assist, game.relaxed_assist, game.relaxed_mode, game.challenge, game.endless_mode, game.score,
 		game.best_scores.duplicate(), game.best_scores_help.duplicate(), game.unlocked_level, game.hard_cleared]
@@ -4077,6 +4086,15 @@ func _relaxed_toggle_tests():
 	check(game.assist == 2 and game.relaxed_assist == 1, "item 18: a game over on RELAXED adds an earned level")
 	game.set_relaxed(false)
 	check(game.assist == 1, "item 18: switching RELAXED off after one game over leaves one level")
+	game.set_relaxed(true)
+	check(game.assist == 2 and game.relaxed_assist == 1, "item 18: switching it back on returns its level (a mis-click costs nothing)")
+	game.set_relaxed(true)
+	check(game.assist == 2, "item 18: switching it on twice doesn't add up")
+	game.set_relaxed(false)
+	game.add_assist()
+	game.set_relaxed(true)
+	check(game.assist == 2 and game.relaxed_assist == 0, "item 18: after a game over on NORMAL nothing is returned")
+	game.set_relaxed(false)
 	game.set_relaxed(true)
 	game.clear_assist()
 	for i in 3:
@@ -4141,6 +4159,59 @@ func _relaxed_toggle_tests():
 	check(game.best_score_text("level1") == "900 with help" and game.best_score("level1") == 900, "item 18: only a best with help says so")
 	check(game.best_score_text("level2") == "0", "item 18: no best yet shows 0")
 	runner.free()
+
+	# help on, then HARD: still a planet played with help
+	game.reset()
+	game.set_level(0, 10)
+	game.set_relaxed(true)
+	await process_frame
+	await process_frame
+	game.set_difficulty("hard")
+	check(game.assist == 0 and game.planet_had_help() and game.run_had_help(), "item 18: going to HARD late doesn't hide the help")
+	game.set_difficulty("normal")
+
+	# T on the game-over screen; help carried to the next planet is announced
+	game.clear_assist()
+	game.add_assist()
+	await _start_main()
+	main.level_runner.level_index = 1
+	main.level_runner.from_wave = 0
+	main._on_level_started(1)
+	check("HELP STILL ON" in _hud_text(), "item 18: the planet intro says when help was carried over")
+	game.clear_assist()
+	main._on_level_started(1)
+	check(not "HELP" in _hud_text(), "item 18: no help line without help")
+	game.add_assist()
+	game.is_game_over = true
+	main.game_over_gun = 1
+	main.switch_to_relaxed()
+	for i in 4:
+		await process_frame
+	main = current_scene
+	main.level_runner.stop()
+	check(game.relaxed_mode and game.assist == 2 and game.relaxed_assist == 0, "item 18: T after a game over keeps the earned help and adds the retry's")
+	check(game.score_had_help and game.level_had_help, "item 18: the retry counts as played with help")
+	# Endless on RELAXED keeps its own best
+	game.endless_mode = true
+	game.best_scores = {"endless": 500}
+	game.best_scores_help = {}
+	game.score = 700
+	main._on_game_over()
+	check("NEW BEST WITH HELP!" in _hud_text() and game.best_scores.endless == 500 and game.best_scores_help.endless == 700,
+		"item 18: an Endless best with help is called that and leaves the clean one alone")
+	game.score = 600
+	main._on_game_over()
+	check("(best 500 / 700 with help)" in _hud_text(), "item 18: the Endless game over shows both bests")
+	game.endless_mode = false
+	game.is_game_over = false
+
+	# the planet-clear card names the rank's reason
+	game.best_scores_help = {}
+	var card = load("res://scenes/ui/transition_card.gd").create(0, "C", 60, 50)
+	root.add_child(card)
+	var card_text = " ".join(card.get_children().filter(func(c): return c is Label).map(func(c): return c.text))
+	check("RANK C (best rank with help)" in card_text, "item 18: the clear card says why the rank is C")
+	card.queue_free()
 
 	game.safe_phase = false
 	game.relaxed_mode = keep[2]
