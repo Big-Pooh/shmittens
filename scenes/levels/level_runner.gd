@@ -44,6 +44,7 @@ var from_wave = 0
 var endless = false
 var level_seconds = 0.0   # game time spent fighting this level (waves + boss)
 var last_rank = ""
+var cleared_on_hard: bool = false   # the last boss fell on HARD+, with the whole planet played there (item 19)
 var interlude: Interlude
 var interludes_enabled = true   # tests switch them off
 var spares_this_wave = 0        # ASSEMBLY LINE spare mice rolled in during this wave
@@ -84,7 +85,7 @@ func start_level(index: int, resume_wave: int = 0):
 	level_seconds = 0.0
 	checkpoint_gun = Game.gun_level
 	bars_to_wait = RETRY_INTRO_BARS if from_wave > 0 else INTRO_BARS
-	Game.set_level(level_index, level().waves.size())
+	Game.set_level(level_index, level().waves.size(), from_wave > 0)
 	if Conductor.track == level().track and Conductor.playing:
 		Conductor.set_layers(Game.multiplier() + 1)   # the interlude already plays this planet's song
 	else:
@@ -175,7 +176,7 @@ func _on_bar(_n: int):
 			else:
 				state = State.DONE
 				Game.story_complete = true
-				if Game.challenge != Game.Challenge.NORMAL:
+				if cleared_on_hard:
 					Game.hard_cleared = true   # unlocks TOUHOU
 				Game.save_settings()
 				all_levels_cleared.emit()
@@ -296,6 +297,8 @@ func _on_boss_died(_boss):
 		return
 	var ratio = float(Game.level_perfects) / max(Game.level_judged, 1)
 	last_rank = Levels.rank(level_seconds, level().par_seconds, ratio, Game.planet_had_help() or from_wave > 0)
+	# decided here: switching the difficulty on the planet-clear card changes nothing (item 19)
+	cleared_on_hard = Game.planet_on_hard()
 	Game.ranks.append(last_rank)
 	Game.record_planet(level_index, last_rank)
 	Game.record_level_clear(level_index)

@@ -203,8 +203,10 @@ func _on_reward(kind: String):
 
 func _on_all_levels_cleared():
 	Game.track("story_completes")
-	if Game.challenge != Game.Challenge.NORMAL:
+	if level_runner.cleared_on_hard:
 		Game.track("hard_completes")
+	elif Game.challenge != Game.Challenge.NORMAL and not Game.hard_cleared:
+		Game.toast("NOT A HARD CLEAR YET", "Play the whole last planet on HARD for it to count")
 	Game.start_level = 0
 	Game.start_wave = 0
 	Game.clear_assist()

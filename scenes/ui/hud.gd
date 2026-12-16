@@ -341,8 +341,12 @@ func _update_challenges():
 		challenge_label.text = ""
 		return
 	var star = func(done): return "★" if done else "☆"
-	var cards_ok = Game.level_cards_met > 0 and Game.level_cards_captured >= Game.level_cards_met
-	challenge_label.text = "%s no hits   %s cards %d/%d   %s spells %d/4" % [star.call(Game.level_hits == 0), star.call(cards_ok), Game.level_cards_captured, Game.level_cards_met, star.call(Game.level_spells.size() >= 4), Game.level_spells.size()]
+	var now: Dictionary = Game.challenge_results()
+	var spells: String = "%s spells %d/4" % [star.call(now.all_spells), Game.level_spells.size()]
+	if Game.level_from_checkpoint:   # item 10: the other two need the whole planet
+		challenge_label.text = spells + "   (no hits, cards: whole planet in one go)"
+		return
+	challenge_label.text = "%s no hits   %s cards %d/%d   %s" % [star.call(now.no_hit), star.call(now.all_cards), Game.level_cards_captured, Game.level_cards_met, spells]
 
 
 func _planet() -> String:

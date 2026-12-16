@@ -55,7 +55,8 @@ func _ready():
 	var now = Game.challenge_results()
 	for c in Game.PLANET_CHALLENGES:
 		line.append(("★ " if now[c] else "☆ ") + Game.PLANET_CHALLENGE_NAMES[c])
-	_text("CHALLENGES:   " + "      ".join(line), 18, Color(1, 0.9, 0.5), 108)
+	var retried: String = "   (first two: whole planet in one go)" if Game.level_from_checkpoint else ""
+	_text("CHALLENGES:   " + "      ".join(line) + retried, 18, Color(1, 0.9, 0.5), 108)
 	_show_cards(Game.level_cards_won, 140)
 	var map = Node2D.new()
 	add_child(map)

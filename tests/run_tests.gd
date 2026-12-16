@@ -236,6 +236,7 @@ func _run():
 	await _beat_sync_tests()
 	await _wave_rest_tests()
 	await _relaxed_toggle_tests()
+	await _honest_records_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -4227,3 +4228,140 @@ func _relaxed_toggle_tests():
 	game.assist = keep[0]
 	game.relaxed_assist = keep[1]
 	game.score = keep[5]
+
+
+# ---------------------------------------------------------------- items 10 + 19: honest records
+
+# Beats the boss of planet `index` after an attempt that started at wave `from`.
+func _beat_planet(index: int, from: int, hits := 0):
+	var runner = main.level_runner
+	runner.start_level(index, from)
+	game.set_wave(-1)
+	await frames(2)   # some play time at the boss
+	game.level_hits = hits
+	game.level_cards_met = 2
+	game.level_cards_captured = 2
+	for skill in ["shockwave", "laser", "lightning", "shield"]:
+		game.level_spells[skill] = true
+	runner.state = runner.State.BOSS
+	runner._on_boss_died(null)
+
+
+func _honest_records_tests():
+	await _start_main()
+	var conductor = root.get_node("Conductor")
+	var runner = main.level_runner
+	var keep = [game.challenge, game.relaxed_mode, game.hard_cleared, game.story_complete, game.unlocked_level]
+	var records = game.planet_records.duplicate(true)
+	var bests = [game.best_scores.duplicate(), game.best_scores_help.duplicate()]
+	var ranks = game.ranks.duplicate()
+	var lifetime = game.lifetime.duplicate()
+	var last = Levels.count() - 1
+	var boss_wave = Levels.LEVELS[last].waves.size()
+	game.relaxed_mode = false
+	game.challenge = game.Challenge.NORMAL
+	game.clear_assist()
+	game.planet_records = {}
+	game.score = 0
+	conductor.time_override = 0.01
+
+	# item 10: stars
+	var no_hits = game.lifetime.get("no_hit_planets", 0.0)
+	await _beat_planet(1, Levels.LEVELS[1].waves.size())
+	check(game.level_from_checkpoint and game.planet_records.level2.no_hit == false and game.planet_records.level2.all_cards == false,
+		"item 10: beating only the boss after a game over earns no 'No hits' or 'Every card' star")
+	check(game.planet_records.level2.all_spells, "item 10: the 4-spells star still counts after a retry")
+	check(game.lifetime.get("no_hit_planets", 0.0) == no_hits, "item 10: ...nor the Untouchable trophy")
+	check("whole planet in one go" in _card_text(1) and "☆ No hits" in _card_text(1), "item 10: the clear card says why")
+	main.hud._update_challenges()
+	check("whole planet" in main.hud.challenge_label.text and "★ spells 4/4" in main.hud.challenge_label.text, "item 10: the HUD line says it during the retry")
+	await _beat_planet(1, 0, 1)
+	check(not game.planet_records.level2.no_hit and game.planet_records.level2.all_cards, "item 10: a whole planet with one hit: cards star, no 'No hits'")
+	check(not "whole planet" in _card_text(1), "item 10: no note after a whole planet")
+	await _beat_planet(1, 0)
+	check(game.stars(1) == 3 and game.lifetime.get("no_hit_planets", 0.0) == no_hits + 1, "item 10: a whole planet without a hit earns all three")
+	await _beat_planet(1, 3, 2)
+	check(game.stars(1) == 3, "item 10: a later retry never takes a star away")
+
+	# item 19: the HARD clear
+	game.hard_cleared = false
+	await _beat_planet(last, 0)
+	game.set_difficulty("hard")
+	check(not runner.cleared_on_hard, "item 19: choosing HARD on the last clear card is not a HARD clear")
+	runner.bars_to_wait = 1
+	var hard_completes = game.lifetime.get("hard_completes", 0.0)
+	var main_scene = main
+	runner.all_levels_cleared.disconnect(main_scene._on_all_levels_cleared)   # no trip to the ending
+	runner._on_bar(0)
+	check(runner.state == runner.State.DONE and game.story_complete and not game.hard_cleared, "item 19: ...and doesn't unlock BULLET HELL")
+
+	game.set_difficulty("hard")
+	await _beat_planet(last, 0)
+	check(runner.cleared_on_hard, "item 19: the whole last planet on HARD counts")
+	game.set_difficulty("normal")   # on the clear card: the planet is already won
+	runner.bars_to_wait = 1
+	runner._on_bar(0)
+	check(game.hard_cleared, "item 19: ...and unlocks BULLET HELL, also if the difficulty changes on the card")
+
+	# the planet's intro is still free to choose; the waves are not
+	game.set_difficulty("normal")
+	runner.start_level(last)
+	await frames(2)
+	game.set_difficulty("hard")
+	check(game.planet_on_hard(), "item 19: choosing HARD in the planet's intro counts")
+	game.set_wave(3)
+	await frames(2)
+	check(game.planet_on_hard(), "item 19: waves on HARD keep it")
+	paused = true
+	game.set_difficulty("normal")
+	await process_frame
+	await process_frame
+	game.set_difficulty("hard")
+	paused = false
+	check(game.planet_on_hard(), "item 19: looking at NORMAL in the pause menu costs nothing")
+	game.set_difficulty("relaxed")
+	await frames(2)
+	game.set_difficulty("hard")
+	check(not game.planet_on_hard(), "item 19: one moment of a wave on RELAXED and the planet is not a HARD clear")
+	await _beat_planet(last, boss_wave)
+	check(not runner.cleared_on_hard, "item 19: a retry from the boss remembers the waves before it")
+	await _beat_planet(last, 0)
+	check(runner.cleared_on_hard, "item 19: starting the planet again on HARD clears the slate")
+	await _beat_planet(last, boss_wave)
+	check(runner.cleared_on_hard, "item 19: a HARD retry from the boss of a HARD planet counts")
+	game.reset()
+	runner.start_level(0)
+	check(not game.level_from_checkpoint and not game.level_below_hard, "items 10 + 19: a new planet starts clean")
+
+	# the trophy and the note, through the main scene (it leaves for the ending after a few seconds)
+	runner.cleared_on_hard = false
+	game.hard_cleared = false
+	main._on_all_levels_cleared()
+	check(game.lifetime.get("hard_completes", 0.0) == hard_completes, "item 19: no Hard as Claws trophy without a HARD clear")
+	runner.cleared_on_hard = true
+	main._on_all_levels_cleared()
+	check(game.lifetime.get("hard_completes", 0.0) == hard_completes + 1, "item 19: the trophy counts a real HARD clear")
+	await _start_main()   # frees the old scene before it leaves for the ending
+
+	conductor.time_override = -1.0
+	game.safe_phase = false
+	game.challenge = keep[0]
+	game.relaxed_mode = keep[1]
+	game.hard_cleared = keep[2]
+	game.story_complete = keep[3]
+	game.unlocked_level = keep[4]
+	game.planet_records = records
+	game.best_scores = bests[0]
+	game.best_scores_help = bests[1]
+	game.ranks = ranks
+	game.lifetime = lifetime
+	game.clear_assist()
+	game.reset()
+
+
+func _card_text(index: int) -> String:
+	var card = load("res://scenes/ui/transition_card.gd").create(index, "C", 60, 50)
+	root.add_child(card)
+	var text = " ".join(card.get_children().filter(func(c): return c is Label).map(func(c): return c.text))
+	card.free()
+	return text
