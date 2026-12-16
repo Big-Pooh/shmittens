@@ -499,7 +499,7 @@ static func create_boss(level_index: int) -> Boss:
 # Level-clear rank (mastery goal for skilled players):
 #   S: at or under par time, >= 60% PERFECT clicks, no game over on this level
 #   A: within 1.5x par, >= 40% PERFECT, no game over
-#   B: no game over;  C: cleared after a game over
+#   B: no game over;  C: cleared after a game over, or with help (RELAXED) on at any point
 static func rank(seconds: float, par: float, perfect_ratio: float, had_game_over: bool) -> String:
 	if had_game_over:
 		return "C"

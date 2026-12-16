@@ -82,7 +82,7 @@ func _ready():
 		buttons.add_child(planets)
 	if Game.story_complete:
 		var endless = Button.new()
-		endless.text = "ENDLESS (best %d)" % Game.best_scores.get("endless", 0)
+		endless.text = "ENDLESS (best %d%s)" % [Game.best_score("endless"), " with help" if Game.best_is_with_help("endless") else ""]
 		endless.custom_minimum_size = Vector2(200, 44)
 		endless.pressed.connect(start_endless)
 		buttons.add_child(endless)

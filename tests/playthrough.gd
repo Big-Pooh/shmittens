@@ -169,6 +169,7 @@ func _run():
 	game.unlocked_level = 0
 	game.story_complete = false
 	game.best_scores = {}
+	game.best_scores_help = {}
 	conductor = root.get_node("Conductor")
 	conductor.sim_clock = true
 	conductor.time_override = 0.0
