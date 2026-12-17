@@ -1,5 +1,11 @@
 # Changelog
 ## Unreleased
+- **Stars and the HARD clear are earned honestly:**
+  - after a game over past the first wave you try again from that wave or the boss, so the **No hits** and **Capture every card** stars (and the Untouchable trophy) now need a replay of the planet from wave 1. The planet-clear card and the HUD line say so. Stars you already have stay;
+  - the **Use all 4 spells** star now remembers the spells you cast before the game over (it used to start at 0 again);
+  - a HARD clear (it unlocks BULLET HELL and the Hard as Claws trophy) now needs the whole last planet on HARD or BULLET HELL. Before, it was enough to choose HARD after the last boss was beaten. You can still choose HARD during the planet's intro if no help is on. If HARD didn't count, the game tells you why;
+  - beating the last boss is saved right away, so leaving on the planet-clear card no longer loses BULLET HELL;
+  - a boss whose timer ran out behind the GAME OVER screen no longer clears the planet.
 - **Switching RELAXED off really switches it off:** turning RELAXED on and off again in the middle of a planet used to leave its help on for the rest of it. Now it takes back exactly the help it added, and help you earned from a game over stays (the Difficulty list used to take that away). Turning it back on returns its help.
   - A planet played with help ranks C even if you switch the help off before the end. The planet-clear card now says so ("best rank with help"), and the planet intro tells you when help from your last game overs is still on.
   - Best scores made with help (RELAXED, or after a game over) are kept apart as "with help" and no longer replace your best without help. Once the score of a run was made with help, it counts as "with help" until that run ends. Bests saved before this update can't be told apart, so they stay as they are.

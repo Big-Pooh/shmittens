@@ -175,6 +175,7 @@ func rank_health(is_boss: bool) -> float:
 # cards captured vs met, and which spell shapes were cast. Best results are saved per planet:
 # planet_records["level1"] = {"rank": "A", "no_hit": true, "all_cards": false, "all_spells": true}
 const PLANET_CHALLENGES = ["no_hit", "all_cards", "all_spells"]
+const WHOLE_PLANET_CHALLENGES = ["no_hit", "all_cards"]   # not after a checkpoint retry (item 10)
 const PLANET_CHALLENGE_NAMES = {"no_hit": "No hits", "all_cards": "Capture every card", "all_spells": "Use all 4 spells"}
 var planet_records = {}
 # SPELL CARD ALBUM (owner request): every captured boss card is collected.
@@ -191,6 +192,12 @@ var level_cards_won: Array = []
 var level_hits = 0
 var level_cards_met = 0
 var level_cards_captured = 0
+# Items 10 + 19 (honest records). This attempt resumed at a checkpoint (after a game over past wave 1),
+# so it can't earn the WHOLE_PLANET_CHALLENGES stars.
+var level_from_checkpoint: bool = false
+# A wave or the boss of this planet was played below HARD, in this attempt or before its checkpoint,
+# or the planet began with help (its extra life and gun level would carry into HARD).
+var level_below_hard: bool = false
 var level_spells = {}   # CIRCLE spell: every pickup flies to the cat until play_time > this
 var wave = 0
 var combo = 0
@@ -525,7 +532,7 @@ func set_hat(id: String):
 
 
 # A small toast in the top-right (achievements, hat unlocks); works on any screen.
-func toast(title: String, body: String = ""):
+func toast(title: String, body: String = "", jingle: bool = true):
 	if not is_inside_tree():
 		return
 	var layer = CanvasLayer.new()
@@ -547,7 +554,8 @@ func toast(title: String, body: String = ""):
 	layer.add_child(panel)
 	get_tree().root.add_child.call_deferred(layer)
 	_toasts += 1
-	Sfx.play("jingle", -6.0)
+	if jingle:
+		Sfx.play("jingle", -6.0)
 	var tw = panel.create_tween()
 	tw.tween_interval(3.5)
 	tw.tween_property(panel, "modulate:a", 0.0, 0.5)
@@ -845,19 +853,23 @@ func register_plain_kill() -> bool:
 	return plain_kills % PLAIN_KILLS_PER_CHEESE == 0
 
 
-func set_level(value: int, total_waves: int):
+# from_checkpoint: a retry that resumes past wave 1, so what happened before it still counts.
+func set_level(value: int, total_waves: int, from_checkpoint: bool = false):
 	set_twist("")
 	level = value
 	level_judged = 0
 	level_perfects = 0
 	level_deaths = 0
 	level_had_help = assist > 0
+	level_from_checkpoint = from_checkpoint
+	if not from_checkpoint:
+		level_below_hard = assist > 0
+		level_spells = {}   # a retry keeps the spells cast before it
 	wave_total = total_waves
 	wave = 0
 	level_hits = 0
 	level_cards_met = 0
 	level_cards_captured = 0
-	level_spells = {}
 	level_cards_won = []
 	bomb_used_this_level = false
 	mech_used_this_level = false
@@ -945,6 +957,8 @@ func _process(delta):
 	if assist > 0:   # counted in play, not in the pause menu: ticking RELAXED on and off there is free
 		level_had_help = true
 		score_had_help = true
+	if challenge == Challenge.NORMAL and wave != 0:   # wave 0 = the planet's intro: still free to choose
+		level_below_hard = true
 	if was and not second_wind_active():
 		second_wind_changed.emit(false)
 
@@ -1111,11 +1125,20 @@ static func all_cards() -> Array:
 
 # This attempt's challenge results.
 func challenge_results() -> Dictionary:
-	return {
+	var results: Dictionary = {
 		"no_hit": level_hits == 0,
 		"all_cards": level_cards_met > 0 and level_cards_captured >= level_cards_met,
 		"all_spells": level_spells.size() >= 4,
 	}
+	if level_from_checkpoint:
+		for c in WHOLE_PLANET_CHALLENGES:
+			results[c] = false
+	return results
+
+
+# Every wave and the boss of this planet were played on HARD or BULLET HELL (item 19).
+func planet_on_hard() -> bool:
+	return challenge != Challenge.NORMAL and not level_below_hard
 
 
 # Merges this attempt into the planet's saved record (best rank, any challenge ever completed).
