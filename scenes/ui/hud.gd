@@ -344,7 +344,7 @@ func _update_challenges():
 	var now: Dictionary = Game.challenge_results()
 	var spells: String = "%s spells %d/4" % [star.call(now.all_spells), Game.level_spells.size()]
 	if Game.level_from_checkpoint:   # item 10: the other two need the whole planet
-		challenge_label.text = spells + "   (no hits, cards: whole planet in one go)"
+		challenge_label.text = spells + "   (no-hit + card stars: replay from wave 1)"
 		return
 	challenge_label.text = "%s no hits   %s cards %d/%d   %s" % [star.call(now.no_hit), star.call(now.all_cards), Game.level_cards_captured, Game.level_cards_met, spells]
 

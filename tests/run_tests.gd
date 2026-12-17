@@ -1300,10 +1300,12 @@ func _assist_tests():
 	check(main.game_over_gun == 4, "0.D5: game over remembers the gun level its checkpoint began with")
 	check(game.game_over_gun(5, 1) == 3 and game.game_over_gun(5, 2) == 4 and game.game_over_gun(2, 1) == 2,
 		"0.D5: a game over counts from the level before the last hit at most (dying on purpose never pays)")
+	game.level_below_hard = true
 	main.retry()
 	for i in 4:
 		await process_frame
 	var retried = current_scene
+	check(game.level_from_checkpoint and game.level_below_hard, "items 10 + 19: the scene reload of a retry keeps the flags")
 	check(retried.level_runner.from_wave == 2 and game.assist == 1 and game.lives == game.START_LIVES + 1, "retry resumes at that wave with assist")
 	check(game.gun_level == 3 and game.retry_gun_level == 0 and not game.resetting,
 		"0.D5: a game over costs one gun level from the checkpoint's level, not a reset to 1 (got %d)" % game.gun_level)
@@ -4237,7 +4239,7 @@ func _beat_planet(index: int, from: int, hits := 0):
 	var runner = main.level_runner
 	runner.start_level(index, from)
 	game.set_wave(-1)
-	await frames(2)   # some play time at the boss
+	await _idle_frames()   # some play time at the boss
 	game.level_hits = hits
 	game.level_cards_met = 2
 	game.level_cards_captured = 2
@@ -4245,6 +4247,12 @@ func _beat_planet(index: int, from: int, hits := 0):
 		game.level_spells[skill] = true
 	runner.state = runner.State.BOSS
 	runner._on_boss_died(null)
+
+
+# Game._process flags the planet on idle frames (frames() counts physics frames).
+func _idle_frames():
+	await process_frame
+	await process_frame
 
 
 func _honest_records_tests():
@@ -4272,12 +4280,12 @@ func _honest_records_tests():
 		"item 10: beating only the boss after a game over earns no 'No hits' or 'Every card' star")
 	check(game.planet_records.level2.all_spells, "item 10: the 4-spells star still counts after a retry")
 	check(game.lifetime.get("no_hit_planets", 0.0) == no_hits, "item 10: ...nor the Untouchable trophy")
-	check("whole planet in one go" in _card_text(1) and "☆ No hits" in _card_text(1), "item 10: the clear card says why")
+	check("replay from wave 1" in _card_text(1) and "☆ No hits" in _card_text(1), "item 10: the clear card says why")
 	main.hud._update_challenges()
-	check("whole planet" in main.hud.challenge_label.text and "★ spells 4/4" in main.hud.challenge_label.text, "item 10: the HUD line says it during the retry")
+	check("replay from wave 1" in main.hud.challenge_label.text and "★ spells 4/4" in main.hud.challenge_label.text, "item 10: the HUD line says it during the retry")
 	await _beat_planet(1, 0, 1)
 	check(not game.planet_records.level2.no_hit and game.planet_records.level2.all_cards, "item 10: a whole planet with one hit: cards star, no 'No hits'")
-	check(not "whole planet" in _card_text(1), "item 10: no note after a whole planet")
+	check(not "replay from wave 1" in _card_text(1), "item 10: no note after a whole planet")
 	await _beat_planet(1, 0)
 	check(game.stars(1) == 3 and game.lifetime.get("no_hit_planets", 0.0) == no_hits + 1, "item 10: a whole planet without a hit earns all three")
 	await _beat_planet(1, 3, 2)
@@ -4298,6 +4306,7 @@ func _honest_records_tests():
 	game.set_difficulty("hard")
 	await _beat_planet(last, 0)
 	check(runner.cleared_on_hard, "item 19: the whole last planet on HARD counts")
+	check(game.hard_cleared, "item 19: ...and is saved at once: leaving on the clear card doesn't lose it")
 	game.set_difficulty("normal")   # on the clear card: the planet is already won
 	runner.bars_to_wait = 1
 	runner._on_bar(0)
@@ -4306,11 +4315,11 @@ func _honest_records_tests():
 	# the planet's intro is still free to choose; the waves are not
 	game.set_difficulty("normal")
 	runner.start_level(last)
-	await frames(2)
+	await _idle_frames()
 	game.set_difficulty("hard")
 	check(game.planet_on_hard(), "item 19: choosing HARD in the planet's intro counts")
 	game.set_wave(3)
-	await frames(2)
+	await _idle_frames()
 	check(game.planet_on_hard(), "item 19: waves on HARD keep it")
 	paused = true
 	game.set_difficulty("normal")
@@ -4320,7 +4329,7 @@ func _honest_records_tests():
 	paused = false
 	check(game.planet_on_hard(), "item 19: looking at NORMAL in the pause menu costs nothing")
 	game.set_difficulty("relaxed")
-	await frames(2)
+	await _idle_frames()
 	game.set_difficulty("hard")
 	check(not game.planet_on_hard(), "item 19: one moment of a wave on RELAXED and the planet is not a HARD clear")
 	await _beat_planet(last, boss_wave)
@@ -4332,6 +4341,27 @@ func _honest_records_tests():
 	game.reset()
 	runner.start_level(0)
 	check(not game.level_from_checkpoint and not game.level_below_hard, "items 10 + 19: a new planet starts clean")
+
+	# help gives an extra life and gun levels, so a planet that began with it can't turn into a HARD clear
+	game.set_difficulty("relaxed")
+	runner.start_level(last)
+	game.set_difficulty("hard")
+	check(not game.planet_on_hard(), "item 19: RELAXED at the start, HARD in the intro: not a HARD clear")
+
+	# item 10: spells cast before the game over still count
+	game.level_spells = {"shield": true}
+	runner.start_level(last, 2)
+	check(game.level_spells.size() == 1, "item 10: a retry keeps the spells cast before it")
+	runner.start_level(last)
+	check(game.level_spells.is_empty(), "item 10: a fresh start doesn't")
+
+	# a boss that times out behind the GAME OVER screen
+	game.planet_records = {}
+	runner.state = runner.State.IDLE
+	game.is_game_over = true
+	runner._on_boss_died(null)
+	check(runner.state == runner.State.IDLE and game.planet_records.is_empty(), "a boss timing out after the game over clears nothing")
+	game.is_game_over = false
 
 	# the trophy and the note, through the main scene (it leaves for the ending after a few seconds)
 	runner.cleared_on_hard = false

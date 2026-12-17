@@ -167,7 +167,7 @@ func _on_bar(_n: int):
 		State.BOSS_INTRO:
 			_spawn_boss()
 		State.CLEARED:
-			if level_index + 1 < Levels.count() and not (Game.is_demo() and level_index + 1 >= DEMO_LEVELS):
+			if not _is_last_planet():
 				Game.carry_assist()   # struggling players keep one level less of help
 				if interludes_enabled:
 					_start_interlude()
@@ -175,11 +175,11 @@ func _on_bar(_n: int):
 					start_level(level_index + 1)
 			else:
 				state = State.DONE
-				Game.story_complete = true
-				if cleared_on_hard:
-					Game.hard_cleared = true   # unlocks TOUHOU
-				Game.save_settings()
 				all_levels_cleared.emit()
+
+
+func _is_last_planet() -> bool:
+	return level_index + 1 >= (DEMO_LEVELS if Game.is_demo() else Levels.count())
 
 
 # Travel between planets: a calm, silly, can't-get-hurt INTERLUDE (see interlude.gd).
@@ -293,14 +293,19 @@ func _next_endless_wave():
 
 
 func _on_boss_died(_boss):
-	if endless:
+	# a boss that times out behind the GAME OVER screen doesn't clear the planet
+	if endless or Game.is_game_over:
 		return
 	var ratio = float(Game.level_perfects) / max(Game.level_judged, 1)
-	last_rank = Levels.rank(level_seconds, level().par_seconds, ratio, Game.planet_had_help() or from_wave > 0)
+	last_rank = Levels.rank(level_seconds, level().par_seconds, ratio, Game.planet_had_help() or Game.level_from_checkpoint)
 	# decided here: switching the difficulty on the planet-clear card changes nothing (item 19)
 	cleared_on_hard = Game.planet_on_hard()
 	Game.ranks.append(last_rank)
 	Game.record_planet(level_index, last_rank)
+	if _is_last_planet():   # saved by record_level_clear: leaving on the clear card must not lose it
+		Game.story_complete = true
+		if cleared_on_hard:
+			Game.hard_cleared = true   # unlocks TOUHOU
 	Game.record_level_clear(level_index)
 	state = State.CLEARED
 	bars_to_wait = CLEARED_BARS
