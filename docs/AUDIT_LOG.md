@@ -2119,3 +2119,36 @@ Left open (backlog D5): a start-level harness and shot kinds in death causes, so
 **Known limit:** bests saved before this change may have been made with help and can't be told apart; they count as clean.
 
 **Tests:** 672 passing (39 new checks over phase 36's 633).
+
+## Phase 38: honest records, items 10 + 19 = 0.D5 step 2f (auto-iteration loop, branch `auto/2026-12-17-honest-records`)
+**Item:** the top open backlog item, 2f. The owner's beat-sync priority (2026-12-07) was already merged in PR #16, and the four owner playtest items of 2026-11-30 were already in the backlog, so none were added.
+
+**Step 0 of this run:** no open loop PRs (#24 was merged by the loop on 2026-12-16), so there was nothing to merge.
+
+**The holes:**
+- A checkpoint retry reset the hit and card counters, so losing at the boss and then beating only the boss unhit earned "No hits", "Capture every card" and the Untouchable trophy.
+- The HARD clear read the difficulty after the last boss, so choosing HARD on the last planet-clear card unlocked BULLET HELL and Hard as Claws.
+
+**Change:**
+- `Game.level_from_checkpoint`: an attempt that resumed past wave 1 can't earn the two whole-planet stars. A game over on wave 1 restarts the planet, so it still can. Stars already saved stay (old ones can't be checked).
+- `Game.level_below_hard`: set by any moment of a wave or boss played below HARD (not in the pause menu, not in the planet's intro), kept over a checkpoint retry, and set from the start if the planet began with help. `LevelRunner.cleared_on_hard` is decided when the last boss falls, so the clear card can't change it either way.
+- Only the **last planet** has to be played on HARD, as before: planets can be picked one by one, so the game can't know about the others. The trophy text now says so.
+- The HUD line, the clear card and a toast (without the reward jingle) explain what didn't count and how to earn it.
+
+**Found by the panel and fixed here** (both existed before):
+- A boss on its last card kept its timer behind the GAME OVER screen, then cleared the planet: next planet unlocked, rank and best score saved. `_on_boss_died` now ignores it.
+- The story and HARD clear were saved 4 bars after the last boss, so leaving on the card lost them. They are saved when the boss falls.
+
+**Unchanged:** controls, judging, difficulty, help, ranks, and how a retry plays.
+
+**Bot playthroughs** (`--runs 4`, seeds 1-4, all personas, main → branch): all 12 raw result files are byte-identical (the bots never change the difficulty, and no seed hit the GAME OVER bug). Noob 0/4 finished inside the cap, average 4/4, speedrunner 4/4 on both.
+
+**Reviewer panel** (6 independent agents; both serious findings fixed):
+- qa-bug-hunter (fix first → fixed): RELAXED or a retry's help, then HARD in the intro, gave a "HARD clear" with extra lives and gun levels; the clear behind GAME OVER; demo CONTINUE opens planet 5 (new item 21).
+- game-balance (exploit found, already on main → fixed): the same clear behind GAME OVER, up to rank S; leaving on the last card lost the HARD clear (fixed). Rank S from one click and graze farming are new item 22.
+- senior-game-designer (ship after fixes → done): the 4-spells star lost its progress on a retry, the trophy text was wrong; next step 3 in one small slice. Again: ask the owner for a release and a playtest.
+- godot-code-reviewer (approve after test gaps → done): the real retry with a scene reload was untested, a possible flake (physics frames instead of idle frames), duplicate state.
+- first-time-player (partly → fixed): the copy said what didn't count, not how to earn it; all three texts rewritten, one guide line added.
+- rhythm-specialist (good to go): no timing moved; the "not yet" toast no longer plays the reward jingle.
+
+**Tests:** 701 passing (29 new checks over phase 37's 672).
