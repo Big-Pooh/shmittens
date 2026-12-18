@@ -237,6 +237,7 @@ func _run():
 	await _wave_rest_tests()
 	await _relaxed_toggle_tests()
 	await _honest_records_tests()
+	await _stave_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -4395,3 +4396,118 @@ func _card_text(index: int) -> String:
 	var text = " ".join(card.get_children().filter(func(c): return c is Label).map(func(c): return c.text))
 	card.free()
 	return text
+
+
+# Backlog 0.D5 step 3: staff-note readability (stave lines, note look, one-time tip, boss-row stat).
+func _stave_tests():
+	await _start_main()
+	await _clear_world()
+	var conductor = root.get_node("Conductor")
+	var saved_assist = game.assist
+	game.assist = 0
+	cat.position = Vector2(200, 360)
+	cat.is_invulnerable = true
+	var dj = await _make_boss("res://scenes/enemies/bosses/dj_squeak.gd", Vector2(1000, 360))
+	dj.card = 0
+	check(dj.stave != null and dj.stave.get_parent() == dj and dj.stave.z_index < 0,
+		"0.D5 step 3: a boss has a stave node drawn behind mice, bullets and the cat")
+	check(not dj.stave_active(), "0.D5 step 3: no stave lines before the boss plays a note")
+	var before = {}
+	for shot in get_nodes_in_group("enemy_shots"):
+		before[shot.get_instance_id()] = true
+	dj.staff_note(0, 200.0)
+	dj.staff_note(MusicPatterns_steps() - 1, 200.0, 2)
+	var notes = []
+	for shot in get_nodes_in_group("enemy_shots"):
+		if not before.has(shot.get_instance_id()):
+			notes.append(shot)
+	var all_notes = notes.size() == 3
+	var offsets = []
+	for shot in notes:
+		all_notes = all_notes and shot.note and shot.source == "dj_squeak.staff_note"
+		all_notes = all_notes and (game.high_contrast or shot.sprite.self_modulate == EnemyShot.NOTE_TINT)
+		offsets.append(snappedf(shot.position.y - dj.global_position.y, 0.1))
+	check(all_notes, "0.D5 step 3: staff notes are marked as notes (tint and stem) and keep their source")
+	var half = dj.staff_half_height()
+	offsets.sort()
+	check(is_equal_approx(half, 105.0) and is_equal_approx(offsets[offsets.size() - 1], half) and offsets[0] >= -half - 8.01 and offsets[0] < -half + 0.01,
+		"0.D5 step 3: the stave spans the notes' band: lowest and highest pitch sit on the outer lines, ±%.0f px (chord pair ±8) (%s)" % [half, offsets])
+	check(dj.stave_active(), "0.D5 step 3: the stave lines show once the boss plays a note")
+	await frames(12)
+	check(dj.stave.strength > 0.0, "0.D5 step 3: the stave lines fade in (%.2f)" % dj.stave.strength)
+	var other = dj.fire_shot(Vector2.LEFT, 100.0)
+	check(not other.note, "0.D5 step 3: other boss shots are not notes")
+	dj.arc(5, 10.0, 150.0)
+	var arc_notes = 0
+	for shot in get_nodes_in_group("enemy_shots"):
+		if shot.source == "dj_squeak.arc" and shot.note:
+			arc_notes += 1
+	check(arc_notes == 0, "0.D5 step 3: a pattern fired after a note is not marked as a note")
+	dj._last_note_msec = conductor.ticks_msec() - int(dj.STAVE_SHOW_BEATS * conductor.seconds_per_beat * 1000.0) - 1
+	check(not dj.stave_active(), "0.D5 step 3: the stave lines go %d beats after the last note" % dj.STAVE_SHOW_BEATS)
+	dj._last_note_msec = conductor.ticks_msec()
+	dj.card = -1
+	check(not dj.stave_active(), "0.D5 step 3: no stave lines before the first card")
+	dj.card = 0
+
+	# the boss-row session stat
+	var card_before = game.session.get("seconds_boss_card", 0.0)
+	var row_before = game.session.get("seconds_boss_row", 0.0)
+	game.player_alive = true
+	game.player_core = Vector2(200, dj.global_position.y + dj.ROW_BAND - 5.0)
+	dj.track_row(1.0)
+	game.player_core = Vector2(200, dj.global_position.y - dj.ROW_BAND - 5.0)
+	dj.track_row(2.0)
+	game.tutorial_mode = true
+	dj.track_row(4.0)
+	game.tutorial_mode = false
+	game.player_alive = false
+	dj.track_row(8.0)
+	game.player_alive = true
+	var card_seen = game.session.get("seconds_boss_card", 0.0) - card_before
+	var row_seen = game.session.get("seconds_boss_row", 0.0) - row_before
+	check(is_equal_approx(card_seen, 3.0) and is_equal_approx(row_seen, 1.0),
+		"0.D5 step 3: boss-card time counts the cat within %d px of the boss's row apart; not in the tutorial or while dead (card %.1f, row %.1f)" % [dj.ROW_BAND, card_seen, row_seen])
+	game.session["seconds_boss_card"] = card_before
+	game.session["seconds_boss_row"] = row_before
+	card_before = game.session.get("seconds_boss_card", 0.0)
+	dj.card_intro = 2
+	await frames(10)
+	check(game.session.get("seconds_boss_card", 0.0) == card_before, "0.D5 step 3: a card's name intro is not counted")
+	dj.card_intro = 0
+	await frames(10)
+	check(game.session.get("seconds_boss_card", 0.0) > card_before, "0.D5 step 3: a running card is counted as boss-card time")
+
+	# the one-time tip: only for a melody note, never in the tutorial
+	var had_tip = game.tips_seen.has("staff_notes")
+	game.tips_seen.erase("staff_notes")
+	var hits_before = game.lifetime.duplicate()
+	var tips_before = _tip_count()
+	game.player_hit.emit("shot", "dj_squeak.arc")
+	check(not game.tips_seen.has("staff_notes") and _tip_count() == tips_before, "0.D5 step 3: another bullet doesn't show the music-note tip")
+	game.tutorial_mode = true
+	game.player_hit.emit("shot", "dj_squeak.staff_note")
+	game.tutorial_mode = false
+	check(not game.tips_seen.has("staff_notes"), "0.D5 step 3: no music-note tip in the tutorial")
+	game.player_hit.emit("shot", "dj_squeak.staff_note")
+	check(game.tips_seen.has("staff_notes") and _tip_count() == tips_before + 1, "0.D5 step 3: the first melody note that hits shows the music-note tip")
+	game.player_hit.emit("shot", "sho.staff_note")
+	check(_tip_count() == tips_before + 1, "0.D5 step 3: the music-note tip shows once")
+	check("lines" in main.hud.STAFF_NOTE_TIP and "above or below" in main.hud.STAFF_NOTE_TIP, "0.D5 step 3: the tip points at the lines and says where to go")
+	if had_tip:
+		game.tips_seen["staff_notes"] = true
+	else:
+		game.tips_seen.erase("staff_notes")
+	game.lifetime = hits_before
+	dj.queue_free()
+	game.assist = saved_assist
+	cat.is_invulnerable = false
+	await _clear_world()
+
+
+func MusicPatterns_steps() -> int:
+	return load("res://scripts/music_patterns.gd").SCALE_STEPS
+
+
+func _tip_count() -> int:
+	return main.hud.get_children().filter(func(c): return c is PanelContainer and c.position == Vector2(140, 470)).size()

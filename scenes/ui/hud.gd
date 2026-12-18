@@ -85,7 +85,14 @@ func _ready():
 	Game.charges_changed.connect(func(charges, _cheese):
 		if charges >= 2 and Game.first_time("bomb"):
 			show_tip("You have spell charges!\nDraw a spell with RIGHT-CLICK over the mice - or press X for an emergency CATNIP BOMB (uses all charges)."))
+	# backlog 0.D5 step 3: the first time a boss's melody note hits the cat, say how notes fly
+	Game.player_hit.connect(func(_cause, source):
+		if source.ends_with(".staff_note") and not Game.tutorial_mode and Game.first_time("staff_notes"):
+			show_tip(STAFF_NOTE_TIP))
 	overdrive_label.visible = Game.overdrive == 1
+
+
+const STAFF_NOTE_TIP = "MUSIC NOTES!\nThe boss plays its tune as notes that fly straight left between the faint lines next to it (high note = high).\nStep above or below the lines - you can still aim at the boss from there."
 
 
 var _shown_gun_level = 1

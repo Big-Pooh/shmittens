@@ -47,6 +47,11 @@ var max_speed = 380.0
 var bounces = 0        # times it bounces off the top/bottom edge
 var split = 0          # >0: on the next off-beat hi-hat it splits into this many rice
 var windy = false      # SUMMIT WINDS (PlanetTwists): the gust pushes it up or down
+# Backlog 0.D5 step 3: a boss melody note (Boss.staff_note) is tinted lilac like the stave lines
+# and drawn with a stem and a flag, so it reads as a note flying straight along its line.
+var note = false
+const NOTE_TINT = Color(0.8, 0.9, 1.25)
+const NOTE_STEM = Color(0.85, 0.78, 1.0, 0.95)
 var sprite: Sprite2D
 
 
@@ -80,6 +85,8 @@ func _ready():
 		# colour-blind friendly: every enemy bullet bright yellow-white, slightly bigger
 		sprite.self_modulate = Color(1.6, 1.6, 0.4)
 		sprite.scale *= 1.15
+	elif note:
+		sprite.self_modulate = NOTE_TINT
 	add_child(sprite)
 	var shape = CollisionShape2D.new()
 	var circle = CircleShape2D.new()
@@ -117,6 +124,15 @@ func _burst(_n: int):
 		get_tree().current_scene.add_child(shot)
 	Game.shake(4.0)
 	queue_free()
+
+
+# A note's stem and flag (drawn behind the bullet sprite; the hitbox is the round head only).
+func _draw():
+	if not note:
+		return
+	var color = Color(1, 1, 0.5) if Game.high_contrast else NOTE_STEM
+	draw_line(Vector2(7, 1), Vector2(7, -16), color, 2.0)
+	draw_line(Vector2(7, -16), Vector2(12, -11), color, 2.0)
 
 
 func _face():

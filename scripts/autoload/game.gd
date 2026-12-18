@@ -576,6 +576,9 @@ func save_session(reason: String):
 	data["level"] = level + 1
 	data["score"] = score
 	data["relaxed_mode"] = relaxed_mode
+	# backlog 0.D5 step 3: share of boss-card time spent level with the boss (Boss.track_row)
+	if data.get("seconds_boss_card", 0.0) > 0.0:
+		data["boss_row_share"] = snappedf(data.get("seconds_boss_row", 0.0) / data.seconds_boss_card, 0.01)
 	var f = FileAccess.open(session_file, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(data, "  "))

@@ -262,6 +262,25 @@ def boss_outcomes(rs):
     return out if rows else []
 
 
+def boss_row(rs):
+    """0.D5 step 3: the share of boss-card time (mid-bosses too) the cat spends within 60 px of the
+    boss's row, where its melody notes fly. The same stat is saved in a player's session file
+    (boss_row_share), so a human session can be compared with the bots."""
+    out = ["", "Level with the boss (share of boss-card time within 60 px of the boss's row):", "",
+           "| Level | boss-card minutes a run | level with the boss |", "|---|---|---|"]
+    rows = 0
+    for i in range(LEVELS):
+        played = [lv for r in rs for lv in r["levels"] if lv["level"] == i + 1]
+        card = sum(lv.get("boss_card_seconds", 0.0) for lv in played)
+        if not played or card <= 0:
+            continue
+        rows += 1
+        out.append("| %d | %.1f | %d%% |" % (i + 1, card / len(played) / 60,
+                                           round(100 * sum(lv.get("boss_row_seconds", 0.0) for lv in played) / card)))
+    out.append("")
+    return out if rows else []
+
+
 def boss_cards(rs):
     """Per planet: deaths and game overs on each planet-boss card (backlog 0.D5), to tell a survival
     wall (deaths on one card) from a damage wall (timeouts)."""
@@ -413,6 +432,7 @@ def analyze(runs_dir=None, report_path=None):
             lines.extend(lab_summary(rs))
         lines.extend(death_map(rs))
         lines.extend(boss_outcomes(rs))
+        lines.extend(boss_row(rs))
         lines.extend(boss_cards(rs))
         lines.extend(killer_table(rs))
         if not focus:
