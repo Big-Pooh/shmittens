@@ -1,5 +1,11 @@
 # Changelog
 ## Unreleased
+- **Boss music notes are easier to read** (owner playtest: "the game feels unbalanced"; the melody notes every boss fires were the attack that hit beginners most often):
+  - while a boss plays its tune, faint lilac lines show where its notes fly. Notes keep the height they were played at, so the lines bend and trail behind a boss that moves, and they only show where notes can be;
+  - each note is lilac with a little stem and flag, so it reads as a music note;
+  - the first time a note hits you, a tip explains them: "The boss's tune flies straight left, only between the faint lines. Step above or below the lines - to the roomier side.";
+  - tips now wait for each other instead of covering each other;
+  - your local session file now records how much of a boss's tune you spend level with the boss, between the lines, and how often notes hit you (it stays on your computer). Nothing changes in damage, health, timing or patterns.
 - **Stars and the HARD clear are earned honestly:**
   - after a game over past the first wave you try again from that wave or the boss, so the **No hits** and **Capture every card** stars (and the Untouchable trophy) now need a replay of the planet from wave 1. The planet-clear card and the HUD line say so. Stars you already have stay;
   - the **Use all 4 spells** star now remembers the spells you cast before the game over (it used to start at 0 again);

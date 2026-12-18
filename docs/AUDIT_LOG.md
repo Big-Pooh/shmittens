@@ -2152,3 +2152,32 @@ Left open (backlog D5): a start-level harness and shot kinds in death causes, so
 - rhythm-specialist (good to go): no timing moved; the "not yet" toast no longer plays the reward jingle.
 
 **Tests:** 701 passing (29 new checks over phase 37's 672).
+
+## Phase 39: staff notes you can read, 0.D5 step 3 (auto-iteration loop, branch `auto/2026-12-18-stave-lines`)
+**Item:** the top open backlog item, D5 step 3, as the PR #25 designer scoped it: one small slice, no damage or health changes (the stave lines, the one-time tip and the boss-row session stat). The owner's beat-sync priority (2026-12-07) was already merged in PR #16, and the four owner playtest items of 2026-11-30 were already in the backlog (F, G, I, H), so none were added.
+
+**Step 0 of this run:** no open loop PRs (#25 was merged by the loop on 2026-12-17), so there was nothing to merge.
+
+**Why:** the boss lab (phases 31-32) found the melody notes every boss fires (`Boss.staff_note`) are the noob bot's top per-run killer at 6 of 8 bosses, but they only fly inside a ±105 px band around the row the boss was on when it played them (DJ Squeak: noob 1.70 → 0.07 deaths a run when it holds a row 150 px off). Nothing on screen showed that band. The aim is to teach the habit, not to cut numbers.
+
+**Change (looks and stats only):**
+- `scenes/enemies/bosses/boss_stave.gd`, a child of every boss: five faint lilac lines at 0, ±60 and ±120 px around the boss's row. Each of the eight pitches sits in a gap (two per gap) and the outer lines are the true edge (a chord pair reaches ±113 px, plus the bullet's head).
+- **The lines trail with the notes, not with the boss** (all six reviewers flagged the first version, which drew a straight band at the boss's current row: seven of nine planet bosses drift 120-200 px while a note takes 4-5 s to cross, so "step above or below the lines" could lead into notes). The stave records the boss's position, whether it was playing notes and the note speed every 0.1 s, and draws each moment where its notes are now. Lines show only where notes can be: they grow out of the boss with a tune's first note and run out at the left edge after the last one. Game time (physics frames): they stop with the bullets in a pause and slow with them while a spell is drawn. A card's end clears them with its notes.
+- `EnemyShot.note`: melody notes are tinted lilac and drawn with a stem and flag (behind the sprite; the hitbox is unchanged). High contrast keeps its yellow, with a yellow stem.
+- A one-time tip the first time a note hits the cat (not in the tutorial, not on the last life): "MUSIC NOTES! The boss's tune flies straight left, only between the faint lines. Step above or below the lines - to the roomier side." Tips now wait for each other (they were drawn at the same place and could cover each other).
+- Session stats (the owner's `user://sessions/*.json`), counted only while a boss is playing notes: `seconds_boss_card`, `seconds_boss_row` (within 60 px of the boss's current row, the backlog's "parking"), `seconds_boss_band` (between the stave lines at the cat's x), the shares `boss_row_share` / `boss_band_share`, and `deaths_staff_note`. Bot runs record the same per planet and `montecarlo.py` prints a table.
+
+**Unchanged:** controls, judging, timing, patterns, bullet counts, speeds, hitboxes, damage, health.
+
+**Bot playthroughs** (`--runs 4`, seeds 1-4, all personas, main → branch): all 12 raw result files are identical to main seed for seed apart from the new stat fields (the bots don't see the visuals). New table, default bot model, share of note-playing boss time level with the boss / between the lines: noob 79-94% / 48-79%, average 62-80% / 46-68%, speedrunner 66-100% / 0-62% (little boss time). The bots park level with the boss to aim, and drifting bosses put many arriving notes elsewhere, so "level with the boss" runs higher than "between the lines". These are the default model's bound; a human session will say where people really stand. (The band numbers were measured before the last fix, which keeps each moment's own note speed; it only matters while Second Wind or help changes shot speed mid-card.)
+
+**Reviewer panel** (6 independent agents; the serious finding fixed and re-verified by QA):
+- all six: the lines followed the boss's current row while notes keep theirs (fixed: the stave trails with the notes; QA re-checked on a Mecha Tank render). QA's re-check found two small follow-ups, both fixed: each moment keeps its own note speed (Second Wind mid-card), and the first note of a tune no longer flies ahead of the fade-in.
+- rhythm-specialist: inner lines didn't match any pitch (fixed: 0, ±60, ±120); the fade used the wall clock (fixed: game time); idea: light the gap a note leaves from on the lead note (3b).
+- senior-game-designer: outer lines understated the band (fixed); the row stat alone is easy to misread, add deaths to notes (fixed: `deaths_staff_note`, `boss_band_share`); shorter tip (fixed).
+- qa-bug-hunter: the tip could show behind GAME OVER and use itself up (fixed); pause fade (fixed).
+- first-time-player: two tips at the same place covered each other (fixed: tips queue); copy too long (fixed); optional "♪ notes fly along these lines" label (3b).
+- godot-code-reviewer: test brittleness (tip found by position, real-clock intro check, lifetime not restored: fixed), two widths for "the row" (now both measured and named).
+- game-balance: no gameplay change; on wall cards (Big Cheese, Sho MAX) the wall's gap can sit inside the note band, so "above or below" is wrong there (3b); next levers in 3b.
+
+**Tests:** 722 passing (21 new checks over phase 38's 701), including a boss that drifts and slows its notes mid-tune with the lines still through the notes in flight.
