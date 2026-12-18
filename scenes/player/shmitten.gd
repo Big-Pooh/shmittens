@@ -358,6 +358,8 @@ func hit(cause: String = "", source: String = "") -> bool:
 	Game.player_hit.emit(cause, source)
 	Game.level_hits += 1
 	Game.track("deaths_" + (cause if cause != "" else "other"))
+	if source.ends_with(".staff_note"):
+		Game.track("deaths_staff_note")   # 0.D5 step 3: read with the boss-row session stats
 	Game.shake(12.0)
 	died.emit()
 	if Game.lose_life() > 0:

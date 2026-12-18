@@ -237,6 +237,7 @@ func _run():
 	await _wave_rest_tests()
 	await _relaxed_toggle_tests()
 	await _honest_records_tests()
+	await _stave_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -4395,3 +4396,162 @@ func _card_text(index: int) -> String:
 	var text = " ".join(card.get_children().filter(func(c): return c is Label).map(func(c): return c.text))
 	card.free()
 	return text
+
+
+# Backlog 0.D5 step 3: staff-note readability (stave lines, note look, one-time tip, boss-row stats).
+func _stave_tests():
+	await _start_main()
+	await _clear_world()
+	var saved_assist = game.assist
+	var saved_lifetime = game.lifetime.duplicate()
+	var saved_session = game.session.duplicate()
+	game.assist = 0
+	cat.position = Vector2(200, 360)
+	cat.is_invulnerable = true
+	var dj = await _make_boss("res://scenes/enemies/bosses/dj_squeak.gd", Vector2(1000, 360))
+	dj.card = 0
+	var stave = dj.stave
+	check(stave != null and stave.get_parent() == dj and stave.z_index < 0,
+		"0.D5 step 3: a boss has a stave node drawn behind mice, bullets and the cat")
+	check(not dj.stave_active() and is_nan(stave.center_y_at(500.0)), "0.D5 step 3: no stave lines before the boss plays a note")
+	var before = {}
+	for shot in get_nodes_in_group("enemy_shots"):
+		before[shot.get_instance_id()] = true
+	dj.staff_note(0, 200.0)
+	dj.staff_note(MusicPatterns_steps() - 1, 200.0, 2)
+	var notes = []
+	for shot in get_nodes_in_group("enemy_shots"):
+		if not before.has(shot.get_instance_id()):
+			notes.append(shot)
+	var all_notes = notes.size() == 3
+	var offsets = []
+	for shot in notes:
+		all_notes = all_notes and shot.note and shot.source == "dj_squeak.staff_note"
+		all_notes = all_notes and (game.high_contrast or shot.sprite.self_modulate == EnemyShot.NOTE_TINT)
+		offsets.append(absf(shot.position.y - dj.global_position.y))
+	check(all_notes, "0.D5 step 3: staff notes are marked as notes (tint and stem) and keep their source")
+	var widest = offsets.max() + EnemyShot.HIT_RADIUS[0]
+	check(is_equal_approx(stave.half_height(), 120.0) and widest < stave.half_height() and widest > stave.half_height() - 15.0,
+		"0.D5 step 3: the outer stave lines are the edge of the notes, chord pairs and bullet heads included (%.0f < %.0f)" % [widest, stave.half_height()])
+	check(dj.stave_active(), "0.D5 step 3: the stave lines show once the boss plays a note")
+	await frames(12)
+	check(stave.strength > 0.0, "0.D5 step 3: the stave lines fade in (%.2f)" % stave.strength)
+	var other = dj.fire_shot(Vector2.LEFT, 100.0)
+	check(not other.note, "0.D5 step 3: other boss shots are not notes")
+	dj.arc(5, 10.0, 150.0)
+	var arc_notes = 0
+	for shot in get_nodes_in_group("enemy_shots"):
+		if shot.source == "dj_squeak.arc" and shot.note:
+			arc_notes += 1
+	check(arc_notes == 0, "0.D5 step 3: a pattern fired after a note is not marked as a note")
+
+	# the lines follow the notes in flight, not the boss's current row
+	for shot in get_nodes_in_group("enemy_shots"):
+		shot.queue_free()
+	await frames(2)
+	var row0 = dj.global_position.y
+	dj.staff_note(3, 200.0)
+	var tracer = null
+	for shot in get_nodes_in_group("enemy_shots"):
+		if shot.note and not shot.is_queued_for_deletion():
+			tracer = shot
+	var pitch_offset = tracer.position.y - row0
+	await frames(60)
+	dj.position.y = row0 + 150.0   # the boss drifts away (bosses tween position:y)
+	dj.staff_note(3, 170.0)   # ...and later notes are slower (Second Wind): the ones in flight keep their speed
+	await frames(60)
+	var at_note = stave.center_y_at(tracer.position.x)
+	var at_boss = stave.center_y_at(dj.global_position.x - 80.0)
+	check(is_instance_valid(tracer) and absf(at_note + pitch_offset - tracer.position.y) < 6.0 and absf(at_boss - (row0 + 150.0)) < 1.0,
+		"0.D5 step 3: after the boss drifts and notes slow down, the lines still run through the notes already flying (%.0f vs note %.0f; %.0f at the boss)" % [at_note + pitch_offset, tracer.position.y, at_boss])
+	stave.last_note_clock = stave.clock - dj.STAVE_SHOW_BEATS * root.get_node("Conductor").seconds_per_beat - 0.01
+	check(not dj.stave_active(), "0.D5 step 3: the boss stops counting as playing %d beats after the last note" % dj.STAVE_SHOW_BEATS)
+	dj.staff_note(3, 200.0)
+	dj.card = -1
+	check(not dj.stave_active(), "0.D5 step 3: no stave lines before the first card")
+	dj.card = 0
+	stave.clear()
+	check(is_nan(stave.center_y_at(tracer.position.x)) and not dj.stave_active(), "0.D5 step 3: a card's end clears its lines with its notes")
+	dj.position.y = row0
+
+	# the session stats: only while the boss plays notes, not in the tutorial or while dead
+	dj.staff_note(3, 200.0)
+	await frames(30)
+	var keys = ["seconds_boss_card", "seconds_boss_row", "seconds_boss_band"]
+	var start = keys.map(func(k): return game.session.get(k, 0.0))
+	game.player_alive = true
+	var near_x = dj.global_position.x - 60.0   # the lines there are at the boss's row
+	game.player_core = Vector2(near_x, row0 + dj.ROW_BAND - 5.0)
+	dj.track_row(1.0)     # level with the boss, inside the lines
+	game.player_core = Vector2(near_x, row0 + dj.ROW_BAND + 30.0)
+	dj.track_row(2.0)     # off the row, still between the lines
+	game.player_core = Vector2(near_x, row0 + stave.half_height() + 10.0)
+	dj.track_row(4.0)     # outside the lines
+	game.tutorial_mode = true
+	dj.track_row(8.0)
+	game.tutorial_mode = false
+	game.player_alive = false
+	dj.track_row(16.0)
+	game.player_alive = true
+	stave.last_note_clock = -1.0e9
+	dj.track_row(32.0)    # the boss is not playing notes
+	var seen = []
+	for i in keys.size():
+		seen.append(snappedf(game.session.get(keys[i], 0.0) - start[i], 0.01))
+	check(seen == [7.0, 1.0, 3.0],
+		"0.D5 step 3: note-playing boss time counts the cat level with the boss and between the lines apart; not in the tutorial, while dead or without notes (card, row, band: %s)" % [seen])
+	dj.staff_note(3, 200.0)
+	start = game.session.get("seconds_boss_card", 0.0)
+	dj.card_intro = 99
+	await frames(10)
+	check(game.session.get("seconds_boss_card", 0.0) == start, "0.D5 step 3: a card's name intro is not counted")
+	dj.card_intro = 0
+	await frames(10)
+	check(game.session.get("seconds_boss_card", 0.0) > start, "0.D5 step 3: a running card with notes is counted")
+
+	# the one-time tip: only for a melody note, never in the tutorial or on the last life; one tip box at a time
+	var hud = main.hud
+	if is_instance_valid(hud.tip_box):
+		hud.tip_box.free()
+	hud.tip_box = null
+	hud.tips_waiting.clear()
+	var had_tip = game.tips_seen.has("staff_notes")
+	var saved_lives = game.lives
+	game.lives = 3
+	game.tips_seen.erase("staff_notes")
+	var shown = hud.tips_shown
+	game.player_hit.emit("shot", "dj_squeak.arc")
+	check(not game.tips_seen.has("staff_notes") and hud.tips_shown == shown, "0.D5 step 3: another bullet doesn't show the music-note tip")
+	game.tutorial_mode = true
+	game.player_hit.emit("shot", "dj_squeak.staff_note")
+	game.tutorial_mode = false
+	game.lives = 1
+	game.player_hit.emit("shot", "dj_squeak.staff_note")
+	game.lives = 3
+	check(not game.tips_seen.has("staff_notes") and hud.tips_shown == shown, "0.D5 step 3: no music-note tip in the tutorial or behind the GAME OVER screen")
+	game.player_hit.emit("shot", "dj_squeak.staff_note")
+	check(game.tips_seen.has("staff_notes") and hud.tips_shown == shown + 1, "0.D5 step 3: the first melody note that hits shows the music-note tip")
+	game.player_hit.emit("shot", "sho.staff_note")
+	check(hud.tips_shown == shown + 1 and hud.tips_waiting.is_empty(), "0.D5 step 3: the music-note tip shows once")
+	hud.show_tip("another tip")
+	check(hud.tips_shown == shown + 1 and hud.tips_waiting == ["another tip"], "0.D5 step 3: a tip waits while another one is showing")
+	check("lines" in hud.STAFF_NOTE_TIP and "above or below" in hud.STAFF_NOTE_TIP, "0.D5 step 3: the tip points at the lines and says where to go")
+	hud.tips_waiting.clear()
+	if is_instance_valid(hud.tip_box):
+		hud.tip_box.free()
+	hud.tip_box = null
+	if had_tip:
+		game.tips_seen["staff_notes"] = true
+	else:
+		game.tips_seen.erase("staff_notes")
+	game.lives = saved_lives
+	game.lifetime = saved_lifetime
+	game.session = saved_session
+	dj.queue_free()
+	game.assist = saved_assist
+	cat.is_invulnerable = false
+	await _clear_world()
+
+
+func MusicPatterns_steps() -> int:
+	return load("res://scripts/music_patterns.gd").SCALE_STEPS

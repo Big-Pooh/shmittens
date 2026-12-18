@@ -48,6 +48,7 @@ var start_assist = -1    # assist level of the first attempt (-1 = the normal st
 var start_guardian = false   # first attempt starts with the early guardian on
 var bot_model = []       # bot-model switches: "notebar", "offaxis"
 var seen_volleys = {}    # volley ids counted in the current level
+var row_mark = [0.0, 0.0, 0.0]   # 0.D5 step 3: Game.session boss-card / row / band seconds when this level began
 
 
 # Command line after "--": persona, seed and mode by position; planet=N, boss and gun=N anywhere
@@ -124,7 +125,10 @@ func _new_level_stats(index: int) -> Dictionary:
 		# 0.D5c: volleys fired, keyed the same way (shots fired together count once; a beam is one volley)
 		"volleys": {},
 		# 0.D5c: the state at each planet-boss arrival (one per attempt that reached the boss)
-		"arrivals": []}
+		"arrivals": [],
+		# 0.D5 step 3: seconds while a boss (mid-bosses too) plays notes, and the parts spent within
+		# Boss.ROW_BAND px of its row and between the stave lines (Boss.track_row, the session stats)
+		"boss_card_seconds": 0.0, "boss_row_seconds": 0.0, "boss_band_seconds": 0.0}
 
 
 # Where in the level the bot is: "w<n>" while a wave (or the gap after it) runs, "boss" from the
@@ -275,6 +279,11 @@ func _close_level():
 	level_stats["avg_gun_level"] = snappedf(level_stats.gun_level_seconds / maxf(level_stats.seconds, 0.1), 0.01)
 	level_stats.seconds = snappedf(level_stats.seconds, 0.1)
 	level_stats.boss_seconds = snappedf(level_stats.boss_seconds, 0.1)
+	var totals = [game.session.get("seconds_boss_card", 0.0), game.session.get("seconds_boss_row", 0.0), game.session.get("seconds_boss_band", 0.0)]
+	level_stats.boss_card_seconds = snappedf(totals[0] - row_mark[0], 0.1)
+	level_stats.boss_row_seconds = snappedf(totals[1] - row_mark[1], 0.1)
+	level_stats.boss_band_seconds = snappedf(totals[2] - row_mark[2], 0.1)
+	row_mark = totals
 	level_stats.erase("gun_level_seconds")
 	for key in level_stats.segments:
 		level_stats.segments[key].s = snappedf(level_stats.segments[key].s, 0.1)
