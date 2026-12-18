@@ -84,15 +84,17 @@ var card_start_health = 0.0   # health when the current card started
 var card_progress = 0.0       # bot stats (0.D4): share of the bar emptied when the card timed out (only set on a timeout)
 var captures = 0
 var spell_this_card = false   # a drawn spell hit during the current card (mech part on capture)
-# Backlog 0.D5 step 3: staff-note readability. The stave lines (boss_stave.gd) show while the boss
-# has played a melody note in the last STAVE_SHOW_BEATS beats; notes get a tint and a stem.
+# Backlog 0.D5 step 3: staff-note readability. The stave lines (boss_stave.gd) trail behind the
+# boss where its melody notes fly, while it has played one in the last STAVE_SHOW_BEATS beats;
+# notes get a tint and a stem.
 const STAVE_SHOW_BEATS = 8.0
 const Stave = preload("res://scenes/enemies/bosses/boss_stave.gd")
 var stave: Node2D
-var _last_note_msec = -1_000_000
 var _firing_notes = false   # inside staff_note: _spawn_shot marks the shots as notes
-# Session stat (0.D5 step 3): while a card runs, the time the cat spends within ROW_BAND px of the
-# boss's row ("seconds_boss_row" of "seconds_boss_card"), to see whether players park there.
+# Session stats (0.D5 step 3), while the boss plays its tune (cards without notes don't count):
+# "seconds_boss_card" in all, "seconds_boss_row" with the cat within ROW_BAND px of the boss's row
+# (the backlog's "parking level with the boss"), "seconds_boss_band" with the cat between the stave's
+# outer lines where they are at the cat (where the notes reaching it fly).
 const ROW_BAND = 60.0
 
 
@@ -152,14 +154,16 @@ func _process(delta):
 	queue_redraw()
 
 
-# Session stat (0.D5 step 3): boss-card time, and the part of it the cat spends level with the boss
-# (the row its melody notes fly along). Not in the tutorial; only while the cat is alive.
+# Session stats (0.D5 step 3, see ROW_BAND). Not in the tutorial; only while the cat is alive.
 func track_row(delta: float) -> void:
-	if Game.tutorial_mode or not Game.player_alive:
+	if Game.tutorial_mode or not Game.player_alive or not stave_active():
 		return
 	Game.track("seconds_boss_card", delta)
 	if absf(Game.player_core.y - global_position.y) < ROW_BAND:
 		Game.track("seconds_boss_row", delta)
+	var center = stave.center_y_at(Game.player_core.x)
+	if not is_nan(center) and absf(Game.player_core.y - center) < stave.half_height():
+		Game.track("seconds_boss_band", delta)
 
 
 # Backlog 0.D4/0.D5: a planet boss on NORMAL story (not HARD/TOUHOU, Endless, a mid-boss or the
@@ -219,6 +223,8 @@ func _end_card(captured: bool):
 		var scene = get_tree().current_scene
 		scene.add_child.call_deferred(Pickup.create(Pickup.Type.BATTERY, global_position + Vector2(-70, 0)))
 	_bullets_to_cheese()
+	if stave:
+		stave.clear()
 	card_ended.emit(ended, captured)
 	if not is_last_card():
 		_start_card(ended + 1)
@@ -415,7 +421,8 @@ func on_lead_note(pitch: int, _length: int):
 func staff_note(pitch: int, speed: float, count: int = 1):
 	var outer = _tag("staff_note")
 	var y = global_position.y - (pitch - (MusicPatterns.SCALE_STEPS - 1) / 2.0) * STAFF_SPACING
-	_last_note_msec = Conductor.ticks_msec()
+	if stave:
+		stave.note_fired(speed * Game.shot_speed_factor())
 	_firing_notes = true
 	for i in count:
 		var at = Vector2(global_position.x - hit_radius * 0.6, y + (i - (count - 1) / 2.0) * 16.0)
@@ -429,11 +436,9 @@ func staff_half_height() -> float:
 	return (MusicPatterns.SCALE_STEPS - 1) / 2.0 * STAFF_SPACING
 
 
-# The stave lines show while the boss is playing its tune (a note in the last STAVE_SHOW_BEATS beats).
+# The boss is playing its tune: a melody note in the last STAVE_SHOW_BEATS beats (game time).
 func stave_active() -> bool:
-	if is_dead or card < 0 or not is_inside_tree():
-		return false
-	return Conductor.ticks_msec() - _last_note_msec < STAVE_SHOW_BEATS * Conductor.seconds_per_beat * 1000.0
+	return stave != null and is_inside_tree() and stave.playing()
 
 
 # backlog 0.D5: the pattern helper that is firing ("curtain"), for the bot death causes. The

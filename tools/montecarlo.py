@@ -263,11 +263,12 @@ def boss_outcomes(rs):
 
 
 def boss_row(rs):
-    """0.D5 step 3: the share of boss-card time (mid-bosses too) the cat spends within 60 px of the
-    boss's row, where its melody notes fly. The same stat is saved in a player's session file
-    (boss_row_share), so a human session can be compared with the bots."""
-    out = ["", "Level with the boss (share of boss-card time within 60 px of the boss's row):", "",
-           "| Level | boss-card minutes a run | level with the boss |", "|---|---|---|"]
+    """0.D5 step 3: while a boss (mid-bosses too) plays its melody notes, the share of time the cat
+    spends within 60 px of the boss's row (Boss.ROW_BAND) and between the stave lines (where the notes
+    reaching it fly). The same stats are saved in a player's session file (boss_row_share,
+    boss_band_share), so a human session can be compared with the bots."""
+    out = ["", "Level with the boss, while it plays notes: within 60 px of its row / between the stave lines:", "",
+           "| Level | note-playing minutes a run | level with the boss | between the lines |", "|---|---|---|---|"]
     rows = 0
     for i in range(LEVELS):
         played = [lv for r in rs for lv in r["levels"] if lv["level"] == i + 1]
@@ -275,8 +276,9 @@ def boss_row(rs):
         if not played or card <= 0:
             continue
         rows += 1
-        out.append("| %d | %.1f | %d%% |" % (i + 1, card / len(played) / 60,
-                                           round(100 * sum(lv.get("boss_row_seconds", 0.0) for lv in played) / card)))
+        out.append("| %d | %.1f | %d%% | %d%% |" % (i + 1, card / len(played) / 60,
+                                                round(100 * sum(lv.get("boss_row_seconds", 0.0) for lv in played) / card),
+                                                round(100 * sum(lv.get("boss_band_seconds", 0.0) for lv in played) / card)))
     out.append("")
     return out if rows else []
 

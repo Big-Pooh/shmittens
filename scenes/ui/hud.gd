@@ -87,12 +87,13 @@ func _ready():
 			show_tip("You have spell charges!\nDraw a spell with RIGHT-CLICK over the mice - or press X for an emergency CATNIP BOMB (uses all charges)."))
 	# backlog 0.D5 step 3: the first time a boss's melody note hits the cat, say how notes fly
 	Game.player_hit.connect(func(_cause, source):
-		if source.ends_with(".staff_note") and not Game.tutorial_mode and Game.first_time("staff_notes"):
+		# not on the last life (the GAME OVER screen comes next; lives drop after this signal)
+		if source.ends_with(".staff_note") and not Game.tutorial_mode and Game.lives > 1 and Game.first_time("staff_notes"):
 			show_tip(STAFF_NOTE_TIP))
 	overdrive_label.visible = Game.overdrive == 1
 
 
-const STAFF_NOTE_TIP = "MUSIC NOTES!\nThe boss plays its tune as notes that fly straight left between the faint lines next to it (high note = high).\nStep above or below the lines - you can still aim at the boss from there."
+const STAFF_NOTE_TIP = "MUSIC NOTES!\nThe boss's tune flies straight left, only between the faint lines.\nStep above or below the lines - to the roomier side."
 
 
 var _shown_gun_level = 1
@@ -605,8 +606,17 @@ func _on_fever(active: bool):
 		Sfx.play("jingle")
 
 
-# A one-time tip box at the bottom-middle, gone after a few seconds.
+# A one-time tip box at the bottom-middle, gone after a few seconds. One at a time: a tip asked for
+# while another is showing waits for it (0.D5 step 3: two boxes at the same place covered each other).
+var tip_box: Control = null
+var tips_waiting: Array[String] = []
+var tips_shown = 0
+
 func show_tip(text: String):
+	if is_instance_valid(tip_box):
+		tips_waiting.append(text)
+		return
+	tips_shown += 1
 	var box = PanelContainer.new()
 	box.position = Vector2(140, 470)
 	box.custom_minimum_size = Vector2(1000, 0)
@@ -626,7 +636,12 @@ func show_tip(text: String):
 	var tween = box.create_tween()
 	tween.tween_interval(7.0)
 	tween.tween_property(box, "modulate:a", 0.0, 0.6)
-	tween.tween_callback(box.queue_free)
+	tween.tween_callback(func():
+		box.queue_free()
+		tip_box = null
+		if not tips_waiting.is_empty():
+			show_tip(tips_waiting.pop_front()))
+	tip_box = box
 
 
 # First line = big title, the rest = smaller body text (both wrap). A centre message clears any
