@@ -28,7 +28,7 @@ var clock = 0.0    # game seconds since the stave was made
 var note_speed = 200.0    # px/s of the last note fired (after the shot-speed factor)
 var last_note_clock = -1.0e9
 var strength = 0.0  # 0 hidden .. 1 shown, at the boss's end of the lines
-var samples: Array = []   # newest first: [clock, boss position, strength]
+var samples: Array = []   # newest first: [clock, boss position, strength, note speed then]
 var _since_sample = 0.0
 
 
@@ -40,6 +40,7 @@ func _ready():
 func note_fired(speed: float) -> void:
 	last_note_clock = clock
 	note_speed = maxf(speed, 1.0)
+	strength = 1.0   # the first note of a tune flies inside its lines, not ahead of their fade-in
 
 
 # A card ended: its notes turned into cheese, so the lines of that tune go with them.
@@ -71,16 +72,17 @@ func _physics_process(delta):
 	_since_sample += delta
 	if _since_sample >= SAMPLE_SECONDS:
 		_since_sample = 0.0
-		samples.push_front([clock, boss.global_position, strength])
+		samples.push_front([clock, boss.global_position, strength, note_speed])
 		while samples.size() > MAX_SAMPLES or (samples.size() > 1 and _x_now(samples[samples.size() - 2]) < 0.0):
 			samples.pop_back()   # keep one sample past the left edge so the lines reach it
 	if visible_anywhere():
 		queue_redraw()
 
 
-# Where the notes fired at `sample`'s moment are now (world x).
+# Where the notes fired at `sample`'s moment are now (world x), at the speed notes had then (Second
+# Wind or help can change the shot speed mid-card; notes in flight keep theirs).
 func _x_now(sample: Array) -> float:
-	return sample[1].x - boss.hit_radius * 0.6 - note_speed * (clock - sample[0])
+	return sample[1].x - boss.hit_radius * 0.6 - sample[3] * (clock - sample[0])
 
 
 func visible_anywhere() -> bool:
@@ -95,7 +97,7 @@ func visible_anywhere() -> bool:
 # The world y of the stave's middle line at world x (where a note fired then flies now), or NAN
 # where no line is shown. Used by the boss-row session stat.
 func center_y_at(world_x: float) -> float:
-	var newer = [clock, boss.global_position, strength]
+	var newer = [clock, boss.global_position, strength, note_speed]
 	for s in samples:
 		var x_new = _x_now(newer)
 		var x_old = _x_now(s)

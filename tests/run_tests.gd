@@ -4458,12 +4458,12 @@ func _stave_tests():
 	var pitch_offset = tracer.position.y - row0
 	await frames(60)
 	dj.position.y = row0 + 150.0   # the boss drifts away (bosses tween position:y)
-	dj.staff_note(3, 200.0)
+	dj.staff_note(3, 170.0)   # ...and later notes are slower (Second Wind): the ones in flight keep their speed
 	await frames(60)
 	var at_note = stave.center_y_at(tracer.position.x)
 	var at_boss = stave.center_y_at(dj.global_position.x - 80.0)
 	check(is_instance_valid(tracer) and absf(at_note + pitch_offset - tracer.position.y) < 6.0 and absf(at_boss - (row0 + 150.0)) < 1.0,
-		"0.D5 step 3: after the boss drifts, the lines still run through the notes already flying (%.0f vs note %.0f; %.0f at the boss)" % [at_note + pitch_offset, tracer.position.y, at_boss])
+		"0.D5 step 3: after the boss drifts and notes slow down, the lines still run through the notes already flying (%.0f vs note %.0f; %.0f at the boss)" % [at_note + pitch_offset, tracer.position.y, at_boss])
 	stave.last_note_clock = stave.clock - dj.STAVE_SHOW_BEATS * root.get_node("Conductor").seconds_per_beat - 0.01
 	check(not dj.stave_active(), "0.D5 step 3: the boss stops counting as playing %d beats after the last note" % dj.STAVE_SHOW_BEATS)
 	dj.staff_note(3, 200.0)
