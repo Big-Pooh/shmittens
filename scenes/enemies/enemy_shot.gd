@@ -52,6 +52,33 @@ var windy = false      # SUMMIT WINDS (PlanetTwists): the gust pushes it up or d
 var note = false
 const NOTE_TINT = Color(0.8, 0.9, 1.25)
 const NOTE_STEM = Color(0.85, 0.78, 1.0, 0.95)
+# Backlog H1 (owner playtest 2026-11-30: "the ice boss fires icicles"): a boss's bullets wear its
+# family's look (`skin`, set by Boss.shot_skin() before the shot enters the tree). Only the picture
+# changes: each themed sprite has the same size and rough shape as the plain one of its kind, so
+# the kind's HIT_RADIUS, speed, count and graze are exactly as before. Melody notes and the high
+# contrast mode keep the plain look. Made by tools/gen_boss_shots.py.
+const SKINS = {
+	"gear": {Kind.CANDY: preload("res://Art/Generated/shot_gear_candy.png"), Kind.RICE: preload("res://Art/Generated/shot_gear_rice.png"), Kind.ORB: preload("res://Art/Generated/shot_gear_orb.png")},
+	"cheese": {Kind.CANDY: preload("res://Art/Generated/shot_cheese_candy.png"), Kind.RICE: preload("res://Art/Generated/shot_cheese_rice.png"), Kind.ORB: preload("res://Art/Generated/shot_cheese_orb.png")},
+	"royal": {Kind.CANDY: preload("res://Art/Generated/shot_royal_candy.png"), Kind.RICE: preload("res://Art/Generated/shot_royal_rice.png"), Kind.ORB: preload("res://Art/Generated/shot_royal_orb.png")},
+	"gym": {Kind.CANDY: preload("res://Art/Generated/shot_gym_candy.png"), Kind.RICE: preload("res://Art/Generated/shot_gym_rice.png"), Kind.ORB: preload("res://Art/Generated/shot_gym_orb.png")},
+	"ice": {Kind.CANDY: preload("res://Art/Generated/shot_ice_candy.png"), Kind.RICE: preload("res://Art/Generated/shot_ice_rice.png"), Kind.ORB: preload("res://Art/Generated/shot_ice_orb.png")},
+	"disco": {Kind.CANDY: preload("res://Art/Generated/shot_disco_candy.png"), Kind.RICE: preload("res://Art/Generated/shot_disco_rice.png"), Kind.ORB: preload("res://Art/Generated/shot_disco_orb.png")},
+}
+# Round themed bullets that TICK with the beat (rhythm review): each beat they turn one step of
+# their own symmetry (a gear by one tooth, a record by a quarter of its label), eased with the
+# same p^3 as the beat swell, so every beat ends on the same outline. Radians per beat; the sign
+# is the direction. Rice already points where it flies, so it never turns.
+const SKIN_STEP = {
+	"gear": {Kind.CANDY: TAU / 6.0, Kind.ORB: -TAU / 8.0},
+	"gym": {Kind.CANDY: TAU / 4.0},
+	"ice": {Kind.CANDY: TAU / 4.0},
+	"disco": {Kind.ORB: TAU / 4.0},
+}
+var skin: String = ""
+var step: float = 0.0     # radians per beat the picture turns (0 = it doesn't)
+var _beats: int = 0       # beats seen while flying (frame_phase wrapped)
+var _last_phase: float = 0.0
 var sprite: Sprite2D
 
 
@@ -79,7 +106,12 @@ func _ready():
 	collision_mask = 0
 	monitoring = false   # the cat's hitbox detects bullets; bullets never need to scan (perf)
 	sprite = Sprite2D.new()
-	sprite.texture = TEXTURES[kind]
+	if themed():
+		sprite.texture = SKINS[skin][kind]
+		step = SKIN_STEP[skin].get(kind, 0.0) if SKIN_STEP.has(skin) else 0.0
+		_last_phase = Conductor.frame_phase
+	else:
+		sprite.texture = TEXTURES[kind]
 	sprite.scale = Vector2.ONE * SPRITE_SCALE
 	if Game.high_contrast:
 		# colour-blind friendly: every enemy bullet bright yellow-white, slightly bigger
@@ -102,6 +134,11 @@ func _ready():
 		Conductor.eighth.connect(_split)
 
 
+# The shot wears its boss's look (backlog H1): not for melody notes or in high contrast mode.
+func themed() -> bool:
+	return SKINS.has(skin) and not note and not Game.high_contrast
+
+
 func _split(n: int):
 	if n % 2 == 0 or age < 0.2 or not is_inside_tree() or is_queued_for_deletion():
 		return
@@ -110,6 +147,7 @@ func _split(n: int):
 		var shot = EnemyShot.create(global_position, Vector2.from_angle(base + TAU * i / split + PI / split), 160.0 * Game.shot_speed_factor(), Kind.RICE)
 		shot.pulse = true
 		shot.source = source
+		shot.skin = skin
 		get_tree().current_scene.add_child(shot)
 	queue_free()
 
@@ -121,6 +159,7 @@ func _burst(_n: int):
 		var shot = EnemyShot.create(global_position, Vector2.from_angle(TAU * i / burst_ring), 170.0 * Game.shot_speed_factor(), Kind.RICE)
 		shot.pulse = true
 		shot.source = source
+		shot.skin = skin
 		get_tree().current_scene.add_child(shot)
 	Game.shake(4.0)
 	queue_free()
@@ -135,6 +174,17 @@ func _draw():
 	draw_line(Vector2(7, -16), Vector2(12, -11), color, 2.0)
 
 
+# One symmetry step per beat, fast right after the beat and settling before the next (p^3, like
+# the swell). The picture only: the shot's own rotation, position and hitbox never change.
+func _tick():
+	var phase: float = Conductor.frame_phase
+	if phase < _last_phase:
+		_beats += 1
+	_last_phase = phase
+	var p = 1.0 - phase
+	sprite.rotation = step * (_beats + 1.0 - p * p * p)
+
+
 func _face():
 	if kind == Kind.RICE and velocity.length() > 1.0:
 		rotation = velocity.angle()
@@ -142,6 +192,8 @@ func _face():
 
 func _physics_process(delta):
 	age += delta
+	if step != 0.0:
+		_tick()
 	if stop_after >= 0.0 and age >= stop_after:
 		if age < stop_after + stop_for:
 			# frozen: shiver a little so it reads as "about to go"

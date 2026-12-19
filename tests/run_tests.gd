@@ -238,6 +238,7 @@ func _run():
 	await _relaxed_toggle_tests()
 	await _honest_records_tests()
 	await _stave_tests()
+	await _boss_bullet_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -4548,6 +4549,155 @@ func _stave_tests():
 	game.lifetime = saved_lifetime
 	game.session = saved_session
 	dj.queue_free()
+	game.assist = saved_assist
+	cat.is_invulnerable = false
+	await _clear_world()
+
+
+# Backlog H1 (owner playtest 2026-11-30): each boss family's bullets wear its own look; only the
+# picture changes (same kind, hitbox, speed and count), melody notes and high contrast stay plain.
+func _new_enemy_shots(before: Dictionary) -> Array:
+	var out = []
+	for shot in get_nodes_in_group("enemy_shots"):
+		if not before.has(shot.get_instance_id()):
+			out.append(shot)
+	return out
+
+
+func _shot_ids() -> Dictionary:
+	var ids = {}
+	for shot in get_nodes_in_group("enemy_shots"):
+		ids[shot.get_instance_id()] = true
+	return ids
+
+
+func _hit_radius(shot) -> float:
+	for child in shot.get_children():
+		if child is CollisionShape2D and child.shape is CircleShape2D:
+			return child.shape.radius
+	return -1.0
+
+
+# The first new shot, or null (a check fails instead of the suite stopping on an empty array).
+func _first_new_shot(before: Dictionary, what: String):
+	var shots = _new_enemy_shots(before)
+	check(shots.size() > 0, "H1: %s fires a bullet" % what)
+	return shots[0] if shots.size() > 0 else null
+
+
+func _boss_bullet_tests():
+	await _start_main()
+	await _clear_world()
+	var saved_assist = game.assist
+	var conductor = root.get_node("Conductor")
+	game.assist = 0
+	cat.position = Vector2(200, 360)
+	cat.is_invulnerable = true
+	var Boss = load("res://scenes/enemies/bosses/boss.gd")
+	var plain = {0: load("res://Art/Generated/enemy_shot.png"), 1: load("res://Art/Generated/shot_rice.png"), 2: load("res://Art/Generated/shot_orb.png")}
+
+	# every boss script has a theme, and every theme a look for all three kinds, the same size as the plain one
+	var every_boss = true
+	for key in Levels.BOSS_SCRIPTS:
+		var basename = Levels.BOSS_SCRIPTS[key].resource_path.get_file().get_basename()
+		every_boss = every_boss and EnemyShot.SKINS.has(Boss.SHOT_THEMES.get(basename, ""))
+	check(every_boss and Boss.SHOT_THEMES.size() == Levels.BOSS_SCRIPTS.size(), "H1: every boss has a bullet theme with its own look")
+	var same_size = true
+	for theme in EnemyShot.SKINS:
+		var looks = EnemyShot.SKINS[theme]
+		same_size = same_size and looks.size() == 3
+		for k in plain:
+			same_size = same_size and looks.get(k) != null and looks[k].get_size() == plain[k].get_size()
+	check(same_size, "H1: each themed bullet is the same size as the plain bullet of its kind (hitboxes still fit)")
+
+	# a boss's patterns wear its look; kind, hitbox and speed are unchanged
+	var fb = await _make_boss("res://scenes/enemies/bosses/frostbite.gd", Vector2(1000, 360))
+	fb.card = 0
+	var before = _shot_ids()
+	fb.arc(3, 30.0, 200.0)
+	fb.spiral(2, 140.0, 10.0)
+	fb.curtain(9, 130.0, 300.0)
+	await frames(1)
+	var shots = _new_enemy_shots(before)
+	var themed = shots.size() > 0
+	var kinds = {}
+	var arc_speed_ok = true
+	for shot in shots:
+		kinds[shot.kind] = true
+		themed = themed and shot.skin == "ice" and shot.sprite.texture == EnemyShot.SKINS["ice"][shot.kind]
+		themed = themed and is_equal_approx(_hit_radius(shot), EnemyShot.HIT_RADIUS[shot.kind])
+		if shot.kind == EnemyShot.Kind.CANDY:
+			arc_speed_ok = arc_speed_ok and is_equal_approx(shot.velocity.length(), 200.0 * game.shot_speed_factor())
+	check(themed and kinds.size() == 3, "H1: Captain Frostbite fires ice crystals, icicles and hailstones with the usual hitboxes")
+	check(arc_speed_ok, "H1: a themed bullet flies at the pattern's usual speed")
+
+	# split orbs: the pieces keep the boss's look
+	before = _shot_ids()
+	fb.split_orbs(1, 120.0)
+	await frames(1)
+	var orb = _first_new_shot(before, "split_orbs")
+	if orb:
+		orb.split = 4
+		orb.age = 0.3
+		before = _shot_ids()
+		orb._split(1)
+		await frames(1)
+		var pieces = _new_enemy_shots(before)
+		var pieces_ok = pieces.size() == 4
+		for piece in pieces:
+			pieces_ok = pieces_ok and piece.skin == "ice" and piece.sprite.texture == EnemyShot.SKINS["ice"][EnemyShot.Kind.RICE]
+		check(pieces_ok, "H1: a split orb's pieces keep the boss's look")
+
+	# melody notes keep their own note look; high contrast keeps the plain bright bullets
+	before = _shot_ids()
+	fb.staff_note(2, 200.0)
+	await frames(1)
+	var note = _first_new_shot(before, "staff_note")
+	check(note != null and note.note and not note.themed() and note.sprite.texture == plain[note.kind], "H1: melody notes stay plain lilac notes (the only notes on screen)")
+	game.high_contrast = true
+	before = _shot_ids()
+	fb.arc(1, 0.0, 200.0)
+	var hc_shots = _new_enemy_shots(before)
+	var hc_plain = hc_shots.size() == 1 and not hc_shots[0].themed() and hc_shots[0].sprite.texture == plain[hc_shots[0].kind]
+	game.high_contrast = false
+	check(hc_plain, "H1: high contrast mode keeps the plain bullets")
+	fb.queue_free()
+	await _clear_world()
+
+	# gears tick with the beat: one tooth per beat (the picture only: the shot's own rotation stays put)
+	var tank = await _make_boss("res://scenes/enemies/bosses/mecha_tank.gd", Vector2(1000, 360))
+	tank.card = 0
+	before = _shot_ids()
+	tank.arc(1, 0.0, 10.0)
+	var gear = _first_new_shot(before, "a gear arc")
+	if gear:
+		var saved_phase = conductor.frame_phase
+		gear._beats = 0
+		conductor.frame_phase = 0.0
+		gear._last_phase = 0.0
+		gear._tick()
+		var on_beat = gear.sprite.rotation
+		conductor.frame_phase = 0.3
+		gear._tick()
+		var mid = gear.sprite.rotation
+		conductor.frame_phase = 0.999
+		gear._tick()
+		conductor.frame_phase = 0.0
+		gear._tick()
+		var next_beat = gear.sprite.rotation
+		conductor.frame_phase = saved_phase
+		check(gear.skin == "gear" and is_equal_approx(gear.step, TAU / 6.0) and is_zero_approx(on_beat) and mid > 0.5 * gear.step
+			and is_equal_approx(next_beat, gear.step) and gear.rotation == 0.0,
+			"H1: Tanky's gears turn one tooth per beat, mostly right after the beat (%.2f, %.2f, %.2f)" % [on_beat, mid, next_beat])
+	tank.queue_free()
+
+	# mice keep the plain bullets
+	var grunt = _spawn_grunt(Vector2(900, 300), 1)
+	await frames(1)
+	before = _shot_ids()
+	grunt.fire_shot(Vector2.LEFT, 200.0)
+	var mouse_shot = _first_new_shot(before, "a grunt")
+	check(mouse_shot != null and mouse_shot.skin == "" and mouse_shot.sprite.texture == plain[0], "H1: mice keep the plain bullets")
 	game.assist = saved_assist
 	cat.is_invulnerable = false
 	await _clear_world()

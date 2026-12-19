@@ -2181,3 +2181,31 @@ Left open (backlog D5): a start-level harness and shot kinds in death causes, so
 - game-balance: no gameplay change; on wall cards (Big Cheese, Sho MAX) the wall's gap can sit inside the note band, so "above or below" is wrong there (3b); next levers in 3b.
 
 **Tests:** 722 passing (21 new checks over phase 38's 701), including a boss that drifts and slows its notes mid-tune with the lines still through the notes in flight.
+
+## Phase 40: boss bullets that fit each boss, backlog H1 (auto-iteration loop, branch `auto/2026-12-19-boss-bullets`)
+**Item:** backlog H, first PR (H1), from the owner's playtest of 2026-11-30 ("boss bullet-hell patterns should be thematic to each boss, e.g. the DJ boss fires musical-note patterns, the ice boss fires icicles"). D5, the item above it, only has step 3b left, and that waits for a human session's boss-row numbers (nothing has been released or played by a human since v0.13.0), so H is the top item the loop can act on. It is also not another beginner aid, which the designer has asked to pause until a playtest. The owner's beat-sync priority (2026-12-07) was already merged in PR #16, and the four owner playtest items of 2026-11-30 are already in the backlog (F, G, I, H), so none were added.
+
+**Step 0 of this run:** no open loop PRs (#26 was merged by the loop on 2026-12-18), so there was nothing to merge.
+
+**Change (looks only):**
+- `tools/gen_boss_shots.py` paints 18 new bullet sprites, three per boss family (candy / rice / orb). Each has the same canvas size as the plain bullet of its kind (8x8, 9x5, 12x12) and its bulk over the middle, so the hitbox (`HIT_RADIUS` 5/4/9, unchanged) sits inside the bright part of every picture (checked with hitbox overlays).
+- Families (`Boss.SHOT_THEMES`, keyed by boss script): **gear** (Tanky, Tanky Jr: gears, bolts, big cogs), **cheese** (Cheese Saucer, Saucer Scout, Big Cheese: red wax mini cheeses, cheese knives, wax wheels), **royal** (King Ratbert, Royal Guard: round rubies, spears, royal orbs), **gym** (Sho, Sho MAX: weight plates, barbells, kettlebells), **ice** (Frostbite: ice crystals, icicles, hailstones), **disco** (DJ Squeak: disco balls, glow sticks, vinyl records).
+- Readability rules (from the panel): no gold or yellow, no coins and no faceted gems anywhere (cheese pickups are gold wedges, and games teach "collect coins and gems"); the ice family is blue, never white (P7's snow is white); every bullet keeps a dark rim and a bright fill; no note shapes, so the boss's melody notes (lilac, with a stem) stay the only notes on screen, which the staff-note tip of phase 39 relies on. That is why DJ Squeak's other bullets are disco, not notes, and why the backlog's "cheese wedge" and "coin/crown" became red wax and rubies.
+- `EnemyShot.skin` is set before the shot enters the tree (`EnemyBase.fire_shot` via `shot_skin()`, `Boss._spawn_shot`); split and burst pieces copy it. Melody notes and high contrast mode keep the plain textures. Mice keep the plain bullets.
+- Round gears, weight plates, ice crystals and records **tick with the beat** (rhythm review): one symmetry step a beat (a gear one tooth, a record a quarter turn), eased with the same p³ as the beat swell, so every beat ends on the same outline whatever the BPM. Only the sprite turns; the shot's own rotation, position and hitbox don't.
+
+**Unchanged:** kinds, hitboxes, graze, speeds, counts, pulse, patterns, RNG use, damage, health, controls, judging.
+
+**Bot playthroughs** (`--runs 4`, seeds 1-4, all personas, main → branch): all 12 raw result files byte-identical to main, before and after the review fixes (noob 0/4 finish, average and speedrunner 4/4, as on main).
+
+**Perf** (`tests/perf_test.gd`, 600 bullets, now half of them themed gears that tick): main 15.2-15.9 ms average, branch 15.1-17.7 ms on the same busy cloud machine: within noise. The absolute numbers are this machine's, not the checklist's.
+
+**Reviewer panel** (6 independent agents):
+- first-time-player: **serious:** the cheese orb's pale wedge read as a cheese pickup, next to the real ones a card's end drops (fixed: no yellow in the family). Also fixed: the faceted ruby and ice sparkle looked like things to collect or like snow (round ruby, blue ice), dim rice shafts, lime glow stick like a battery (cyan).
+- senior-game-designer: ship with fixes; same pickup-language points (gold trim on the royal orb, fixed), disco contrast (fixed). H1 is only half of the owner's request, which was about patterns: H2 next. An in-arena screenshot is not possible headless (owner's playtest).
+- qa-bug-hunter: no bug in this change; all boss paths get the look, nothing else does. **Found an older bug** (also confirmed headless by the designer): split orbs never split, because `split` is set after `_ready` → new item 23, not fixed here because it changes balance.
+- godot-code-reviewer: no serious finding; fixed: tables keyed by `Kind`, typed vars, no throwaway arrays, perf test now measures themed bullets, tests no longer stop the suite on an empty volley and find the hitbox by type. Kept: the theme table in `Boss` (a test checks it covers every boss script) rather than an override in 11 files.
+- rhythm-specialist: the first version's spin was continuous, not beat-locked (fixed: one symmetry step per beat on p³); DJ's non-note look is the right call; H2 hooks recorded in the backlog.
+- game-balance: balance-neutral in code; flagged the icicle and knife being thin over the hitbox (icicle fixed), gear candy +38% visible size (shrunk), dark vinyl (brightened). H2 guidance recorded.
+
+**Tests:** 735 passing (13 new checks over phase 39's 722): every boss has a theme, same sizes as the plain bullets, Frostbite's three kinds themed with unchanged hitboxes and speed, split pieces keep the look, notes and high contrast stay plain, gears turn one tooth per beat, mice stay plain.

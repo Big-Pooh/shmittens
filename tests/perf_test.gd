@@ -23,6 +23,7 @@ func _run():
 	for i in int(OS.get_environment("PERF_BULLETS") if OS.get_environment("PERF_BULLETS") != "" else "600"):
 		var shot = load("res://scenes/enemies/enemy_shot.gd").create(Vector2(200 + randf() * 900, 40 + randf() * 640), Vector2.from_angle(randf() * TAU), 20.0, i % 3)
 		shot.pulse = true
+		shot.skin = "gear" if i % 2 == 0 else ""   # backlog H1: half of them themed (gear candies and orbs tick with the beat)
 		main.add_child(shot)
 	await process_frame
 	var times = []

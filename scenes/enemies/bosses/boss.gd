@@ -441,6 +441,23 @@ func stave_active() -> bool:
 	return stave != null and is_inside_tree() and stave.playing()
 
 
+# Backlog H1 (owner playtest 2026-11-30): each boss family's bullets wear its own look
+# (EnemyShot.SKINS), keyed by the boss's script name. Looks only: kinds, hitboxes, speeds and
+# counts are the same as before. Every boss script has an entry (a test checks it).
+const SHOT_THEMES = {
+	"mecha_tank": "gear", "tanky_jr": "gear",
+	"mothership": "cheese", "saucer_scout": "cheese", "big_cheese": "cheese",
+	"rat_king": "royal", "royal_guard": "royal",
+	"sho": "gym", "sho_max": "gym",
+	"frostbite": "ice",
+	"dj_squeak": "disco",
+}
+
+
+func shot_skin() -> String:
+	return SHOT_THEMES.get(source_name(), "")
+
+
 # backlog 0.D5: the pattern helper that is firing ("curtain"), for the bot death causes. The
 # outermost helper names the shots (a flower's rings are "flower"); "other" = fired directly.
 var shot_tag: String = ""
@@ -765,6 +782,7 @@ func _spawn_shot(at: Vector2, direction: Vector2, speed: float, kind: int = 0):
 	shot.volley = "%d:%d" % [get_instance_id(), Engine.get_physics_frames()]
 	shot.source = shot_source()
 	shot.note = _firing_notes
+	shot.skin = shot_skin()
 	get_tree().current_scene.add_child(shot)
 
 
