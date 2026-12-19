@@ -238,6 +238,7 @@ func _run():
 	await _relaxed_toggle_tests()
 	await _honest_records_tests()
 	await _stave_tests()
+	await _boss_bullet_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -4548,6 +4549,128 @@ func _stave_tests():
 	game.lifetime = saved_lifetime
 	game.session = saved_session
 	dj.queue_free()
+	game.assist = saved_assist
+	cat.is_invulnerable = false
+	await _clear_world()
+
+
+# Backlog H1 (owner playtest 2026-11-30): each boss family's bullets wear its own look; only the
+# picture changes (same kind, hitbox, speed and count), melody notes and high contrast stay plain.
+func _new_enemy_shots(before: Dictionary) -> Array:
+	var out = []
+	for shot in get_nodes_in_group("enemy_shots"):
+		if not before.has(shot.get_instance_id()):
+			out.append(shot)
+	return out
+
+
+func _shot_ids() -> Dictionary:
+	var ids = {}
+	for shot in get_nodes_in_group("enemy_shots"):
+		ids[shot.get_instance_id()] = true
+	return ids
+
+
+func _boss_bullet_tests():
+	await _start_main()
+	await _clear_world()
+	var saved_assist = game.assist
+	game.assist = 0
+	cat.position = Vector2(200, 360)
+	cat.is_invulnerable = true
+	var Boss = load("res://scenes/enemies/bosses/boss.gd")
+	var plain = [load("res://Art/Generated/enemy_shot.png"), load("res://Art/Generated/shot_rice.png"), load("res://Art/Generated/shot_orb.png")]
+
+	# every boss script has a theme, and every theme a look for all three kinds, the same size as the plain one
+	var every_boss = true
+	for key in Levels.BOSS_SCRIPTS:
+		var basename = Levels.BOSS_SCRIPTS[key].resource_path.get_file().get_basename()
+		every_boss = every_boss and EnemyShot.SKINS.has(Boss.SHOT_THEMES.get(basename, ""))
+	check(every_boss and Boss.SHOT_THEMES.size() == Levels.BOSS_SCRIPTS.size(), "H1: every boss has a bullet theme with its own look")
+	var same_size = true
+	for theme in EnemyShot.SKINS:
+		var looks = EnemyShot.SKINS[theme]
+		same_size = same_size and looks.size() == 3
+		for k in 3:
+			same_size = same_size and looks[k] != null and looks[k].get_size() == plain[k].get_size()
+	check(same_size, "H1: each themed bullet is the same size as the plain bullet of its kind (hitboxes still fit)")
+
+	# a boss's patterns wear its look; kind, hitbox and speed are unchanged
+	var fb = await _make_boss("res://scenes/enemies/bosses/frostbite.gd", Vector2(1000, 360))
+	fb.card = 0
+	var before = _shot_ids()
+	fb.arc(3, 30.0, 200.0)
+	fb.spiral(2, 140.0, 10.0)
+	fb.curtain(9, 130.0, 300.0)
+	await frames(1)
+	var shots = _new_enemy_shots(before)
+	var themed = shots.size() > 0
+	var kinds = {}
+	for shot in shots:
+		kinds[shot.kind] = true
+		var circle = shot.get_child(1).shape as CircleShape2D
+		themed = themed and shot.skin == "ice" and shot.sprite.texture == EnemyShot.SKINS["ice"][shot.kind]
+		themed = themed and circle != null and is_equal_approx(circle.radius, EnemyShot.HIT_RADIUS[shot.kind])
+	check(themed and kinds.size() == 3, "H1: Captain Frostbite fires icicles, ice crystals and hailstones with the usual hitboxes")
+	var arc_speed_ok = true
+	for shot in shots:
+		if shot.kind == EnemyShot.Kind.CANDY:
+			arc_speed_ok = arc_speed_ok and is_equal_approx(shot.velocity.length(), 200.0 * game.shot_speed_factor())
+	check(arc_speed_ok, "H1: a themed bullet flies at the pattern's usual speed")
+
+	# split orbs: the pieces keep the boss's look
+	before = _shot_ids()
+	fb.split_orbs(1, 120.0)
+	await frames(1)
+	var orb = _new_enemy_shots(before)[0]
+	orb.age = 0.3
+	before = _shot_ids()
+	orb._split(1)
+	await frames(1)
+	var pieces = _new_enemy_shots(before)
+	var pieces_ok = pieces.size() == 4
+	for piece in pieces:
+		pieces_ok = pieces_ok and piece.skin == "ice" and piece.sprite.texture == EnemyShot.SKINS["ice"][EnemyShot.Kind.RICE]
+	check(pieces_ok, "H1: a split orb's pieces keep the boss's look")
+
+	# melody notes keep their own note look; high contrast keeps the plain bright bullets
+	before = _shot_ids()
+	fb.staff_note(2, 200.0)
+	await frames(1)
+	var note = _new_enemy_shots(before)[0]
+	check(note.note and not note.themed() and note.sprite.texture == plain[note.kind], "H1: melody notes stay plain lilac notes (the only notes on screen)")
+	game.high_contrast = true
+	before = _shot_ids()
+	fb.arc(1, 0.0, 200.0)
+	await frames(1)
+	var hc = _new_enemy_shots(before)[0]
+	var hc_plain = not hc.themed() and hc.sprite.texture == plain[hc.kind]
+	game.high_contrast = false
+	check(hc_plain, "H1: high contrast mode keeps the plain bullets")
+	fb.queue_free()
+	await _clear_world()
+
+	# gears turn with the beat (the picture only: the shot's own rotation and hitbox don't move)
+	var tank = await _make_boss("res://scenes/enemies/bosses/mecha_tank.gd", Vector2(1000, 360))
+	tank.card = 0
+	before = _shot_ids()
+	tank.arc(1, 0.0, 10.0)
+	await frames(1)
+	var gear = _new_enemy_shots(before)[0]
+	var turn0 = gear.sprite.rotation
+	await frames(10)
+	check(gear.skin == "gear" and gear.spin != 0.0 and absf(gear.sprite.rotation - turn0) > 0.1 and gear.rotation == 0.0,
+		"H1: Tanky's gears turn in flight (the sprite only)")
+	tank.queue_free()
+
+	# mice keep the plain bullets
+	var grunt = _spawn_grunt(Vector2(900, 300), 1)
+	await frames(1)
+	before = _shot_ids()
+	grunt.fire_shot(Vector2.LEFT, 200.0)
+	await frames(1)
+	var mouse_shot = _new_enemy_shots(before)[0]
+	check(mouse_shot.skin == "" and mouse_shot.sprite.texture == plain[0], "H1: mice keep the plain bullets")
 	game.assist = saved_assist
 	cat.is_invulnerable = false
 	await _clear_world()

@@ -52,6 +52,29 @@ var windy = false      # SUMMIT WINDS (PlanetTwists): the gust pushes it up or d
 var note = false
 const NOTE_TINT = Color(0.8, 0.9, 1.25)
 const NOTE_STEM = Color(0.85, 0.78, 1.0, 0.95)
+# Backlog H1 (owner playtest 2026-11-30: "the ice boss fires icicles"): a boss's bullets wear its
+# family's look (`skin`, set by Boss.shot_skin() before the shot enters the tree). Only the picture
+# changes: each themed sprite has the same size and rough shape as the plain one of its kind, so
+# the kind's HIT_RADIUS, speed, count and graze are exactly as before. Melody notes and the high
+# contrast mode keep the plain look. Made by tools/gen_boss_shots.py.
+const SKINS = {
+	"gear": [preload("res://Art/Generated/shot_gear_candy.png"), preload("res://Art/Generated/shot_gear_rice.png"), preload("res://Art/Generated/shot_gear_orb.png")],
+	"cheese": [preload("res://Art/Generated/shot_cheese_candy.png"), preload("res://Art/Generated/shot_cheese_rice.png"), preload("res://Art/Generated/shot_cheese_orb.png")],
+	"royal": [preload("res://Art/Generated/shot_royal_candy.png"), preload("res://Art/Generated/shot_royal_rice.png"), preload("res://Art/Generated/shot_royal_orb.png")],
+	"gym": [preload("res://Art/Generated/shot_gym_candy.png"), preload("res://Art/Generated/shot_gym_rice.png"), preload("res://Art/Generated/shot_gym_orb.png")],
+	"ice": [preload("res://Art/Generated/shot_ice_candy.png"), preload("res://Art/Generated/shot_ice_rice.png"), preload("res://Art/Generated/shot_ice_orb.png")],
+	"disco": [preload("res://Art/Generated/shot_disco_candy.png"), preload("res://Art/Generated/shot_disco_rice.png"), preload("res://Art/Generated/shot_disco_orb.png")],
+}
+# Round themed bullets that turn (radians per second; rice already points where it flies). They
+# turn in the same beat surge as pulsing bullets move, so gears and records tick with the music.
+const SKIN_SPIN = {
+	"gear": [3.0, 0.0, -2.0],
+	"gym": [4.0, 0.0, 0.0],
+	"ice": [1.5, 0.0, 0.0],
+	"disco": [0.0, 0.0, 4.0],
+}
+var skin: String = ""
+var spin = 0.0
 var sprite: Sprite2D
 
 
@@ -81,6 +104,9 @@ func _ready():
 	sprite = Sprite2D.new()
 	sprite.texture = TEXTURES[kind]
 	sprite.scale = Vector2.ONE * SPRITE_SCALE
+	if themed():
+		sprite.texture = SKINS[skin][kind]
+		spin = SKIN_SPIN.get(skin, [0.0, 0.0, 0.0])[kind]
 	if Game.high_contrast:
 		# colour-blind friendly: every enemy bullet bright yellow-white, slightly bigger
 		sprite.self_modulate = Color(1.6, 1.6, 0.4)
@@ -102,6 +128,11 @@ func _ready():
 		Conductor.eighth.connect(_split)
 
 
+# The shot wears its boss's look (backlog H1): not for melody notes or in high contrast mode.
+func themed() -> bool:
+	return SKINS.has(skin) and not note and not Game.high_contrast
+
+
 func _split(n: int):
 	if n % 2 == 0 or age < 0.2 or not is_inside_tree() or is_queued_for_deletion():
 		return
@@ -110,6 +141,7 @@ func _split(n: int):
 		var shot = EnemyShot.create(global_position, Vector2.from_angle(base + TAU * i / split + PI / split), 160.0 * Game.shot_speed_factor(), Kind.RICE)
 		shot.pulse = true
 		shot.source = source
+		shot.skin = skin
 		get_tree().current_scene.add_child(shot)
 	queue_free()
 
@@ -121,6 +153,7 @@ func _burst(_n: int):
 		var shot = EnemyShot.create(global_position, Vector2.from_angle(TAU * i / burst_ring), 170.0 * Game.shot_speed_factor(), Kind.RICE)
 		shot.pulse = true
 		shot.source = source
+		shot.skin = skin
 		get_tree().current_scene.add_child(shot)
 	Game.shake(4.0)
 	queue_free()
@@ -142,6 +175,9 @@ func _face():
 
 func _physics_process(delta):
 	age += delta
+	if spin != 0.0:
+		var p = 1.0 - Conductor.frame_phase if pulse else 0.5
+		sprite.rotation += spin * (0.7 + 0.9 * p * p) * delta
 	if stop_after >= 0.0 and age >= stop_after:
 		if age < stop_after + stop_for:
 			# frozen: shiver a little so it reads as "about to go"

@@ -344,6 +344,7 @@ func fire_shot(direction: Vector2, speed: float = 320.0, kind: int = 0) -> Enemy
 	var shot = EnemyShot.create(global_position + direction.normalized() * 24, direction, speed * Game.shot_speed_factor(), kind)
 	shot.volley = "%d:%d" % [get_instance_id(), Engine.get_physics_frames()]
 	shot.source = shot_source()
+	shot.skin = shot_skin()
 	if not self is Boss:
 		PlanetTwists.apply_to_shot(shot)
 	get_tree().current_scene.add_child(shot)
@@ -354,6 +355,11 @@ func fire_shot(direction: Vector2, speed: float = 320.0, kind: int = 0) -> Enemy
 # backlog 0.D5: names for the bot death causes. source_name() is the enemy's script ("gunner",
 # "frostbite"); shot_source() is what its shots are called (bosses add the pattern).
 var _source_name: String = ""
+
+# Backlog H1: the look this enemy's bullets wear (EnemyShot.SKINS); mice keep the plain bullets.
+func shot_skin() -> String:
+	return ""
+
 
 func source_name() -> String:
 	if _source_name == "":
