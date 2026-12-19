@@ -1,5 +1,6 @@
 # Changelog
 ## Unreleased
+- **Each boss shoots its own kind of bullet** (owner playtest: "the ice boss fires icicles"): Tanky throws gears and bolts, the Cheese Saucer and Big Cheese red wax cheeses and cheese knives, King Ratbert and his guard rubies, spears and royal orbs, Sho weight plates, barbells and kettlebells, Captain Frostbite ice crystals, icicles and hailstones, and DJ Squeak disco balls, glow sticks and spinning records. The round ones tick round with the beat. Only the look changes: every bullet is the same size, speed and hitbox as before, and there are as many as before. The boss's music notes keep their lilac note look, ordinary mice keep the usual bullets, and high contrast mode keeps the plain bright bullets.
 - **Boss music notes are easier to read** (owner playtest: "the game feels unbalanced"; the melody notes every boss fires were the attack that hit beginners most often):
   - while a boss plays its tune, faint lilac lines show where its notes fly. Notes keep the height they were played at, so the lines bend and trail behind a boss that moves, and they only show where notes can be;
   - each note is lilac with a little stem and flag, so it reads as a music note;
