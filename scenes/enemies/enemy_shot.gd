@@ -45,7 +45,15 @@ var curve = 0.0        # radians/s the bullet's heading turns (curving "butterfl
 var accel = 0.0        # px/s^2 along its heading (slow start, then fast: "galaxy" spirals)
 var max_speed = 380.0
 var bounces = 0        # times it bounces off the top/bottom edge
-var split = 0          # >0: on the next off-beat hi-hat it splits into this many rice
+# >0: on the next off-beat hi-hat it splits into this many rice. Backlog item 23: callers set it
+# AFTER the shot entered the tree (Boss.split_orbs gets the shot back from fire_shot, which has
+# already added it), so _ready alone never saw it and split orbs flew on as plain orbs. The setter
+# arms the split whenever it is set; _arm_split is safe to call twice.
+var split = 0:
+	set(value):
+		split = value
+		if is_inside_tree():
+			_arm_split()
 var windy = false      # SUMMIT WINDS (PlanetTwists): the gust pushes it up or down
 # Backlog 0.D5 step 3: a boss melody note (Boss.staff_note) is tinted lilac like the stave lines
 # and drawn with a stem and a flag, so it reads as a note flying straight along its line.
@@ -129,9 +137,33 @@ func _ready():
 	if burst_ring > 0:
 		sprite.modulate = Color(0.6, 0.55, 0.8)
 		Conductor.bar.connect(_burst)
-	if split > 0:
-		sprite.modulate = Color(1.3, 1.1, 0.7)
+	_arm_split()
+
+
+# A split orb glows warm and shows SPLIT_TICK_LENGTH px ticks just outside its picture, one along
+# each line its rice will fly (backlog item 23, designer: the warm tint alone barely shows on red
+# wax or pink kettlebells). Pictures only: the hitbox stays the orb's.
+const SPLIT_TINT = Color(1.3, 1.1, 0.7)
+const SPLIT_TICK = Color(1.0, 0.95, 0.75, 0.9)
+const SPLIT_TICK_INNER = 17.0   # just outside the orb's picture at its biggest beat swell
+const SPLIT_TICK_LENGTH = 7.0
+
+func _arm_split():
+	if split <= 0 or sprite == null:
+		return
+	sprite.modulate = SPLIT_TINT
+	if not Conductor.eighth.is_connected(_split):
 		Conductor.eighth.connect(_split)
+	queue_redraw()
+
+
+# The directions of the rice a split orb bursts into (also drawn as its ticks).
+func split_angles() -> Array:
+	var base = velocity.angle()
+	var angles = []
+	for i in split:
+		angles.append(base + TAU * i / split + PI / split)
+	return angles
 
 
 # The shot wears its boss's look (backlog H1): not for melody notes or in high contrast mode.
@@ -142,11 +174,12 @@ func themed() -> bool:
 func _split(n: int):
 	if n % 2 == 0 or age < 0.2 or not is_inside_tree() or is_queued_for_deletion():
 		return
-	var base = velocity.angle()
-	for i in split:
-		var shot = EnemyShot.create(global_position, Vector2.from_angle(base + TAU * i / split + PI / split), 160.0 * Game.shot_speed_factor(), Kind.RICE)
+	for angle in split_angles():
+		var shot = EnemyShot.create(global_position, Vector2.from_angle(angle), 160.0 * Game.shot_speed_factor(), Kind.RICE)
 		shot.pulse = true
 		shot.source = source
+		# one burst reads as one pattern (the bots roll "noticed?" per volley)
+		shot.volley = volley + ":split" if volley != "" else ""
 		shot.skin = skin
 		get_tree().current_scene.add_child(shot)
 	queue_free()
@@ -167,6 +200,11 @@ func _burst(_n: int):
 
 # A note's stem and flag (drawn behind the bullet sprite; the hitbox is the round head only).
 func _draw():
+	if split > 0:
+		var tick = Color(1, 1, 0.5) if Game.high_contrast else SPLIT_TICK
+		for angle in split_angles():
+			var d = Vector2.from_angle(angle - rotation)
+			draw_line(d * SPLIT_TICK_INNER, d * (SPLIT_TICK_INNER + SPLIT_TICK_LENGTH), tick, 2.0)
 	if not note:
 		return
 	var color = Color(1, 1, 0.5) if Game.high_contrast else NOTE_STEM

@@ -239,6 +239,7 @@ func _run():
 	await _honest_records_tests()
 	await _stave_tests()
 	await _boss_bullet_tests()
+	await _split_orb_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -4698,6 +4699,81 @@ func _boss_bullet_tests():
 	grunt.fire_shot(Vector2.LEFT, 200.0)
 	var mouse_shot = _first_new_shot(before, "a grunt")
 	check(mouse_shot != null and mouse_shot.skin == "" and mouse_shot.sprite.texture == plain[0], "H1: mice keep the plain bullets")
+	game.assist = saved_assist
+	cat.is_invulnerable = false
+	await _clear_world()
+
+
+# Backlog item 23: Boss.split_orbs set `split` after fire_shot had added the shot, so the orbs
+# never armed and flew on as plain orbs. Now the setter arms them, whenever it is set.
+func _split_orb_tests():
+	await _start_main()
+	await _clear_world()
+	var saved_assist = game.assist
+	var conductor = root.get_node("Conductor")
+	game.assist = 0
+	cat.position = Vector2(200, 360)
+	cat.is_invulnerable = true
+	var sho = await _make_boss("res://scenes/enemies/bosses/sho.gd", Vector2(1000, 360))
+	sho.card = 0
+	var before = _shot_ids()
+	sho.split_orbs(3, 130.0)
+	await frames(1)
+	var orbs = _new_enemy_shots(before)
+	var armed = orbs.size() == 3
+	for orb in orbs:
+		armed = armed and orb.split == 4 and orb.kind == EnemyShot.Kind.ORB and conductor.eighth.is_connected(orb._split)
+		armed = armed and orb.sprite.modulate == EnemyShot.SPLIT_TINT and orb.split_angles().size() == 4
+	check(armed, "item 23: a boss's split orbs are armed: tinted, ticked and listening for the hi-hat")
+	sho.queue_free()   # the boss must not fire its own hi-hat pattern below
+	await frames(1)
+	for orb in orbs:
+		orb.age = 0.3
+	before = _shot_ids()
+	conductor.eighth.emit(2)
+	check(orbs.all(func(o): return not o.is_queued_for_deletion()) and _new_enemy_shots(before).is_empty(), "item 23: split orbs wait for the off-beat hi-hat")
+	var young = orbs[0] if orbs.size() > 0 else null
+	if young:
+		young.age = 0.1
+	conductor.eighth.emit(1)
+	await frames(1)
+	var pieces = _new_enemy_shots(before)
+	var pieces_ok = pieces.size() == 8 and young != null and is_instance_valid(young) and not young.is_queued_for_deletion()
+	var volleys = {}
+	for piece in pieces:
+		pieces_ok = pieces_ok and piece.kind == EnemyShot.Kind.RICE and piece.skin == "gym" and piece.source == "sho.split_orbs" and piece.split == 0
+		volleys[piece.volley] = volleys.get(piece.volley, 0) + 1
+	check(pieces_ok, "item 23: on the off-beat hi-hat each split orb (not one younger than 0.2 s) bursts into 4 rice that keep the boss's look and name (%d)" % pieces.size())
+	check(volleys.size() == 1 and young != null and volleys.has(young.volley + ":split"),
+		"item 23: orbs fired together burst as one volley (the bots read it as one pattern)")
+	await _clear_world()
+
+	# assisted: 3 pieces, one of them straight back toward the boss
+	game.assist = 1
+	var fb = await _make_boss("res://scenes/enemies/bosses/frostbite.gd", Vector2(1000, 360))
+	fb.card = 0
+	before = _shot_ids()
+	fb.split_orbs(1, 120.0)
+	await frames(1)
+	var orb = _first_new_shot(before, "assisted split_orbs")
+	if orb:
+		var angles = orb.split_angles()
+		var back = angles.any(func(a): return absf(angle_difference(a, orb.velocity.angle() + PI)) < 0.01)
+		check(orb.split == 3 and angles.size() == 3 and back and conductor.eighth.is_connected(orb._split), "item 23: assisted split orbs burst into 3 (one flies back)")
+	fb.queue_free()
+	game.assist = 0
+	await _clear_world()
+
+	# a split set before the shot enters the tree arms in _ready, once
+	var early = EnemyShot.create(Vector2(600, 360), Vector2.LEFT, 100.0, EnemyShot.Kind.ORB)
+	early.split = 2
+	main.add_child(early)
+	early.split = 2   # set again in the tree: still one connection
+	before = _shot_ids()
+	early.age = 0.5
+	conductor.eighth.emit(3)
+	await frames(1)
+	check(_new_enemy_shots(before).size() == 2, "item 23: a split set before or after entering the tree bursts once")
 	game.assist = saved_assist
 	cat.is_invulnerable = false
 	await _clear_world()
