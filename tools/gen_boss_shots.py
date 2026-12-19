@@ -4,8 +4,8 @@ patterns, the ice boss fires icicles").
 
 Each boss family gets its own look for the three bullet kinds. A themed sprite uses the SAME canvas
 size as the plain bullet of its kind (candy 8x8, rice 9x5, orb 12x12), and the same rough shape
-(candy and orb round-ish, rice long and pointing right, the way it flies), so the hitbox still sits
-inside the picture exactly as before: only the look changes, never the danger.
+(candy and orb round-ish, rice long and pointing right, the way it flies, with its bulk over the middle), so the hitbox
+still sits inside the picture exactly as before: only the look changes, never the danger.
 
 Rules for readability (see AUDIT_LOG phase 40):
   - every bullet keeps a dark outline and a bright, saturated fill, so it reads on the dark sky;
@@ -63,12 +63,12 @@ def gear():
     c.outline(RUST)
     c.save("shot_gear_candy.png")
 
-    c = Canvas(9, 5)   # a bolt: hex head at the front (right), threaded shaft behind
-    c.rect(1, 2, 6, 2, STEEL_L)
-    for x in (2, 4):
-        c.set(x, 2, STEEL)
-    c.rect(6, 1, 7, 3, ORANGE)
-    c.set(7, 1, ORANGE_L)
+    c = Canvas(9, 5)   # a bolt: a big hex head in the middle (where the hitbox is), shaft behind
+    c.rect(0, 2, 3, 2, STEEL_L)
+    c.set(1, 2, STEEL)
+    c.rect(4, 1, 7, 3, ORANGE)
+    c.rect(5, 1, 6, 1, ORANGE_L)
+    c.set(8, 2, ORANGE)
     c.outline(RUST)
     c.save("shot_gear_rice.png")
 
@@ -116,10 +116,10 @@ def royal():
     c.outline(PLUM)
     c.save("shot_royal_candy.png")
 
-    c = Canvas(9, 5)   # a guard's spear: gold shaft, bright tip
-    c.rect(0, 2, 5, 2, GOLD)
-    c.poly([(5, 0.6), (8.8, 2.5), (5, 4.4)], STEEL)
-    c.set(6, 2, WHITE)
+    c = Canvas(9, 5)   # a guard's spear: a broad bright head over the middle, gold shaft behind
+    c.rect(0, 2, 3, 2, GOLD)
+    c.poly([(2.6, 0.6), (8.8, 2.5), (2.6, 4.4)], STEEL)
+    c.rect(4, 2, 6, 2, WHITE)
     c.outline(PLUM)
     c.save("shot_royal_rice.png")
 
@@ -145,20 +145,20 @@ def gym():
     c.outline(PLUM)
     c.save("shot_gym_candy.png")
 
-    c = Canvas(9, 5)   # a dumbbell, flying bar-first
-    c.rect(2, 2, 6, 2, GREY_L)
-    c.rect(0, 0, 1, 4, MAGENTA)
-    c.rect(7, 0, 8, 4, MAGENTA)
-    c.set(8, 1, WHITE)
+    c = Canvas(9, 5)   # a short barbell: two plates over the middle, the bar poking out
+    c.rect(0, 2, 8, 2, GREY_L)
+    c.rect(2, 0, 3, 4, MAGENTA)
+    c.rect(5, 0, 6, 4, MAGENTA)
+    c.set(6, 1, WHITE)
     c.outline(PLUM)
     c.save("shot_gym_rice.png")
 
     c = Canvas(12, 12)  # a kettlebell
-    c.ellipse(6, 7.5, 4.6, 4.2, MAGENTA)
-    c.ellipse(5, 6.5, 1.6, 1.4, (245, 160, 230, 255))
-    c.rect(3, 1, 8, 1, MAGENTA_D)
-    c.rect(3, 1, 3, 3, MAGENTA_D)
-    c.rect(8, 1, 8, 3, MAGENTA_D)
+    c.ellipse(6, 6.8, 4.9, 4.6, MAGENTA)
+    c.ellipse(5, 6.0, 1.6, 1.4, (245, 160, 230, 255))
+    c.rect(3, 0, 8, 0, MAGENTA_D)
+    c.rect(3, 0, 3, 2, MAGENTA_D)
+    c.rect(8, 0, 8, 2, MAGENTA_D)
     c.set(4, 5, WHITE)
     c.outline(PLUM)
     c.save("shot_gym_orb.png")
