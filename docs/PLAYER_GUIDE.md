@@ -23,6 +23,8 @@ Spells only erase the bullets they touch. The bomb (X) clears every bullet on sc
 Bosses attack in named **spell cards**. Each card has a timer and a slice of the health bar. Empty the slice,
 or survive the timer, to move on. Do it without getting hit or bombing to **CAPTURE** the card for a bonus,
 a battery and, if a spell hit it, a **mech part**.
+Some bosses throw warm, glowing orbs with little ticks around them: on the next off-beat hi-hat each one pops
+into small bullets that fly along its ticks.
 
 ## Power-ups and helpers
 - **Cheese:** spell fuel. **Batteries** come from on-beat streaks (every 24 in a row).
