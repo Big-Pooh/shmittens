@@ -4758,7 +4758,7 @@ func _split_orb_tests():
 	var orb = _first_new_shot(before, "assisted split_orbs")
 	if orb:
 		var angles = orb.split_angles()
-		var back = angles.any(func(a): return absf(angle_difference(a, orb.velocity.angle() + PI)) < 0.01)
+		var back = Array(angles).any(func(a): return absf(angle_difference(a, orb.velocity.angle() + PI)) < 0.01)
 		check(orb.split == 3 and angles.size() == 3 and back and conductor.eighth.is_connected(orb._split), "item 23: assisted split orbs burst into 3 (one flies back)")
 	fb.queue_free()
 	game.assist = 0
@@ -4769,11 +4769,47 @@ func _split_orb_tests():
 	early.split = 2
 	main.add_child(early)
 	early.split = 2   # set again in the tree: still one connection
+	var links = conductor.eighth.get_connections().filter(func(c): return c.callable == Callable(early, "_split"))
+	check(links.size() == 1, "item 23: a split set before and again after entering the tree connects once (%d)" % links.size())
 	before = _shot_ids()
 	early.age = 0.5
-	conductor.eighth.emit(3)
+	early._split(3)
 	await frames(1)
-	check(_new_enemy_shots(before).size() == 2, "item 23: a split set before or after entering the tree bursts once")
+	var flew = _new_enemy_shots(before)
+	var dirs_ok = flew.size() == 2
+	var expected = [Vector2.LEFT.angle() + PI / 2.0, Vector2.LEFT.angle() + PI * 1.5]
+	for i in flew.size():
+		dirs_ok = dirs_ok and expected.any(func(a): return absf(angle_difference(flew[i].velocity.angle(), a)) < 0.01)
+	check(dirs_ok, "item 23: the pieces fly exactly along the drawn ticks (split_angles)")
+	await _clear_world()
+
+	# setting split back to 0 disarms the orb instead of deleting it on the next hi-hat
+	var calm = EnemyShot.create(Vector2(600, 300), Vector2.LEFT, 100.0, EnemyShot.Kind.ORB)
+	main.add_child(calm)
+	calm.split = 3
+	calm.split = 0
+	calm.age = 0.5
+	calm._split(5)
+	await frames(1)
+	check(is_instance_valid(calm) and not calm.is_queued_for_deletion() and not conductor.eighth.is_connected(calm._split) and calm.sprite.modulate == Color.WHITE,
+		"item 23: split 0 disarms an orb (it flies on, untinted)")
+	# slow motion while drawing: the orb's own age lags, song time decides
+	if is_instance_valid(calm):
+		calm.split = 4
+		calm.age = 0.05
+		calm._split_born = conductor.song_time() - 0.3
+		before = _shot_ids()
+		calm._split(5)
+		await frames(1)
+		check(_new_enemy_shots(before).size() == 4, "item 23: in slow motion an orb still bursts on its hi-hat (song time counts)")
+	# high contrast: the ticks clear the bigger bullet
+	var probe = EnemyShot.new()
+	game.high_contrast = true
+	var hc_inner = probe._split_tick_inner()
+	game.high_contrast = false
+	var inner = probe._split_tick_inner()
+	probe.free()
+	check(inner > 6.0 * EnemyShot.SPRITE_SCALE * (1.0 + EnemyShot.PULSE_SWELL) and hc_inner > inner * 1.1, "item 23: the ticks sit outside the orb at its biggest swell, also in high contrast")
 	game.assist = saved_assist
 	cat.is_invulnerable = false
 	await _clear_world()

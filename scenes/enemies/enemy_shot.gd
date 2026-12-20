@@ -23,6 +23,18 @@ const SPRITE_SCALE = 2.2   # v0.12 playtest: bullets crowded the screen (was 3.0
 const HIT_RADIUS = {Kind.CANDY: 5.0, Kind.RICE: 4.0, Kind.ORB: 9.0}
 const GRAZE_RADIUS = 30.0
 const BOUNDS = Rect2(-40, -40, 1360, 800)   # Game.SCREEN grown by 40 (precomputed)
+const HIGH_CONTRAST_COLOR = Color(1.6, 1.6, 0.4)   # colour-blind friendly bullets
+const HIGH_CONTRAST_LINE = Color(1, 1, 0.5)        # stems and ticks in high contrast mode
+const HIGH_CONTRAST_SCALE = 1.15
+const PULSE_SWELL = 0.3     # boss bullets swell by up to 30% right after the beat
+# A split orb glows warm and shows short ticks just outside its picture, one along each line its
+# rice will fly (backlog item 23, designer: the warm tint alone barely shows on red wax or pink
+# kettlebells). Pictures only: the hitbox stays the orb's.
+const SPLIT_TINT = Color(1.3, 1.1, 0.7)
+const SPLIT_TICK = Color(1.0, 0.95, 0.75, 0.9)
+const SPLIT_TICK_GAP = 1.0      # px between the orb's picture at its biggest swell and a tick
+const SPLIT_TICK_LENGTH = 7.0
+const SPLIT_MIN_AGE = 0.2       # s: an orb never bursts on a hi-hat it was (almost) fired on
 
 var velocity: Vector2
 var volley = ""   # shots fired together share this (simulated players read a volley as one pattern)
@@ -49,11 +61,12 @@ var bounces = 0        # times it bounces off the top/bottom edge
 # AFTER the shot entered the tree (Boss.split_orbs gets the shot back from fire_shot, which has
 # already added it), so _ready alone never saw it and split orbs flew on as plain orbs. The setter
 # arms the split whenever it is set; _arm_split is safe to call twice.
-var split = 0:
+var split: int = 0:
 	set(value):
 		split = value
 		if is_inside_tree():
 			_arm_split()
+var _split_born: float = -1.0   # song time when the split was armed (see _split)
 var windy = false      # SUMMIT WINDS (PlanetTwists): the gust pushes it up or down
 # Backlog 0.D5 step 3: a boss melody note (Boss.staff_note) is tinted lilac like the stave lines
 # and drawn with a stem and a flag, so it reads as a note flying straight along its line.
@@ -123,8 +136,8 @@ func _ready():
 	sprite.scale = Vector2.ONE * SPRITE_SCALE
 	if Game.high_contrast:
 		# colour-blind friendly: every enemy bullet bright yellow-white, slightly bigger
-		sprite.self_modulate = Color(1.6, 1.6, 0.4)
-		sprite.scale *= 1.15
+		sprite.self_modulate = HIGH_CONTRAST_COLOR
+		sprite.scale *= HIGH_CONTRAST_SCALE
 	elif note:
 		sprite.self_modulate = NOTE_TINT
 	add_child(sprite)
@@ -140,30 +153,39 @@ func _ready():
 	_arm_split()
 
 
-# A split orb glows warm and shows SPLIT_TICK_LENGTH px ticks just outside its picture, one along
-# each line its rice will fly (backlog item 23, designer: the warm tint alone barely shows on red
-# wax or pink kettlebells). Pictures only: the hitbox stays the orb's.
-const SPLIT_TINT = Color(1.3, 1.1, 0.7)
-const SPLIT_TICK = Color(1.0, 0.95, 0.75, 0.9)
-const SPLIT_TICK_INNER = 17.0   # just outside the orb's picture at its biggest beat swell
-const SPLIT_TICK_LENGTH = 7.0
-
-func _arm_split():
-	if split <= 0 or sprite == null:
+# Arms (or, with split 0, disarms) the burst. Safe to call more than once.
+func _arm_split() -> void:
+	if sprite == null:
+		return   # not ready yet: _ready arms it
+	var armed = Conductor.eighth.is_connected(_split)
+	if split <= 0:
+		if armed:
+			Conductor.eighth.disconnect(_split)
+			sprite.modulate = Color.WHITE
+			queue_redraw()
 		return
 	sprite.modulate = SPLIT_TINT
-	if not Conductor.eighth.is_connected(_split):
+	if not armed:
 		Conductor.eighth.connect(_split)
+		_split_born = Conductor.song_time()
 	queue_redraw()
 
 
 # The directions of the rice a split orb bursts into (also drawn as its ticks).
-func split_angles() -> Array:
+func split_angles() -> PackedFloat32Array:
 	var base = velocity.angle()
-	var angles = []
+	var angles = PackedFloat32Array()
 	for i in split:
 		angles.append(base + TAU * i / split + PI / split)
 	return angles
+
+
+# Radius where a split orb's ticks start: just outside its picture at the biggest beat swell.
+func _split_tick_inner() -> float:
+	var r = TEXTURES[Kind.ORB].get_width() / 2.0 * SPRITE_SCALE * (1.0 + PULSE_SWELL)
+	if Game.high_contrast:
+		r *= HIGH_CONTRAST_SCALE
+	return r + SPLIT_TICK_GAP
 
 
 # The shot wears its boss's look (backlog H1): not for melody notes or in high contrast mode.
@@ -171,8 +193,13 @@ func themed() -> bool:
 	return SKINS.has(skin) and not note and not Game.high_contrast
 
 
+# On the first off-beat hi-hat at least SPLIT_MIN_AGE after it was fired. The age counts song time
+# too (rhythm review): in the slow motion while drawing a spell, `age` grows at 0.3x, and the orb
+# would skip its "and" and burst a whole beat late.
 func _split(n: int):
-	if n % 2 == 0 or age < 0.2 or not is_inside_tree() or is_queued_for_deletion():
+	if split <= 0 or n % 2 == 0 or not is_inside_tree() or is_queued_for_deletion():
+		return
+	if age < SPLIT_MIN_AGE and Conductor.song_time() - _split_born < SPLIT_MIN_AGE:
 		return
 	for angle in split_angles():
 		var shot = EnemyShot.create(global_position, Vector2.from_angle(angle), 160.0 * Game.shot_speed_factor(), Kind.RICE)
@@ -198,16 +225,19 @@ func _burst(_n: int):
 	queue_free()
 
 
-# A note's stem and flag (drawn behind the bullet sprite; the hitbox is the round head only).
+# Drawn behind the bullet sprite (pictures only; the hitbox never changes):
+# - a split orb's ticks along its burst lines (redrawn by _face when its heading turns);
+# - a note's stem and flag (the hitbox is the round head only).
 func _draw():
 	if split > 0:
-		var tick = Color(1, 1, 0.5) if Game.high_contrast else SPLIT_TICK
+		var tick = HIGH_CONTRAST_LINE if Game.high_contrast else SPLIT_TICK
+		var inner = _split_tick_inner()
 		for angle in split_angles():
 			var d = Vector2.from_angle(angle - rotation)
-			draw_line(d * SPLIT_TICK_INNER, d * (SPLIT_TICK_INNER + SPLIT_TICK_LENGTH), tick, 2.0)
+			draw_line(d * inner, d * (inner + SPLIT_TICK_LENGTH), tick, 2.0)
 	if not note:
 		return
-	var color = Color(1, 1, 0.5) if Game.high_contrast else NOTE_STEM
+	var color = HIGH_CONTRAST_LINE if Game.high_contrast else NOTE_STEM
 	draw_line(Vector2(7, 1), Vector2(7, -16), color, 2.0)
 	draw_line(Vector2(7, -16), Vector2(12, -11), color, 2.0)
 
@@ -226,6 +256,8 @@ func _tick():
 func _face():
 	if kind == Kind.RICE and velocity.length() > 1.0:
 		rotation = velocity.angle()
+	if split > 0:
+		queue_redraw()   # the ticks follow the heading (curve, bounce, wind, freeze re-aim)
 
 
 func _physics_process(delta):
@@ -262,7 +294,8 @@ func _physics_process(delta):
 	if pulse:
 		var p = 1.0 - Conductor.frame_phase
 		position += velocity * (0.7 + 0.9 * p * p) * delta
-		sprite.scale = Vector2.ONE * SPRITE_SCALE * (1.0 + 0.3 * p * p * p)
+		# (high contrast keeps its bigger bullets: the swell used to reset them to normal size)
+		sprite.scale = Vector2.ONE * SPRITE_SCALE * (HIGH_CONTRAST_SCALE if Game.high_contrast else 1.0) * (1.0 + PULSE_SWELL * p * p * p)
 	else:
 		position += velocity * delta
 	_check_graze()
