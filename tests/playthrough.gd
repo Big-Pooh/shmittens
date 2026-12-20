@@ -358,8 +358,9 @@ const BEAM_SCRIPT = "res://scenes/enemies/enemy_beam.gd"
 
 # 0.D5c exposure: count each volley once, by what fired it (deaths per 100 volleys in the report).
 # A volley is the shots one source fires in one physics frame: the shot's volley id ("<shooter>:<frame>")
-# plus its source, since a boss can fire two patterns on the same frame. Split, burst and elite pieces
-# have no volley id, so their pieces fired in one frame are grouped by source and frame.
+# plus its source, since a boss can fire two patterns on the same frame. Split pieces carry their orbs'
+# volley id + ":split" (item 23); burst and elite pieces have no volley id, so their pieces fired in
+# one frame are grouped by source and frame. Either way one burst counts once.
 func _on_node_added(node: Node) -> void:
 	var script = node.get_script()
 	if script == null or (script.resource_path != SHOT_SCRIPT and script.resource_path != BEAM_SCRIPT):

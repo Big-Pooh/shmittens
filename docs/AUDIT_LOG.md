@@ -2209,3 +2209,44 @@ Left open (backlog D5): a start-level harness and shot kinds in death causes, so
 - game-balance: balance-neutral in code; flagged the icicle and knife being thin over the hitbox (icicle fixed), gear candy +38% visible size (shrunk), dark vinyl (brightened). H2 guidance recorded.
 
 **Tests:** 735 passing (13 new checks over phase 39's 722): every boss has a theme, same sizes as the plain bullets, Frostbite's three kinds themed with unchanged hitboxes and speed, split pieces keep the look, notes and high contrast stay plain, gears turn one tooth per beat, mice stay plain.
+
+## Phase 41: split orbs split, backlog item 23 (auto-iteration loop, branch `auto/2026-12-20-split-orbs`)
+**Item:** backlog item 23 (found by the H1 panel, phase 40: "split orbs never split"), the item the PR #27 panel put before H2. The owner's beat-sync priority (2026-12-07) was already merged in PR #16; D5 step 3b waits for a human session's boss-row numbers; the four owner playtest items of 2026-11-30 are already in the backlog (F, G, I, H), so none were added.
+
+**Step 0 of this run:** no open loop PRs (#27 was merged by the loop on 2026-12-19), so there was nothing to merge.
+
+**Bug:** `Boss.split_orbs` called `fire_shot()`, which adds the shot to the tree, and only then set `shot.split`. `EnemyShot._ready` had already run, so it never tinted the orb or connected `Conductor.eighth`: the slow orbs of King Ratbert (P3, card 3, every other bar), Sho (P4, card 1 "Protein Rain", every bar), Big Cheese (P5, card 2), Captain Frostbite (P7, card 2 "Blizzard", beat 3) and Sho MAX (P8, card 3) crossed the screen as plain orbs instead of bursting into a small cross of rice on the next off-beat hi-hat.
+
+**Change:**
+- `EnemyShot.split` has a setter that arms the burst whenever it is set in the tree (`_arm_split`, one connection at most); `_ready` arms one set earlier. Setting it back to 0 disarms the orb (it used to be deleted on the next hi-hat with nothing spawned: QA, code reviewer).
+- The burst waits for the first off-beat hi-hat at least 0.2 s after firing, counted in game time **or song time** (rhythm review: in the 0.3x slow motion while drawing, the orb's own age lagged and it burst a whole beat late). At every boss tempo (85-115 BPM) that is the "and" right after the beat it was fired on (261-306 ms later).
+- A split orb keeps its warm tint and shows short light ticks just outside its picture (at its biggest beat swell, bigger in high contrast), one along each line its rice will fly; they follow the heading if it turns. `split_angles()` drives both the ticks and the burst.
+- Pieces keep the boss's look and name and share one volley id (`<orb volley>:split`), so the bots read one burst as one pattern (as they already counted it in the exposure table).
+- On the way: in high contrast mode the beat swell reset boss bullets to the normal size every frame, so they lost their ×1.15 (QA, existed before); fixed.
+- `docs/PLAYER_GUIDE.md`: one line on orbs that pop on the hi-hat.
+
+**What it does to the cards (game-balance, from the code):** per volley, main had 3 orbs (hitbox 9) crossing the whole screen, one on the boss's row; now 12 rice (hitbox 4; 9 when assisted) that pop 58-79 px from the boss. Half of them fly back off the right edge. In the cat's half of the screen it is about the same or a little easier (3-4 rice reach x < 640, 1-2 when assisted; nothing left on the boss's row); right in front of the boss it is harder (the two shallow rice cross the boss's row ~100-150 px in front of the burst, where point-blank Spread players stand). All bullets per bar on those cards: Big Cheese +58%, Frostbite +56%, Sho +53%, Sho MAX +19%, Ratbert +10%.
+
+**Boss lab** (`montecarlo --planet N --boss --personas noob,average --runs 20`, arrival state, paired seeds 1-20, main → branch; deaths a run ± s.e.):
+
+| Planet | noob deaths | noob game overs | average deaths | average beaten |
+|---|---|---|---|---|
+| P3 Ratbert | 1.70 ± 0.23 → 1.60 ± 0.24 | 0.45 → 0.40 | 0.75 ± 0.20 → 0.70 ± 0.19 | 1.00 → 1.00 |
+| P4 Sho | 4.05 ± 0.48 → 4.40 ± 0.42 | 0.95 → 1.05 | 0.80 ± 0.21 → 0.55 ± 0.17 | 1.00 → 1.00 |
+| P5 Big Cheese | 1.60 ± 0.27 → 1.45 ± 0.25 | 0.15 → 0.10 | 1.25 ± 0.19 → 1.20 ± 0.20 | 0.85 → 0.90 |
+| P7 Frostbite | 2.15 ± 0.22 → 2.20 ± 0.21 | 0.70 → 0.75 | 1.35 ± 0.31 → 1.35 ± 0.31 | 0.70 → 0.70 |
+| P8 Sho MAX | 1.65 ± 0.39 → 1.60 ± 0.39 | 0.45 → 0.40 | 1.10 ± 0.24 → 1.05 ± 0.20 | 0.90 → 0.85 |
+
+Every change is within one standard error. Deaths to `*.split_orbs`: main noob P4 0.40 a run and average P8 0.05 (the plain orbs); branch 0 everywhere. The bursts do happen in bot runs (P3: `rat_king.split_orbs` volleys 114 → 218, orbs plus their bursts). The bot reads one burst as one "noticed?" roll, so it may underrate a burst a human half-sees; and it never parks point-blank, so the harder spot in front of the boss is the owner's playtest.
+
+**Full bot playthroughs** (`--runs 4`, all personas, main → branch after the review fixes): noob deaths 35.8 → 36.2, game overs 7.0 → 7.2, minutes 60.6 → 59.8, P8 reached 75% → 100% (0/4 finish on both); average 4/4 → 4/4, deaths 11.0 → 10.0, minutes 41.8 → 40.1; speedrunner unchanged (0 deaths, 16.8 → 16.7 min). Boss deaths per planet, noob: P3 1.5 → 0.8, P4 2.8 → 0.8, P5 2.0 → 1.8, P7 2.2 → 3.0 (card 2 Blizzard 0.2 → 1.0, killer `frostbite.pincer`, not the split rice), P8 0.0 → 0.2. Runs diverge as soon as the first burst changes the bullet set, so at n = 4 these are noise; the lab is the measurement.
+
+**Reviewer panel** (6 independent agents):
+- senior-game-designer: ship with fixes; no serious finding. Ship as designed, don't tone down. Fixed: split 0 guard, tick radius in high contrast. Follow-up: burst on the second off-beat so the orb reads (a balance change, not slipped in).
+- qa-bug-hunter: ship; no serious finding. Fixed: split 0 deleted an armed orb (latent), ticks not following a turning heading, the high-contrast size bug (older), stale bot comment. Verified: no double arming or bursts, freed orbs (spells, card ends, bombs, edge) make no pieces, pause, timing at 115 BPM.
+- first-time-player: the ticks live ~17 frames over the boss's picture, so a beginner sees "the boss spits rice", not a warning; asked for a pop and a later burst, and a guide line (added). The other two are follow-ups.
+- godot-code-reviewer: merge after the balance is measured (done above). Fixed: split 0, stale comment, tick redraw, tests that can fail (connection count, piece directions), static types, constants.
+- rhythm-specialist: no serious finding; bursts land on a real hi-hat on every track. Fixed: slow motion made orbs burst a beat late (song-time gate). Follow-ups: a quiet keyed pop per burst, ticks as a fuse, no bursts in calm bars.
+- game-balance: ship as designed (tune-watch); acceptance bands met in the lab (NORMAL within ±15%, assisted no higher than main within noise). Corrected the item's facts (Sho's orbs are on the unarmoured card 1; four bosses fire them every bar). Watch: Spread eats the extra pieces for cheese (+1-1.5 a volley), and point-blank Spread at Frostbite and Big Cheese.
+
+**Tests:** 746 passing (11 new checks over phase 40's 735): boss split orbs armed, tinted and ticked; wait for the off-beat; burst into 4 rice with the boss's look and name, not before 0.2 s; one volley per burst; assisted 3 pieces; one connection when set twice; pieces fly along the ticks; split 0 disarms; slow motion bursts on time; ticks clear the swell and high contrast.
