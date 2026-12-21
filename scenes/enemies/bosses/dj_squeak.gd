@@ -6,8 +6,15 @@ class_name DJSqueak
 #   0 "Drop the Beat"    - a flower on every downbeat + an aimed pair on every snare.
 #   1 "Laser Light Show" - searchlight fans on the hi-hats + butterfly wings every other bar.
 #   2 "Bass Boost"       - BEAT ARMOUR: a galaxy on every beat + roses on the bar.
+# On every card his melody notes ride the stave and JUMP AN OCTAVE on the snare, then back on the
+# next one (backlog H2, his signature; owner playtest 2026-11-30: "the DJ boss fires musical-note
+# patterns"). Same notes, count, speed and hitbox as before: only their height moves, inside the
+# stave (rules in EnemyShot.hop). Not while assisted (beginner care: notes keep their line).
 
 const TEXTURE = preload("res://Art/Generated/boss_dj_squeak.png")
+# Once ever, with his first jumping note (first-time player: never "octave" or "snare" on screen).
+const JUMP_HINT = "NOTES JUMP ON THE CLAP!  the white arrows show where - they never leave the faint lines"
+var _hint_shown := false
 
 
 func _init():
@@ -49,4 +56,9 @@ func on_hat(n: int):
 
 
 func on_lead_note(pitch: int, length: int):
-	staff_note(pitch, 210.0, 2 if length >= 3 else 1)
+	var hops = Game.assist == 0
+	if hops and not _hint_shown and octave_hop(pitch) != 0.0:
+		_hint_shown = true
+		if not Game.tutorial_mode and Game.first_time("jumping_notes"):
+			Game.hint.emit(JUMP_HINT)
+	staff_note(pitch, 210.0, 2 if length >= 3 else 1, hops)
