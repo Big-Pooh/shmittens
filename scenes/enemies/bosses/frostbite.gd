@@ -9,7 +9,8 @@ class_name Frostbite
 # HAIL is his signature (backlog H2; owner playtest 2026-11-30: "the ice boss fires icicles"): the
 # burst orbs of the other bosses' split_orbs, as hailstones that speed up as they fly and shatter
 # into icicle shards on the next DOWNBEAT (not the next hi-hat). Same count, kind, launch speed,
-# angles and pieces as the split orbs they replace; only when and where they shatter changes.
+# angles and pieces as the split orbs they replace; only when and where they shatter changes. In
+# the song's calm bars (intro, bridge) he throws the plain split orbs.
 
 const TEXTURE = preload("res://Art/Generated/boss_frostbite.png")
 # Backlog 0.D5: Snowfall killed the bots 2.5 (average) and 4.0 (noob) times a minute, about 2-3x
@@ -53,7 +54,10 @@ func on_beat(n: int):
 			if beat == 1 and bar % 2 == 0:
 				freeze_ring(12, 160.0, 220.0, EnemyShot.Kind.ORB, bar * 0.3)
 			if beat == 3:
-				hail(3, 120.0)
+				if PlanetTwists.calm_bar(bar):
+					split_orbs(3, 120.0)   # intro and bridge: the plain orbs (rhythm: no signature there)
+				else:
+					hail(3, 120.0, bar + 1)
 			if beat == 2 and bar % 2 == 1:
 				bounce_fan(6, 190.0)
 	if beat == 0 and bar % 2 == 0:
@@ -69,19 +73,12 @@ func snowfall_drift(bar: int) -> float:
 	return SNOWFALL_DRIFT_FULL * sin(bar * SNOWFALL_DRIFT_TURN_FULL)
 
 
-# split_orbs (boss.gd), with the hail's speed-up and its downbeat shatter.
-func hail(count: int, speed: float, pieces: int = 4):
-	var outer = _tag("hail")
-	count = dense(count)
-	if Game.assist >= 1:
-		pieces = 3
-	for i in count:
-		var shot = fire_shot(Vector2.from_angle(PI + deg_to_rad((i - (count - 1) / 2.0) * 22.0)), speed, EnemyShot.Kind.ORB)
+# split_orbs (boss.gd), with the hail's speed-up and its shatter on the downbeat of `shatter_bar`.
+func hail(count: int, speed: float, shatter_bar: int) -> void:
+	for shot in split_orbs(count, speed, 4, "hail"):
 		shot.accel = HAIL_ACCEL * Game.shot_speed_factor()
 		shot.max_speed = HAIL_MAX_SPEED * Game.shot_speed_factor()
-		shot.split_on_downbeat = true
-		shot.split = pieces
-	shot_tag = outer
+		shot.split_bar = shatter_bar
 
 
 func on_lead_note(pitch: int, _length: int):

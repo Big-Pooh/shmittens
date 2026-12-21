@@ -438,7 +438,7 @@ func staff_note(pitch: int, speed: float, count: int = 1, hop: bool = false):
 # so pitches 0-2 have their octave up at 5-7 and 5-7 down at 0-2; 3 and 4 have none on the stave
 # (they hold their line). Screen px to the note's other octave: negative = up.
 const OCTAVE_STEPS = 5
-var _note_hop = 0.0   # inside staff_note: the hop of the notes being fired
+var _note_hop: float = 0.0   # inside staff_note: the hop of the notes being fired
 
 
 static func octave_hop(pitch: int) -> float:
@@ -711,15 +711,19 @@ func bounce_fan(count: int, speed: float):
 
 
 # SPLIT ORBS: slow orbs that burst into a small cross of rice on the next off-beat hi-hat.
-func split_orbs(count: int, speed: float, pieces: int = 4):
-	var outer = _tag("split_orbs")
+# Returns the orbs (Frostbite's hail adjusts them; `tag` names them for the bot death causes).
+func split_orbs(count: int, speed: float, pieces: int = 4, tag: String = "split_orbs") -> Array[EnemyShot]:
+	var outer = _tag(tag)
 	count = dense(count)
 	if Game.assist >= 1:
 		pieces = 3
+	var orbs: Array[EnemyShot] = []
 	for i in count:
 		var shot = fire_shot(Vector2.from_angle(PI + deg_to_rad((i - (count - 1) / 2.0) * 22.0)), speed, EnemyShot.Kind.ORB)
 		shot.split = pieces
+		orbs.append(shot)
 	shot_tag = outer
+	return orbs
 
 
 # SNAKE: one rice bullet aimed at the cat with a sinusoidal wobble - called on every hi-hat it

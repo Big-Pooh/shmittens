@@ -4869,6 +4869,8 @@ func _signature_pattern_tests():
 	await _clear_world()
 	var conductor = root.get_node("Conductor")
 	var saved_assist = game.assist
+	var saved_challenge = game.challenge
+	game.challenge = game.Challenge.NORMAL   # dense() scales the counts on HARD/BULLET HELL
 	cat.position = Vector2(200, 360)
 	cat.is_invulnerable = true
 	var same = true
@@ -4911,66 +4913,112 @@ func _signature_pattern_tests():
 	fb.queue_free()
 	await _clear_world()
 
-	# the hop itself: on the snare, there and back, eased over half a beat; not on other beats,
-	# not in the bridge, not right after it was fired
+	# which snares a note jumps on: not in the calm bars (intro, also after the loop wraps, and the
+	# bridge); in the first A section only on beat 4; from B on, both
+	check(not EnemyShot.hop_due(2) and not EnemyShot.hop_due(32 * 8 + 2) and not EnemyShot.hop_due(20 * 8 + 6)
+		and not EnemyShot.hop_due(4 * 8 + 2) and EnemyShot.hop_due(4 * 8 + 6) and EnemyShot.hop_due(12 * 8 + 2)
+		and EnemyShot.hop_due(12 * 8 + 6) and EnemyShot.hop_due(24 * 8 + 2), "H2: notes jump from the first A section (beat 4 only), on both claps from B on, never in the intro or the bridge")
+
+	# the hop itself, on the music clock: starts on the "and", lands ON the snare, then back
+	var saved_offset = conductor.offset_ms
+	conductor.offset_ms = 0.0
+	var e8 = conductor.seconds_per_beat / 2.0
 	var n = EnemyShot.create(Vector2(700, 400), Vector2.LEFT, 0.0)
 	n.note = true
 	n.hop = -150.0
 	main.add_child(n)
 	n.age = 1.0
-	conductor.eighth.emit(4)   # beat 3 (the kick): no hop
-	conductor.eighth.emit(3)   # a hi-hat: no hop
-	check(n._glide_length == 0.0 and is_equal_approx(n.position.y, 400.0), "H2: notes don't hop on the kick or the hi-hat")
-	conductor.eighth.emit(2)   # the snare on beat 2
-	var length = n._glide_length
-	n._glide(length * 0.5)
+	conductor.time_override = 96 * e8
+	conductor.eighth.emit(96)   # the kick: no hop
+	conductor.eighth.emit(98)   # the snare itself: hops start on the "and" before it
+	conductor.eighth.emit(99)   # a hi-hat
+	check(n._glide_start == -1, "H2: a hop starts only on the \"and\" before a snare")
+	conductor.time_override = 97 * e8
+	conductor.eighth.emit(97)
+	conductor.time_override = 97.5 * e8
+	n._glide_step()
 	var half = n.position.y
-	n._glide(length)
-	check(is_equal_approx(length, conductor.seconds_per_beat * 0.5) and absf(half - 325.0) < 0.5 and is_equal_approx(n.position.y, 250.0) and n._glide_length == 0.0,
-		"H2: on the snare a note glides an octave up over half a beat (%.1f at half time, %.1f at the end)" % [half, n.position.y])
-	conductor.eighth.emit(6)   # the snare on beat 4: back down
-	n._end_glide()
-	check(is_equal_approx(n.position.y, 400.0), "H2: the next snare takes the note back to its own line")
-	conductor.eighth.emit(20 * 8 + 2)   # a snare in the bridge
-	check(n._glide_length == 0.0, "H2: notes don't hop in the bridge")
-	conductor.eighth.emit(2)
-	conductor.eighth.emit(6)   # a new hop while one is running starts from the octave, not in between
-	n._end_glide()
-	check(is_equal_approx(n.position.y, 400.0), "H2: a hop still running when the next snare comes ends at its octave first")
+	conductor.time_override = 98 * e8
+	n._glide_step()
+	check(absf(half - 325.0) < 0.5 and is_equal_approx(n.position.y, 250.0) and n._glide_start == -1 and n.hop == 150.0 and not n._hop_home,
+		"H2: the note glides an octave up, eased, and lands on the snare (%.1f halfway, %.1f on the snare)" % [half, n.position.y])
+	conductor.time_override = 101 * e8
+	conductor.eighth.emit(101)
+	conductor.time_override = 102 * e8
+	n._glide_step()
+	check(is_equal_approx(n.position.y, 400.0) and n._hop_home and n.hop == -150.0, "H2: the next snare takes it back to its own line")
+	conductor.time_override = 105.6 * e8
+	conductor.eighth.emit(105)   # emitted late (a hitch): no jump in one frame
+	check(n._glide_start == -1, "H2: a hop emitted more than half an eighth late is skipped (no teleport)")
+	n.position.x = cat.position.x + 150.0
+	conductor.time_override = 109 * e8
+	conductor.eighth.emit(109)
+	check(n._glide_start == -1, "H2: a note close to the right of the cat never jumps")
+	n.position.x = 700.0
 	n.age = 0.05
-	n._hop_born = conductor.song_time()
-	conductor.eighth.emit(10)
-	check(n._glide_length == 0.0, "H2: a note never hops on a snare it was (almost) fired on")
+	conductor.time_override = 113 * e8
+	n._hop_born = conductor.song_time() - 0.05
+	conductor.eighth.emit(113)
+	check(n._glide_start == -1, "H2: a note never hops on a snare it was (almost) fired on")
+	n.age = 1.0
+	conductor.time_override = 117 * e8
+	conductor.eighth.emit(117)
+	conductor.time_override = 118 * e8
+	n._glide_step()   # at its octave now
+	game.assist = 1
+	conductor.time_override = 121 * e8
+	conductor.eighth.emit(121)
+	conductor.time_override = 122 * e8
+	n._glide_step()
+	check(is_equal_approx(n.position.y, 400.0) and n.hop == 0.0, "H2: help switched on mid-fight: a note at its octave goes home once, then stays")
+	var m = EnemyShot.create(Vector2(700, 300), Vector2.LEFT, 0.0)
+	m.note = true
+	m.hop = 150.0
+	main.add_child(m)
+	m.age = 1.0
+	conductor.time_override = 125 * e8
+	conductor.eighth.emit(125)
+	check(m.hop == 0.0 and m._glide_start == -1 and is_equal_approx(m.position.y, 300.0), "H2: with help on, a note on its own line never hops")
+	game.assist = 0
+	conductor.time_override = -1.0
+	conductor.offset_ms = saved_offset
 	await _clear_world()
 
-	# Frostbite's hail: split orbs that speed up and shatter on the next downbeat, not the hi-hat
+	# Frostbite's hail: split orbs that speed up and shatter on the downbeat of the next bar
 	fb = await _make_boss("res://scenes/enemies/bosses/frostbite.gd", Vector2(1000, 360))
 	fb.card = 2
 	before = _shot_ids()
-	fb.hail(3, 120.0)
-	await frames(1)
+	fb.on_beat(20 * 4 + 3)   # the bridge: plain split orbs
+	var bridge = _new_enemy_shots(before)
+	check(bridge.size() == 3 and bridge.all(func(x): return x.source == "frostbite.split_orbs" and x.split_bar == -1), "H2: in the bridge Frostbite throws the plain split orbs")
+	before = _shot_ids()
+	fb.on_beat(12 * 4 + 3)
 	var hail = _new_enemy_shots(before)
 	var hail_ok = hail.size() == 3
 	for h in hail:
-		hail_ok = hail_ok and h.kind == EnemyShot.Kind.ORB and h.split == 4 and h.split_on_downbeat and h.accel > 0.0 and h.skin == "ice" and h.source == "frostbite.hail"
-	check(hail_ok, "H2: Frostbite's hail: 3 hailstones that speed up and will shatter into 4")
+		hail_ok = hail_ok and h.kind == EnemyShot.Kind.ORB and h.split == 4 and h.split_bar == 13 and h.accel > 0.0 and h.skin == "ice"
+		hail_ok = hail_ok and h.source == "frostbite.hail" and h.sprite.modulate == EnemyShot.HAIL_TINT
+	check(hail_ok, "H2: Frostbite's hail: 3 cool-tinted hailstones that will shatter into 4 on the next bar's downbeat")
 	fb.queue_free()
 	await frames(1)
-	var speed0 = hail[0].velocity.length() if hail.size() > 0 else 0.0
-	await frames(10)
-	check(hail.size() > 0 and hail[0].velocity.length() > speed0, "H2: hail speeds up as it flies")
+	if hail.size() > 0:
+		var speed0 = hail[0].velocity.length()
+		hail[0]._physics_process(0.1)
+		hail[0]._physics_process(0.1)
+		check(hail[0].velocity.length() > speed0 + 30.0, "H2: hail speeds up as it flies")
 	for h in hail:
-		h.age = 1.0
+		h.age = 0.0   # no age gate: the downbeat is known
 	before = _shot_ids()
-	conductor.eighth.emit(7)
-	conductor.eighth.emit(6)
-	check(_new_enemy_shots(before).is_empty() and hail.all(func(h): return not h.is_queued_for_deletion()), "H2: hail doesn't burst on the hi-hat")
-	conductor.eighth.emit(8)
+	conductor.eighth.emit(12 * 8 + 7)   # a hi-hat
+	conductor.eighth.emit(12 * 8)       # an earlier downbeat (a hitch can emit it after the firing beat)
+	check(_new_enemy_shots(before).is_empty() and hail.all(func(h): return not h.is_queued_for_deletion()), "H2: hail doesn't burst on the hi-hat or an earlier downbeat")
+	conductor.eighth.emit(13 * 8)
 	await frames(1)
 	var shards = _new_enemy_shots(before)
 	check(shards.size() == 12 and shards.all(func(x): return x.kind == EnemyShot.Kind.RICE and x.skin == "ice" and x.source == "frostbite.hail"),
 		"H2: on the downbeat each hailstone shatters into 4 icicle shards (%d)" % shards.size())
 	await _clear_world()
 	game.assist = saved_assist
+	game.challenge = saved_challenge
 	cat.is_invulnerable = false
 	await _clear_world()

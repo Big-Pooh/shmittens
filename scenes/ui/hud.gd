@@ -93,7 +93,7 @@ func _ready():
 	overdrive_label.visible = Game.overdrive == 1
 
 
-const STAFF_NOTE_TIP = "MUSIC NOTES!\nThe boss's tune flies straight left, only between the faint lines.\nStep above or below the lines - to the roomier side."
+const STAFF_NOTE_TIP = "MUSIC NOTES!\nThe boss's tune flies left, only between the faint lines.\nStep above or below the lines - to the roomier side."
 
 
 var _shown_gun_level = 1
