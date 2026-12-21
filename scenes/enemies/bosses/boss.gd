@@ -418,17 +418,35 @@ func on_lead_note(pitch: int, _length: int):
 
 # The melody as a stave: a note flies straight left at a height set by its pitch
 # (higher note = higher on screen). `count` > 1 stacks a chord (tight vertical pair/triple).
-func staff_note(pitch: int, speed: float, count: int = 1):
+# `hop` (backlog H2, DJ Squeak): the note jumps an octave on the snare and back (EnemyShot.hop).
+func staff_note(pitch: int, speed: float, count: int = 1, hop: bool = false):
 	var outer = _tag("staff_note")
 	var y = global_position.y - (pitch - (MusicPatterns.SCALE_STEPS - 1) / 2.0) * STAFF_SPACING
 	if stave:
 		stave.note_fired(speed * Game.shot_speed_factor())
 	_firing_notes = true
+	_note_hop = octave_hop(pitch) if hop else 0.0
 	for i in count:
 		var at = Vector2(global_position.x - hit_radius * 0.6, y + (i - (count - 1) / 2.0) * 16.0)
 		_spawn_shot(at, Vector2.LEFT, speed)
 	_firing_notes = false
+	_note_hop = 0.0
 	shot_tag = outer
+
+
+# Backlog H2: the leads are in a minor pentatonic over SCALE_STEPS (8) pitches, five to an octave,
+# so pitches 0-2 have their octave up at 5-7 and 5-7 down at 0-2; 3 and 4 have none on the stave
+# (they hold their line). Screen px to the note's other octave: negative = up.
+const OCTAVE_STEPS = 5
+var _note_hop = 0.0   # inside staff_note: the hop of the notes being fired
+
+
+static func octave_hop(pitch: int) -> float:
+	if pitch + OCTAVE_STEPS < MusicPatterns.SCALE_STEPS:
+		return -OCTAVE_STEPS * STAFF_SPACING
+	if pitch - OCTAVE_STEPS >= 0:
+		return OCTAVE_STEPS * STAFF_SPACING
+	return 0.0
 
 
 # Half the height of the band staff notes fly in (the lowest and highest pitch, from the boss's row).
@@ -782,6 +800,7 @@ func _spawn_shot(at: Vector2, direction: Vector2, speed: float, kind: int = 0):
 	shot.volley = "%d:%d" % [get_instance_id(), Engine.get_physics_frames()]
 	shot.source = shot_source()
 	shot.note = _firing_notes
+	shot.hop = _note_hop
 	shot.skin = shot_skin()
 	get_tree().current_scene.add_child(shot)
 

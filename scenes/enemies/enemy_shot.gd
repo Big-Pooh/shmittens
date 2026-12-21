@@ -67,6 +67,22 @@ var split: int = 0:
 		if is_inside_tree():
 			_arm_split()
 var _split_born: float = -1.0   # song time when the split was armed (see _split)
+# Backlog H2 (Captain Frostbite's hail): burst on the next DOWNBEAT instead of the next hi-hat.
+var split_on_downbeat = false
+# Backlog H2 (owner playtest 2026-11-30: "the DJ boss fires musical-note patterns"): DJ Squeak's
+# melody notes jump an octave on the snare. `hop` is the distance to the note's other octave in px
+# (negative = up the screen, 0 = it never hops). On each snare (beats 2 and 4: eighth n % 4 == 2) at
+# least HOP_MIN_AGE after it was fired, the note glides there over half a beat, eased; the next
+# snare takes it back. Both octaves are pitches of the same stave, so a note never leaves its lines.
+# The bridge (HOP_REST_BARS of the 32-bar loop, the long held notes) is a rest: no hops.
+const HOP_MIN_AGE = 0.2
+const HOP_REST_BARS = Vector2i(20, 24)   # [first, end) bar of the loop
+var hop: float = 0.0
+var _hop_born: float = -1.0
+var _glide_total = 0.0   # px of the hop in progress
+var _glide_done = 0.0    # px of it already moved
+var _glide_time = 0.0
+var _glide_length = 0.0  # s; 0 = no hop in progress
 var windy = false      # SUMMIT WINDS (PlanetTwists): the gust pushes it up or down
 # Backlog 0.D5 step 3: a boss melody note (Boss.staff_note) is tinted lilac like the stave lines
 # and drawn with a stem and a flag, so it reads as a note flying straight along its line.
@@ -151,6 +167,9 @@ func _ready():
 		sprite.modulate = Color(0.6, 0.55, 0.8)
 		Conductor.bar.connect(_burst)
 	_arm_split()
+	if hop != 0.0:
+		Conductor.eighth.connect(_hop)
+		_hop_born = Conductor.song_time()
 
 
 # Arms (or, with split 0, disarms) the burst. Safe to call more than once.
@@ -193,11 +212,13 @@ func themed() -> bool:
 	return SKINS.has(skin) and not note and not Game.high_contrast
 
 
-# On the first off-beat hi-hat at least SPLIT_MIN_AGE after it was fired. The age counts song time
-# too (rhythm review): in the slow motion while drawing a spell, `age` grows at 0.3x, and the orb
-# would skip its "and" and burst a whole beat late.
+# On the first off-beat hi-hat (with split_on_downbeat: the first downbeat) at least SPLIT_MIN_AGE
+# after it was fired. The age counts song time too (rhythm review): in the slow motion while
+# drawing a spell, `age` grows at 0.3x, and the orb would skip its "and" and burst a whole beat late.
 func _split(n: int):
-	if split <= 0 or n % 2 == 0 or not is_inside_tree() or is_queued_for_deletion():
+	if split <= 0 or not is_inside_tree() or is_queued_for_deletion():
+		return
+	if (n % 8 != 0) if split_on_downbeat else (n % 2 == 0):
 		return
 	if age < SPLIT_MIN_AGE and Conductor.song_time() - _split_born < SPLIT_MIN_AGE:
 		return
@@ -210,6 +231,42 @@ func _split(n: int):
 		shot.skin = skin
 		get_tree().current_scene.add_child(shot)
 	queue_free()
+
+
+# A melody note's octave jump (see `hop`), on the snare.
+func _hop(n: int):
+	if hop == 0.0 or n % 4 != 2 or not is_inside_tree() or is_queued_for_deletion():
+		return
+	var loop_bar = (n / 8) % MusicPatterns.BARS
+	if loop_bar >= HOP_REST_BARS.x and loop_bar < HOP_REST_BARS.y:
+		return
+	if age < HOP_MIN_AGE and Conductor.song_time() - _hop_born < HOP_MIN_AGE:
+		return
+	_end_glide()
+	_glide_total = hop
+	_glide_done = 0.0
+	_glide_time = 0.0
+	_glide_length = Conductor.seconds_per_beat * 0.5
+	hop = -hop   # the next snare takes it back
+	queue_redraw()   # the chevron flips
+
+
+# Finish a hop still in progress at once (the next one starts from the octave, never in between).
+func _end_glide():
+	if _glide_length > 0.0:
+		position.y += _glide_total - _glide_done
+		_glide_done = _glide_total
+		_glide_length = 0.0
+
+
+func _glide(delta: float):
+	_glide_time = minf(_glide_time + delta, _glide_length)
+	var k = _glide_time / _glide_length
+	var target = _glide_total * (0.5 - 0.5 * cos(PI * k))   # eased in and out
+	position.y += target - _glide_done
+	_glide_done = target
+	if _glide_time >= _glide_length:
+		_glide_length = 0.0
 
 
 func _burst(_n: int):
@@ -240,6 +297,10 @@ func _draw():
 	var color = HIGH_CONTRAST_LINE if Game.high_contrast else NOTE_STEM
 	draw_line(Vector2(7, 1), Vector2(7, -16), color, 2.0)
 	draw_line(Vector2(7, -16), Vector2(12, -11), color, 2.0)
+	if hop != 0.0:
+		# a small chevron on the side the note will jump to on the next snare (backlog H2)
+		var s = signf(hop)
+		draw_polyline([Vector2(-9, 10.0 * s), Vector2(-4, 15.0 * s), Vector2(1, 10.0 * s)], color, 2.0)
 
 
 # One symmetry step per beat, fast right after the beat and settling before the next (p^3, like
@@ -291,6 +352,8 @@ func _physics_process(delta):
 		velocity.y = -velocity.y
 		bounces -= 1
 		_face()
+	if _glide_length > 0.0:
+		_glide(delta)
 	if pulse:
 		var p = 1.0 - Conductor.frame_phase
 		position += velocity * (0.7 + 0.9 * p * p) * delta

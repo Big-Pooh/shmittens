@@ -240,6 +240,7 @@ func _run():
 	await _stave_tests()
 	await _boss_bullet_tests()
 	await _split_orb_tests()
+	await _signature_pattern_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -4817,3 +4818,159 @@ func _split_orb_tests():
 
 func MusicPatterns_steps() -> int:
 	return load("res://scripts/music_patterns.gd").SCALE_STEPS
+
+
+# Backlog H2 (owner playtest 2026-11-30): signature patterns change only the SHAPE of an attack.
+# Plays `bars` bars of a boss card through the Conductor's signals (beats, eighths, the boss
+# track's melody) and counts every new bullet by kind, split pieces included.
+func _count_card_shots(path: String, card: int, track: String, first_bar: int, bars: int) -> Dictionary:
+	var conductor = root.get_node("Conductor")
+	await _clear_world()
+	var boss = await _make_boss(path, Vector2(1000, 360))
+	boss.card = card
+	boss.card_intro = 0
+	var seen = _shot_ids()
+	var counts = {EnemyShot.Kind.CANDY: 0, EnemyShot.Kind.RICE: 0, EnemyShot.Kind.ORB: 0}
+	var lead = MusicPatterns.lead(track)
+	for e in range(first_bar * 8, (first_bar + bars) * 8):
+		for shot in get_nodes_in_group("enemy_shots"):
+			shot.age = 1.0   # old enough to burst; no frames run, so nothing flies away
+		if e % 2 == 0:
+			conductor.beat.emit(e / 2)
+		conductor.eighth.emit(e)
+		for note in lead[(e / 8) % MusicPatterns.BARS]:
+			if note[0] == e % 8:
+				conductor.lead_note.emit(note[1], note[2])
+		for shot in _new_enemy_shots(seen):
+			counts[shot.kind] += 1
+			seen[shot.get_instance_id()] = true
+	# the next downbeat: Frostbite's hail from the last bar shatters there (the boss fires nothing
+	# on an even eighth)
+	for shot in get_nodes_in_group("enemy_shots"):
+		shot.age = 1.0
+	conductor.eighth.emit((first_bar + bars) * 8)
+	for shot in _new_enemy_shots(seen):
+		counts[shot.kind] += 1
+	boss.queue_free()
+	await _clear_world()
+	return counts
+
+
+# Bullets per card and kind over 16 bars (bars 4-19: the A and B sections), measured on main
+# before H2 (phase 42). The signatures may move bullets, never add or remove one.
+const SIGNATURE_COUNTS = {
+	0: {"dj_squeak": [[528, 0, 0], [272, 48, 0], [80, 416, 0]], "frostbite": [[48, 0, 298], [48, 288, 0], [96, 256, 144]]},
+	1: {"dj_squeak": [[296, 0, 0], [136, 48, 0], [40, 320, 0]], "frostbite": [[24, 0, 256], [24, 238, 0], [72, 208, 112]]},
+}
+
+
+func _signature_pattern_tests():
+	await _start_main()
+	await _clear_world()
+	var conductor = root.get_node("Conductor")
+	var saved_assist = game.assist
+	cat.position = Vector2(200, 360)
+	cat.is_invulnerable = true
+	var same = true
+	var report = []
+	for assist in [0, 1]:
+		game.assist = assist
+		for boss in [["dj_squeak", "boss6"], ["frostbite", "boss7"]]:
+			for card in 3:
+				var c = await _count_card_shots("res://scenes/enemies/bosses/%s.gd" % boss[0], card, boss[1], 4, 16)
+				var got = [c[EnemyShot.Kind.CANDY], c[EnemyShot.Kind.RICE], c[EnemyShot.Kind.ORB]]
+				if got != SIGNATURE_COUNTS[assist][boss[0]][card]:
+					same = false
+					report.append("a%d %s c%d %s" % [assist, boss[0], card, str(got)])
+	check(same, "H2: DJ Squeak and Frostbite fire the same bullets per card and kind as before (%s)" % ", ".join(report))
+
+	# DJ Squeak's notes: the octave each pitch jumps to, never while assisted, not for other bosses
+	var boss_script = load("res://scenes/enemies/bosses/boss.gd")
+	check(boss_script.octave_hop(0) == -150.0 and boss_script.octave_hop(2) == -150.0 and boss_script.octave_hop(3) == 0.0 and boss_script.octave_hop(4) == 0.0
+		and boss_script.octave_hop(5) == 150.0 and boss_script.octave_hop(7) == 150.0, "H2: low notes jump an octave up, high notes down, the middle two hold (inside the stave)")
+	game.assist = 0
+	var dj = await _make_boss("res://scenes/enemies/bosses/dj_squeak.gd", Vector2(1000, 360))
+	dj.card = 0
+	var before = _shot_ids()
+	dj.on_lead_note(1, 3)
+	var chord = _new_enemy_shots(before)
+	check(chord.size() == 2 and chord.all(func(x): return x.note and x.hop == -150.0 and conductor.eighth.is_connected(x._hop)), "H2: DJ Squeak's notes (a chord too) are set to jump an octave")
+	game.assist = 1
+	before = _shot_ids()
+	dj.on_lead_note(1, 1)
+	var calm = _new_enemy_shots(before)
+	check(calm.size() == 1 and calm[0].hop == 0.0 and not conductor.eighth.is_connected(calm[0]._hop), "H2: assisted, DJ Squeak's notes keep their line")
+	game.assist = 0
+	dj.queue_free()
+	var fb = await _make_boss("res://scenes/enemies/bosses/frostbite.gd", Vector2(1000, 360))
+	fb.card = 0
+	before = _shot_ids()
+	fb.on_lead_note(1, 1)
+	var plain_note = _first_new_shot(before, "Frostbite's note")
+	check(plain_note != null and plain_note.hop == 0.0, "H2: other bosses' notes don't hop")
+	fb.queue_free()
+	await _clear_world()
+
+	# the hop itself: on the snare, there and back, eased over half a beat; not on other beats,
+	# not in the bridge, not right after it was fired
+	var n = EnemyShot.create(Vector2(700, 400), Vector2.LEFT, 0.0)
+	n.note = true
+	n.hop = -150.0
+	main.add_child(n)
+	n.age = 1.0
+	conductor.eighth.emit(4)   # beat 3 (the kick): no hop
+	conductor.eighth.emit(3)   # a hi-hat: no hop
+	check(n._glide_length == 0.0 and is_equal_approx(n.position.y, 400.0), "H2: notes don't hop on the kick or the hi-hat")
+	conductor.eighth.emit(2)   # the snare on beat 2
+	var length = n._glide_length
+	n._glide(length * 0.5)
+	var half = n.position.y
+	n._glide(length)
+	check(is_equal_approx(length, conductor.seconds_per_beat * 0.5) and absf(half - 325.0) < 0.5 and is_equal_approx(n.position.y, 250.0) and n._glide_length == 0.0,
+		"H2: on the snare a note glides an octave up over half a beat (%.1f at half time, %.1f at the end)" % [half, n.position.y])
+	conductor.eighth.emit(6)   # the snare on beat 4: back down
+	n._end_glide()
+	check(is_equal_approx(n.position.y, 400.0), "H2: the next snare takes the note back to its own line")
+	conductor.eighth.emit(20 * 8 + 2)   # a snare in the bridge
+	check(n._glide_length == 0.0, "H2: notes don't hop in the bridge")
+	conductor.eighth.emit(2)
+	conductor.eighth.emit(6)   # a new hop while one is running starts from the octave, not in between
+	n._end_glide()
+	check(is_equal_approx(n.position.y, 400.0), "H2: a hop still running when the next snare comes ends at its octave first")
+	n.age = 0.05
+	n._hop_born = conductor.song_time()
+	conductor.eighth.emit(10)
+	check(n._glide_length == 0.0, "H2: a note never hops on a snare it was (almost) fired on")
+	await _clear_world()
+
+	# Frostbite's hail: split orbs that speed up and shatter on the next downbeat, not the hi-hat
+	fb = await _make_boss("res://scenes/enemies/bosses/frostbite.gd", Vector2(1000, 360))
+	fb.card = 2
+	before = _shot_ids()
+	fb.hail(3, 120.0)
+	await frames(1)
+	var hail = _new_enemy_shots(before)
+	var hail_ok = hail.size() == 3
+	for h in hail:
+		hail_ok = hail_ok and h.kind == EnemyShot.Kind.ORB and h.split == 4 and h.split_on_downbeat and h.accel > 0.0 and h.skin == "ice" and h.source == "frostbite.hail"
+	check(hail_ok, "H2: Frostbite's hail: 3 hailstones that speed up and will shatter into 4")
+	fb.queue_free()
+	await frames(1)
+	var speed0 = hail[0].velocity.length() if hail.size() > 0 else 0.0
+	await frames(10)
+	check(hail.size() > 0 and hail[0].velocity.length() > speed0, "H2: hail speeds up as it flies")
+	for h in hail:
+		h.age = 1.0
+	before = _shot_ids()
+	conductor.eighth.emit(7)
+	conductor.eighth.emit(6)
+	check(_new_enemy_shots(before).is_empty() and hail.all(func(h): return not h.is_queued_for_deletion()), "H2: hail doesn't burst on the hi-hat")
+	conductor.eighth.emit(8)
+	await frames(1)
+	var shards = _new_enemy_shots(before)
+	check(shards.size() == 12 and shards.all(func(x): return x.kind == EnemyShot.Kind.RICE and x.skin == "ice" and x.source == "frostbite.hail"),
+		"H2: on the downbeat each hailstone shatters into 4 icicle shards (%d)" % shards.size())
+	await _clear_world()
+	game.assist = saved_assist
+	cat.is_invulnerable = false
+	await _clear_world()
