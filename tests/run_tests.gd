@@ -241,6 +241,7 @@ func _run():
 	await _boss_bullet_tests()
 	await _split_orb_tests()
 	await _signature_pattern_tests()
+	await _cheese_wheel_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -4859,9 +4860,115 @@ func _count_card_shots(path: String, card: int, track: String, first_bar: int, b
 # Bullets per card and kind over 16 bars (bars 4-19: the A and B sections), measured on main
 # before H2 (phase 42). The signatures may move bullets, never add or remove one.
 const SIGNATURE_COUNTS = {
-	0: {"dj_squeak": [[528, 0, 0], [272, 48, 0], [80, 416, 0]], "frostbite": [[48, 0, 298], [48, 288, 0], [96, 256, 144]]},
-	1: {"dj_squeak": [[296, 0, 0], [136, 48, 0], [40, 320, 0]], "frostbite": [[24, 0, 256], [24, 238, 0], [72, 208, 112]]},
+	0: {"dj_squeak": [[528, 0, 0], [272, 48, 0], [80, 416, 0]], "frostbite": [[48, 0, 298], [48, 288, 0], [96, 256, 144]],
+		"big_cheese": [[376, 0, 0], [214, 64, 0], [72, 320, 112]]},
+	1: {"dj_squeak": [[296, 0, 0], [136, 48, 0], [40, 320, 0]], "frostbite": [[24, 0, 256], [24, 238, 0], [72, 208, 112]],
+		"big_cheese": [[340, 0, 0], [166, 64, 0], [36, 272, 104]]},
 }
+# (The Big Cheese's counts were measured on main before his wheel, phase 43.)
+
+
+# Backlog H2 (phase 43): The Big Cheese's rolling cheese wheel replaces the downbeat ring of
+# "Wheel of Fortune" (same bullets: the count test above).
+func _cheese_wheel_tests():
+	await _start_main()
+	await _clear_world()
+	var conductor = root.get_node("Conductor")
+	var saved_assist = game.assist
+	var saved_challenge = game.challenge
+	var saved_offset = conductor.offset_ms
+	game.challenge = game.Challenge.NORMAL
+	game.assist = 0
+	conductor.offset_ms = 0.0
+	cat.position = Vector2(200, 360)
+	cat.is_invulnerable = true
+	var spb = conductor.seconds_per_beat
+	var cheese_script = load("res://scenes/enemies/bosses/big_cheese.gd")
+	var bc = await _make_boss("res://scenes/enemies/bosses/big_cheese.gd", Vector2(1000, 360))
+	bc.card = 0
+	bc.mirror = 1.0
+	var launch = 12 * 4   # the downbeat of bar 12 (the B section)
+	conductor.time_override = launch * spb
+	var before = _shot_ids()
+	bc.on_beat(launch)
+	var rim = _new_enemy_shots(before)
+	var center = Vector2(1000.0 - bc.hit_radius * 0.5, 360.0)
+	var ok = rim.size() == 16
+	var cuts = 0
+	for x in rim:
+		ok = ok and x.kind == EnemyShot.Kind.CANDY and x.source == "big_cheese.wheel" and x.skin == "cheese" and x.wheel_break == (launch + 3) * 2
+		ok = ok and x.wheel_center.is_equal_approx(center) and x.wheel_velocity.x < 0.0 and is_zero_approx(x.wheel_velocity.y)
+		ok = ok and absf(x.position.distance_to(center) - cheese_script.WHEEL_RADIUS * EnemyShot.WHEEL_OPEN) < 0.5
+		ok = ok and conductor.eighth.is_connected(x._wheel_eighth)
+		if not is_nan(x.wheel_cut):
+			cuts += 1
+	check(ok and cuts == 4, "H2: The Big Cheese's downbeat ring is a cheese wheel: 16 red-wax bullets on a rim, 4 cuts, breaking on the clap 3 beats later")
+	# a quarter turn a beat by the music clock, opened to its full radius after half a beat
+	var a0 = rim[0].wheel_angle
+	conductor.time_override = (launch + 1.5) * spb
+	rim[0]._physics_process(0.0)
+	var want = center + Vector2.from_angle(a0 + EnemyShot.WHEEL_SPIN * 1.5) * cheese_script.WHEEL_RADIUS
+	check(rim[0].position.distance_to(want) < 0.5 and rim[0].wheel_break >= 0,
+		"H2: the wheel turns a quarter turn a beat by the music clock (%.1f px off)" % rim[0].position.distance_to(want))
+	# not on the eighths before the clap; on the clap every wedge flies off as one slice
+	for e in range(launch * 2, (launch + 3) * 2):
+		conductor.eighth.emit(e)
+	check(rim.all(func(x): return x.wheel_break >= 0), "H2: the wheel holds together until the clap")
+	conductor.time_override = (launch + 3) * spb
+	for x in rim:
+		x._physics_process(0.0)
+	conductor.eighth.emit((launch + 3) * 2)
+	var slices = {}
+	for x in rim:
+		var key = "%.2f" % x.velocity.angle()
+		slices[key] = slices.get(key, 0) + 1
+	var middles = []
+	for x in rim:
+		if not is_nan(x.wheel_cut):
+			middles.append(x.wheel_out.angle())
+	var spread_ok = middles.size() == 4
+	for i in middles.size():
+		for j in range(i + 1, middles.size()):
+			var d = absf(wrapf(middles[i] - middles[j], -PI, PI))
+			spread_ok = spread_ok and (is_equal_approx(d, PI / 2.0) or is_equal_approx(d, PI))
+	check(rim.all(func(x): return x.wheel_break == -1 and is_equal_approx(x.velocity.length(), 160.0 * game.shot_speed_factor()))
+		and slices.size() == 4 and slices.values().all(func(v): return v == 4) and spread_ok,
+		"H2: on the clap the wheel breaks into 4 slices of 4, flying straight out at the ring's speed, a quarter turn apart")
+	# each slice leaves from the wedge's place on the rim: its middle bullet sits on its own direction
+	var lefty = rim.filter(func(x): return x.wheel_out.x < -1.0)
+	check(lefty.size() >= 4 and lefty.all(func(x): return (x.position - center).normalized().dot(x.wheel_out.normalized()) > 0.85),
+		"H2: each slice flies away from the middle of the wheel")
+	await _clear_world()
+
+	# the calm bars (intro, bridge): the plain ring
+	bc = await _make_boss("res://scenes/enemies/bosses/big_cheese.gd", Vector2(1000, 360))
+	bc.card = 0
+	before = _shot_ids()
+	bc.on_beat(20 * 4)
+	var calm = _new_enemy_shots(before)
+	check(calm.size() == 16 and calm.all(func(x): return x.source == "big_cheese.ring" and x.wheel_break == -1), "H2: in the bridge The Big Cheese fires the plain ring")
+	# with help (assist 2) the wheel has the ring's 12 bullets, 3 a wedge
+	game.assist = 2
+	conductor.time_override = launch * spb
+	before = _shot_ids()
+	bc.on_beat(launch)
+	var small = _new_enemy_shots(before)
+	var outs = {}
+	for x in small:
+		outs[x.wheel_out] = outs.get(x.wheel_out, 0) + 1
+	check(small.size() == 12 and outs.size() == 4 and outs.values().all(func(v): return v == 3), "H2: with help the wheel keeps the ring's smaller count (12, 3 a slice)")
+	# a missed clap (a long hitch, a restart): the wheel breaks on its own instead of rolling on
+	conductor.time_override = (launch + 4.5) * spb
+	for x in small:
+		x._physics_process(0.016)
+	check(small.all(func(x): return x.wheel_break == -1 and x.velocity == x.wheel_out), "H2: a wheel whose clap was missed breaks on its own")
+	bc.queue_free()
+	conductor.time_override = -1.0
+	conductor.offset_ms = saved_offset
+	game.assist = saved_assist
+	game.challenge = saved_challenge
+	cat.is_invulnerable = false
+	await _clear_world()
 
 
 func _signature_pattern_tests():
@@ -4877,14 +4984,14 @@ func _signature_pattern_tests():
 	var report = []
 	for assist in [0, 1]:
 		game.assist = assist
-		for boss in [["dj_squeak", "boss6"], ["frostbite", "boss7"]]:
+		for boss in [["dj_squeak", "boss6"], ["frostbite", "boss7"], ["big_cheese", "boss5"]]:
 			for card in 3:
 				var c = await _count_card_shots("res://scenes/enemies/bosses/%s.gd" % boss[0], card, boss[1], 4, 16)
 				var got = [c[EnemyShot.Kind.CANDY], c[EnemyShot.Kind.RICE], c[EnemyShot.Kind.ORB]]
-				if got != SIGNATURE_COUNTS[assist][boss[0]][card]:
+				if got != SIGNATURE_COUNTS[assist].get(boss[0], [[], [], []])[card]:
 					same = false
 					report.append("a%d %s c%d %s" % [assist, boss[0], card, str(got)])
-	check(same, "H2: DJ Squeak and Frostbite fire the same bullets per card and kind as before (%s)" % ", ".join(report))
+	check(same, "H2: DJ Squeak, Frostbite and The Big Cheese fire the same bullets per card and kind as before (%s)" % ", ".join(report))
 
 	# DJ Squeak's notes: the octave each pitch jumps to, never while assisted, not for other bosses
 	var boss_script = load("res://scenes/enemies/bosses/boss.gd")

@@ -97,6 +97,25 @@ var _hop_born: float = -1.0
 var _glide_start: int = -1      # eighth the hop in progress started on (it lands on the next one); -1 = none
 var _glide_total: float = 0.0   # px of the hop in progress
 var _glide_done: float = 0.0    # px of it already moved
+# Backlog H2 (The Big Cheese): a bullet on the rim of a rolling cheese wheel (BigCheese.wheel).
+# The wheel's centre rolls left at wheel_velocity (physics time, with the beat pulse); the rim turns
+# a quarter turn a beat by the MUSIC clock (WHEEL_SPIN), so after WHEEL_BEATS beats every bullet is
+# exactly where the wheel breaks; it opens from WHEEL_OPEN of its radius in the first half beat (it
+# rolls out of the boss). On the eighth `wheel_break` (a clap) it leaves the rim and flies off at
+# `wheel_out`, the velocity of its whole wedge, so each wedge flies away as one slice.
+# `velocity` is kept as the rim's real velocity while rolling (the bots read it).
+const WHEEL_SPIN = -PI / 2.0   # rad a beat: rolling left turns the wheel anticlockwise on screen
+const WHEEL_BEATS = 3          # beats from the launch (a downbeat) to the break (the clap on beat 4)
+const WHEEL_OPEN = 0.45
+const WHEEL_CUT = Color(0.55, 0.08, 0.06, 0.75)   # the cut lines between wedges: dark red wax
+var wheel_break: int = -1          # eighth it breaks on; -1 = not on a wheel
+var wheel_center: Vector2
+var wheel_velocity: Vector2
+var wheel_radius: float = 0.0
+var wheel_angle: float = 0.0       # its angle on the rim at the launch
+var wheel_beat: float = 0.0        # the launch beat
+var wheel_out: Vector2             # its wedge's velocity after the break
+var wheel_cut: float = NAN         # not NAN: draws the cut at this angle from its own (one per wedge)
 var windy = false      # SUMMIT WINDS (PlanetTwists): the gust pushes it up or down
 # Backlog 0.D5 step 3: a boss melody note (Boss.staff_note) is tinted lilac like the stave lines
 # and drawn with a stem and a flag, so it reads as a note flying straight along its line.
@@ -301,6 +320,65 @@ func _glide_step() -> void:
 		queue_redraw()   # the chevron points at the next jump
 
 
+# Puts the shot on a rolling wheel (see wheel_break). Call after it entered the tree.
+func ride_wheel(center: Vector2, center_velocity: Vector2, radius: float, angle: float, launch_beat: int, out: Vector2, cut: float = NAN) -> void:
+	wheel_center = center
+	wheel_velocity = center_velocity
+	wheel_radius = radius
+	wheel_angle = angle
+	wheel_beat = float(launch_beat)
+	wheel_break = (launch_beat + WHEEL_BEATS) * 2
+	wheel_out = out
+	wheel_cut = cut
+	_roll(0.0)
+	if wheel_break >= 0 and not Conductor.eighth.is_connected(_wheel_eighth):
+		Conductor.eighth.connect(_wheel_eighth)
+
+
+# Beats rolled since the launch, by the music clock, held between 0 and WHEEL_BEATS.
+func _wheel_turns() -> float:
+	return clampf(Conductor.beat_position() - wheel_beat, 0.0, WHEEL_BEATS)
+
+
+func _wheel_rim_angle() -> float:
+	return wheel_angle + WHEEL_SPIN * _wheel_turns()
+
+
+func _roll(delta: float) -> void:
+	var gone = Conductor.beat_position() - wheel_beat
+	if gone > WHEEL_BEATS + 1.0 or gone < -1.0:
+		_break_wheel()   # the break was missed (a long hitch, or the song restarted under it)
+		return
+	if pulse:
+		var p = 1.0 - Conductor.frame_phase
+		wheel_center += wheel_velocity * (0.7 + 0.9 * p * p) * delta
+	else:
+		wheel_center += wheel_velocity * delta
+	var turns = _wheel_turns()
+	var radius = wheel_radius * minf(WHEEL_OPEN + (1.0 - WHEEL_OPEN) * turns * 2.0, 1.0)
+	var a = _wheel_rim_angle()
+	position = wheel_center + Vector2.from_angle(a) * radius
+	var spin = WHEEL_SPIN / maxf(Conductor.seconds_per_beat, 0.01)
+	velocity = wheel_velocity + Vector2.from_angle(a + PI / 2.0) * radius * spin
+	if not is_nan(wheel_cut):
+		queue_redraw()
+
+
+func _wheel_eighth(n: int) -> void:
+	if wheel_break >= 0 and n >= wheel_break:
+		_break_wheel()
+
+
+func _break_wheel() -> void:
+	if wheel_break < 0:
+		return
+	wheel_break = -1
+	velocity = wheel_out
+	if Conductor.eighth.is_connected(_wheel_eighth):
+		Conductor.eighth.disconnect(_wheel_eighth)
+	queue_redraw()
+
+
 func _burst(_n: int):
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
@@ -324,6 +402,12 @@ func _draw():
 		for angle in split_angles():
 			var d = Vector2.from_angle(angle - rotation)
 			draw_line(d * inner, d * (inner + SPLIT_TICK_LENGTH), tick, 2.0)
+	if wheel_break >= 0 and not is_nan(wheel_cut):
+		# the cut between this wedge and the next: from the wheel's centre to just inside the rim
+		var hub = wheel_center - position
+		var rim = (position - wheel_center).length()
+		var d = Vector2.from_angle(_wheel_rim_angle() + wheel_cut)
+		draw_line(hub, hub + d * rim * 0.85, HIGH_CONTRAST_LINE if Game.high_contrast else WHEEL_CUT, 3.0)
 	if not note:
 		return
 	var color = HIGH_CONTRAST_LINE if Game.high_contrast else NOTE_STEM
@@ -389,6 +473,14 @@ func _physics_process(delta):
 		_face()
 	if _glide_start >= 0:
 		_glide_step()
+	if wheel_break >= 0:
+		_roll(delta)
+		if wheel_break >= 0:
+			if pulse:
+				var q = 1.0 - Conductor.frame_phase
+				sprite.scale = Vector2.ONE * SPRITE_SCALE * (HIGH_CONTRAST_SCALE if Game.high_contrast else 1.0) * (1.0 + PULSE_SWELL * q * q * q)
+			_check_graze()
+			return
 	if pulse:
 		var p = 1.0 - Conductor.frame_phase
 		position += velocity * (0.7 + 0.9 * p * p) * delta
