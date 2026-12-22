@@ -555,12 +555,18 @@ func fan(count: int, spread_degrees: float, speed: float):
 
 func ring(count: int, speed: float, offset_angle: float = 0.0, kind: int = 0):
 	var outer = _tag("ring")
-	count = dense(count)
-	if Game.assist >= 2:
-		count = max(count - 4, 6)
+	count = ring_count(count)
 	for i in count:
 		fire_shot(Vector2.from_angle(offset_angle + TAU * i / count), speed, kind)
 	shot_tag = outer
+
+
+# Bullets in a ring for this challenge and assist (also The Big Cheese's wheel).
+static func ring_count(count: int) -> int:
+	count = dense(count)
+	if Game.assist >= 2:
+		count = maxi(count - 4, 6)
+	return count
 
 
 # Touhou-style helpers -------------------------------------------------------------------

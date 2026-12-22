@@ -26,7 +26,8 @@ a battery and, if a spell hit it, a **mech part**.
 Some bosses throw glowing orbs with little ticks around them: soon after, each one pops into small bullets
 that fly along its ticks. Captain Frostbite's hailstones speed up and shatter on the next "one" of the bar.
 DJ Squeak's music notes jump up or down on every clap (the white arrows show where) but never leave the
-faint lines; with help on (after a game over, or RELAXED) they stay put.
+faint lines; with help on (after a game over, or RELAXED) they stay put. The Big Cheese rolls a cheese
+wheel out of himself; on beat 4 it breaks and its slices fly straight out from the middle: fly through the gaps.
 
 ## Power-ups and helpers
 - **Cheese:** spell fuel. **Batteries** come from on-beat streaks (every 24 in a row).
