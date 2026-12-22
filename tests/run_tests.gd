@@ -4894,22 +4894,32 @@ func _cheese_wheel_tests():
 	var rim = _new_enemy_shots(before)
 	var center = Vector2(1000.0 - bc.hit_radius * 0.5, 360.0)
 	var ok = rim.size() == 16
-	var cuts = 0
 	for x in rim:
 		ok = ok and x.kind == EnemyShot.Kind.CANDY and x.source == "big_cheese.wheel" and x.skin == "cheese" and x.wheel_break == (launch + 3) * 2
-		ok = ok and x.wheel_center.is_equal_approx(center) and x.wheel_velocity.x < 0.0 and is_zero_approx(x.wheel_velocity.y)
+		ok = ok and x.wheel_center.is_equal_approx(center) and x.wheel_roll > 0.0 and not x.edible()
 		ok = ok and absf(x.position.distance_to(center) - cheese_script.WHEEL_RADIUS * EnemyShot.WHEEL_OPEN) < 0.5
 		ok = ok and conductor.eighth.is_connected(x._wheel_eighth)
-		if not is_nan(x.wheel_cut):
-			cuts += 1
-	check(ok and cuts == 4, "H2: The Big Cheese's downbeat ring is a cheese wheel: 16 red-wax bullets on a rim, 4 cuts, breaking on the clap 3 beats later")
-	# a quarter turn a beat by the music clock, opened to its full radius after half a beat
+	var cutters = rim.filter(func(x): return x._draws_cut())
+	check(ok and cutters.size() == 4, "H2: The Big Cheese's downbeat ring is a cheese wheel: 16 red-wax bullets on a rim, 4 cuts, breaking on the clap 3 beats later, not eaten for cheese while rolling")
+	# rolls and turns a quarter turn a beat by the music clock (eased like the pulse), without slipping
 	var a0 = rim[0].wheel_angle
 	conductor.time_override = (launch + 1.5) * spb
+	var saved_scale = Engine.time_scale
+	Engine.time_scale = 0.3   # slow motion while drawing: the wheel still follows the music
 	rim[0]._physics_process(0.0)
-	var want = center + Vector2.from_angle(a0 + EnemyShot.WHEEL_SPIN * 1.5) * cheese_script.WHEEL_RADIUS
-	check(rim[0].position.distance_to(want) < 0.5 and rim[0].wheel_break >= 0,
-		"H2: the wheel turns a quarter turn a beat by the music clock (%.1f px off)" % rim[0].position.distance_to(want))
+	Engine.time_scale = saved_scale
+	var turns = EnemyShot.wheel_progress(1.5)
+	var hub = center + Vector2.LEFT * cheese_script.WHEEL_RADIUS * PI / 2.0 * turns
+	var want = hub + Vector2.from_angle(a0 + EnemyShot.WHEEL_SPIN * turns) * cheese_script.WHEEL_RADIUS
+	check(rim[0].position.distance_to(want) < 0.5 and rim[0].wheel_break >= 0 and is_equal_approx(EnemyShot.wheel_progress(2.0), 2.0) and EnemyShot.wheel_progress(0.5) > 0.5,
+		"H2: the wheel rolls and turns a quarter turn a beat by the music clock, also in slow motion (%.1f px off)" % rim[0].position.distance_to(want))
+	# a cut moves to the next bullet of its wedge when the one drawing it is erased
+	var cutter = cutters[0]
+	var mate = cutter.wheel_mates[1]
+	cutter.queue_free()
+	check(mate._draws_cut() and rim.filter(func(x): return is_instance_valid(x) and not x.is_queued_for_deletion() and x._draws_cut()).size() == 4,
+		"H2: an erased bullet hands its wedge's cut line to the next one")
+	rim.erase(cutter)
 	# not on the eighths before the clap; on the clap every wedge flies off as one slice
 	for e in range(launch * 2, (launch + 3) * 2):
 		conductor.eighth.emit(e)
@@ -4920,24 +4930,20 @@ func _cheese_wheel_tests():
 	conductor.eighth.emit((launch + 3) * 2)
 	var slices = {}
 	for x in rim:
-		var key = "%.2f" % x.velocity.angle()
-		slices[key] = slices.get(key, 0) + 1
-	var middles = []
-	for x in rim:
-		if not is_nan(x.wheel_cut):
-			middles.append(x.wheel_out.angle())
+		slices[x.wheel_out] = slices.get(x.wheel_out, 0) + 1
+	var middles = slices.keys().map(func(v): return v.angle())
 	var spread_ok = middles.size() == 4
 	for i in middles.size():
 		for j in range(i + 1, middles.size()):
 			var d = absf(wrapf(middles[i] - middles[j], -PI, PI))
 			spread_ok = spread_ok and (is_equal_approx(d, PI / 2.0) or is_equal_approx(d, PI))
-	check(rim.all(func(x): return x.wheel_break == -1 and is_equal_approx(x.velocity.length(), 160.0 * game.shot_speed_factor()))
-		and slices.size() == 4 and slices.values().all(func(v): return v == 4) and spread_ok,
-		"H2: on the clap the wheel breaks into 4 slices of 4, flying straight out at the ring's speed, a quarter turn apart")
-	# each slice leaves from the wedge's place on the rim: its middle bullet sits on its own direction
-	var lefty = rim.filter(func(x): return x.wheel_out.x < -1.0)
-	check(lefty.size() >= 4 and lefty.all(func(x): return (x.position - center).normalized().dot(x.wheel_out.normalized()) > 0.85),
-		"H2: each slice flies away from the middle of the wheel")
+	check(rim.all(func(x): return x.wheel_break == -1 and x.velocity == x.wheel_out and x.edible() and is_equal_approx(x.velocity.length(), 160.0 * game.shot_speed_factor()))
+		and slices.values().all(func(v): return v >= 3) and spread_ok,
+		"H2: on the clap the wheel breaks into 4 slices, flying straight out at the ring's speed, a quarter turn apart")
+	# each slice leaves from the wedge's place on the rim, straight away from the middle
+	var rolled = -cheese_script.WHEEL_RADIUS * PI / 2.0 * 3.0
+	check(rim.all(func(x): return (x.position - x.wheel_center).normalized().dot(x.wheel_out.normalized()) > 0.85 and absf(x.wheel_center.x - center.x - rolled) < 0.5),
+		"H2: each slice flies away from the middle of the wheel, which rolled about 245 px")
 	await _clear_world()
 
 	# the calm bars (intro, bridge): the plain ring
@@ -4947,6 +4953,33 @@ func _cheese_wheel_tests():
 	bc.on_beat(20 * 4)
 	var calm = _new_enemy_shots(before)
 	check(calm.size() == 16 and calm.all(func(x): return x.source == "big_cheese.ring" and x.wheel_break == -1), "H2: in the bridge The Big Cheese fires the plain ring")
+	# the first A section: a wheel on even bars only (the signature builds with the song)
+	before = _shot_ids()
+	bc.on_beat(5 * 4)
+	var odd_a = _new_enemy_shots(before)
+	conductor.time_override = 6 * 4 * spb
+	before = _shot_ids()
+	bc.on_beat(6 * 4)
+	var even_a = _new_enemy_shots(before)
+	check(odd_a.size() == 16 and odd_a.all(func(x): return x.wheel_break == -1) and even_a.size() == 16 and even_a.all(func(x): return x.wheel_break >= 0),
+		"H2: in the first A section only every other bar is a wheel")
+	await _clear_world()
+	bc = await _make_boss("res://scenes/enemies/bosses/big_cheese.gd", Vector2(1000, 360))
+	bc.card = 0
+	# HARD's denser ring: more, similar slices (22 bullets: 5 wedges)
+	game.challenge = game.Challenge.HARD
+	conductor.time_override = launch * spb
+	before = _shot_ids()
+	bc.on_beat(launch)
+	var hard = _new_enemy_shots(before)
+	var hard_outs = {}
+	for x in hard:
+		hard_outs[x.wheel_out] = hard_outs.get(x.wheel_out, 0) + 1
+	check(hard.size() == 22 and hard_outs.size() == 5 and hard.filter(func(x): return x._draws_cut()).size() == 5, "H2: HARD's wheel (22 bullets) breaks into 5 slices")
+	game.challenge = game.Challenge.NORMAL
+	await _clear_world()
+	bc = await _make_boss("res://scenes/enemies/bosses/big_cheese.gd", Vector2(1000, 360))
+	bc.card = 0
 	# with help (assist 2) the wheel has the ring's 12 bullets, 3 a wedge
 	game.assist = 2
 	conductor.time_override = launch * spb

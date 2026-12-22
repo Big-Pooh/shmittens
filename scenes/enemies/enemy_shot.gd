@@ -98,24 +98,31 @@ var _glide_start: int = -1      # eighth the hop in progress started on (it land
 var _glide_total: float = 0.0   # px of the hop in progress
 var _glide_done: float = 0.0    # px of it already moved
 # Backlog H2 (The Big Cheese): a bullet on the rim of a rolling cheese wheel (BigCheese.wheel).
-# The wheel's centre rolls left at wheel_velocity (physics time, with the beat pulse); the rim turns
-# a quarter turn a beat by the MUSIC clock (WHEEL_SPIN), so after WHEEL_BEATS beats every bullet is
-# exactly where the wheel breaks; it opens from WHEEL_OPEN of its radius in the first half beat (it
-# rolls out of the boss). On the eighth `wheel_break` (a clap) it leaves the rim and flies off at
-# `wheel_out`, the velocity of its whole wedge, so each wedge flies away as one slice.
-# `velocity` is kept as the rim's real velocity while rolling (the bots read it).
+# The whole wheel moves by the MUSIC clock (rhythm review: a centre in physics time slipped against
+# the rim in the slow motion while drawing): it rolls left `wheel_roll` px a beat and turns a quarter
+# turn a beat (WHEEL_SPIN), without slipping, eased within each beat like the beat pulse of every
+# boss bullet (fast after the beat, gliding before the next). So after WHEEL_BEATS beats every bullet
+# is exactly where the wheel breaks, at any time scale. It opens from WHEEL_OPEN of its radius in the
+# first half beat (it rolls out of the boss). On the eighth `wheel_break` (a clap) it leaves the rim
+# and flies off at `wheel_out`, the velocity of its whole wedge, so each wedge flies away as one slice.
+# `velocity` is kept as the rim's real velocity in game time while rolling (the bots read it).
+# Rolling bullets are not "eaten" for cheese by Spread pellets (game-balance: the rim sat on the aim
+# line for 3 beats), they are only erased.
 const WHEEL_SPIN = -PI / 2.0   # rad a beat: rolling left turns the wheel anticlockwise on screen
 const WHEEL_BEATS = 3          # beats from the launch (a downbeat) to the break (the clap on beat 4)
 const WHEEL_OPEN = 0.45
-const WHEEL_CUT = Color(0.55, 0.08, 0.06, 0.75)   # the cut lines between wedges: dark red wax
+const WHEEL_CUT = Color(0.55, 0.08, 0.06, 0.75)      # the cut lines between wedges: dark red wax
+const WHEEL_CUT_WARN = Color(1.0, 0.92, 0.7, 0.95)   # ...turning cream over the last beat (the break is coming)
 var wheel_break: int = -1          # eighth it breaks on; -1 = not on a wheel
+var wheel_start: Vector2           # the wheel's centre at the launch
 var wheel_center: Vector2
-var wheel_velocity: Vector2
+var wheel_roll: float = 0.0        # px the centre rolls left a beat
 var wheel_radius: float = 0.0
 var wheel_angle: float = 0.0       # its angle on the rim at the launch
 var wheel_beat: float = 0.0        # the launch beat
 var wheel_out: Vector2             # its wedge's velocity after the break
-var wheel_cut: float = NAN         # not NAN: draws the cut at this angle from its own (one per wedge)
+var wheel_cut: float = NAN         # the cut before its wedge, as an angle from its own rim angle;
+var wheel_mates: Array = []        # drawn by the first bullet of the wedge (wheel_mates) still flying
 var windy = false      # SUMMIT WINDS (PlanetTwists): the gust pushes it up or down
 # Backlog 0.D5 step 3: a boss melody note (Boss.staff_note) is tinted lilac like the stave lines
 # and drawn with a stem and a flag, so it reads as a note flying straight along its line.
@@ -321,47 +328,60 @@ func _glide_step() -> void:
 
 
 # Puts the shot on a rolling wheel (see wheel_break). Call after it entered the tree.
-func ride_wheel(center: Vector2, center_velocity: Vector2, radius: float, angle: float, launch_beat: int, out: Vector2, cut: float = NAN) -> void:
+func ride_wheel(center: Vector2, roll: float, radius: float, angle: float, launch_beat: int, out: Vector2, cut: float, mates: Array) -> void:
+	wheel_start = center
 	wheel_center = center
-	wheel_velocity = center_velocity
+	wheel_roll = roll
 	wheel_radius = radius
 	wheel_angle = angle
 	wheel_beat = float(launch_beat)
 	wheel_break = (launch_beat + WHEEL_BEATS) * 2
 	wheel_out = out
 	wheel_cut = cut
-	_roll(0.0)
-	if wheel_break >= 0 and not Conductor.eighth.is_connected(_wheel_eighth):
+	wheel_mates = mates
+	_roll()
+	if wheel_break >= 0:   # (_roll breaks a wheel launched too late at once)
 		Conductor.eighth.connect(_wheel_eighth)
 
 
-# Beats rolled since the launch, by the music clock, held between 0 and WHEEL_BEATS.
-func _wheel_turns() -> float:
-	return clampf(Conductor.beat_position() - wheel_beat, 0.0, WHEEL_BEATS)
+# Beats rolled, eased within each beat like the pulse (0.7 + 0.9 (1 - phase)^2 integrated: 0.7 x +
+# 0.3 (1 - (1 - x)^3)), so whole beats land on whole quarter turns.
+static func wheel_progress(beats: float) -> float:
+	var whole = floorf(beats)
+	var x = beats - whole
+	return whole + 0.7 * x + 0.3 * (1.0 - pow(1.0 - x, 3.0))
 
 
-func _wheel_rim_angle() -> float:
-	return wheel_angle + WHEEL_SPIN * _wheel_turns()
+func _wheel_rim_angle(beats: float) -> float:
+	return wheel_angle + WHEEL_SPIN * wheel_progress(beats)
 
 
-func _roll(delta: float) -> void:
+# Places the bullet on the rim for the music clock's beat (`gone` beats since the launch).
+func _roll() -> void:
 	var gone = Conductor.beat_position() - wheel_beat
 	if gone > WHEEL_BEATS + 1.0 or gone < -1.0:
 		_break_wheel()   # the break was missed (a long hitch, or the song restarted under it)
 		return
-	if pulse:
-		var p = 1.0 - Conductor.frame_phase
-		wheel_center += wheel_velocity * (0.7 + 0.9 * p * p) * delta
-	else:
-		wheel_center += wheel_velocity * delta
-	var turns = _wheel_turns()
-	var radius = wheel_radius * minf(WHEEL_OPEN + (1.0 - WHEEL_OPEN) * turns * 2.0, 1.0)
-	var a = _wheel_rim_angle()
+	var beats = clampf(gone, 0.0, WHEEL_BEATS)
+	var turns = wheel_progress(beats)
+	wheel_center = wheel_start + Vector2.LEFT * wheel_roll * turns
+	var open = WHEEL_OPEN + (1.0 - WHEEL_OPEN) * beats * 2.0
+	var radius = wheel_radius * minf(open, 1.0)
+	var a = _wheel_rim_angle(beats)
 	position = wheel_center + Vector2.from_angle(a) * radius
-	var spin = WHEEL_SPIN / maxf(Conductor.seconds_per_beat, 0.01)
-	velocity = wheel_velocity + Vector2.from_angle(a + PI / 2.0) * radius * spin
+	# the real velocity in game px/s (slow motion: the music runs on while game time crawls)
+	var rate = 0.0
+	if gone > 0.0 and gone < WHEEL_BEATS:
+		var x = gone - floorf(gone)
+		rate = (0.7 + 0.9 * (1.0 - x) * (1.0 - x)) / maxf(Conductor.seconds_per_beat, 0.01) / maxf(Engine.time_scale, 0.05)
+	velocity = (Vector2.LEFT * wheel_roll + Vector2.from_angle(a + PI / 2.0) * wheel_radius * WHEEL_SPIN) * rate
 	if not is_nan(wheel_cut):
 		queue_redraw()
+
+
+# Rolling bullets don't feed spell charges when Spread erases them (see wheel_break).
+func edible() -> bool:
+	return wheel_break < 0
 
 
 func _wheel_eighth(n: int) -> void:
@@ -377,6 +397,17 @@ func _break_wheel() -> void:
 	if Conductor.eighth.is_connected(_wheel_eighth):
 		Conductor.eighth.disconnect(_wheel_eighth)
 	queue_redraw()
+
+
+# The first bullet of its wedge still flying draws the wedge's cut (a laser or a spell may have
+# erased the others).
+func _draws_cut() -> bool:
+	if is_nan(wheel_cut):
+		return false
+	for mate in wheel_mates:
+		if is_instance_valid(mate) and not mate.is_queued_for_deletion():
+			return mate == self
+	return false
 
 
 func _burst(_n: int):
@@ -402,12 +433,16 @@ func _draw():
 		for angle in split_angles():
 			var d = Vector2.from_angle(angle - rotation)
 			draw_line(d * inner, d * (inner + SPLIT_TICK_LENGTH), tick, 2.0)
-	if wheel_break >= 0 and not is_nan(wheel_cut):
-		# the cut between this wedge and the next: from the wheel's centre to just inside the rim
+	if wheel_break >= 0 and _draws_cut():
+		# the cut between this wedge and the one before: from the wheel's centre to just inside the
+		# rim, dark red wax, turning cream and wider over the last beat before the break
+		var beats = clampf(Conductor.beat_position() - wheel_beat, 0.0, WHEEL_BEATS)
 		var hub = wheel_center - position
 		var rim = (position - wheel_center).length()
-		var d = Vector2.from_angle(_wheel_rim_angle() + wheel_cut)
-		draw_line(hub, hub + d * rim * 0.85, HIGH_CONTRAST_LINE if Game.high_contrast else WHEEL_CUT, 3.0)
+		var d = Vector2.from_angle(_wheel_rim_angle(beats) + wheel_cut)
+		var warn = clampf(beats - (WHEEL_BEATS - 1.0), 0.0, 1.0)
+		var color = HIGH_CONTRAST_LINE if Game.high_contrast else WHEEL_CUT.lerp(WHEEL_CUT_WARN, warn)
+		draw_line(hub, hub + d * rim * 0.85, color, 3.0 + 2.0 * warn)
 	if not note:
 		return
 	var color = HIGH_CONTRAST_LINE if Game.high_contrast else NOTE_STEM
@@ -474,23 +509,28 @@ func _physics_process(delta):
 	if _glide_start >= 0:
 		_glide_step()
 	if wheel_break >= 0:
-		_roll(delta)
+		_roll()
 		if wheel_break >= 0:
 			if pulse:
-				var q = 1.0 - Conductor.frame_phase
-				sprite.scale = Vector2.ONE * SPRITE_SCALE * (HIGH_CONTRAST_SCALE if Game.high_contrast else 1.0) * (1.0 + PULSE_SWELL * q * q * q)
+				_swell()
 			_check_graze()
-			return
+			return   # (no bounds check: it rolls about 300 px, then breaks, also if its clap is missed)
 	if pulse:
 		var p = 1.0 - Conductor.frame_phase
 		position += velocity * (0.7 + 0.9 * p * p) * delta
-		# (high contrast keeps its bigger bullets: the swell used to reset them to normal size)
-		sprite.scale = Vector2.ONE * SPRITE_SCALE * (HIGH_CONTRAST_SCALE if Game.high_contrast else 1.0) * (1.0 + PULSE_SWELL * p * p * p)
+		_swell()
 	else:
 		position += velocity * delta
 	_check_graze()
 	if not BOUNDS.has_point(position):
 		queue_free()
+
+
+# Boss bullets swell on the beat (high contrast keeps its bigger bullets: the swell used to reset
+# them to normal size).
+func _swell() -> void:
+	var p = 1.0 - Conductor.frame_phase
+	sprite.scale = Vector2.ONE * SPRITE_SCALE * (HIGH_CONTRAST_SCALE if Game.high_contrast else 1.0) * (1.0 + PULSE_SWELL * p * p * p)
 
 
 func _check_graze():

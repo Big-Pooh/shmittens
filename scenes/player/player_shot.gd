@@ -116,7 +116,8 @@ func _on_area_entered(area):
 		_crit_popup(area.global_position)
 	if area is EnemyShot:
 		area.queue_free()   # spread pellets erase bullets and keep going...
-		Game.eat_bullet()   # ...and eaten bullets feed your spell charges
+		if area.edible():
+			Game.eat_bullet()   # ...and eaten bullets feed your spell charges (not a rolling cheese wheel's)
 		return
 	if spent:
 		return

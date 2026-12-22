@@ -64,7 +64,8 @@ func _ready():
 	yarn_bar.value = Game.yarn_hits
 	_on_weapon(Game.weapon)
 	Game.weapon_changed.connect(_on_weapon)
-	Game.hint.connect(func(t): queue_banner(t, Color(0.6, 1, 0.75), 22))
+	# hints are sentences: on screen long enough to read (first-time player, phase 43: 1.1 s was not)
+	Game.hint.connect(func(t): queue_banner(t, Color(0.6, 1, 0.75), 22, HINT_SHOW))
 	Game.dance_changed.connect(_on_dance)
 	Game.twist_changed.connect(_on_twist)
 	boss_box.add_child(card_label)
@@ -504,6 +505,7 @@ func flash_text(text: String, color: Color):
 # for at least BANNER_MIN s. Duplicate texts already waiting are dropped.
 const BANNER_MIN = 0.6
 const BANNER_SHOW = 1.1
+const HINT_SHOW = 3.0
 var banner_queue: Array = []
 var banner_busy = 0.0
 
