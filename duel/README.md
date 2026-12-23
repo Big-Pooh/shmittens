@@ -1,0 +1,23 @@
+# Shmittens! Musical Duel
+A game of its own, next to the shooter: the mice play a rhythm while you dodge their bullets, a 3-2-1, then you play it back.
+8 planets, each with its own song, boss and twist; power-ups; a power solo; stars, hats, saves; Side B after the ending; an endless and a daily jam.
+Built for phones first (one thumb: drag to fly, tap to play), also mouse + keyboard and gamepad.
+
+| File | What |
+|---|---|
+| `worlds.gd` | all content: planets, tunes (as strings), bosses, jokes, power-ups, hats; Side B and jam tune maker |
+| `battle.gd` | one fight: turns, judging, bullets, boss, solo, lesson, jam, bots |
+| `ui.gd` | everything drawn on top, and every menu |
+| `game.gd` | screens, input, saves, settings |
+| `song.gd` | the music and the clock (everything reads `beat()`) |
+| `save.gd` | progress, `user://musical_duel.cfg` |
+| `tools/gen_music.py` | makes the songs into `duel/audio/` (not in git: run it once) |
+| `tools/build_web.sh` | the web build |
+| `tools/bots.py` | three kinds of bots play every planet: the balance table |
+| `tests/run.gd` | tests; `tests/shots.gd` takes real screenshots |
+
+First time: `python3 duel/tools/gen_music.py` (numpy, scipy), then `$GODOT --headless --path . --import`.
+Play: `$GODOT --path . res://duel/game.tscn` (add `-- --bot --planet=3` to watch a bot).
+Test: `$GODOT --headless --fixed-fps 60 --path . -s duel/tests/run.gd` (must end "N passed, 0 failed").
+
+It borrows the shooter's art, backdrops and sound effects, and the note sounds of `prototypes/duel` (the first prototype, kept as it was). The shooter doesn't use anything in here.

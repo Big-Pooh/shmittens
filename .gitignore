@@ -14,3 +14,6 @@ build/
 
 # Python caches
 __pycache__/
+
+# Musical Duel: made by duel/tools/gen_music.py
+duel/audio/

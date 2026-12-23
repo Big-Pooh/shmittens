@@ -1,0 +1,273 @@
+extends SceneTree
+# Musical Duel's tests: $GODOT --headless --fixed-fps 60 --path . -s duel/tests/run.gd
+# (must end "N passed, 0 failed"). Nothing is written to the player's save.
+
+var passed = 0
+var failed = 0
+var g
+var Save
+var Worlds
+
+
+func _initialize() -> void:
+	_go.call_deferred()
+
+
+func check(ok: bool, name_: String) -> void:
+	if ok:
+		passed += 1
+	else:
+		failed += 1
+		print("FAIL: ", name_)
+
+
+func frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _go() -> void:
+	Save = load("res://duel/save.gd")
+	Worlds = load("res://duel/worlds.gd")
+	Save.keep = false
+	_worlds()
+	_saves()
+	g = load("res://duel/game.tscn").instantiate()
+	root.add_child(g)
+	current_scene = g
+	await frames(3)
+	await _judging()
+	await _thumb()
+	await _screens()
+	await _stopping()
+	print("%d passed, %d failed" % [passed, failed])
+	quit(1 if failed else 0)
+
+
+func _worlds() -> void:
+	var t = Worlds.parse("0==.x.3 5")
+	check(t.size() == 4 and t[0].hold == 1.0 and t[0].w == "BWOOO" and t[1].fake and t[2].b == 3.0 and t[3].w == "ba", "a tune's notes, holds, fakes and spaces are read")
+	check(Worlds.beats("0.3.5.3. 5...3...") == 8.0 and Worlds.beats("0.33") == 2.0, "a tune's length")
+	var r = Worlds.parse("0...3.5.")
+	Worlds.reverse(r)
+	check(r[2].m == 0.0 and r[1].m == 1.0 and r[0].m == 3.0, "back to front, the last note lands on the first beat")
+	var h = Worlds.parse("0==.3...")
+	Worlds.reverse(h)
+	check(h[1].m == 0.0 and h[0].m == 1.0, "back to front with a held note")
+	var sound = load("res://duel/song.gd")
+	for i in 8:
+		var w = Worlds.LIST[i]
+		for stem in sound.STEMS:
+			var s = load("res://duel/audio/p%d_%s.wav" % [i + 1, stem])
+			check(s != null and absf(s.get_length() - 32.0 * 60.0 / w.bpm) < 0.01, "planet %d %s lasts 32 beats" % [i + 1, stem])
+		for side in [w, Worlds.side_b(i)]:
+			var tunes = side.waves.map(func(x): return x) + side.phrases.map(func(x): return Worlds.phrase(x))
+			for p in tunes:
+				var notes = Worlds.parse(p.t)
+				var real = notes.filter(func(x): return not x.fake)
+				var ok = Worlds.beats(p.t) in [2.0, 4.0, 8.0] and real.size() >= 2 and p.get("mode", "") in ["", "blind", "reverse"]
+				for k in notes.size():
+					ok = ok and notes[k].p <= 8 and notes[k].b + notes[k].hold < Worlds.beats(p.t)
+					if k > 0:   # time to lift the finger after a held note
+						ok = ok and notes[k].b >= notes[k - 1].b + notes[k - 1].hold + 0.5
+				if p.has("mice"):
+					ok = ok and p.mice.size() <= mini(real.size(), 4)
+				check(ok, "%s: tune %s can be played" % [side.name, p.t])
+	check(str(Worlds.side_b(3).phrases) == str(Worlds.side_b(3).phrases), "side B is the same every time")
+	var rng = RandomNumberGenerator.new()
+	var fine = true
+	for level in 40:
+		for n in 40:
+			var p = Worlds.invent(level, rng)
+			var notes = Worlds.parse(p.t)
+			fine = fine and Worlds.beats(p.t) in [2.0, 4.0, 8.0] and notes.filter(func(x): return not x.fake).size() >= 2 and not notes[0].fake
+			for k in notes.size():
+				fine = fine and notes[k].b + notes[k].hold < Worlds.beats(p.t) and (k == 0 or notes[k].b >= notes[k - 1].b + notes[k - 1].hold + 0.5)
+	check(fine, "1600 made-up jam tunes can all be played")
+
+
+func _saves() -> void:
+	Save.data = Save.DEFAULTS.duplicate(true)
+	check(Save.finish(0, 2, 500) and Save.data.unlocked == 1 and Save.data.stars[0] == 2, "winning a planet opens the next")
+	check(not Save.finish(0, 1, 400) and Save.data.stars[0] == 2 and Save.data.best[0] == 500, "a worse run changes nothing")
+	Save.finish(7, 3, 900)
+	check(Save.data.ended and Save.data.unlocked == 7 and Save.total_stars() == 5, "the last planet ends the story")
+	Save.finish(2, 1, 100, true)
+	check(Save.data.b_stars[2] == 1 and Save.data.stars[2] == 0 and Save.total_stars() == 6, "side B has its own stars")
+	check(Save.DEFAULTS.stars[0] == 0, "the defaults stay clean")
+	Save.data = Save.DEFAULTS.duplicate(true)
+
+
+# One phrase in a fight without coroutines: set the turn by hand and tap at exact beats.
+func _turn(tune: String, mode: String = ""):
+	g.planet = 0
+	g.bot = {}
+	g.fight("planet")
+	var b = g.battle
+	b.hearts = 5
+	b._enter(["grunt"])
+	b.notes = Worlds.parse(tune)
+	if mode == "reverse":
+		Worlds.reverse(b.notes)
+	for n in b.notes:
+		n.state = "sung"
+	b.mode = mode
+	b.mine_start = 100.0
+	b.turn_len = Worlds.beats(tune)
+	b.turn = "mine"
+	return b
+
+
+func _judging() -> void:
+	var b = _turn("0.3.x.5.")
+	var s = g.song.spb
+	b.tap(100.0 + 0.05 / s)
+	b.tap(101.0 - 0.15 / s)
+	b.tap(102.0)
+	check(b.notes[0].state == "perfect" and b.notes[1].state == "good" and b.notes[2].state == "miss" and b.wrong, "perfect, good and a fake")
+	b.tap(102.5)
+	check(b.notes[3].state == "sung" and b.combo == 0, "a tap far from every note hits nothing")
+	b._judge_turn()
+	check(b.streak == 0, "a fake or a stray tap spoils the perfect turn")
+
+	b = _turn("0==.3...")
+	b.tap(100.0)
+	check(b.held == b.notes[0] and b.notes[0].state == "holding" and b.stats.perfect == 0, "a long note is held, not hit at once")
+	b.release(101.0 - 0.1 / s)
+	check(b.held == null and b.notes[0].state == "perfect" and b.stats.perfect == 1, "letting go at its end counts")
+	b = _turn("0==.3...")
+	b.tap(100.0)
+	b.release(100.6)
+	check(b.notes[0].state == "good", "letting go a little early still counts")
+	b = _turn("0===3...")
+	b.tap(100.0)
+	b.release(100.3)
+	check(b.notes[0].state == "miss" and b.stats.miss == 1, "letting go at once is a miss")
+
+	b = _turn("0...3...", "reverse")
+	b.tap(100.0)
+	check(b.notes[1].state == "perfect" and b.notes[0].state == "sung", "backwards, the last note is first")
+
+	b = _turn("0.3.5.7.")
+	b.planet = 3
+	b.hearts = 2
+	b.tap(100.0)
+	for n in b.notes:
+		if n.state == "sung":
+			b._miss(n)
+	b._judge_turn()
+	check(b.hearts == 1, "a turn with most notes missed costs a heart")
+	b._ouch()
+	check(b.over and g.result.won == false, "no hearts left: knocked out")
+	await frames(90)
+	check(g.screen == "ko" and g.battle == null, "the knock-out screen opens")
+	g.press("retry")
+	check(g.screen == "battle" and g.battle.hearts == 5, "and leads back into the fight")
+
+
+# A phone player: steers while the mice play, needs 0.35 s after that to lift and tap, taps 0.09 s
+# late (owner, first phone test: "it cuts too soon and I can't get the first note").
+func _thumb() -> void:
+	Save.data.level = 1
+	g.planet = 3   # holds
+	g.fight("planet")
+	var b = g.battle
+	var firsts = 0
+	var hit = 0
+	var changed = 0.0
+	var old = ""
+	var counted = null
+	var down = null
+	for f in 60 * 70:
+		await process_frame
+		if g.battle != b or b.choosing:
+			break
+		b.hearts = 5
+		var t = g.song.time
+		var beat = g.song.beat()
+		if b.turn != old:
+			if old == "theirs":
+				changed = t
+			old = b.turn
+		if down != null and beat >= b.mine_start + down.m + down.hold:
+			_touch(false)
+			down = null
+		if b.turn in ["ready", "mine"] and t - changed > 0.35 and down == null:
+			for n in b.notes:
+				if n.state == "sung" and not n.fake and not n.has("tapped") and beat >= b.mine_start + n.m + 0.09 / g.song.spb:
+					n.tapped = true
+					_touch(true)
+					if n.hold > 0.0:
+						down = n
+					else:
+						_touch(false)
+					break
+		if b.turn == "mine" and beat > b.mine_start + b.turn_len - 0.3 and (counted == null or counted != b.mine_start):
+			counted = b.mine_start
+			firsts += 1
+			var first = b.notes.filter(func(x): return not x.fake)[0]
+			hit += 1 if first.state in ["perfect", "good", "holding"] else 0
+	check(firsts >= 4 and hit == firsts, "a thumb that was steering gets the first note every time (%d of %d)" % [hit, firsts])
+
+
+func _touch(pressed: bool) -> void:
+	var e = InputEventScreenTouch.new()
+	e.index = 0
+	e.pressed = pressed
+	e.position = Vector2(900, 300)
+	g._unhandled_input(e)
+
+
+func _screens() -> void:
+	g._end_fight()
+	Save.data = Save.DEFAULTS.duplicate(true)
+	g.press("title")
+	await frames(2)
+	check(g.ui.hit(Vector2(640, 360)) == "play", "the title's big button")
+	g.press("play")
+	check(g.screen == "battle" and g.battle.kind == "lesson", "the first PLAY is the lesson")
+	await frames(3)
+	g.press("skip")
+	await frames(80)
+	check(g.screen == "map" and Save.data.taught, "skipping it leads to the map")
+	await frames(2)
+	check(g.ui.hit(g.ui.node_at(0)) == "planet0" and g.ui.hit(g.ui.node_at(1)) == "", "only open planets can be picked")
+	g.press("go")
+	check(g.screen == "story", "a new planet starts with its story")
+	g.press("fight")
+	check(g.screen == "battle" and g.battle.planet == 0, "then the fight")
+	await frames(2)
+	g.press("pause")
+	var at = g.song.time
+	await frames(20)
+	check(paused and g.song.time == at, "pausing stops the music and the fight")
+	g.press("resume")
+	await frames(5)
+	check(not paused and g.song.time > at, "and they go on together")
+	g.press("quit")
+	check(g.screen == "map", "leaving goes to the map")
+	for s in ["settings", "hats", "story", "title", "map"]:
+		g.show_screen(s)
+		await frames(3)
+		check(not g.ui.buttons.is_empty(), "the %s screen has a way on" % s)
+	Save.data.ended = true
+	Save.data.unlocked = 7
+	g.show_screen("map")
+	g.press("side")
+	g.planet = 5
+	g.press("go")
+	check(g.screen == "battle" and g.battle.world.twist == "SIDE B", "side B after the ending")
+	g.press("quit")
+	g.press("side")
+
+
+# Leaving in the middle of anything must not leave a fight running in the background.
+func _stopping() -> void:
+	for wait in [10, 200, 700]:
+		g.planet = 1
+		g.fight("planet")
+		await frames(wait)
+		g.press("quit")
+		await frames(30)
+		var fights = g.get_children().filter(func(n): return n is Node2D and n.has_method("run_planet"))
+		check(fights.is_empty() and not g.get_tree().paused, "a fight left after %d frames is gone" % wait)

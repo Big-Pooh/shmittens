@@ -1,0 +1,1380 @@
+class_name DuelBattle
+extends Node2D
+
+# One fight of Musical Duel: a planet (mice, power-up, boss), the endless jam, or the lesson.
+# The mice play a tune while the cat dodges their bullets, a count-in follows, then the player plays
+# the tune back; every note that lands is an attack. The game (game.gd) makes one of these per fight,
+# listens to `ended`, and frees it: that also ends every waiting coroutine.
+
+signal ended(result: Dictionary)
+
+const Actor = preload("res://duel/actor.gd")
+
+const PINK: Color = Color(1.0, 0.42, 0.75)
+const MINT: Color = Color(0.45, 1.0, 0.82)
+const GOLD: Color = Color(1.0, 0.84, 0.36)
+const ICE: Color = Color(0.6, 0.85, 1.0)
+
+const PERFECT: float = 0.07          # seconds either side of a note
+const GOOD: Array[float] = [0.21, 0.17, 0.12]      # chill, normal, expert
+const HEARTS: Array[int] = [8, 5, 3]
+const BULLET_SPEED: Array[float] = [0.8, 1.0, 1.12]
+const LET_GO: float = 0.22           # a hold may end this early (s)
+const CAT_HOME: Vector2 = Vector2(310, 330)
+const CAT_SPEED: float = 560.0
+const CAT_CORE: float = 12.0
+const AREA: Rect2 = Rect2(90, 90, 610, 420)   # where the cat flies
+const METER_FULL: float = 60.0
+const MAX_TRIES: int = 3             # times a group of mice repeats its tune before it gives up
+const CONSTELLATIONS: Array = [
+	[Vector2(330, 190), Vector2(930, 230), Vector2(360, 440), Vector2(950, 480)],
+	[Vector2(320, 440), Vector2(520, 180), Vector2(760, 440), Vector2(960, 180)],
+	[Vector2(640, 160), Vector2(960, 330), Vector2(640, 500), Vector2(320, 330)],
+	[Vector2(330, 180), Vector2(960, 180), Vector2(330, 480), Vector2(960, 480)],
+]
+const SOLO_TAPS: Array[float] = [8.0, 9.0, 10.0, 10.5, 11.0, 11.5]
+
+var game                       # game.gd: song, ui, touch
+var song: DuelSong
+var ui
+var planet: int = 0
+var kind: String = "planet"    # "planet", "jam", "lesson"
+var side_b: bool = false
+var level: int = 1             # 0 chill, 1 normal, 2 expert
+var world: Dictionary
+var rng = RandomNumberGenerator.new()
+
+# bots: {"sd": timing spread (s), "miss": share of notes skipped, "dodge": 0..1}; empty = a player
+var bot: Dictionary = {}
+var bot_plan: Array = []
+var bot_dodges: bool = true
+
+# the turn
+var notes: Array = []
+var mode: String = ""          # "", "blind", "reverse"
+var turn: String = ""          # "", "theirs", "ready", "mine"
+var turn_len: float = 4.0
+var turn_start: float = -100.0
+var mine_start: float = -100.0
+var next_beat: float = 0.0
+var clean: bool = true         # no bullet hit the cat this turn
+var wrong: bool = false        # a tap that hit nothing this turn
+var forgive: int = 0
+var held = null                # the note being held
+var queue: Array = []
+
+# the player
+var cat = Sprite2D.new()
+var hat = Sprite2D.new()
+var cat_tex: Texture2D
+var cat_pos: Vector2 = Vector2(-160, 330)
+var cat_vel: Vector2 = Vector2.ZERO
+var cat_kick: float = 0.0
+var cat_safe: float = 0.0
+var steering: bool = false     # the cat has flown in
+var drag: Vector2 = Vector2.ZERO
+var mech: bool = false
+var hearts: int = 5
+var hearts_max: int = 5
+var meter: float = 0.0
+var powers: Array = []
+var friends: Array = []
+var streak: int = 0            # perfect turns in a row
+var combo: int = 0
+var score: int = 0
+var kos: int = 0
+var stats: Dictionary = {"perfect": 0, "good": 0, "miss": 0, "turns": 0, "perfect_turns": 0, "hurt": 0, "best_combo": 0}
+
+# the enemies
+var singers: Array = []
+var boss = null
+var in_boss: bool = false
+var hp: float = 1.0
+var hp_max: float = 1.0
+var hp_floor: float = 0.0
+var bullets: Array = []
+var jam_wave: int = 0
+
+# choosing, solo
+var offer: Array = []          # three power-ups on the table
+var choosing: bool = false
+var picked: int = -1
+var tracing: bool = false
+var trace: PackedVector2Array = []
+var stars: Array = []
+var stars_hit: Array = []
+var soloing: bool = false
+var solo_start: float = 0.0
+var solo_done: Array = []
+var solos: int = 0
+var megabeam: float = 0.0
+
+# the lesson
+var lesson: Dictionary = {}
+var targets: Array = []
+var practice: bool = false
+var errors: Array = []
+var skip: bool = false
+
+# looks
+var stage = Node2D.new()
+var floor_node = Node2D.new()
+var fx = Node2D.new()
+var beams: Array = []
+var sparks: Array = []
+var rings: Array = []
+var zoom: float = 1.0
+var zoom_goal: float = 1.0
+var focus: Vector2 = Vector2(640, 360)
+var focus_goal: Vector2 = Vector2(640, 360)
+var shake: float = 0.0
+var flash: Color = Color(1, 1, 1, 0)
+var heat: float = 0.0
+var lights: float = 1.0
+var bars_goal: float = 0.0
+var over: bool = false
+var fought: float = 0.0        # seconds in songs before this one (the jam changes songs)
+
+
+func _ready() -> void:
+	song = game.song
+	ui = game.ui
+	world = DuelWorlds.side_b(planet) if side_b else DuelWorlds.LIST[planet]
+	hearts_max = HEARTS[level]
+	hearts = hearts_max
+	add_child(stage)
+	floor_node.z_index = -20
+	floor_node.draw.connect(_draw_floor)
+	stage.add_child(floor_node)
+	cat_tex = load("res://Art/Popo-AnimationSheet.png")
+	cat.texture = cat_tex
+	cat.hframes = 10
+	cat.vframes = 5
+	cat.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	cat.z_index = 10
+	stage.add_child(cat)
+	if DuelSave.data.hat != "":
+		hat.texture = pic(DuelSave.data.hat)
+	hat.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	hat.position = Vector2(8, -17)
+	cat.add_child(hat)
+	fx.z_index = 20
+	fx.draw.connect(_draw_fx)
+	stage.add_child(fx)
+
+
+func pic(name_: String) -> Texture2D:
+	return DuelUi.art(name_)
+
+
+func has(power: String) -> bool:
+	return power in powers
+
+
+func good_window() -> float:
+	var k = 1.0 - 0.01 * clampi(jam_wave - 12, 0, 40)   # the jam gets sharper
+	return (GOOD[level] + (0.04 if has("metronome") else 0.0)) * k
+
+
+# ------------------------------------------------------------------ time
+
+func until(b: float) -> void:
+	while song.beat() < b:
+		await get_tree().process_frame
+
+
+# Does `what` at a beat. sound: started early by the output delay, so it is HEARD on the beat.
+func at(b: float, what: Callable, sound: bool = false) -> void:
+	queue.append([b, what, sound])
+
+
+func _even_bar() -> void:   # set pieces start on an even bar
+	next_beat = ceilf(next_beat / 8.0) * 8.0
+
+
+func _soon() -> void:
+	next_beat = maxf(next_beat, ceilf((song.beat() + 1.0) / 4.0) * 4.0)
+
+
+# ------------------------------------------------------------------ the planet
+
+# from_boss: a retry after a knock-out goes straight back to the boss, with the same power-ups.
+func run_planet(from_boss: bool = false, kept: Dictionary = {}) -> void:
+	song.start(planet)
+	song.mix({"drums_a": 1.0})
+	for k in kept:
+		set(k, kept[k])
+	if "singers" in powers:
+		_call_friends()
+	if has("lives"):
+		hearts_max += 3
+		hearts = hearts_max
+	at(1.0, func(): steering = true)
+	if not from_boss:
+		ui.title(world.name, "PLANET %d" % (planet + 1), 0.0, 7.4)
+		at(4.0, func(): song.mix({"drums_a": 1.0, "bass_a": 1.0}))
+		at(8.0, func(): ui.big(world.twist, 8.0, 7.0, GOLD, world.about))
+		at(13.5, func(): _enter(world.waves[0].mice))
+		next_beat = 16.0
+		for i in world.waves.size():
+			await _mice(world.waves[i])
+			if i == 1 and (planet >= 4 or side_b):
+				await _pick_power()
+		await _pick_power()
+	else:
+		next_beat = 4.0
+	await _boss_intro(from_boss)
+	await _boss_fight()
+	await _finale()
+
+
+func _mice(wave: Dictionary) -> void:
+	if singers.is_empty() or singers.all(func(s): return not s.alive):
+		_enter(wave.mice)
+	for attempt in MAX_TRIES:
+		var alive = []
+		for i in singers.size():
+			if singers[i].alive:
+				alive.append(i)
+		if attempt > 0:
+			ui.big("ONE GOT AWAY - AGAIN!" if alive.size() == 1 else "AGAIN!", next_beat - 0.2, 1.6, PINK)
+		await _phrase(_share(DuelWorlds.parse(wave.t), alive), DuelWorlds.beats(wave.t), wave.get("mode", ""))
+		if singers.all(func(s): return not s.alive):
+			return
+	for s in singers:
+		if s.alive:
+			_leave(s)
+	ui.pop("they got bored and left", Vector2(900, 200), Color(0.85, 0.8, 0.9), 28, 1.4)
+
+
+# Every mouse sings a run of the tune's notes; a mouse whose notes all land is beaten.
+func _share(tune: Array, who: Array) -> Array:
+	var real = tune.filter(func(x): return not x.fake).size()
+	var k = 0
+	for note in tune:
+		note.s = who[mini(k * who.size() / maxi(real, 1), who.size() - 1)]
+		if not note.fake:
+			k += 1
+	return tune
+
+
+func _slots(count: int) -> Array:
+	match count:
+		1: return [Vector2(940, 330)]
+		2: return [Vector2(900, 230), Vector2(1040, 400)]
+		3: return [Vector2(880, 190), Vector2(1060, 310), Vector2(900, 430)]
+	return [Vector2(860, 180), Vector2(1080, 235), Vector2(900, 330), Vector2(1080, 435)]
+
+
+func _enter(kinds: Array) -> void:
+	for s in singers:
+		if is_instance_valid(s):
+			s.queue_free()
+	singers.clear()
+	var slots = _slots(kinds.size())
+	for i in kinds.size():
+		var a = Actor.new()
+		a.setup([kinds[i], kinds[i] + "_b"], slots[i], 5.0, slots[i] + Vector2(520, (i % 2) * 160 - 80), 0.5 + 0.08 * i)
+		a.sway = 1.0 if i % 2 == 0 else -1.0
+		stage.add_child(a)
+		singers.append(a)
+
+
+func _leave(a, beaten: bool = false) -> void:
+	a.alive = false
+	var t = a.create_tween()
+	t.tween_property(a, "home", a.home + (Vector2(420, -420) if beaten else Vector2(620, 0)), 0.55).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
+	if beaten:
+		t.parallel().tween_property(a, "spin", 9.0, 0.55)
+
+
+# ------------------------------------------------------------------ a phrase: theirs, count-in, mine
+
+func _count_in(length: float) -> float:
+	return 2.0 if length < 4.0 else 4.0
+
+
+func _phrase(tune: Array, length: float = 4.0, how: String = "") -> void:
+	_soon()
+	var b0 = next_beat
+	var mine = b0 + length + _count_in(length)
+	next_beat = b0 + ceilf((mine + length - b0) / 4.0) * 4.0
+	if how == "reverse":
+		DuelWorlds.reverse(tune)
+	await until(b0 - 0.12)
+	notes = tune
+	mode = how
+	turn_len = length
+	turn_start = b0
+	mine_start = mine
+	turn = "theirs"
+	clean = true
+	wrong = false
+	held = null
+	forgive = 1 if has("chance") else 0
+	_music()
+	for note in tune:
+		at(b0 + note.b, _sing_sound.bind(note), true)
+		at(b0 + note.b, _sing.bind(note))
+	if not bot.is_empty():
+		_bot_learn(tune, mine)
+	var count = int(mine - b0 - length)
+	for k in count:
+		at(b0 + length + k, func(): song.play("perfect", -8.0, false), true)
+		if k > 0 or count < 4:
+			at(b0 + length + k, func(): ui.pop(str(count - k), Vector2(640, 470), MINT, 90, 0.5))
+	if how == "blind":
+		at(b0 + length, func(): ui.big("PLAY BY EAR!", b0 + length, 1.8, ICE))
+	elif how == "reverse":
+		at(b0 + length, func(): ui.big("BACKWARDS!", b0 + length, 1.8, GOLD))
+	await until(b0 + length - 0.02)
+	turn = "ready"
+	if clean:
+		meter = minf(meter + 2.0, METER_FULL)
+	_bullets_to_sparks()
+	_music()
+	await until(mine - 0.4)
+	turn = "mine"
+	var last = 0.0
+	for note in tune:
+		if not note.fake:
+			last = maxf(last, note.m + note.hold)
+	await until(mine + minf(last + 0.5, length - 0.05))
+	if held != null:
+		release(mine + held.m + held.hold)
+	for note in tune:
+		if note.state == "sung" and not note.fake:
+			_miss(note)
+	_judge_turn()
+	await until(mine + length - 0.02)
+	turn = ""
+
+
+func _judge_turn() -> void:
+	stats.turns += 1
+	var real = notes.filter(func(x): return not x.fake)
+	var hits = real.filter(func(x): return x.state in ["perfect", "good"]).size()
+	if hits == real.size() and not wrong:
+		streak += 1
+		stats.perfect_turns += 1
+		meter = minf(meter + 3.0, METER_FULL)
+		score += 250 * mini(streak, 8)
+		if hearts < hearts_max and lesson.is_empty() and kind != "jam":
+			hearts += 1
+			ui.pop("+1", Vector2(60 + hearts * 40, 100), PINK, 30, 0.9)
+		if turn_len >= 4.0:
+			ui.pop("PERFECT TURN!" + (" x%d" % streak if streak > 1 else ""), Vector2(640, 485), GOLD, 46, 1.1)
+			song.play("cheer", -13.0)
+	else:
+		streak = 0
+		if hits * 2 < real.size() and kind == "planet" and planet > 0 and level > 0:
+			ui.pop("THEY LAUGH AT YOU  -1", Vector2(640, 485), PINK, 34, 1.1)
+			_lose_heart()
+
+
+func _music() -> void:
+	var k = "b" if in_boss else "a"
+	var mine = turn in ["ready", "mine"]
+	var m = {"drums_" + k: 1.0, "bass_" + k: 1.0}
+	if streak >= 1 or in_boss:
+		m["lead_" + k] = 1.0 if mine else 0.45
+	song.mix(m)
+
+
+func _singer(note: Dictionary):
+	if in_boss:
+		return boss
+	return singers[note.s] if note.s < singers.size() else null
+
+
+func _sing_sound(note: Dictionary) -> void:
+	if note.fake:
+		song.play("scratch", -4.0, false)
+		return
+	song.play("mouse_%d" % note.p, -5.0 if note.w != "ba" else -8.0, false, true)
+	if note.hold > 0.0:
+		for k in int(note.hold * 2.0):
+			at(turn_start + note.b + 0.5 * (k + 1), func(): song.play("mouse_%d" % note.p, -13.0, false, true), true)
+
+
+func _sing(note: Dictionary) -> void:
+	note.state = "sung"
+	note.at = song.beat()
+	var a = _singer(note)
+	if not is_instance_valid(a):
+		return
+	a.hop = 1.0
+	a.glow = 0.5
+	var mouth = a.position + Vector2(-70 if in_boss else -40, -10)
+	ui.pop(note.w, screen(a.position + Vector2(-150 if in_boss else 0, -130 if in_boss else -72)), Color(0.75, 0.7, 0.8) if note.fake else PINK, 32 if note.w == "ba" else 44, 0.55)
+	rings.append({"p": mouth, "r": 20.0, "life": 1.0, "color": PINK})
+	if not note.fake:
+		_fire(mouth, note)
+
+
+# ------------------------------------------------------------------ bullets
+
+func _fire(p: Vector2, note: Dictionary) -> void:
+	var skin = world.boss.skin
+	var left = maxf((turn_len - note.b) * song.spb - 0.12, 0.1)
+	var speed = clampf(p.distance_to(cat_pos) / left, 580.0, 860.0) * _bullet_speed()
+	var what = "fan"
+	if in_boss:
+		what = world.boss.big if fmod(note.b, 4.0) == 0.0 or note.hold > 0.0 else world.boss.small
+		if what == "mix":
+			what = ["wall", "rain", "roll", "ring", "split"][note.p % 5]
+	elif note.w == "ba":
+		what = "pair"
+	var fewer = 1 if level == 0 or (kind == "planet" and planet == 0) else 0   # planet 1 is gentle
+	var more = 1 if level == 2 else 0
+	var aim = (cat_pos - p).normalized()
+	match what:
+		"pair":
+			for k in 2:
+				_bullet(p, aim.rotated((k - 0.5) * 0.22) * speed * 1.08, skin + "_candy", 3.4, 10.0)
+		"fan":
+			var count = 5 - fewer + more + (1 if in_boss else 0)
+			for k in count:
+				_bullet(p, aim.rotated((k - (count - 1) / 2.0) * 0.27) * speed, skin + "_orb", 3.2, 14.0)
+		"wall":
+			var gap = clampi(int(cat_pos.y / 90.0) + (1 if note.p % 2 == 0 else -1), 1, 6)
+			for k in 8:
+				if k != gap and k != gap + 1:
+					_bullet(Vector2(p.x, 45.0 + k * 75.0), Vector2.LEFT * 660.0 * _bullet_speed(), skin + "_orb", 3.2, 14.0)
+		"ring":
+			var count = 16 - 2 * fewer + 2 * more
+			for k in count:
+				_bullet(p, Vector2.from_angle(TAU * (k + 0.5) / count) * speed * 0.95, skin + "_orb", 3.0, 13.0)
+		"wave":
+			for k in 3:
+				var b = _bullet(p + Vector2(0, (k - 1) * 120.0), Vector2.LEFT * speed * 0.95, skin + "_candy", 3.4, 10.0)
+				b.sway = 70.0
+		"rain":
+			var gap = clampi(int((cat_pos.x - 60.0) / 82.0) + (2 if note.p % 2 == 0 else -2), 0, 7)
+			for k in 9:
+				if k != gap and k != gap + 1:
+					_bullet(Vector2(60.0 + k * 82.0, -20.0 - (k % 2) * 40.0), Vector2(-30, 560.0 * _bullet_speed()), skin + "_orb", 3.0, 13.0)
+		"split":
+			var b = _bullet(p, aim * speed * 0.85, skin + "_orb", 5.6, 25.0)
+			b.split = clampf(p.distance_to(cat_pos) / speed * 0.5, 0.2, 0.55)
+		"roll":
+			var b = _bullet(Vector2(p.x, clampf(cat_pos.y + (60.0 if note.p % 2 == 0 else -60.0), 110.0, 500.0)), Vector2.LEFT * 620.0 * _bullet_speed(), skin + "_orb", 10.0, 50.0)
+			b.sway = 24.0
+			for k in 2:
+				_bullet(p, aim.rotated((k - 0.5) * 1.1) * speed, skin + "_candy", 3.4, 10.0)
+
+
+func _bullet_speed() -> float:
+	var k = BULLET_SPEED[level] * (0.85 if has("tiny") else 1.0)
+	return k * (1.0 + 0.012 * mini(jam_wave, 40))
+
+
+func _bullet(p: Vector2, v: Vector2, texture: String, px: float, r: float) -> Dictionary:
+	var b = {"p": p, "v": v, "t": pic("shot_" + texture), "s": px, "r": r, "age": 0.0, "sway": 0.0, "split": -1.0, "skin": texture}
+	bullets.append(b)
+	return b
+
+
+func _bullets_to_sparks() -> void:
+	for s in bullets:
+		for k in 2:
+			sparks.append({"p": s.p, "v": Vector2.from_angle(rng.randf() * TAU) * 160.0, "life": 0.7, "color": MINT, "s": 6.0})
+	bullets.clear()
+
+
+func _step_bullets(delta: float) -> void:
+	var born = []
+	var core = CAT_CORE * (0.55 if has("tiny") else 1.0)
+	for s in bullets:
+		var old = sin(s.age * 7.0) * s.sway
+		s.age += delta
+		s.p += s.v * delta + Vector2(0, sin(s.age * 7.0) * s.sway - old)
+		if s.split > 0.0 and s.age >= s.split:
+			for k in 6:
+				born.append([s.p, s.v.normalized().rotated(TAU * (k + 0.5) / 6.0) * 520.0 * _bullet_speed(), s.skin.replace("_orb", "_candy")])
+			s.age = 99.0
+		elif cat_safe <= 0.0 and turn == "theirs" and s.p.distance_to(cat_pos) < s.r + core:
+			_ouch()
+			s.age = 99.0
+	for b in born:
+		_bullet(b[0], b[1], b[2], 3.4, 10.0)
+	bullets = bullets.filter(func(s): return s.age < 6.0 and s.p.x > -80.0 and s.p.y > -90.0 and s.p.y < 760.0)
+
+
+func _ouch() -> void:
+	clean = false
+	cat_safe = 1.0
+	stats.hurt += 1
+	song.play("player_hit", -4.0)
+	shake = 14.0
+	flash = Color(1, 0.2, 0.35, 0.35)
+	ui.pop("OW!", screen(cat_pos + Vector2(0, -80)), Color(1, 0.4, 0.45), 40, 0.6)
+	if lesson.is_empty():
+		_lose_heart()
+
+
+func _lose_heart() -> void:
+	hearts -= 1
+	if hearts <= 0 and not over:
+		_knocked_out()
+
+
+func _knocked_out() -> void:
+	over = true
+	turn = ""
+	queue.clear()
+	bullets.clear()
+	song.mix({"bass_a": 0.5})
+	song.play("scratch", 0.0)
+	song.play("meow_growl", -2.0)
+	shake = 20.0
+	flash = Color(1, 0.2, 0.35, 0.6)
+	_burst(cat_pos, PINK, 40)
+	var result = _result()
+	result.won = false
+	result.at_boss = in_boss
+	ended.emit(result)
+
+
+func _result() -> Dictionary:
+	var played = maxi(stats.perfect + stats.good + stats.miss, 1)
+	var accuracy = float(stats.perfect + stats.good) / played
+	return {"won": true, "planet": planet, "kind": kind, "score": score, "accuracy": accuracy, "stats": stats, "kos": kos, "side_b": side_b,
+		"wave": jam_wave, "seconds": int(fought + song.time), "hearts": hearts, "powers": powers, "at_boss": false,
+		"stars": 1 + (1 if accuracy >= 0.75 else 0) + (1 if accuracy >= 0.9 and kos == 0 else 0)}
+
+
+# ------------------------------------------------------------------ playing back
+
+func tap(b: float = -INF) -> void:
+	if over:
+		return
+	if b == -INF:
+		b = song.beat()
+	if practice:
+		_practice_tap()
+		return
+	if soloing:
+		_solo_tap(b)
+		return
+	if not turn in ["ready", "mine"] or b < mine_start - 0.4:
+		return
+	cat_kick = 1.0
+	var best = null
+	var gap = INF
+	for note in notes:
+		var d = absf(b - mine_start - note.m) * song.spb
+		if note.state == "sung" and d < gap:
+			gap = d
+			best = note
+	if best == null or gap > good_window() or best.fake:
+		if forgive > 0:
+			forgive -= 1
+			ui.pop("FORGIVEN", screen(cat_pos + Vector2(0, -90)), MINT, 28, 0.6)
+			return
+		wrong = true
+		combo = 0
+		song.play("buzz", -8.0)
+		if best != null and best.fake and gap <= good_window():
+			best.state = "miss"
+			ui.pop("FAKED OUT!", screen(cat_pos + Vector2(0, -95)), PINK, 34, 0.7)
+		else:
+			var word = "off beat"
+			if best != null and gap < 0.45:
+				word = "too early" if b < mine_start + best.m else "too late"
+			ui.pop(word, screen(cat_pos + Vector2(0, -90)), Color(0.8, 0.75, 0.85), 26, 0.5)
+		return
+	best.got = "perfect" if gap <= PERFECT else "good"
+	best.at = b
+	if best.hold > 0.0:
+		best.state = "holding"
+		held = best
+		song.play("cat_%d" % best.p, -2.0, true, true)
+		for k in int(best.hold * 2.0):
+			at(mine_start + best.m + 0.5 * (k + 1), func():
+				if held == best:
+					song.play("cat_%d" % best.p, -9.0, true, true)
+					_burst(cat_pos + Vector2(60, 0), GOLD, 5))
+	else:
+		best.state = best.got
+		_strike(best)
+
+
+func release(b: float = -INF) -> void:
+	if held == null:
+		return
+	if b == -INF:
+		b = song.beat()
+	var note = held
+	held = null
+	var left = (mine_start + note.m + note.hold - b) * song.spb
+	if left <= LET_GO:
+		note.state = note.got
+	elif (b - mine_start - note.m) >= note.hold * 0.5:
+		note.state = "good"
+		ui.pop("hold a bit longer", screen(cat_pos + Vector2(0, -90)), Color(0.8, 0.75, 0.85), 26, 0.6)
+	else:
+		note.state = "sung"
+		ui.pop("HOLD IT!", screen(cat_pos + Vector2(0, -90)), PINK, 34, 0.7)
+		_miss(note)
+		return
+	note.at = b
+	_strike(note)
+
+
+func _strike(note: Dictionary) -> void:
+	var a = _singer(note)
+	var strong = note.state == "perfect"
+	var long = note.hold > 0.0
+	stats[note.state] += 1
+	combo += 1
+	stats.best_combo = maxi(stats.best_combo, combo)
+	score += int((100 if strong else 60) * (1.0 + minf(combo, 50.0) / 25.0) * (1.0 + note.hold))
+	song.play("cat_%d" % note.p, 0.0 if strong else -4.0, true, true)
+	if has("singers"):
+		song.play("choir_%d" % note.p, -7.0, true, true)
+	var to = a.position if is_instance_valid(a) else Vector2(1000, 300)
+	var tone = GOLD if strong else MINT
+	_shot(cat_pos + Vector2(60, 0), to, tone, (16.0 if strong else 9.0) * (1.8 if long else 1.0))
+	if has("singers"):
+		for f in friends:
+			f.hop = 1.0
+			_shot(f.position, to + Vector2(rng.randf_range(-30, 30), rng.randf_range(-40, 40)), MINT, 6.0)
+	if has("echo") and strong:
+		at(song.beat() + 0.5, func():
+			song.play("cat_%d" % note.p, -12.0, true, true)
+			if _singer(note) != null:
+				_shot(cat_pos, to, Color(0.7, 0.8, 1.0), 6.0)
+				_hurt_boss(0.5))
+	if is_instance_valid(a):
+		a.hurt = 1.0
+		a.glow = 0.7
+	_burst(to, tone, (16 if strong else 9) * (2 if long else 1))
+	shake = maxf(shake, 5.0 if note.w == "ba" else 9.0)
+	ui.pop(note.w + "!", screen(to + Vector2(rng.randf_range(-50, 10), -110 if in_boss else -60)), tone, 40 if note.w == "ba" else 58, 0.5)
+	meter = minf(meter + (2.0 if strong else 1.2) * (1.6 if has("mic") else 1.0), METER_FULL)
+	if in_boss:
+		var amount = (1.5 if strong else 1.1) + 0.5 * note.hold
+		if has("singers"):
+			amount += 0.3
+		if has("crescendo"):
+			amount *= 1.0 + 0.15 * mini(streak, 4)
+		_hurt_boss(amount)
+	elif is_instance_valid(a) and a.alive and notes.all(func(x): return x.s != note.s or x.fake or x.state in ["perfect", "good"]):
+		song.play("explode", -9.0)
+		_burst(a.position, Color(1, 0.8, 0.95), 34)
+		rings.append({"p": a.position, "r": 30.0, "life": 1.0, "color": GOLD})
+		score += 200
+		_leave(a, true)
+
+
+func _hurt_boss(amount: float) -> void:
+	if in_boss:
+		hp = maxf(hp - amount, hp_floor)
+		ui.hp_shock = 1.0
+
+
+func _miss(note: Dictionary) -> void:
+	if forgive > 0:
+		forgive -= 1
+		note.state = "good"
+		stats.good += 1
+		return
+	note.state = "miss"
+	note.at = song.beat()
+	stats.miss += 1
+	combo = 0
+	var a = _singer(note)
+	if is_instance_valid(a):
+		a.hop = 1.0
+		ui.pop(["ha ha!", "hee hee!", "nope!"][note.p % 3], screen(a.position + Vector2(0, -70)), PINK, 30, 0.8)
+	song.play("buzz", -10.0)
+
+
+# ------------------------------------------------------------------ power-ups
+
+func _pick_power() -> void:
+	_even_bar()
+	var b0 = next_beat
+	next_beat += 8.0
+	await until(b0 - 0.1)
+	turn = ""
+	notes = []
+	var pool = DuelWorlds.POWERS.filter(func(p): return not has(p.id) and p.after <= maxi(DuelSave.data.unlocked, planet))
+	offer = []
+	while offer.size() < 3 and not pool.is_empty():
+		offer.append(pool.pop_at(rng.randi() % pool.size()))
+	if offer.is_empty():
+		return
+	song.mix({"drums_a": 0.7, "bass_a": 1.0, "lead_a": 1.0})
+	song.play("jingle", -8.0)
+	picked = -1
+	choosing = true
+	ui.cards_at = song.beat()
+	while picked < 0:
+		if not bot.is_empty() and song.beat() > b0 + 3.0:
+			choose(rng.randi() % offer.size())
+		await get_tree().process_frame
+	await until(song.beat() + 2.2)
+	choosing = false
+	_soon()
+
+
+func choose(i: int) -> void:
+	if not choosing or picked >= 0 or i >= offer.size():
+		return
+	picked = i
+	powers.append(offer[i].id)
+	ui.picked_at = song.beat()
+	song.play("power_up", -4.0)
+	flash = Color(1, 1, 1, 0.5)
+	match offer[i].id:
+		"singers":
+			_call_friends()
+		"lives":
+			hearts_max += 3
+			hearts = hearts_max
+
+
+func _call_friends() -> void:
+	if not friends.is_empty():
+		return
+	for k in 3:
+		var f = Actor.new()
+		var name_ = ["companion_kiwi", "companion_nori", "companion_pip"][k]
+		f.setup([name_, name_ + "_b"], Vector2(105, 185 + k * 135), 4.0, Vector2(-120, 170 + k * 150), 0.8 + 0.25 * k)
+		f.sway = [1.0, -1.0, 1.0][k]
+		stage.add_child(f)
+		friends.append(f)
+
+
+# ------------------------------------------------------------------ the boss
+
+func _boss_intro(short: bool) -> void:
+	_even_bar()
+	var b0 = next_beat
+	await until(b0 - 0.05)
+	for s in singers:
+		if is_instance_valid(s):
+			s.queue_free()
+	singers.clear()
+	in_boss = false
+	var w = world.boss
+	song.mix({"drop": 0.8})
+	song.play("scratch", -2.0)
+	lights = 0.25
+	bars_goal = 1.0
+	at(b0 + (0.5 if short else 2.0), func():
+		boss = Actor.new()
+		boss.setup([w.art, w.art + "_b"], Vector2(1010, 300), w.px, Vector2(1500, 300), 1.0)
+		stage.add_child(boss)
+		focus_goal = Vector2(960, 320)
+		zoom_goal = 1.55)
+	var hit = b0 + (2.0 if short else 4.0)
+	at(hit, func():
+		song.play("slam", -7.0)
+		lights = 1.0
+		flash = Color(1, 0.6, 0.9, 0.6)
+		shake = 16.0
+		ui.banner(w.name, w.sub, hit, 3.5 if short else 5.0))
+	var go = b0 + 6.5
+	if not short:
+		at(b0 + 5.5, func(): ui.say("boss", w.taunt, b0 + 5.5, 4.0))
+		at(b0 + 9.5, func():
+			focus_goal = Vector2(340, 340)
+			ui.say("cat", w.reply, b0 + 9.6, 3.6))
+		at(b0 + 12.0, func(): song.play("riser", -8.0, false), true)
+		go = b0 + 13.4
+	at(go, func():
+		zoom_goal = 1.0
+		focus_goal = Vector2(640, 360)
+		bars_goal = 0.0
+		in_boss = true
+		ui.big("DUEL!", go + 0.2, 2.0, GOLD))
+	next_beat = b0 + (8.0 if short else 16.0)
+	await until(next_beat - 0.5)
+
+
+func _boss_fight() -> void:
+	var real = 0
+	for p in world.phrases:
+		real += DuelWorlds.parse(DuelWorlds.phrase(p).t).filter(func(x): return not x.fake).size()
+	hp_max = maxf(real * 1.62 * [0.85, 1.0, 1.1][level], 10.0)
+	hp = hp_max
+	hp_floor = 1.0
+	var i = 0
+	var last_chorus = false
+	while hp > 0.0:
+		if meter >= METER_FULL:
+			await _solo()
+			if hp <= 0.0:
+				break
+		var p = DuelWorlds.phrase(world.phrases[i])
+		if i == 1 and planet == 2 and not side_b:
+			ui.say("boss", "Watch the SCRATCH, kitty. That one is NOT for you!", next_beat, 5.0)
+		if p.t.length() == 4 and (i == 0 or DuelWorlds.phrase(world.phrases[i - 1]).t.length() != 4):
+			ui.big("RAPID FIRE!", next_beat, 1.6, PINK)
+		if hp < hp_max * 0.3 and not last_chorus:
+			last_chorus = true
+			ui.big("LAST CHORUS!", next_beat, 1.8, GOLD)
+		hp_floor = 0.0 if stats.turns >= 4 else 1.0
+		await _phrase(DuelWorlds.parse(p.t), DuelWorlds.beats(p.t), p.get("mode", ""))
+		i += 1
+		if i >= world.phrases.size():
+			i = world.phrases.size() / 2   # the second half again, until one of you drops
+
+
+func _finale() -> void:
+	over = true   # nothing can hurt the cat any more
+	_even_bar()
+	turn = ""
+	notes = []
+	bullets.clear()
+	in_boss = false
+	var b0 = song.beat()
+	song.play("slam", -2.0)
+	song.play("cheer", -2.0)
+	flash = Color(1, 1, 1, 0.45)
+	shake = 26.0
+	boss.alive = false
+	for k in 5:
+		at(b0 + 0.5 * k, func():
+			_burst(boss.position + Vector2(rng.randf_range(-90, 90), rng.randf_range(-90, 90)), [PINK, GOLD, MINT][k % 3], 30)
+			song.play("explode", -10.0))
+	song.mix({"drums_a": 1.0, "bass_a": 1.0, "lead_a": 1.0})
+	ui.big("DUEL WON!", b0 + 0.3, 3.4, GOLD)
+	await until(b0 + 3.5)
+	boss.sway = 4.0
+	ui.say("boss", world.boss.last, b0 + 3.5, 4.0)
+	await until(b0 + 7.5)
+	ended.emit(_result())
+
+
+# ------------------------------------------------------------------ the power solo
+
+func _solo() -> void:
+	_even_bar()
+	var b0 = next_beat
+	next_beat += 16.0
+	await until(b0 - 0.1)
+	turn = ""
+	notes = []
+	bullets.clear()
+	solo_start = b0
+	solo_done = []
+	stars_hit = []
+	stars = CONSTELLATIONS[(planet + solos) % CONSTELLATIONS.size()]
+	solos += 1
+	trace = PackedVector2Array()
+	song.mix({"drop": 1.0})
+	song.play("shockwave", -4.0)
+	bars_goal = 1.0
+	flash = Color(1, 1, 1, 0.4)
+	focus_goal = cat_pos
+	zoom_goal = 2.0
+	lights = 0.15
+	ui.big("POWER SOLO!", b0, 2.4, GOLD)
+	at(b0 + 2.3, func(): tracing = true)
+	if not bot.is_empty():
+		for i in 4:
+			if rng.randf() > bot.miss:
+				at(b0 + 3.0 + i, _star.bind(i))
+		for t in SOLO_TAPS:
+			if rng.randf() > bot.miss:
+				bot_plan.append([b0 + t + rng.randfn(0.0, bot.sd) / song.spb, "tap"])
+	at(b0 + 6.9, func():
+		tracing = false
+		mech = true
+		song.play("meow_growl", 0.0)
+		song.play("power_up", -3.0)
+		flash = Color(1, 1, 1, 0.5)
+		shake = 12.0
+		_burst(cat_pos, GOLD, 50))
+	at(b0 + 7.5, func(): soloing = true)
+	at(b0 + 8.0, func(): song.play("riser", -6.0, false), true)
+	at(b0 + 11.85, func(): soloing = false)
+	at(b0 + 12.0, func(): song.play("slam", 0.0, false), true)
+	at(b0 + 12.0, func():
+		_music()
+		zoom_goal = 1.0
+		focus_goal = Vector2(640, 360)
+		lights = 1.0
+		megabeam = 1.0
+		flash = Color(1, 1, 0.9, 0.45)
+		shake = 34.0
+		var force = stars_hit.size() + solo_done.size()
+		hp_floor = 0.0
+		_hurt_boss(hp_max * (0.08 + 0.016 * force))
+		score += 300 * force
+		boss.hurt = 1.0
+		song.play("cheer", -6.0)
+		ui.big("MEGA MEOW!", b0 + 12.0, 2.6, GOLD))
+	at(b0 + 14.6, func():
+		mech = false
+		meter = 0.0
+		bars_goal = 0.0
+		if hp > 0.0:
+			ui.say("boss", ["MY EARS!!", "That's NOT on the setlist!", "Who gave the cat a robot?!"][solos % 3], b0 + 14.6, 2.6)
+		_burst(cat_pos, MINT, 24))
+	await until(b0 + 15.6)
+
+
+func _star(i: int) -> void:
+	if i in stars_hit:
+		return
+	stars_hit.append(i)
+	song.play("cat_%d" % [0, 3, 5, 8][i], -1.0, true, true)
+	song.play("choir_%d" % [0, 3, 5, 8][i], -5.0, true, true)
+	ui.star_pop(i)
+	shake = 7.0
+
+
+func _solo_tap(b: float) -> void:
+	for i in SOLO_TAPS.size():
+		if not i in solo_done and absf(b - solo_start - SOLO_TAPS[i]) * song.spb <= good_window():
+			solo_done.append(i)
+			song.play("cat_%d" % [0, 1, 3, 4, 5, 6][i], 0.0, true, true)
+			cat_kick = 1.0
+			zoom_goal = 2.0 + 0.12 * solo_done.size()
+			heat = 1.0
+			shake = 6.0 + 2.0 * solo_done.size()
+			_burst(cat_pos, [PINK, MINT, GOLD][i % 3], 18)
+			rings.append({"p": cat_pos, "r": 30.0, "life": 1.0, "color": GOLD})
+			ui.pop(["ME", "OW", "ME", "OW", "ME", "OW!"][i], Vector2(640 + (i % 2) * 300 - 150, 200 + (i % 3) * 40), GOLD, 60, 0.45)
+			return
+
+
+func _trace(b: float) -> void:
+	b -= solo_start + 3.0
+	trace.append(game.cursor)
+	if trace.size() > 150:
+		trace.remove_at(0)
+	for i in 4:
+		if absf(b - i) * song.spb < 0.24 and game.cursor.distance_to(stars[i]) < 85.0:
+			_star(i)
+
+
+# ------------------------------------------------------------------ the endless jam
+
+func run_jam(seed_: int) -> void:
+	rng.seed = seed_
+	planet = rng.randi() % 8
+	world = DuelWorlds.LIST[planet]
+	_jam_song()
+	ui.title("ENDLESS JAM", "HOW LONG CAN YOU KEEP UP?", 0.0, 7.0)
+	at(1.0, func(): steering = true)
+	next_beat = 8.0
+	var kinds = ["grunt", "weaver", "dasher", "splitter", "gunner", "shield_mouse", "bomber", "turret"]
+	while true:
+		jam_wave += 1
+		if jam_wave > 1 and jam_wave % 6 == 1:   # a new song every six groups, a power-up every other time
+			if jam_wave % 12 == 7 and powers.size() < DuelWorlds.POWERS.size():
+				await _pick_power()
+			planet = (planet + 1 + rng.randi() % 7) % 8
+			world = DuelWorlds.LIST[planet]
+			game.dress(planet)
+			_jam_song()
+			ui.big("NEXT SONG!", 0.5, 2.6, GOLD, world.name)
+			if jam_wave % 12 == 1 and hearts < hearts_max:
+				hearts += 1
+			next_beat = 4.0
+		var made = DuelWorlds.invent(jam_wave - 1, rng)
+		var real = DuelWorlds.parse(made.t).filter(func(x): return not x.fake).size()
+		var lineup = []
+		for k in clampi(1 + jam_wave / 3, 1, mini(4, real)):
+			lineup.append(kinds[rng.randi() % kinds.size()])
+		_enter(lineup)
+		await _phrase(_share(DuelWorlds.parse(made.t), range(lineup.size())), DuelWorlds.beats(made.t), made.mode)
+		if singers.any(func(s): return s.alive):   # endless, but not for ever: every group must fall
+			ui.pop("ONE GOT AWAY  -1", Vector2(640, 485), PINK, 34, 1.1)
+			_lose_heart()
+			if over:
+				return
+		for s in singers:
+			if s.alive:
+				_leave(s)
+
+
+func _jam_song() -> void:
+	queue.clear()
+	turn = ""
+	notes = []
+	fought += song.time if jam_wave > 1 else 0.0
+	song.start(planet)
+	_music()
+
+
+# ------------------------------------------------------------------ the lesson
+
+func run_lesson() -> void:
+	song.start(0)
+	song.mix({"drums_a": 0.8, "bass_a": 0.7})
+	steering = true
+	cat_pos = Vector2(60, 330)
+	for step in [_learn_to_fly, _learn_to_tap, _learn_to_dodge, _learn_to_answer]:
+		if not skip:
+			await step.call()
+	practice = false
+	targets.clear()
+	var done = _result()
+	done.skipped = skip
+	ended.emit(done)
+
+
+func _teach(step: int, title_: String, text: String, of: int = 0) -> void:
+	lesson = {"step": step, "title": title_, "text": text, "done": 0, "of": of}
+
+
+func _learn_to_fly() -> void:
+	_teach(1, "FLY", "Drag your finger anywhere to fly to the stars" if game.touch else "Use  W A S D  or the arrow keys to fly to the stars", 3)
+	targets = [Vector2(520, 230), Vector2(250, 470), Vector2(640, 440)]
+	while not targets.is_empty() and not skip:
+		if cat_pos.distance_to(targets[0]) < 62.0:
+			_burst(targets[0], GOLD, 26)
+			song.play("cat_%d" % [0, 3, 5][lesson.done], -4.0, true, true)
+			targets.pop_front()
+			lesson.done += 1
+		await get_tree().process_frame
+	await until(song.beat() + 1.0)
+
+
+# Eight taps with the drum: teaches the beat and measures the player's own delay (headphones,
+# screen, finger), which the whole game then uses. Not saved when the taps are all over the place.
+func _learn_to_tap() -> void:
+	_teach(2, "TAP TO THE BEAT", ("Tap the screen" if game.touch else "Press  SPACE  or click") + " with the drum. Use your ears, not your eyes!", 8)
+	song.mix({"drums_a": 1.0})
+	lights = 0.0
+	practice = true
+	errors = []
+	var tries = 0
+	while not skip:
+		if errors.size() >= 8:
+			var sorted = errors.slice(1)
+			sorted.sort()
+			var middle: float = sorted[sorted.size() / 2]
+			var spread = 0.0
+			for e in sorted:
+				spread += absf(e - middle) / sorted.size()
+			tries += 1
+			if spread < 0.055 or tries >= 3:
+				if spread < 0.075:
+					song.offset = clampf(middle, -0.15, 0.45)
+					DuelSave.data.offset = song.offset
+					DuelSave.write()
+				break
+			errors = []
+			lesson.done = 0
+			lesson.text = "Almost! Listen for the BOOM of the drum, and tap right with it"
+		await get_tree().process_frame
+	practice = false
+	lights = 1.0
+	if not skip:
+		ui.big("NICE RHYTHM!", song.beat(), 2.0, MINT)
+		song.play("cheer", -12.0)
+	song.mix({"drums_a": 1.0, "bass_a": 1.0})
+	await until(song.beat() + 1.5)
+
+
+func _practice_tap() -> void:
+	var heard = song.time / song.spb
+	var e = (heard - roundf(heard)) * song.spb
+	if e < -0.16:
+		e += song.spb
+	errors.append(e)
+	cat_kick = 1.0
+	lesson.done = mini(errors.size(), 8)
+	song.play("cat_0", -9.0, true, true)
+	_burst(cat_pos + Vector2(60, 0), MINT, 7)
+
+
+func _learn_to_dodge() -> void:
+	_teach(3, "THEIR TURN: DODGE", "The mice shoot to the beat. Fly out of the way until the bar ends")
+	_enter(["grunt"])
+	for attempt in 4:
+		next_beat = 0.0
+		_even_bar()
+		_soon()
+		var b0 = next_beat
+		await until(b0 - 0.12)
+		if skip:
+			return
+		notes = DuelWorlds.parse("0...3...")
+		turn_len = 4.0
+		turn_start = b0
+		mine_start = b0 + 8.0
+		mode = ""
+		turn = "theirs"
+		clean = true
+		for note in notes:
+			at(b0 + note.b, _sing_sound.bind(note), true)
+			at(b0 + note.b, _sing.bind(note))
+		await until(b0 + 4.0)
+		turn = ""
+		notes = []
+		_bullets_to_sparks()
+		if clean:
+			ui.big("DODGED!", song.beat(), 1.8, MINT)
+			song.play("cheer", -13.0)
+			await until(b0 + 6.0)
+			return
+		lesson.text = "Move as soon as they shoot, then slip through a gap"
+
+
+func _learn_to_answer() -> void:
+	for round_ in 2:
+		if round_ == 0:
+			_teach(4, "YOUR TURN: PLAY IT BACK", "Listen to the mouse. After 3-2-1, tap the same rhythm. Your taps are your attack!")
+		else:
+			_teach(4, "NOW THREE NOTES", "Tap when your little cat reaches each circle")
+		for attempt in 4:
+			if singers.is_empty() or singers.any(func(s): return not is_instance_valid(s) or not s.alive):
+				_enter([["grunt", "weaver"][round_]])
+			_soon()
+			await until(next_beat - 0.3)
+			if skip:
+				return
+			await _phrase(DuelWorlds.parse(["0...3...", "0.3.5..."][round_]))
+			if singers.all(func(s): return not s.alive):
+				break
+			lesson.text = "Dodge first. Then, on the green bar, tap when your little cat reaches each circle"
+
+
+# ------------------------------------------------------------------ every frame
+
+func _process(delta: float) -> void:
+	if not song.running:
+		return
+	var heard = song.beat()
+	var sound = song.sound_beat()
+	var due = queue.filter(func(e): return (sound if e[2] else heard) >= e[0])
+	if not due.is_empty():
+		queue = queue.filter(func(e): return not e in due)
+		due.sort_custom(func(a, b): return a[0] < b[0])
+		for e in due:
+			e[1].call()
+	if held != null and heard >= mine_start + held.m + held.hold:
+		release(heard)
+	if not bot.is_empty():
+		_bot_step(heard)
+	if tracing and bot.is_empty():
+		_trace(heard)
+	_move_cat(delta, heard)
+	for a in singers + friends + ([boss] if is_instance_valid(boss) else []):
+		if is_instance_valid(a):
+			a.step(delta, heard)
+	_step_bullets(delta)
+	_step_fx(delta)
+	_camera(delta)
+	fx.queue_redraw()
+	floor_node.queue_redraw()
+
+
+func _move_cat(delta: float, b: float) -> void:
+	var want = Vector2.ZERO
+	if bot.is_empty():
+		want = Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	else:
+		want = _bot_dir() if targets.is_empty() else (targets[0] - cat_pos).limit_length(60.0) / 60.0
+	if soloing or tracing or mech:
+		want = Vector2.ZERO
+	cat_vel = cat_vel.move_toward(want * CAT_SPEED, delta * 5200.0)
+	cat_pos += cat_vel * delta
+	if not (soloing or tracing or mech or turn == "mine"):
+		var pull = drag.limit_length(1500.0 * delta)
+		cat_pos += pull
+		drag -= pull
+	else:
+		drag = Vector2.ZERO
+	if steering:
+		if cat_pos.x < AREA.position.x:
+			cat_pos = cat_pos.lerp(CAT_HOME, 1.0 - pow(0.05, delta))
+		else:
+			var left = 230.0 if has("singers") else AREA.position.x
+			cat_pos = cat_pos.clamp(Vector2(left, AREA.position.y), AREA.end)
+	cat_kick = move_toward(cat_kick, 0.6 if held != null else 0.0, delta * 5.0)
+	cat_safe = maxf(cat_safe - delta, 0.0)
+	var pulse = pow(1.0 - (b - floorf(b)), 2.5)
+	cat.texture = pic("mech_b" if posmod(int(b), 2) else "mech") if mech else cat_tex
+	cat.hframes = 1 if mech else 10
+	cat.vframes = 1 if mech else 5
+	hat.visible = not mech
+	if not mech:
+		cat.frame = posmod(int(b * 6.0), 10)
+	var size = 4.5 if mech else (1.9 if has("tiny") else 2.6)
+	cat.scale = Vector2(size * (1.0 + 0.05 * pulse + 0.22 * cat_kick), size * (1.0 + 0.05 * pulse - 0.12 * cat_kick))
+	cat.position = cat_pos + Vector2(cat_kick * 26.0, sin(b * PI) * 5.0)
+	cat.rotation = clampf(cat_vel.y / 2600.0, -0.25, 0.25)
+	cat.modulate.a = 0.45 if cat_safe > 0.0 and int(cat_safe * 14.0) % 2 == 0 else 1.0
+
+
+# ------------------------------------------------------------------ bots (tests, autopilot)
+
+func _bot_learn(tune: Array, mine: float) -> void:
+	bot_dodges = rng.randf() < bot.get("dodge", 1.0)
+	for note in tune:
+		if note.fake or rng.randf() < bot.miss * (2.0 if mode == "" and note.hold > 0.0 else 1.0):
+			continue
+		var b = mine + note.m + rng.randfn(0.0, bot.sd) / song.spb
+		bot_plan.append([b, "tap"])
+		if note.hold > 0.0:
+			bot_plan.append([b + note.hold + rng.randfn(0.0, bot.sd) / song.spb, "up"])
+
+
+func _bot_step(heard: float) -> void:
+	for t in bot_plan.duplicate():
+		if heard >= t[0]:
+			bot_plan.erase(t)
+			if t[1] == "tap":
+				tap(heard)
+			else:
+				release(heard)
+	if practice and floorf(heard) > floorf(bot.get("last", -1.0)):
+		bot.last = heard
+		tap()
+
+
+func _bot_dir() -> Vector2:
+	if turn != "theirs" or bullets.is_empty() or not bot_dodges:
+		var back = CAT_HOME - cat_pos
+		return back.limit_length(120.0) / 120.0 if back.length() > 8.0 else Vector2.ZERO
+	var best = Vector2.ZERO
+	var best_score = -INF
+	for k in 9:
+		var dir = Vector2.ZERO if k == 8 else Vector2.from_angle(TAU * k / 8.0)
+		var clear = 95.0
+		for step in 17:
+			var t = 0.05 + step * 0.055
+			var p = (cat_pos + dir * CAT_SPEED * minf(t, 0.32)).clamp(Vector2(230.0 if has("singers") else 90.0, 90), AREA.end)
+			for s in bullets:
+				clear = minf(clear, p.distance_to(s.p + s.v * t) - s.r)
+		var worth = clear - (cat_pos + dir * 90.0).distance_to(CAT_HOME) * 0.09 - (0.0 if k == 8 else 4.0)
+		if worth > best_score:
+			best_score = worth
+			best = dir
+	return best
+
+
+# ------------------------------------------------------------------ looks
+
+func _shot(a: Vector2, b: Vector2, color: Color, width: float) -> void:
+	beams.append({"a": a, "b": b, "life": 1.0, "color": color, "w": width})
+
+
+func _burst(p: Vector2, color: Color, count: int) -> void:
+	for k in count:
+		sparks.append({"p": p, "v": Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(120, 720), "life": rng.randf_range(0.5, 1.0), "color": color.lerp(Color.WHITE, rng.randf() * 0.4), "s": rng.randf_range(5, 13)})
+
+
+func _step_fx(delta: float) -> void:
+	for b in beams:
+		b.life -= delta * 5.5
+	beams = beams.filter(func(b): return b.life > 0.0)
+	for s in sparks:
+		s.p += s.v * delta
+		s.v *= pow(0.12, delta)
+		s.v.y += 260.0 * delta
+		s.life -= delta * 1.5
+	sparks = sparks.filter(func(s): return s.life > 0.0)
+	for r in rings:
+		r.r += delta * 420.0
+		r.life -= delta * 2.8
+	rings = rings.filter(func(r): return r.life > 0.0)
+	megabeam = move_toward(megabeam, 0.0, delta * 0.72)
+	if megabeam > 0.15 and is_instance_valid(boss):
+		boss.hurt = maxf(boss.hurt, 0.6)
+		boss.glow = 0.7
+		_burst(boss.position + Vector2(rng.randf_range(-70, 70), rng.randf_range(-90, 90)), [PINK, GOLD, MINT][rng.randi() % 3], 2)
+	flash.a = move_toward(flash.a, 0.0, delta * 2.6)
+	heat = move_toward(heat, 0.0, delta * 2.2)
+
+
+func _camera(delta: float) -> void:
+	zoom = lerpf(zoom, zoom_goal, 1.0 - pow(0.0015, delta))
+	focus = focus.lerp(focus_goal, 1.0 - pow(0.0015, delta))
+	shake = move_toward(shake, 0.0, delta * 42.0)
+	var jitter = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * (shake if DuelSave.data.shake else 0.0)
+	stage.scale = Vector2.ONE * zoom
+	stage.position = Vector2(640, 350) - focus * zoom + jitter
+	if zoom < 1.02:
+		stage.position = stage.position.lerp(jitter, clampf((1.02 - zoom) / 0.02, 0.0, 1.0))
+
+
+func screen(p: Vector2) -> Vector2:
+	return stage.position + p * zoom
+
+
+func _draw_floor() -> void:
+	var c = floor_node
+	var b = song.beat()
+	var pulse = pow(1.0 - (b - floorf(b)), 2.0)
+	var side = Color(0.7, 0.55, 1.0)
+	if turn != "":
+		side = PINK if turn == "theirs" else (ICE if mode == "blind" else MINT)
+	c.draw_rect(Rect2(-500, 540, 2280, 500), Color(0.06, 0.03, 0.12, 0.86))
+	for row in 3:
+		var y0 = 545.0 + [0.0, 34.0, 84.0][row]
+		var y1 = 545.0 + [31.0, 80.0, 180.0][row]
+		for col in range(-9, 9):
+			var w0 = 100.0 * (1.0 + (y0 - 545.0) / 190.0)
+			var w1 = 100.0 * (1.0 + (y1 - 545.0) / 190.0)
+			var lit = posmod(col * 3 + row * 5 + int(b), 4) == 0
+			c.draw_colored_polygon(PackedVector2Array([Vector2(640 + col * w0 + 2, y0), Vector2(640 + (col + 1) * w0 - 2, y0), Vector2(640 + (col + 1) * w1 - 3, y1), Vector2(640 + col * w1 + 3, y1)]),
+				Color(side if lit else Color(0.35, 0.25, 0.55), (0.22 + 0.34 * pulse if lit else 0.1) * lights))
+	for k in 5:
+		var top = Vector2(160 + k * 240, -20)
+		var end = top + Vector2.from_angle(PI / 2.0 + sin(b * PI / 4.0 + k * 1.4) * 0.42) * 900.0
+		var tone = [PINK, MINT, GOLD, Color(0.6, 0.6, 1.0), PINK][k]
+		c.draw_colored_polygon(PackedVector2Array([top + Vector2(-8, 0), top + Vector2(8, 0), end + Vector2(95, 0), end + Vector2(-95, 0)]), Color(tone, (0.045 + 0.05 * pulse) * lights))
+	if turn != "":
+		var x = 980.0 if turn == "theirs" else cat_pos.x
+		c.draw_colored_polygon(PackedVector2Array([Vector2(x - 30, -20), Vector2(x + 30, -20), Vector2(x + 210, 545), Vector2(x - 210, 545)]), Color(side, 0.13))
+	if heat > 0.0:
+		c.draw_rect(Rect2(-600, -400, 2600, 1700), Color([PINK, MINT, GOLD][solo_done.size() % 3], 0.35 * heat))
+
+
+func _draw_fx() -> void:
+	var c = fx
+	var b = song.beat()
+	for s in bullets:
+		var sz = s.t.get_size() * s.s * (1.0 + 0.18 * pow(1.0 - (b - floorf(b)), 3.0))
+		c.draw_circle(s.p, s.r * 1.9, Color(PINK, 0.2))
+		c.draw_set_transform(s.p, s.age * 4.0)
+		c.draw_texture_rect(s.t, Rect2(-sz / 2.0, sz), false)
+		c.draw_set_transform(Vector2.ZERO)
+	for m in beams:
+		var w = m.w * m.life
+		var head = m.a.lerp(m.b, clampf((1.0 - m.life) * 4.0 + 0.45, 0.0, 1.0))
+		c.draw_line(m.a, head, Color(m.color, 0.35 * m.life), w * 2.6)
+		c.draw_line(m.a, head, Color(m.color, m.life), w)
+		c.draw_line(m.a, head, Color(1, 1, 1, m.life), w * 0.45)
+	if held != null:   # the long note streams out while it is held
+		var a = _singer(held)
+		if is_instance_valid(a):
+			var w = 10.0 + 5.0 * sin(b * 30.0)
+			c.draw_line(cat_pos + Vector2(60, 0), a.position, Color(GOLD, 0.35), w * 2.4)
+			c.draw_line(cat_pos + Vector2(60, 0), a.position, Color(1, 1, 0.9, 0.9), w * 0.6)
+	if megabeam > 0.0 and is_instance_valid(boss):
+		var w = 120.0 * minf(megabeam * 1.6, 1.0) * (1.0 + 0.12 * sin(b * 40.0))
+		var a = cat_pos + Vector2(90, -8)
+		for k in 4:
+			c.draw_line(a, Vector2(1700, boss.position.y), Color([PINK, GOLD, MINT, Color.WHITE][k], [0.4, 0.7, 0.8, 1.0][k]), w * [1.7, 1.2, 0.8, 0.42][k])
+		c.draw_circle(a, w * 0.75, Color(1, 1, 1, 0.9))
+	for r in rings:
+		c.draw_arc(r.p, r.r, 0, TAU, 40, Color(r.color, r.life), 6.0 * r.life + 1.0)
+	for s in sparks:
+		var z = s.s * minf(s.life * 1.6, 1.0)
+		c.draw_rect(Rect2(s.p - Vector2(z, z) / 2.0, Vector2(z, z)), Color(s.color, minf(s.life * 2.0, 1.0)))
+	for i in targets.size():
+		if i == 0:
+			c.draw_arc(targets[i], 50.0 + 6.0 * sin(b * TAU), 0, TAU, 40, Color(MINT, 0.9), 5.0)
+		ui.star_on(c, targets[i], 32.0 if i == 0 else 22.0, Color(GOLD, 1.0 if i == 0 else 0.35))
+	if turn == "theirs":
+		c.draw_circle(cat_pos, 9.0, Color(1, 1, 1, 0.9))
+		c.draw_circle(cat_pos, 6.0, Color(1, 0.35, 0.5))
+	if soloing:
+		var now = b - solo_start
+		for i in SOLO_TAPS.size():
+			var d = SOLO_TAPS[i] - now
+			if not i in solo_done and d > 0.0 and d < 1.0:
+				c.draw_arc(cat_pos, 95.0 + 130.0 * d, 0, TAU, 48, Color(1, 1, 1, 1.0 - d), 5.0)
+		c.draw_arc(cat_pos, 95.0, 0, TAU, 48, Color(GOLD, 0.9), 4.0)

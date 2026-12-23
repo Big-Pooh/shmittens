@@ -1,0 +1,46 @@
+extends SceneTree
+# Real screenshots (needs a display or xvfb): OUT=dir $GODOT --rendering-driver opengl3 --audio-driver Dummy
+#   --fixed-fps 60 --resolution 1560x720 --path . -s duel/tests/shots.gd -- menus | fights
+var g
+func _initialize(): _go.call_deferred()
+func snap(n):
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("%s/%s.png" % [OS.get_environment("OUT"), n])
+func wait(n): for i in n: await physics_frame
+func _go():
+	var S = load("res://duel/save.gd"); S.keep = false
+	g = load("res://duel/game.tscn").instantiate(); root.add_child(g); current_scene = g
+	await wait(5)
+	S.data.stars = [3, 2, 3, 1, 3, 2, 0, 0]; S.data.best = [15318, 13060, 0, 9000, 0, 0, 0, 0]; S.data.unlocked = 6; S.data.taught = true; S.data.jam = 8123; S.data.hat = "hat_party"
+	var what = OS.get_cmdline_user_args()
+	if "menus" in what:
+		await snap("title")
+		g.planet = 6; g._to_map(); await wait(10); await snap("map")
+		g.show_screen("story"); await wait(200); await snap("story")
+		g.planet = 0; g.show_screen("story"); await wait(200); await snap("story1")
+		g.show_screen("settings"); await wait(5); await snap("settings")
+		g.show_screen("hats"); await wait(5); await snap("hats")
+		var r = {"won": true, "planet": 3, "kind": "planet", "score": 15318, "accuracy": 0.86, "stats": {"perfect_turns": 7, "best_combo": 23}, "stars": 2, "kos": 0, "wave": 17, "at_boss": true, "side_b": false, "powers": []}
+		g.result = r; g.better = true
+		for s in ["results", "ko", "jam_over", "ending"]:
+			g.show_screen(s); await wait(200); await snap(s)
+	if "fights" in what:
+		for job in [[3, 1, 0], [6, 1, 0], [7, 1, 0], [4, 1, 0], [0, 0, 0]]:   # planet, boss?
+			g.planet = job[0]; g.bot = {"sd": 0.02, "miss": 0.1, "dodge": 1.0, "seed": 4}
+			g.fight("planet", {"powers": ["singers", "tiny"]} if job[1] else {})
+			var done = {}
+			for f in 60 * 60:
+				await physics_frame
+				var b = g.battle
+				if b == null: break
+				var key = b.turn + b.mode
+				if b.turn == "mine" and b.held != null: key = "held"
+				if b.choosing: key = "cards"
+				if b.tracing: key = "trace"
+				if not g.ui.title_.is_empty() and g.song.beat() < 6 and g.song.beat() > 4: key = "title"
+				if not g.ui.bigs.is_empty() and g.ui.bigs[0].sub != "" and g.song.beat() > 9 and g.song.beat() < 13: key = "twist"
+				if g.ui.bars > 0.9 and not b.tracing: key = "bars"
+				if key == "" or done.has(key): continue
+				if done.get("_" + key, 0) < (25 if key != "held" else 12): done["_" + key] = done.get("_" + key, 0) + 1; continue
+				done[key] = true; await snap("p%d_%s" % [job[0] + 1, key])
+	quit()
