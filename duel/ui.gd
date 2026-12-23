@@ -220,8 +220,8 @@ func _title_screen() -> void:
 	button("learn", Rect2(440, 510, 194, 62), "LEARN TO PLAY", Color(0.8, 0.72, 1.0), 21)
 	button("settings", Rect2(646, 510, 194, 62), "SETTINGS", Color(0.8, 0.72, 1.0), 21)
 	words("Hear the drum? If not: volume up, silent mode off.", Vector2(640, 606), 20, GOLD, 6)
-	if DuelSave.data.jam > 0:
-		words("Best jam: %d" % DuelSave.data.jam, Vector2(640, 640), 20, Color(1, 1, 1, 0.85), 6)
+	if DuelSave.data.jam > 0 or DuelSave.data.daily_run > 1:
+		words("Best jam: %d" % DuelSave.data.jam + ("     Daily: %d days in a row" % DuelSave.data.daily_run if DuelSave.data.daily_run > 1 else ""), Vector2(640, 642), 22, Color(1, 1, 1, 0.85), 6)
 	words("version %s" % game.VERSION, Vector2(640, 692), 15, Color(1, 1, 1, 0.5), 4)
 
 
@@ -263,7 +263,7 @@ func _map() -> void:
 	panel(Rect2(130, 548, 1020, 146), INK, GOLD, 4, 24)
 	fit("%d. %s" % [game.planet + 1, w.name], Vector2(400, 586), 36, 480.0, GOLD)
 	fit("%s   vs. %s" % ["NEW TUNES" if game.side_b else w.twist, w.boss.name], Vector2(400, 626), 23, 500.0, Color.WHITE, 6)
-	words("Best: %d" % best if best > 0 else "%d beats a minute" % int(w.bpm), Vector2(400, 664), 19, Color(1, 1, 1, 0.8), 5)
+	words("Best: %d" % best if best > 0 else "%d beats a minute" % int(w.bpm), Vector2(400, 664), 23, Color(1, 1, 1, 0.8), 5)
 	button("level", Rect2(670, 584, 200, 74), ["CHILL", "NORMAL", "EXPERT"][DuelSave.data.level], [ICE, Color(0.8, 0.72, 1.0), PINK][DuelSave.data.level], 26)
 	button("go", Rect2(890, 572, 236, 98), "PLAY!", MINT, 42)
 
@@ -296,11 +296,11 @@ func _settings() -> void:
 	button("off-", Rect2(560, 240, 90, 70), "-", soft, 40)
 	words("%d ms" % int(round(d.offset * 1000.0)), Vector2(740, 275), 30, GOLD)
 	button("off+", Rect2(830, 240, 90, 70), "+", soft, 40)
-	words("LEARN TO PLAY sets this for you. Taps always \"too late\"? Press +. Always \"too early\"? Press -.", Vector2(640, 335), 19, Color(1, 1, 1, 0.85), 5)
+	words("LEARN TO PLAY sets this for you. Taps always \"too late\"? Press +. Always \"too early\"? Press -.", Vector2(640, 335), 22, Color(1, 1, 1, 0.85), 5)
 	words("Difficulty", Vector2(400, 415), 28, Color.WHITE)
 	for i in 3:
 		button("level%d" % i, Rect2(540 + i * 150, 380, 140, 70), ["CHILL", "NORMAL", "EXPERT"][i], [ICE, GOLD, PINK][i] if d.level == i else Color(0.55, 0.48, 0.65), 22)
-	words(["8 hearts, slower bullets, relaxed timing", "5 hearts", "3 hearts, faster bullets, sharp timing"][d.level], Vector2(760, 472), 19, Color(1, 1, 1, 0.85), 5)
+	words(["8 hearts, slower bullets, relaxed timing", "5 hearts", "3 hearts, faster bullets, sharp timing"][d.level], Vector2(760, 474), 23, Color(1, 1, 1, 0.85), 5)
 	words("Screen shake", Vector2(400, 535), 28, Color.WHITE)
 	button("shake", Rect2(560, 500, 140, 70), "ON" if d.shake else "OFF", GOLD if d.shake else Color(0.55, 0.48, 0.65), 24)
 	button("back", Rect2(510, 610, 260, 76), "DONE", MINT, 32)
@@ -332,6 +332,7 @@ func _hats() -> void:
 
 
 func _pause() -> void:
+	buttons.clear()
 	dim(0.72)
 	words("PAUSED", Vector2(640, 190), 70, GOLD)
 	button("resume", Rect2(460, 280, 360, 92), "KEEP PLAYING", MINT, 36)
@@ -343,7 +344,7 @@ func _ko() -> void:
 	dim(0.72)
 	var r = game.result
 	words("KNOCKED OUT!", Vector2(640, 150), 78, PINK, 18)
-	words("Even great cats land on their back sometimes.", Vector2(640, 240), 28, Color.WHITE)
+	words("Even great cats land on their back sometimes. Here, have an extra heart." if r.kos < 3 else "So close! You know this one now.", Vector2(640, 240), 28, Color.WHITE)
 	cat_face(Vector2(640, 350), 3.4)
 	button("retry", Rect2(420, 450, 440, 96), "BACK TO THE BOSS" if r.at_boss else "TRY AGAIN", MINT, 36)
 	button("map", Rect2(420, 562, 212, 70), "MAP", Color(0.8, 0.72, 1.0), 26)
@@ -367,6 +368,8 @@ func _results() -> void:
 	words("SCORE  %d" % int(r.score * clampf(k * 0.8, 0.0, 1.0)), Vector2(640, 420), 42, MINT)
 	if game.better:
 		words("NEW BEST!", Vector2(960, 420), 28, PINK)
+	if r.encore:
+		words("ENCORE!  +1000", Vector2(320, 420), 26, GOLD)
 	var tip = ""
 	if r.stars < 2:
 		tip = "2 stars: play back 75% of the notes"
@@ -387,7 +390,9 @@ func _jam_over() -> void:
 	words("SCORE  %d" % r.score, Vector2(640, 300), 50, MINT)
 	words("NEW BEST!" if game.better else "Best: %d" % (DuelSave.data.daily if game.daily else DuelSave.data.jam), Vector2(640, 366), 30, PINK if game.better else Color(1, 1, 1, 0.85))
 	if game.daily:
-		words("Everyone gets the same Daily Jam today. A new one comes tomorrow.", Vector2(640, 416), 22, Color(1, 1, 1, 0.85), 6)
+		var n = DuelSave.data.daily_run
+		words("Everybody gets the same tunes today." if n < 2 else "%d DAYS IN A ROW!" % n, Vector2(640, 412), 24, Color(1, 1, 1, 0.9) if n < 2 else GOLD, 6)
+		words("Come back tomorrow for day %d." % (n + 1), Vector2(640, 446), 24, Color(1, 1, 1, 0.9), 6)
 	button("jam_again", Rect2(660, 480, 300, 96), "AGAIN!", MINT, 40)
 	button("title", Rect2(320, 480, 300, 96), "MENU", Color(0.8, 0.72, 1.0), 32)
 
@@ -479,7 +484,7 @@ func _hud(f) -> void:
 		var w = (r.size.x - 8) * f.meter / f.METER_FULL
 		if w > 6:
 			panel(Rect2(r.position + Vector2(4, 4), Vector2(w, 16)), GOLD if not full or int(beat * 4.0) % 2 else Color.WHITE, Color.TRANSPARENT, 0, 8)
-		words("POWER SOLO READY!" if full else "POWER SOLO", Vector2(151, 86), 16, Color.WHITE, 5)
+		words("POWER SOLO READY!" if full else "POWER SOLO", Vector2(151, 86), 19, Color.WHITE, 6)
 	for i in f.powers.size():
 		for p in DuelWorlds.POWERS:
 			if p.id == f.powers[i]:
@@ -487,7 +492,7 @@ func _hud(f) -> void:
 				pic(t, Vector2(46 + i * 44, 126), 34.0 / maxf(t.get_width(), t.get_height()))
 	words(str(f.score), Vector2(1100, 40), 28, Color.WHITE)
 	if f.combo > 2:
-		words("%d in a row" % f.combo, Vector2(1100, 72), 19, GOLD, 5)
+		words("%d in a row" % f.combo, Vector2(1100, 74), 24, GOLD, 6)
 	if f.kind == "jam":
 		words("GROUP %d" % f.jam_wave, Vector2(640, 40), 28, GOLD)
 	if f.in_boss:
@@ -539,7 +544,7 @@ func _track(f) -> void:
 						draw_line(p, p + tail, Color(1, 1, 1, 0.3), r * 1.3)
 						draw_circle(p + tail, r * 0.65, Color(1, 1, 1, 0.3))
 						if beat - f.mine_start < note.m:
-							words("HOLD", p + tail / 2.0, 16, Color.WHITE, 5)
+							words("HOLD", p + tail / 2.0, 26, Color.WHITE, 7)
 					draw_circle(p, r, Color(0.24, 0.18, 0.3))
 					draw_arc(p, r, 0, TAU, 32, Color.WHITE, 4.0)
 					if d > -0.1 and d < 1.0:
@@ -565,7 +570,7 @@ func _track(f) -> void:
 				star(p, r * 1.35 * stamp, col, 0.1)
 			"miss":
 				draw_arc(p, r, 0, TAU, 32, Color(0.6, 0.5, 0.65), 4.0)
-				words("MISS", p, 17, Color(1, 0.55, 0.65), 6)
+				words("MISS", p, 22, Color(1, 0.55, 0.65), 6)
 	if blind:   # frost over the whole bar; hits still show
 		panel(box.grow(-10.0), Color(0.75, 0.9, 1.0, 0.16), Color(ICE, 0.5), 2, 18)
 		for k in 9:
@@ -597,9 +602,9 @@ func _track(f) -> void:
 		text = "YOUR TURN - PLAY BY EAR"
 	elif back:
 		text = "YOUR TURN - BACK TO FRONT"
-	var tw = 190.0 if L < 4.0 else 400.0
-	panel(Rect2(640 - tw / 2.0, 684, tw, 32), tone, INK, 3, 14)
-	plain(text, Vector2(640, 700), 20, DARK)
+	var tw = 200.0 if L < 4.0 else 460.0
+	panel(Rect2(640 - tw / 2.0, 680, tw, 38), tone, INK, 3, 16)
+	plain(text, Vector2(640, 699), 25, DARK)
 
 
 func _trace(f) -> void:
@@ -658,7 +663,7 @@ func _cards(f) -> void:
 		words(p.name, Vector2(c.x, c.y + 30), 27, Color.WHITE)
 		var lines = p.text.split("\n")
 		for l in lines.size():
-			words(lines[l], Vector2(c.x, c.y + 74 + l * 28), 19, Color(1, 0.92, 0.98), 6)
+			words(lines[l], Vector2(c.x, c.y + 72 + l * 30), 23, Color(1, 0.92, 0.98), 6)
 	if f.picked < 0:
 		words("Take your time", Vector2(640, 550), 24, Color(1, 1, 1, 0.8), 6)
 

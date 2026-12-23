@@ -21,28 +21,28 @@ const LIST: Array[Dictionary] = [
 		"twist": "FIRST NOTES", "about": "Dodge their rhythm, then play it back.",
 		"story": "Sho's robot mice have stolen the PRINCESS - and the music!\nEvery planet now dances to their beat. Win it back, one rhythm at a time.",
 		"waves": [
-			{"mice": ["grunt"], "t": "0...3..."},
-			{"mice": ["grunt", "weaver"], "t": "0...3.5."},
-			{"mice": ["grunt", "dasher"], "t": "0.3.5..."},
-			{"mice": ["weaver", "grunt", "dasher"], "t": "5.3.0.3."},
+			{"mice": ["grunt"], "t": "0...2..."},
+			{"mice": ["grunt", "weaver"], "t": "0...2.3."},
+			{"mice": ["grunt", "dasher"], "t": "0.2.3..."},
+			{"mice": ["weaver", "grunt", "dasher"], "t": "5.3.2.3."},
 		],
 		"boss": {"name": "TANKY", "sub": "Mecha-Mouse of Mousetronica", "art": "boss_tank", "px": 6.0, "skin": "gear", "big": "fan", "small": "pair",
 			"taunt": "BEEP. INTRUDER CAT. PREPARE TO BE OUT-DRUMMED.", "reply": "I only play purr-fect notes.", "last": "BEEP... boop..."},
-		"phrases": ["0...3.0.", "0.0.3...", "5.3.0.0.", "0.3.5.3.", "0.3.5.7."],
+		"phrases": ["0...1.2.", "3.2...0.", "5.4.3...", "0.1...3.", "5.4.3.0."],
 	},
 	{
 		"name": "DRAINIA", "bpm": 94.0, "key": 2, "backdrop": 1,
 		"twist": "OFF-BEATS", "about": "Some notes hide BETWEEN the drum hits. Small dots are the off-beats.",
 		"story": "The trail leads to Drainia, the sewer moon.\nDown here the groove hides between the drums.",
 		"waves": [
-			{"mice": ["grunt", "splitter"], "t": "0..33..."},
-			{"mice": ["weaver", "splitter"], "t": "0.3..5.."},
-			{"mice": ["grunt", "weaver", "splitter"], "t": "3..5.53."},
-			{"mice": ["dasher", "splitter", "weaver"], "t": "0..3..5."},
+			{"mice": ["grunt", "splitter"], "t": "0..22..."},
+			{"mice": ["weaver", "splitter"], "t": "0.2..3.."},
+			{"mice": ["grunt", "weaver", "splitter"], "t": "3..2.23."},
+			{"mice": ["dasher", "splitter", "weaver"], "t": "3..4..5."},
 		],
 		"boss": {"name": "THE CHEESE SAUCER", "sub": "Pride of the sewer fleet", "art": "boss_mothership", "px": 6.0, "skin": "cheese", "big": "ring", "small": "wave",
 			"taunt": "WE COME IN CHEESE. SURRENDER YOUR GROOVE.", "reply": "Your groove leaks.", "last": "ABANDON CHEESE!"},
-		"phrases": ["0..3..0.", "0.33..5.", "5..53.0.", "0..35..3", "3.35.53.", "0..3.35."],
+		"phrases": ["0..1..3.", "3.34..5.", "5..43.1.", "0..13..4", "3.45.43.", "0..1.34."],
 	},
 	{
 		"name": "RATOPOLIS", "bpm": 104.0, "key": -3, "backdrop": 2,
@@ -50,41 +50,41 @@ const LIST: Array[Dictionary] = [
 		"story": "King Ratbert, Sho's loyal general, rules Ratopolis.\nHe loves two things: his crown, and lying.",
 		"waves": [
 			{"mice": ["gunner", "grunt"], "t": "0.3.x.5."},
-			{"mice": ["splitter", "gunner"], "t": "5.x.3.33"},
-			{"mice": ["gunner", "weaver", "grunt"], "t": "0.x.35x."},
-			{"mice": ["dasher", "gunner", "splitter"], "t": "3.5.x.75"},
+			{"mice": ["splitter", "gunner"], "t": "5.x.3.21"},
+			{"mice": ["gunner", "weaver", "grunt"], "t": "0.x.23x."},
+			{"mice": ["dasher", "gunner", "splitter"], "t": "3.5.x.76"},
 		],
 		"boss": {"name": "KING RATBERT", "sub": "His Royal Cheesiness", "art": "boss_rat_king", "px": 6.5, "skin": "royal", "big": "wall", "small": "pair",
 			"taunt": "Kneel, kitty! And clap only when I SAY so.", "reply": "Cats don't kneel. We loaf.", "last": "My crown! My beautiful crown!"},
-		"phrases": ["0.3.x.3.", "5.5.3.x.", "0.x.3.53", "x.3.5.x.", "7.5.x.35", "0.0x3.5.", "5.x.x.3."],
+		"phrases": ["0.3.x.2.", "5.4.3.x.", "0.x.3.54", "x.3.4.x.", "7.6.x.35", "0.0x3.5.", "5.x.x.3."],
 	},
 	{
 		"name": "FLEXOR", "bpm": 110.0, "key": -5, "backdrop": 3,
 		"twist": "HOLD IT!", "about": "Long notes: press, HOLD until the bar runs out, then let go.",
 		"story": "Flexor, Sho's own gym planet. The Princess is somewhere behind all those weights.\nEverything here is heavy. Even the notes.",
 		"waves": [
-			{"mice": ["shield_mouse"], "t": "0===3..."},
-			{"mice": ["shield_mouse", "grunt"], "t": "3==.5==."},
+			{"mice": ["shield_mouse"], "t": "0===2..."},
+			{"mice": ["shield_mouse", "grunt"], "t": "3==.2==."},
 			{"mice": ["gunner", "shield_mouse"], "t": "0.0.3==."},
 			{"mice": ["shield_mouse", "dasher", "gunner"], "t": "5==.3.0."},
 		],
 		"boss": {"name": "SHO", "sub": "Strongest Mouse Alive (he says)", "art": "boss_sho", "px": 6.5, "skin": "gym", "big": "split", "small": "pair",
 			"taunt": "Bro. Do you even HOLD?", "reply": "I once held a grudge for nine lives.", "last": "The STAR is mine! Catch me on Mount Flexmore!"},
-		"phrases": ["0===3===", "0.0.5==.", "3==.5.3.", "5===3.0.", "0.3.5===", "3==.3==.", "0==.3.55"],
+		"phrases": ["0===3===", "0.0.4==.", "3==.4.3.", "5===3.0.", "0.2.3===", "3==.1==.", "0==.3.44"],
 	},
 	{
 		"name": "CHEDDARIA", "bpm": 102.0, "key": 4, "backdrop": 4,
 		"twist": "TWO BARS", "about": "Longer tunes. Hum along while you dodge!",
 		"story": "The Princess is free - but Sho ran off with the STAR OF PISITANIA, the heart of all music!\nHis tracks cross the cheese dunes of Cheddaria.",
 		"waves": [
-			{"mice": ["grunt", "splitter"], "t": "0.3.5..."},
-			{"mice": ["weaver", "splitter", "gunner"], "t": "0.3.5.3. 5...3..."},
-			{"mice": ["bomber", "weaver", "grunt"], "t": "3.35.... 5.53...."},
-			{"mice": ["bomber", "splitter", "gunner"], "t": "0...3... 5.5.3.0."},
+			{"mice": ["grunt", "splitter"], "t": "0.2.3..."},
+			{"mice": ["weaver", "splitter", "gunner"], "t": "0.2.3.2. 5...3..."},
+			{"mice": ["bomber", "weaver", "grunt"], "t": "3.23.... 5.43...."},
+			{"mice": ["bomber", "splitter", "gunner"], "t": "0...2... 5.4.2.0."},
 		],
 		"boss": {"name": "THE BIG CHEESE", "sub": "Aged 400 years. Still not mature.", "art": "boss_big_cheese", "px": 6.0, "skin": "cheese", "big": "roll", "small": "fan",
 			"taunt": "I never forget a tune. Can YOU remember two bars?", "reply": "I remember every dinner I ever had.", "last": "I'm... melting... deliciously..."},
-		"phrases": ["0.3.5.3.", "0.0.3... 5.5.3...", "3.35.3.. 0.03....", "5.3.0.3. 5.5.5...", "0..3..5. 7.5.3...", "0==.3==. 5.3.0..."],
+		"phrases": ["0.2.3.2.", "0.0.3... 5.4.3...", "3.23.2.. 0.02....", "5.3.0.1. 3.2.0...", "0..2..3. 7.5.3...", "0==.3==. 5.4.2..."],
 	},
 	{
 		"name": "NEON NIBBLE", "bpm": 112.0, "key": 0, "backdrop": 5,
@@ -105,15 +105,15 @@ const LIST: Array[Dictionary] = [
 		"twist": "FROZEN TRACK", "about": "The track freezes over in your turn. Close your eyes and play by ear!",
 		"story": "On icy Frostwhisker, Captain Frostbite blocks the road to Sho's mountain.\nHis blizzard hides every note. Trust your ears.",
 		"waves": [
-			{"mice": ["turret", "grunt"], "t": "0.3.5.3."},
+			{"mice": ["turret", "grunt"], "t": "7.5.4.5."},
 			{"mice": ["turret", "weaver"], "t": "5...3...", "mode": "blind"},
-			{"mice": ["shield_mouse", "turret"], "t": "0.0.3...", "mode": "blind"},
-			{"mice": ["turret", "shield_mouse", "gunner"], "t": "5.3.33..", "mode": "blind"},
+			{"mice": ["shield_mouse", "turret"], "t": "3.3.0...", "mode": "blind"},
+			{"mice": ["turret", "shield_mouse", "gunner"], "t": "5.3.22..", "mode": "blind"},
 		],
 		"boss": {"name": "CAPTAIN FROSTBITE", "sub": "Cold hands, colder beats", "art": "boss_frostbite", "px": 6.0, "skin": "ice", "big": "rain", "small": "pair",
 			"taunt": "Arrr. Ye can't play what ye can't SEE!", "reply": "Whiskers. Look them up.", "last": "Me heart... it be... thawing?"},
-		"phrases": ["0.3.5.0.", {"t": "0...5.5.", "mode": "blind"}, "5.33.0..", {"t": "5.3.0...", "mode": "blind"}, "0===5.3.",
-			{"t": "0.3.33..", "mode": "blind"}, "3.x.5.35", {"t": "7.5.3.5.", "mode": "blind"}],
+		"phrases": ["7.5.3.5.", {"t": "0...5.5.", "mode": "blind"}, "5.32.0..", {"t": "5.3.0...", "mode": "blind"},
+			"0===5.3.", {"t": "0.2.32..", "mode": "blind"}, "3.x.5.35", {"t": "7.5.4.5.", "mode": "blind"}],
 	},
 	{
 		"name": "MOUNT FLEXMORE", "bpm": 122.0, "key": 1, "backdrop": 7,
@@ -121,14 +121,14 @@ const LIST: Array[Dictionary] = [
 		"story": "The summit of Mount Flexmore. Sho, at MAXIMUM FLEX, holds the Star of Pisitania.\nHe has practised one last trick: he plays everything backwards.",
 		"waves": [
 			{"mice": ["gunner", "shield_mouse"], "t": "0.3.5==."},
-			{"mice": ["bomber", "turret"], "t": "0.0.5...", "mode": "reverse"},
-			{"mice": ["splitter", "bomber", "dasher"], "t": "5.33.x.0"},
-			{"mice": ["shield_mouse", "gunner", "turret"], "t": "3...5.7.", "mode": "reverse"},
+			{"mice": ["bomber", "turret"], "t": "0...3.5.", "mode": "reverse"},
+			{"mice": ["splitter", "bomber", "dasher"], "t": "5.32.x.0"},
+			{"mice": ["shield_mouse", "gunner", "turret"], "t": "5.3...1.", "mode": "reverse"},
 		],
 		"boss": {"name": "SHO, MAXIMUM FLEX", "sub": "All muscle. All rhythm.", "art": "boss_sho_max", "px": 6.5, "skin": "gym", "big": "mix", "small": "fan",
 			"taunt": "I trained for this. Backwards. UPHILL.", "reply": "Then you'll love losing in reverse.", "last": "You... out-flexed me. Take the Star. Respect."},
-		"phrases": ["0.3.5.7.", {"t": "0...3.3.", "mode": "reverse"}, "0===5.33", "5.x.3.x.", {"t": "5.5.3...", "mode": "reverse"}, "0.35", "7.53",
-			{"t": "0.3.5...", "mode": "blind"}, "0.3.5.3. 5.5.7...", {"t": "0.3.5.7.", "mode": "reverse"}, "0.33.5.7"],
+		"phrases": ["0.3.5.7.", {"t": "0...3.4.", "mode": "reverse"}, "0===5.43", "5.x.3.x.", {"t": "5.431...", "mode": "reverse"},
+			"0.35", "7.54", {"t": "0.2.3...", "mode": "blind"}, "0.3.5.3. 5.4.7...", {"t": "0..35.6.", "mode": "reverse"}, "0.23.5.7"],
 	},
 ]
 
@@ -192,6 +192,16 @@ static func reverse(notes: Array) -> void:
 		note.m = end - note.b - note.hold
 
 
+# True when the taps are the same back to front: no challenge in playing that one backwards.
+static func same_backwards(tune: String) -> bool:
+	var a = parse(tune).filter(func(x): return not x.fake)
+	var there = a.map(func(x): return [x.b - a[0].b, x.hold])
+	reverse(a)
+	var back = a.map(func(x): return [x.m - a[-1].m, x.hold])
+	back.reverse()
+	return there == back
+
+
 # SIDE B (after the ending): the same planet and boss with new, harder tunes. Always the same ones.
 static func side_b(planet: int) -> Dictionary:
 	var rng = RandomNumberGenerator.new()
@@ -247,5 +257,5 @@ static func invent(level: int, rng: RandomNumberGenerator) -> Dictionary:
 		tune = "0.3." if quick else ("0...3..." + "5.3.....").substr(0, slots)
 	var mode = ""
 	if level >= 6 and not quick and not "=" in tune and rng.randf() < 0.22:
-		mode = "blind" if rng.randf() < 0.5 or level < 9 else "reverse"
+		mode = "blind" if rng.randf() < 0.5 or level < 9 or same_backwards(tune) else "reverse"
 	return {"t": tune, "mode": mode}

@@ -6,7 +6,7 @@ extends Node2D
 # Command line (after --): --bot plays by itself, --planet=N starts there (1-8), --jam, --lesson.
 # On the web, "?autopilot" in the address does what --bot does.
 
-const VERSION: String = "0.1"
+const VERSION: String = "0.2"
 const Battle = preload("res://duel/battle.gd")
 
 var song = DuelSong.new()
@@ -95,6 +95,10 @@ func _fit() -> void:
 		n.position = Vector2(-position.x, -360.0 * (k - 1.0))
 
 
+func cleared(index: int, b: bool) -> bool:
+	return (DuelSave.data.b_stars if b else DuelSave.data.stars)[index] > 0
+
+
 func dress(index: int) -> void:
 	backdrop.set_level(DuelWorlds.LIST[index].backdrop)
 
@@ -107,6 +111,7 @@ func _volume() -> void:
 func show_screen(name_: String) -> void:
 	screen = name_
 	screen_at = ui.clock
+	ui.buttons.clear()   # a second finger in the same frame must not press the old screen
 
 
 # ------------------------------------------------------------------ fights
@@ -123,7 +128,7 @@ func fight(kind: String, kept: Dictionary = {}) -> void:
 	battle.level = DuelSave.data.level if kind != "lesson" else 1
 	battle.bot = bot.duplicate()
 	battle.rng.seed = Time.get_ticks_usec() if bot.is_empty() else int(bot.seed)
-	battle.kos = kos if not kept.is_empty() else 0
+	battle.kos = kos if kind == "planet" else 0
 	battle.process_mode = Node.PROCESS_MODE_PAUSABLE
 	battle.ended.connect(_on_ended)
 	add_child(battle)
@@ -165,6 +170,7 @@ func set_paused(on: bool) -> void:
 
 
 func _on_ended(r: Dictionary) -> void:
+	var f = battle
 	result = r
 	better = false
 	new_hat = ""
@@ -177,8 +183,12 @@ func _on_ended(r: Dictionary) -> void:
 		return
 	if r.kind == "jam":
 		await get_tree().create_timer(1.2).timeout
+		if battle != f:
+			return
 		var k = "daily" if daily else "jam"
 		if daily and DuelSave.data.daily_day != today():
+			var yesterday = Time.get_date_string_from_unix_time(int(Time.get_unix_time_from_system()) - 86400)
+			DuelSave.data.daily_run = DuelSave.data.daily_run + 1 if DuelSave.data.daily_day == yesterday else 1
 			DuelSave.data.daily = 0
 			DuelSave.data.daily_day = today()
 		better = r.score > DuelSave.data[k]
@@ -195,6 +205,8 @@ func _on_ended(r: Dictionary) -> void:
 	else:
 		kos = r.kos + 1
 		await get_tree().create_timer(1.2).timeout
+		if battle != f:
+			return
 		_leave_fight("ko")
 	if not bot.is_empty() and not OS.has_feature("web"):
 		await get_tree().create_timer(1.0).timeout
@@ -247,7 +259,7 @@ func press(id: String) -> void:
 		"jam", "daily":
 			daily = id == "daily"
 			kos = 0
-			fight("jam")
+			fight("jam" if d.taught else "lesson")   # the lesson also measures the player's delay
 		"jam_again": fight("jam")
 		"settings":
 			came_from = screen
@@ -287,7 +299,10 @@ func press(id: String) -> void:
 			DuelSave.write()
 		"pause": set_paused(true)
 		"resume": set_paused(false)
-		"skip": battle.skip = true
+		"skip":
+			d.taught = true
+			DuelSave.write()
+			_to_map()
 		"restart":
 			kos = 0
 			fight(battle.kind)
@@ -300,7 +315,7 @@ func press(id: String) -> void:
 				show_screen("title")
 		"retry", "easier":
 			if id == "easier":
-				d.level -= 1
+				d.level = maxi(d.level - 1, 0)
 				DuelSave.write()
 			if result.at_boss:
 				fight("planet", {"powers": result.powers, "score": result.score / 2, "stats": result.stats})
@@ -339,11 +354,18 @@ func _down(p: Vector2, finger: int) -> void:
 	cursor = p
 	var id = ui.hit(p)
 	if id != "":
-		press(id)
+		if screen == "battle" or ui.clock - screen_at > 0.3:   # not with the second tap of a double tap
+			press(id)
 	elif screen == "battle" and battle and not paused and bot.is_empty():
-		battle.tap()
-		if battle.held != null:
-			fingers[finger] = true
+		_tap(finger)
+
+
+# Remembers which finger started a held note: only that one can let it go.
+func _tap(finger: int) -> void:
+	var before = battle.held
+	battle.tap()
+	if battle.held != null and not is_same(battle.held, before):
+		fingers = {finger: true}
 
 
 func _up(finger: int) -> void:
@@ -376,7 +398,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventJoypadButton:
 		if event.button_index == JOY_BUTTON_A:
 			_beat_button(event.pressed, -3)
-		elif event.pressed and event.button_index == JOY_BUTTON_START and screen == "battle":
+		elif event.pressed and event.button_index == JOY_BUTTON_START and screen == "battle" and battle and not battle.over:
 			set_paused(not paused)
 
 
@@ -384,12 +406,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _beat_button(pressed: bool, finger: int) -> void:
 	if screen == "battle" and battle and not paused and not battle.choosing:
 		if pressed and bot.is_empty():
-			battle.tap()
-			if battle.held != null:
-				fingers[finger] = true
+			_tap(finger)
 		elif not pressed:
 			_up(finger)
-	elif pressed:
+	elif pressed and ui.clock - screen_at > 0.3:
 		var main = {"title": "play", "map": "go", "story": "fight", "results": "next", "ko": "retry", "jam_over": "jam_again",
 			"ending": "map", "settings": "back", "hats": "map", "battle": "resume" if paused else "card0"}
 		press(main[screen])
@@ -408,7 +428,7 @@ func _key(event: InputEventKey) -> void:
 	elif event.keycode in [KEY_1, KEY_2, KEY_3] and battle and battle.choosing:
 		battle.choose(event.keycode - KEY_1)
 	elif event.keycode == KEY_TAB and battle and not battle.lesson.is_empty():
-		battle.skip = true
+		press("skip")
 	elif screen == "map" and event.keycode in [KEY_LEFT, KEY_A, KEY_RIGHT, KEY_D]:
 		var to = planet + (1 if event.keycode in [KEY_RIGHT, KEY_D] else -1)
 		if to >= 0 and to <= DuelSave.data.unlocked:

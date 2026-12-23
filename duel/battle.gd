@@ -42,7 +42,8 @@ var kind: String = "planet"    # "planet", "jam", "lesson"
 var side_b: bool = false
 var level: int = 1             # 0 chill, 1 normal, 2 expert
 var world: Dictionary
-var rng = RandomNumberGenerator.new()
+var rng = RandomNumberGenerator.new()      # looks, cards, bots
+var maker = RandomNumberGenerator.new()    # the jam's tunes only: the same seed must give everybody the same jam
 
 # bots: {"sd": timing spread (s), "miss": share of notes skipped, "dodge": 0..1}; empty = a player
 var bot: Dictionary = {}
@@ -71,7 +72,8 @@ var cat_pos: Vector2 = Vector2(-160, 330)
 var cat_vel: Vector2 = Vector2.ZERO
 var cat_kick: float = 0.0
 var cat_safe: float = 0.0
-var steering: bool = false     # the cat has flown in
+var steering: bool = false     # the cat may fly
+var arrived: bool = false      # ...and has reached its half of the screen
 var drag: Vector2 = Vector2.ZERO
 var mech: bool = false
 var hearts: int = 5
@@ -133,6 +135,8 @@ var heat: float = 0.0
 var lights: float = 1.0
 var bars_goal: float = 0.0
 var over: bool = false
+var encore: bool = false       # the tune after the win: nothing can go wrong
+var counted: int = -1          # the last beat of a count-in that was tapped along
 var fought: float = 0.0        # seconds in songs before this one (the jam changes songs)
 
 
@@ -140,7 +144,7 @@ func _ready() -> void:
 	song = game.song
 	ui = game.ui
 	world = DuelWorlds.side_b(planet) if side_b else DuelWorlds.LIST[planet]
-	hearts_max = HEARTS[level]
+	hearts_max = HEARTS[level] + mini(kos, 3)   # every knock-out on a planet buys a heart for the next try
 	hearts = hearts_max
 	add_child(stage)
 	floor_node.z_index = -20
@@ -211,11 +215,13 @@ func run_planet(from_boss: bool = false, kept: Dictionary = {}) -> void:
 		hearts = hearts_max
 	at(1.0, func(): steering = true)
 	if not from_boss:
-		ui.title(world.name, "PLANET %d" % (planet + 1), 0.0, 7.4)
-		at(4.0, func(): song.mix({"drums_a": 1.0, "bass_a": 1.0}))
-		at(8.0, func(): ui.big(world.twist, 8.0, 7.0, GOLD, world.about))
-		at(13.5, func(): _enter(world.waves[0].mice))
-		next_beat = 16.0
+		var known = game.cleared(planet, side_b) or kos > 0   # been here: straight to the music
+		at(2.0, func(): song.mix({"drums_a": 1.0, "bass_a": 1.0}))
+		ui.title(world.name, "PLANET %d" % (planet + 1), 0.0, 3.6)
+		if not known:
+			at(4.0, func(): ui.big(world.twist, 4.0, 7.4, GOLD, world.about))
+		next_beat = 4.0 if known else 12.0
+		at(next_beat - 2.5, func(): _enter(world.waves[0].mice))
 		for i in world.waves.size():
 			await _mice(world.waves[i])
 			if i == 1 and (planet >= 4 or side_b):
@@ -223,7 +229,7 @@ func run_planet(from_boss: bool = false, kept: Dictionary = {}) -> void:
 		await _pick_power()
 	else:
 		next_beat = 4.0
-	await _boss_intro(from_boss)
+	await _boss_intro(from_boss or game.cleared(planet, side_b))
 	await _boss_fight()
 	await _finale()
 
@@ -238,6 +244,8 @@ func _mice(wave: Dictionary) -> void:
 				alive.append(i)
 		if attempt > 0:
 			ui.big("ONE GOT AWAY - AGAIN!" if alive.size() == 1 else "AGAIN!", next_beat - 0.2, 1.6, PINK)
+		if attempt == 0 and wave.t.length() == 4:
+			ui.big("RAPID FIRE!", next_beat - 0.5, 4.0, PINK, "Short tune, short count: 2 - 1 - GO!")
 		await _phrase(_share(DuelWorlds.parse(wave.t), alive), DuelWorlds.beats(wave.t), wave.get("mode", ""))
 		if singers.all(func(s): return not s.alive):
 			return
@@ -323,10 +331,10 @@ func _phrase(tune: Array, length: float = 4.0, how: String = "") -> void:
 		at(b0 + length + k, func(): song.play("perfect", -8.0, false), true)
 		if k > 0 or count < 4:
 			at(b0 + length + k, func(): ui.pop(str(count - k), Vector2(640, 470), MINT, 90, 0.5))
-	if how == "blind":
-		at(b0 + length, func(): ui.big("PLAY BY EAR!", b0 + length, 1.8, ICE))
+	if how == "blind":   # said before the tune, while there is still something to listen to
+		ui.big("LISTEN!", b0 - 0.5, 3.4, ICE, "You will play this one by ear")
 	elif how == "reverse":
-		at(b0 + length, func(): ui.big("BACKWARDS!", b0 + length, 1.8, GOLD))
+		ui.big("BACKWARDS!", b0 - 0.5, 3.4, GOLD, "You will play this one from the last note to the first")
 	await until(b0 + length - 0.02)
 	turn = "ready"
 	if clean:
@@ -339,7 +347,12 @@ func _phrase(tune: Array, length: float = 4.0, how: String = "") -> void:
 	for note in tune:
 		if not note.fake:
 			last = maxf(last, note.m + note.hold)
-	await until(mine + minf(last + 0.5, length - 0.05))
+	while song.beat() < mine + minf(last + 0.5, length - 0.05):
+		if in_boss and hp <= 0.0:   # down in the middle of a turn: the rest of the tune doesn't count
+			held = null
+			turn = ""
+			return
+		await get_tree().process_frame
 	if held != null:
 		release(mine + held.m + held.hold)
 	for note in tune:
@@ -359,7 +372,7 @@ func _judge_turn() -> void:
 		stats.perfect_turns += 1
 		meter = minf(meter + 3.0, METER_FULL)
 		score += 250 * mini(streak, 8)
-		if hearts < hearts_max and lesson.is_empty() and kind != "jam":
+		if hearts < hearts_max and lesson.is_empty() and kind != "jam" and not encore:
 			hearts += 1
 			ui.pop("+1", Vector2(60 + hearts * 40, 100), PINK, 30, 0.9)
 		if turn_len >= 4.0:
@@ -367,7 +380,7 @@ func _judge_turn() -> void:
 			song.play("cheer", -13.0)
 	else:
 		streak = 0
-		if hits * 2 < real.size() and kind == "planet" and planet > 0 and level > 0:
+		if hits * 2 < real.size() and kind == "planet" and planet > 1 and level > 0 and not encore:
 			ui.pop("THEY LAUGH AT YOU  -1", Vector2(640, 485), PINK, 34, 1.1)
 			_lose_heart()
 
@@ -382,7 +395,7 @@ func _music() -> void:
 
 
 func _singer(note: Dictionary):
-	if in_boss:
+	if in_boss or encore:
 		return boss
 	return singers[note.s] if note.s < singers.size() else null
 
@@ -408,7 +421,7 @@ func _sing(note: Dictionary) -> void:
 	var mouth = a.position + Vector2(-70 if in_boss else -40, -10)
 	ui.pop(note.w, screen(a.position + Vector2(-150 if in_boss else 0, -130 if in_boss else -72)), Color(0.75, 0.7, 0.8) if note.fake else PINK, 32 if note.w == "ba" else 44, 0.55)
 	rings.append({"p": mouth, "r": 20.0, "life": 1.0, "color": PINK})
-	if not note.fake:
+	if not note.fake and not encore:
 		_fire(mouth, note)
 
 
@@ -425,7 +438,9 @@ func _fire(p: Vector2, note: Dictionary) -> void:
 			what = ["wall", "rain", "roll", "ring", "split"][note.p % 5]
 	elif note.w == "ba":
 		what = "pair"
-	var fewer = 1 if level == 0 or (kind == "planet" and planet == 0) else 0   # planet 1 is gentle
+	if mode == "blind" and what != "fan":
+		what = "pair"   # room to listen
+	var fewer = 1 if level == 0 or (kind == "planet" and planet <= 1) else 0   # the first planets are gentle
 	var more = 1 if level == 2 else 0
 	var aim = (cat_pos - p).normalized()
 	match what:
@@ -514,6 +529,8 @@ func _ouch() -> void:
 
 
 func _lose_heart() -> void:
+	if encore:
+		return
 	hearts -= 1
 	if hearts <= 0 and not over:
 		_knocked_out()
@@ -539,8 +556,8 @@ func _knocked_out() -> void:
 func _result() -> Dictionary:
 	var played = maxi(stats.perfect + stats.good + stats.miss, 1)
 	var accuracy = float(stats.perfect + stats.good) / played
-	return {"won": true, "planet": planet, "kind": kind, "score": score, "accuracy": accuracy, "stats": stats, "kos": kos, "side_b": side_b,
-		"wave": jam_wave, "seconds": int(fought + song.time), "hearts": hearts, "powers": powers, "at_boss": false,
+	return {"won": true, "planet": planet, "kind": kind, "score": score, "accuracy": accuracy, "stats": stats.duplicate(), "kos": kos, "side_b": side_b,
+		"wave": jam_wave, "encore": false, "seconds": int(fought + song.time), "hearts": hearts, "powers": powers, "at_boss": false,
 		"stars": 1 + (1 if accuracy >= 0.75 else 0) + (1 if accuracy >= 0.9 and kos == 0 else 0)}
 
 
@@ -557,6 +574,8 @@ func tap(b: float = -INF) -> void:
 	if soloing:
 		_solo_tap(b)
 		return
+	if turn == "ready" and b < mine_start - 0.4:
+		_count_along(b)
 	if not turn in ["ready", "mine"] or b < mine_start - 0.4:
 		return
 	cat_kick = 1.0
@@ -598,6 +617,18 @@ func tap(b: float = -INF) -> void:
 	else:
 		best.state = best.got
 		_strike(best)
+
+
+# Tapping the 3-2-1 is free practice: on the beat it purrs and charges the solo, off the beat it's nothing.
+func _count_along(b: float) -> void:
+	var n = int(roundf(b))
+	if n == counted or absf(b - n) * song.spb > GOOD[1]:
+		return
+	counted = n
+	cat_kick = 0.6
+	meter = minf(meter + 1.0, METER_FULL)
+	song.play("cat_%d" % [0, 0, 3, 5][posmod(n - int(mine_start), 4)], -13.0, true, true)
+	_burst(cat_pos + Vector2(50, -10), GOLD, 5)
 
 
 func release(b: float = -INF) -> void:
@@ -660,7 +691,14 @@ func _strike(note: Dictionary) -> void:
 		if has("crescendo"):
 			amount *= 1.0 + 0.15 * mini(streak, 4)
 		_hurt_boss(amount)
-	elif is_instance_valid(a) and a.alive and notes.all(func(x): return x.s != note.s or x.fake or x.state in ["perfect", "good"]):
+	else:
+		_check_beaten(note)
+
+
+# A mouse is beaten when every one of its notes has landed (forgiven ones too).
+func _check_beaten(note: Dictionary) -> void:
+	var a = _singer(note)
+	if not in_boss and not encore and is_instance_valid(a) and a.alive and notes.all(func(x): return x.s != note.s or x.fake or x.state in ["perfect", "good"]):
 		song.play("explode", -9.0)
 		_burst(a.position, Color(1, 0.8, 0.95), 34)
 		rings.append({"p": a.position, "r": 30.0, "life": 1.0, "color": GOLD})
@@ -679,6 +717,7 @@ func _miss(note: Dictionary) -> void:
 		forgive -= 1
 		note.state = "good"
 		stats.good += 1
+		_check_beaten(note)
 		return
 	note.state = "miss"
 	note.at = song.beat()
@@ -700,7 +739,7 @@ func _pick_power() -> void:
 	await until(b0 - 0.1)
 	turn = ""
 	notes = []
-	var pool = DuelWorlds.POWERS.filter(func(p): return not has(p.id) and p.after <= maxi(DuelSave.data.unlocked, planet))
+	var pool = DuelWorlds.POWERS.filter(func(p): return not has(p.id) and p.after <= maxi(DuelSave.data.unlocked, planet) and (kind != "jam" or not p.id in ["mic", "crescendo", "echo", "singers"]))
 	offer = []
 	while offer.size() < 3 and not pool.is_empty():
 		offer.append(pool.pop_at(rng.randi() % pool.size()))
@@ -711,11 +750,12 @@ func _pick_power() -> void:
 	picked = -1
 	choosing = true
 	ui.cards_at = song.beat()
+	ui.pops.clear()
 	while picked < 0:
 		if not bot.is_empty() and song.beat() > b0 + 3.0:
 			choose(rng.randi() % offer.size())
 		await get_tree().process_frame
-	await until(song.beat() + 2.2)
+	await until(song.beat() + 1.4)
 	choosing = false
 	_soon()
 
@@ -846,8 +886,25 @@ func _finale() -> void:
 	await until(b0 + 3.5)
 	boss.sway = 4.0
 	ui.say("boss", world.boss.last, b0 + 3.5, 4.0)
-	await until(b0 + 7.5)
-	ended.emit(_result())
+	var done = _result()   # the planet is won: the encore can only add to the score
+	await until(b0 + 5.5)
+	ui.big("ENCORE!", b0 + 5.5, 3.0, GOLD, "One last tune together. No bullets!")
+	next_beat = ceilf((b0 + 7.0) / 4.0) * 4.0
+	encore = true
+	over = false
+	var tunes = world.phrases.map(func(x): return DuelWorlds.phrase(x).t).filter(func(t): return t.length() == 8 and not "x" in t)
+	var before = stats.perfect_turns
+	await _phrase(DuelWorlds.parse(tunes[-1] if not tunes.is_empty() else "0.3.5.3."))
+	over = true
+	done.encore = stats.perfect_turns > before
+	if done.encore:
+		score += 1000
+		ui.pop("STANDING OVATION!  +1000", Vector2(640, 300), GOLD, 52, 1.6)
+		song.play("cheer", -4.0)
+		_burst(Vector2(640, 300), PINK, 40)
+	done.score = score
+	await until(song.beat() + 2.5)
+	ended.emit(done)
 
 
 # ------------------------------------------------------------------ the power solo
@@ -957,11 +1014,12 @@ func _trace(b: float) -> void:
 # ------------------------------------------------------------------ the endless jam
 
 func run_jam(seed_: int) -> void:
-	rng.seed = seed_
-	planet = rng.randi() % 8
+	maker.seed = seed_
+	planet = maker.randi() % 8
 	world = DuelWorlds.LIST[planet]
+	game.dress(planet)
 	_jam_song()
-	ui.title("ENDLESS JAM", "HOW LONG CAN YOU KEEP UP?", 0.0, 7.0)
+	ui.title("DAILY JAM" if game.daily else "ENDLESS JAM", "HOW LONG CAN YOU KEEP UP?", 0.0, 7.0)
 	at(1.0, func(): steering = true)
 	next_beat = 8.0
 	var kinds = ["grunt", "weaver", "dasher", "splitter", "gunner", "shield_mouse", "bomber", "turret"]
@@ -970,7 +1028,7 @@ func run_jam(seed_: int) -> void:
 		if jam_wave > 1 and jam_wave % 6 == 1:   # a new song every six groups, a power-up every other time
 			if jam_wave % 12 == 7 and powers.size() < DuelWorlds.POWERS.size():
 				await _pick_power()
-			planet = (planet + 1 + rng.randi() % 7) % 8
+			planet = (planet + 1 + maker.randi() % 7) % 8
 			world = DuelWorlds.LIST[planet]
 			game.dress(planet)
 			_jam_song()
@@ -978,11 +1036,11 @@ func run_jam(seed_: int) -> void:
 			if jam_wave % 12 == 1 and hearts < hearts_max:
 				hearts += 1
 			next_beat = 4.0
-		var made = DuelWorlds.invent(jam_wave - 1, rng)
+		var made = DuelWorlds.invent(jam_wave - 1, maker)
 		var real = DuelWorlds.parse(made.t).filter(func(x): return not x.fake).size()
 		var lineup = []
 		for k in clampi(1 + jam_wave / 3, 1, mini(4, real)):
-			lineup.append(kinds[rng.randi() % kinds.size()])
+			lineup.append(kinds[maker.randi() % kinds.size()])
 		_enter(lineup)
 		await _phrase(_share(DuelWorlds.parse(made.t), range(lineup.size())), DuelWorlds.beats(made.t), made.mode)
 		if singers.any(func(s): return s.alive):   # endless, but not for ever: every group must fall
@@ -996,6 +1054,7 @@ func run_jam(seed_: int) -> void:
 
 
 func _jam_song() -> void:
+	ui.title_ = []
 	queue.clear()
 	turn = ""
 	notes = []
@@ -1186,7 +1245,8 @@ func _move_cat(delta: float, b: float) -> void:
 	else:
 		drag = Vector2.ZERO
 	if steering:
-		if cat_pos.x < AREA.position.x:
+		arrived = arrived or cat_pos.x >= AREA.position.x
+		if not arrived:
 			cat_pos = cat_pos.lerp(CAT_HOME, 1.0 - pow(0.05, delta))
 		else:
 			var left = 230.0 if has("singers") else AREA.position.x

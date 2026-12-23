@@ -6,7 +6,7 @@ extends RefCounted
 const PATH: String = "user://musical_duel.cfg"
 const DEFAULTS: Dictionary = {
 	"stars": [0, 0, 0, 0, 0, 0, 0, 0], "best": [0, 0, 0, 0, 0, 0, 0, 0], "b_stars": [0, 0, 0, 0, 0, 0, 0, 0], "b_best": [0, 0, 0, 0, 0, 0, 0, 0], "unlocked": 0, "taught": false, "ended": false,
-	"jam": 0, "daily": 0, "daily_day": "", "hat": "", "told": [],
+	"jam": 0, "daily": 0, "daily_day": "", "daily_run": 0, "hat": "", "told": [],
 	"offset": 0.0, "volume": 1.0, "level": 1, "shake": true,
 }
 
@@ -25,7 +25,7 @@ static func read() -> void:
 	for k in ["stars", "best", "b_stars", "b_best"]:
 		data[k].resize(8)
 		for i in 8:
-			data[k][i] = maxi(int(data[k][i] if data[k][i] != null else 0), 0)
+			data[k][i] = maxi(int(data[k][i]), 0) if data[k][i] is int or data[k][i] is float else 0
 	data.unlocked = clampi(data.unlocked, 0, 7)
 	data.offset = clampf(data.offset, -0.15, 0.45)
 	data.volume = clampf(data.volume, 0.0, 1.0)

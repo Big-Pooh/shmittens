@@ -38,6 +38,7 @@ func _go() -> void:
 	await frames(3)
 	await _judging()
 	await _thumb()
+	await _reviewed()
 	await _screens()
 	await _stopping()
 	print("%d passed, %d failed" % [passed, failed])
@@ -70,6 +71,8 @@ func _worlds() -> void:
 					ok = ok and notes[k].p <= 8 and notes[k].b + notes[k].hold < Worlds.beats(p.t)
 					if k > 0:   # time to lift the finger after a held note
 						ok = ok and notes[k].b >= notes[k - 1].b + notes[k - 1].hold + 0.5
+				if p.get("mode", "") == "reverse":
+					ok = ok and not Worlds.same_backwards(p.t)
 				if p.has("mice"):
 					ok = ok and p.mice.size() <= mini(real.size(), 4)
 				check(ok, "%s: tune %s can be played" % [side.name, p.t])
@@ -162,7 +165,7 @@ func _judging() -> void:
 	await frames(90)
 	check(g.screen == "ko" and g.battle == null, "the knock-out screen opens")
 	g.press("retry")
-	check(g.screen == "battle" and g.battle.hearts == 5, "and leads back into the fight")
+	check(g.screen == "battle" and g.battle.hearts == 6, "and leads back into the fight, with one more heart")
 
 
 # A phone player: steers while the mice play, needs 0.35 s after that to lift and tap, taps 0.09 s
@@ -271,3 +274,93 @@ func _stopping() -> void:
 		await frames(30)
 		var fights = g.get_children().filter(func(n): return n is Node2D and n.has_method("run_planet"))
 		check(fights.is_empty() and not g.get_tree().paused, "a fight left after %d frames is gone" % wait)
+
+
+# Bugs the first review found (2026-12-23): they stay fixed.
+func _reviewed() -> void:
+	Save.data = Save.DEFAULTS.duplicate(true)
+	Save.data.taught = true
+	# two fingers: only the one that holds can let go
+	var b = _turn("0==.3...")
+	g.fingers = {}
+	b.tap(100.0)
+	g.fingers = {0: true}
+	g._up(1)
+	check(b.held != null, "a second finger lifted doesn't end a held note")
+	g._up(0)
+	check(b.held == null, "the holding finger does")
+	# the last note of a boss
+	b = _turn("0.3.5.7.")
+	b.boss = b.singers[0]
+	b.in_boss = true
+	b.hp = 1.0
+	b.hp_max = 1.0
+	b.tap(100.0)
+	check(b.hp == 0.0, "the last hit takes the boss down")
+	# a forgiven note beats its mouse
+	b = _turn("0...3...")
+	b.forgive = 1
+	b.tap(100.0)
+	b._miss(b.notes[1])
+	check(b.notes[1].state == "good" and not b.singers[0].alive, "SECOND CHANCE beats the mouse too")
+	# tapping along with the count-in
+	b = _turn("0...3...")
+	b.turn = "ready"
+	b.tap(97.0)
+	b.tap(97.1)
+	b.tap(98.0)
+	b.tap(98.5)
+	check(b.meter == 2.0 and not b.wrong and b.notes[0].state == "sung", "tapping 3-2-1 charges the solo once a beat and never hurts")
+	# the walls
+	b = _turn("0...")
+	b.turn = "theirs"
+	b.steering = true
+	b.arrived = true
+	b.cat_pos = Vector2(95, 500)
+	b.drag = Vector2(-300, 0)
+	await frames(20)
+	check(b.cat_pos.x == b.AREA.position.x and b.cat_pos.y == 500.0, "the left wall is just a wall")
+	# the encore can't hurt
+	b = _turn("0...3...")
+	b.encore = true
+	b.hearts = 1
+	b._miss(b.notes[0])
+	b._miss(b.notes[1])
+	b._judge_turn()
+	check(b.hearts == 1 and not b.over, "nothing can go wrong in the encore")
+	# easier never wraps round to expert; the lesson comes before the jams; skip is instant
+	Save.data.level = 0
+	g.result = {"at_boss": false}
+	g.press("easier")
+	check(Save.data.level == 0, "EASIER stops at CHILL")
+	Save.data.level = 1
+	Save.data.taught = false
+	g.press("jam")
+	check(g.battle.kind == "lesson", "the lesson comes before the first jam")
+	g.press("skip")
+	check(g.screen == "map" and g.battle == null, "SKIP leaves the lesson at once")
+	# the daily jam: the same tunes whatever the frame rate, difficulty or luck
+	var jams = []
+	for run in 2:
+		Save.data.level = run * 2
+		g.bot = {"sd": 0.01, "miss": 0.0, "dodge": 1.0, "seed": 9}
+		g.daily = false
+		g.fight("jam")
+		var tunes = []
+		var last = null
+		for f in 60 * 45:
+			await process_frame
+			if run == 1 and f % 3 == 0:
+				g.battle.shake = 5.0
+				g.battle.rng.randf()
+			if g.battle == null:
+				break
+			g.battle.hearts = 5
+			if g.battle.turn == "theirs" and (last == null or last != g.battle.turn_start):
+				last = g.battle.turn_start
+				tunes.append(g.battle.notes.map(func(x): return [x.b, x.p, x.hold, x.fake]))
+		jams.append(tunes.slice(0, 5))
+	check(jams[0].size() == 5 and str(jams[0]) == str(jams[1]), "one seed, one jam")
+	g.bot = {}
+	g._end_fight()
+	Save.data.level = 1
