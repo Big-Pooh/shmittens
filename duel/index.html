@@ -4,6 +4,46 @@
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
 		<title>Shmittens Musical Duel</title>
+<script>
+// Sound on phones. iPhones mute web games while silent mode is on and keep the audio engine paused
+// until a finger lifts: ask for normal "playback" sound and wake the engine on every touch.
+(function () {
+	const engines = [];
+	const Base = window.AudioContext || window.webkitAudioContext;
+	if (Base) {
+		window.AudioContext = class extends Base {
+			constructor(options) { super(options); engines.push(this); }
+		};
+	}
+	const modern = 'audioSession' in navigator;
+	let hush = null;   // older iPhones: a silent looping track switches the page to playback sound
+	function silence() {
+		const n = 8000, v = new DataView(new ArrayBuffer(44 + n));
+		const put = (at, s) => { for (let i = 0; i < s.length; i++) { v.setUint8(at + i, s.charCodeAt(i)); } };
+		put(0, 'RIFF'); v.setUint32(4, 36 + n, true); put(8, 'WAVEfmt '); v.setUint32(16, 16, true);
+		v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true);
+		v.setUint16(32, 1, true); v.setUint16(34, 8, true); put(36, 'data'); v.setUint32(40, n, true);
+		for (let i = 0; i < n; i++) { v.setUint8(44 + i, 128); }
+		const a = new Audio(URL.createObjectURL(new Blob([v], { type: 'audio/wav' })));
+		a.loop = true;
+		a.setAttribute('playsinline', '');
+		return a;
+	}
+	function session() { try { if (modern) { navigator.audioSession.type = 'playback'; } } catch (e) { /* keep the default */ } }
+	function wake() {
+		session();
+		if (!modern && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 0) {
+			hush = hush || silence();
+			if (hush.paused) { hush.play().catch(() => {}); }
+		}
+		for (const c of engines) { if (c.state !== 'running' && c.state !== 'closed') { c.resume().catch(() => {}); } }
+	}
+	session();
+	for (const e of ['touchend', 'pointerup', 'click', 'keydown']) { window.addEventListener(e, wake, true); }
+	document.addEventListener('visibilitychange', () => { if (document.hidden && hush) { hush.pause(); } });
+})();
+</script>
+
 		<style>
 html, body, #canvas {
 	margin: 0;
@@ -111,7 +151,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":3737116,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":3741280,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
