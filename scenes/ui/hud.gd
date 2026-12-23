@@ -86,15 +86,37 @@ func _ready():
 	Game.charges_changed.connect(func(charges, _cheese):
 		if charges >= 2 and Game.first_time("bomb"):
 			show_tip("You have spell charges!\nDraw a spell with RIGHT-CLICK over the mice - or press X for an emergency CATNIP BOMB (uses all charges)."))
-	# backlog 0.D5 step 3: the first time a boss's melody note hits the cat, say how notes fly
+	# backlog 0.D5 step 3: the first time a boss's melody note hits the cat, say how notes fly. Step
+	# 3b: as the cat comes back, blinking and safe for 2 s, not at the hit (eyes are on the hit then).
 	Game.player_hit.connect(func(_cause, source):
 		# not on the last life (the GAME OVER screen comes next; lives drop after this signal)
-		if source.ends_with(".staff_note") and not Game.tutorial_mode and Game.lives > 1 and Game.first_time("staff_notes"):
-			show_tip(STAFF_NOTE_TIP))
+		if source.ends_with(".staff_note") and not Game.tutorial_mode and Game.lives > 1 and not Game.tips_seen.has("staff_notes"):
+			get_tree().create_timer(Shmitten.RESPAWN_DELAY, false).timeout.connect(_show_staff_note_tip))
 	overdrive_label.visible = Game.overdrive == 1
 
 
 const STAFF_NOTE_TIP = "MUSIC NOTES!\nThe boss's tune flies left, only between the faint lines.\nStep above or below the lines - to the roomier side."
+
+
+func _show_staff_note_tip() -> void:
+	if not Game.is_game_over and not Game.tutorial_mode and Game.first_time("staff_notes"):
+		show_tip(STAFF_NOTE_TIP)
+
+
+# Backlog 0.D5 step 3b (first-time player): say what the stave lines are BEFORE the first note hits,
+# once ever: the first time a boss plays its tune with no tip box on screen (the first boss opens
+# with the spell-card tip; two texts at once teach neither).
+const STAVE_HINT = "♪ MUSIC NOTES ♪  fly between the faint lines - step above or below them"
+
+
+func _update_stave_hint() -> void:
+	if Game.tips_seen.has("stave_hint") or Game.tutorial_mode or not Game.player_alive:
+		return
+	if is_instance_valid(tip_box) or not is_instance_valid(current_boss) or not current_boss.stave_active():
+		return
+	Game.first_time("stave_hint")
+	if not Game.tips_seen.has("staff_notes"):   # a note already hit and the tip said it all
+		Game.hint.emit(STAVE_HINT)
 
 
 var _shown_gun_level = 1
@@ -571,6 +593,7 @@ func _process(delta):
 	_update_twist_chip()
 	_update_challenges()
 	_update_combo_safe()
+	_update_stave_hint()
 	if current_boss and is_instance_valid(current_boss) and current_boss.card >= 0:
 		var c = current_boss.cards[current_boss.card]
 		var name_part = ("~ " + c.name + " ~   ") if c.name != "" else ""

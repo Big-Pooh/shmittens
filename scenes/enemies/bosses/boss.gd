@@ -96,6 +96,13 @@ var _firing_notes = false   # inside staff_note: _spawn_shot marks the shots as 
 # (the backlog's "parking level with the boss"), "seconds_boss_band" with the cat between the stave's
 # outer lines where they are at the cat (where the notes reaching it fly).
 const ROW_BAND = 60.0
+# Backlog 0.D5 step 3b: the last wall fired in this card (see wall_gap_blocks). `wall_clock` is the
+# stave's game-time clock when it was fired; -1 = no wall yet.
+var wall_clock: float = -1.0
+var wall_x: float = 0.0
+var wall_speed: float = 0.0
+var wall_gap_y: float = 0.0
+var wall_gap_half: float = 0.0
 
 
 func build(texture: Texture2D, sprite_scale: float, radius: float, health: float):
@@ -225,6 +232,7 @@ func _end_card(captured: bool):
 	_bullets_to_cheese()
 	if stave:
 		stave.clear()
+	wall_clock = -1.0   # its wall turned into cheese with the rest
 	card_ended.emit(ended, captured)
 	if not is_last_card():
 		_start_card(ended + 1)
@@ -422,16 +430,34 @@ func on_lead_note(pitch: int, _length: int):
 func staff_note(pitch: int, speed: float, count: int = 1, hop: bool = false):
 	var outer = _tag("staff_note")
 	var y = global_position.y - (pitch - (MusicPatterns.SCALE_STEPS - 1) / 2.0) * STAFF_SPACING
+	var from_x = global_position.x - hit_radius * 0.6
+	if wall_gap_blocks(from_x, y, speed * Game.shot_speed_factor()):
+		shot_tag = outer
+		return
 	if stave:
-		stave.note_fired(speed * Game.shot_speed_factor())
+		stave.note_fired(speed * Game.shot_speed_factor(), y - global_position.y)
 	_firing_notes = true
 	_note_hop = octave_hop(pitch) if hop else 0.0
 	for i in count:
-		var at = Vector2(global_position.x - hit_radius * 0.6, y + (i - (count - 1) / 2.0) * 16.0)
+		var at = Vector2(from_x, y + (i - (count - 1) / 2.0) * 16.0)
 		_spawn_shot(at, Vector2.LEFT, speed)
 	_firing_notes = false
 	_note_hop = 0.0
 	shot_tag = outer
+
+
+# Backlog 0.D5 step 3b: a wall's gap is the one way through it, so the boss rests a melody note that
+# would fly in that gap. Notes are faster than walls: one fired in the first beat or so after a wall
+# catches up with it on screen, right where the cat has to squeeze through ("step above or below the
+# lines" is no help there). True for a note leaving `from_x` at height `y` with `speed` px/s if it
+# would catch the last wall inside its gap before the left edge. Notes that hit the wall's own
+# bullets, or never catch it, are played as always.
+func wall_gap_blocks(from_x: float, y: float, speed: float) -> bool:
+	if wall_clock < 0.0 or stave == null or speed <= wall_speed or absf(y - wall_gap_y) > wall_gap_half:
+		return false
+	var wall_now = wall_x - wall_speed * (stave.clock - wall_clock)
+	var seconds = maxf(from_x - wall_now, 0.0) / (speed - wall_speed)
+	return wall_now - wall_speed * seconds > 0.0
 
 
 # Backlog H2: the leads are in a minor pentatonic over SCALE_STEPS (8) pitches, five to an octave,
@@ -538,6 +564,12 @@ func wall(gap_y: float, gap_size: float, speed: float, spacing: float = 46.0):
 		if absf(y - gap_y) > gap_size / 2.0:
 			_spawn_shot(Vector2(x, y), Vector2.LEFT, speed)
 		y += spacing
+	if stave:
+		wall_clock = stave.clock
+		wall_x = x
+		wall_speed = speed * Game.shot_speed_factor()
+		wall_gap_y = gap_y
+		wall_gap_half = gap_size / 2.0
 	shot_tag = outer
 
 
