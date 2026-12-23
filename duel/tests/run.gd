@@ -152,7 +152,7 @@ func _judging() -> void:
 	check(b.notes[1].state == "perfect" and b.notes[0].state == "sung", "backwards, the last note is first")
 
 	b = _turn("0.3.5.7.")
-	b.planet = 3
+	b.planet = 4
 	b.hearts = 2
 	b.tap(100.0)
 	for n in b.notes:
@@ -205,7 +205,7 @@ func _thumb() -> void:
 					else:
 						_touch(false)
 					break
-		if b.turn == "mine" and beat > b.mine_start + b.turn_len - 0.3 and (counted == null or counted != b.mine_start):
+		if b.turn == "mine" and beat > b.mine_start + b.notes.filter(func(x): return not x.fake)[0].m + 0.42 and (counted == null or counted != b.mine_start):
 			counted = b.mine_start
 			firsts += 1
 			var first = b.notes.filter(func(x): return not x.fake)[0]
@@ -245,7 +245,9 @@ func _screens() -> void:
 	await frames(20)
 	check(paused and g.song.time == at, "pausing stops the music and the fight")
 	g.press("resume")
-	await frames(5)
+	await frames(30)
+	check(paused and g.song.time == at, "KEEP PLAYING counts 3-2-1 first")
+	await frames(90)
 	check(not paused and g.song.time > at, "and they go on together")
 	g.press("quit")
 	check(g.screen == "map", "leaving goes to the map")
@@ -364,3 +366,36 @@ func _reviewed() -> void:
 	g.bot = {}
 	g._end_fight()
 	Save.data.level = 1
+
+	# steady late taps move the game to the player; uneven ones don't
+	g.song.set_offset(0.0)
+	b = _turn("0.3.5.7.")
+	for i in 9:
+		b.drift.append(0.19 + 0.01 * (i % 3))
+	b._tune_in()
+	check(g.song.offset_goal > 0.12 and g.song.offset < 0.01, "always 200 ms late (Bluetooth): the game moves over, slowly")
+	g.song.set_offset(0.0)
+	b.drift = [0.2, -0.2, 0.1, -0.1, 0.15, -0.15, 0.05, -0.05, 0.2]
+	b._tune_in()
+	check(g.song.offset_goal == 0.0, "uneven taps don't")
+	# with a delay, the mice's first note still starts in time
+	for delay in [0.0, 0.25]:
+		g.song.set_offset(delay)
+		g.planet = 5
+		g.bot = {"sd": 0.0, "miss": 0.0, "dodge": 1.0, "seed": 3}
+		g.fight("planet")
+		b = g.battle
+		var late = 0.0
+		for f in 60 * 40:
+			var before = b.queue.filter(func(e): return e[2])
+			await process_frame
+			if g.battle != b:
+				break
+			b.hearts = 5
+			for e in before:
+				if not e in b.queue:
+					late = maxf(late, (g.song.sound_beat() - e[0]) * g.song.spb)
+		check(late < 0.04, "with %d ms of delay every planned sound starts in time (worst %d ms late)" % [int(delay * 1000), int(late * 1000)])
+	g.song.set_offset(0.0)
+	g.bot = {}
+	g._end_fight()

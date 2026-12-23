@@ -59,7 +59,7 @@ def T(sec):
 def kick(p=1.0, hard=1.0):
     t = T(0.32)
     f = 46 * p + 130 * hard * np.exp(-t * 38)
-    return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 11) + 0.25 * hard * np.exp(-t * 300) * rng.normal(size=len(t))
+    return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 11) + 0.25 * hard * np.exp(-t * 300) * rng.normal(size=len(t)) + 0.5 * np.sin(2 * np.pi * 700 * t) * np.exp(-t * 45)   # the click phones can play
 
 
 def snare(tone=190, len_=0.2, bright=1.0):
@@ -212,7 +212,7 @@ def make(planet):
         beatset(L["drums_a"], (0, 2), (1, 3), e8, hatgain=0.8)
         for b in range(8):
             L["drums_a"].put(b * 4 + 3.5, clank(), 0.6)
-        bassline(L["bass_a"], [(q, "r" if i % 4 < 2 else "o", 0.42) for i, q in enumerate(e8)])
+        bassline(L["bass_a"], [(q, "r" if i % 4 < 2 else "o", 0.42) for i, q in enumerate(e8)], 1100, 0.4)
         stab(L["lead_a"], off, pluck, 60, 0.1)
         arp(L["lead_a"], (0, 0.75, 1.5, 2.5, 3), pluck, 72, 0.13, 0.6, (0, 2, 3, 1, 2))
         beatset(L["drums_b"], (0, 1, 2, 3), (1, 3), e16, sn=both(clap(), snare()), hatgain=0.7)

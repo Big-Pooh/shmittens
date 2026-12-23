@@ -6,7 +6,16 @@
 	const Base = window.AudioContext || window.webkitAudioContext;
 	if (Base) {
 		window.AudioContext = class extends Base {
-			constructor(options) { super(options); engines.push(this); }
+			constructor(options) {
+				super(options);
+				engines.push(this);
+				// everything goes through one gentle limiter: the tap sounds take a shortcut past the game's own
+				const out = this.createDynamicsCompressor();
+				out.threshold.value = -6; out.knee.value = 6; out.ratio.value = 12; out.attack.value = 0.002; out.release.value = 0.12;
+				out.connect(super.destination);
+				this.limited = out;
+			}
+			get destination() { return this.limited || super.destination; }
 		};
 	}
 	const modern = 'audioSession' in navigator;

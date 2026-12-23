@@ -6,7 +6,7 @@ extends Node2D
 # Command line (after --): --bot plays by itself, --planet=N starts there (1-8), --jam, --lesson.
 # On the web, "?autopilot" in the address does what --bot does.
 
-const VERSION: String = "0.2"
+const VERSION: String = "0.3"
 const Battle = preload("res://duel/battle.gd")
 
 var song = DuelSong.new()
@@ -21,6 +21,7 @@ var came_from: String = "title"
 var planet: int = 0            # chosen on the map
 var paused: bool = false
 var side_b: bool = false       # the harder tunes, after the ending
+var resuming: float = 0.0      # seconds until the fight goes on
 var daily: bool = false
 var result: Dictionary = {}
 var better: bool = false
@@ -40,7 +41,7 @@ func _ready() -> void:
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(song)
-	song.offset = DuelSave.data.offset
+	song.set_offset(DuelSave.data.offset)
 	sky = load("res://scenes/levels/starfield.gd").new()
 	add_child(sky)
 	sky.z_index = -60
@@ -147,6 +148,8 @@ func fight(kind: String, kept: Dictionary = {}) -> void:
 			battle.run_jam(seed_)
 		"lesson":
 			battle.run_lesson()
+		"test":
+			battle.run_tap_test()
 
 
 func today() -> String:
@@ -165,6 +168,7 @@ func set_paused(on: bool) -> void:
 	if paused == on:
 		return
 	paused = on
+	resuming = 0.0
 	get_tree().paused = on
 	song.pause(on)
 
@@ -176,6 +180,11 @@ func _on_ended(r: Dictionary) -> void:
 	new_hat = ""
 	if not bot.is_empty():
 		print("[duel] ", JSON.stringify(r))
+	if r.kind == "test":
+		_end_fight()
+		song.mix({"drums_a": 1.0, "bass_a": 0.7})
+		show_screen("settings")
+		return
 	if r.kind == "lesson":
 		DuelSave.data.taught = true
 		DuelSave.write()
@@ -292,17 +301,22 @@ func press(id: String) -> void:
 			DuelSave.write()
 		"off-", "off+":
 			d.offset = clampf(d.offset + (0.01 if id == "off+" else -0.01), -0.15, 0.45)
-			song.offset = d.offset
+			song.set_offset(d.offset)
 			DuelSave.write()
+		"test": fight("test")
 		"shake":
 			d.shake = not d.shake
 			DuelSave.write()
 		"pause": set_paused(true)
-		"resume": set_paused(false)
+		"resume": resuming = 1.8   # 3-2-1: time to get the thumb back
 		"skip":
-			d.taught = true
-			DuelSave.write()
-			_to_map()
+			if battle.kind == "test":
+				_end_fight()
+				show_screen("settings")
+			else:
+				d.taught = true
+				DuelSave.write()
+				_to_map()
 		"restart":
 			kos = 0
 			fight(battle.kind)
@@ -337,6 +351,10 @@ func press(id: String) -> void:
 func _process(delta: float) -> void:
 	song.tick(delta)
 	ui.step(delta)
+	if resuming > 0.0:
+		resuming -= delta
+		if resuming <= 0.0:
+			set_paused(false)
 	var in_play = screen == "battle" and not paused and battle and not battle.choosing and not battle.tracing and battle.lesson.is_empty()
 	var pointer = Input.MOUSE_MODE_HIDDEN if in_play else Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != pointer:

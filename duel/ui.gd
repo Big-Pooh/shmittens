@@ -202,8 +202,10 @@ func _draw() -> void:
 		_pause()
 	var window = DisplayServer.window_get_size()
 	if window.y > window.x:
-		draw_rect(Rect2(140, 300, 1000, 120), INK)
-		words("TURN YOUR PHONE SIDEWAYS", Vector2(640, 360), 60, GOLD)
+		var above = -game.position.y   # the empty space over the picture
+		draw_rect(Rect2(0, above, 1280, -above), Color(0.05, 0.01, 0.1))
+		draw_rect(Rect2(0, 720, 1280, -above), Color(0.05, 0.01, 0.1))
+		words("TURN YOUR PHONE SIDEWAYS", Vector2(640, above / 2.0), 76, GOLD)
 
 
 func _title_screen() -> void:
@@ -219,7 +221,7 @@ func _title_screen() -> void:
 	button("daily", Rect2(646, 424, 194, 72), "DAILY JAM", PINK, 24)
 	button("learn", Rect2(440, 510, 194, 62), "LEARN TO PLAY", Color(0.8, 0.72, 1.0), 21)
 	button("settings", Rect2(646, 510, 194, 62), "SETTINGS", Color(0.8, 0.72, 1.0), 21)
-	words("Hear the drum? If not: volume up, silent mode off.", Vector2(640, 606), 20, GOLD, 6)
+	words("Best with sound: volume up, silent mode off.", Vector2(640, 606), 20, GOLD, 6)
 	if DuelSave.data.jam > 0 or DuelSave.data.daily_run > 1:
 		words("Best jam: %d" % DuelSave.data.jam + ("     Daily: %d days in a row" % DuelSave.data.daily_run if DuelSave.data.daily_run > 1 else ""), Vector2(640, 642), 22, Color(1, 1, 1, 0.85), 6)
 	words("version %s" % game.VERSION, Vector2(640, 692), 15, Color(1, 1, 1, 0.5), 4)
@@ -296,12 +298,13 @@ func _settings() -> void:
 	button("off-", Rect2(560, 240, 90, 70), "-", soft, 40)
 	words("%d ms" % int(round(d.offset * 1000.0)), Vector2(740, 275), 30, GOLD)
 	button("off+", Rect2(830, 240, 90, 70), "+", soft, 40)
-	words("LEARN TO PLAY sets this for you. Taps always \"too late\"? Press +. Always \"too early\"? Press -.", Vector2(640, 335), 22, Color(1, 1, 1, 0.85), 5)
+	words("The game tunes this while you play. New headphones? Do the TAP TEST.", Vector2(640, 335), 22, Color(1, 1, 1, 0.85), 5)
 	words("Difficulty", Vector2(400, 415), 28, Color.WHITE)
 	for i in 3:
 		button("level%d" % i, Rect2(540 + i * 150, 380, 140, 70), ["CHILL", "NORMAL", "EXPERT"][i], [ICE, GOLD, PINK][i] if d.level == i else Color(0.55, 0.48, 0.65), 22)
 	words(["8 hearts, slower bullets, relaxed timing", "5 hearts", "3 hearts, faster bullets, sharp timing"][d.level], Vector2(760, 474), 23, Color(1, 1, 1, 0.85), 5)
 	words("Screen shake", Vector2(400, 535), 28, Color.WHITE)
+	button("test", Rect2(950, 240, 170, 70), "TAP TEST", MINT, 24)
 	button("shake", Rect2(560, 500, 140, 70), "ON" if d.shake else "OFF", GOLD if d.shake else Color(0.55, 0.48, 0.65), 24)
 	button("back", Rect2(510, 610, 260, 76), "DONE", MINT, 32)
 
@@ -333,6 +336,9 @@ func _hats() -> void:
 
 func _pause() -> void:
 	buttons.clear()
+	if game.resuming > 0.0:
+		words(str(int(ceil(game.resuming / 0.6))), Vector2(640, 330), 150, MINT, 22)
+		return
 	dim(0.72)
 	words("PAUSED", Vector2(640, 190), 70, GOLD)
 	button("resume", Rect2(460, 280, 360, 92), "KEEP PLAYING", MINT, 36)
@@ -344,7 +350,7 @@ func _ko() -> void:
 	dim(0.72)
 	var r = game.result
 	words("KNOCKED OUT!", Vector2(640, 150), 78, PINK, 18)
-	words("Even great cats land on their back sometimes. Here, have an extra heart." if r.kos < 3 else "So close! You know this one now.", Vector2(640, 240), 28, Color.WHITE)
+	fit(("+1 heart for the next try.  " if r.kos < 3 else "") + DuelWorlds.LIST[r.planet].about, Vector2(640, 240), 30, 1160.0, Color.WHITE)
 	cat_face(Vector2(640, 350), 3.4)
 	button("retry", Rect2(420, 450, 440, 96), "BACK TO THE BOSS" if r.at_boss else "TRY AGAIN", MINT, 36)
 	button("map", Rect2(420, 562, 212, 70), "MAP", Color(0.8, 0.72, 1.0), 26)
@@ -432,8 +438,8 @@ func _battle() -> void:
 		draw_rect(Rect2(-side, 720 - 84 * bars, 1280 + side * 2.0, 84 * bars + 2.0), Color.BLACK)
 	if f.tracing:
 		_trace(f)
-	if f.soloing:
-		words("TAP!", Vector2(640, 676), 40, GOLD)
+	if f.soloing or (f.mech and beat < f.solo_start + 11.9):
+		words("TAP when the ring closes!", Vector2(640, 676), 38, GOLD)
 	if f.choosing:
 		_cards(f)
 	for p in pops:
@@ -697,7 +703,7 @@ func _lesson(f) -> void:
 	var l = f.lesson
 	panel(Rect2(180, 18, 860, 112), INK, GOLD, 4, 24)
 	words("%d/4   %s" % [l.step, l.title], Vector2(610, 50), 34, GOLD)
-	fit(l.text, Vector2(610, 97), 22, 830.0, Color.WHITE, 5)
+	fit(l.text, Vector2(610, 97), 30, 830.0, Color.WHITE, 7)
 	for i in l.of:
 		var p = Vector2(610 + (i - (l.of - 1) / 2.0) * 44.0, 160)
 		if i < l.done:

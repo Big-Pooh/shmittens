@@ -6,7 +6,7 @@ extends RefCounted
 const PATH: String = "user://musical_duel.cfg"
 const DEFAULTS: Dictionary = {
 	"stars": [0, 0, 0, 0, 0, 0, 0, 0], "best": [0, 0, 0, 0, 0, 0, 0, 0], "b_stars": [0, 0, 0, 0, 0, 0, 0, 0], "b_best": [0, 0, 0, 0, 0, 0, 0, 0], "unlocked": 0, "taught": false, "ended": false,
-	"jam": 0, "daily": 0, "daily_day": "", "daily_run": 0, "hat": "", "told": [],
+	"jam": 0, "daily": 0, "daily_day": "", "daily_run": 0, "hat": "", "told": [], "soloed": false,
 	"offset": 0.0, "volume": 1.0, "level": 1, "shake": true,
 }
 

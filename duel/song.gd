@@ -18,6 +18,7 @@ var key: int = 0
 var planet: int = -1
 var time: float = 0.0
 var offset: float = 0.0           # the player's own delay (s), from the tap lesson or the settings
+var offset_goal: float = 0.0      # retune() slides there, too slowly to notice
 var running: bool = false
 var simulated: bool = false       # tests, bots and movies: the clock is the game's, not the speakers'
 
@@ -93,6 +94,15 @@ func latency() -> float:
 	return WEB_LATENCY if _web else 0.0
 
 
+func set_offset(seconds: float) -> void:
+	offset = clampf(seconds, -0.15, 0.45)
+	offset_goal = offset
+
+
+func retune(seconds: float) -> void:
+	offset_goal = clampf(seconds, -0.15, 0.45)
+
+
 func beat() -> float:   # what the player hears now
 	return (time - offset) / spb
 
@@ -110,6 +120,7 @@ func tick(delta: float) -> void:
 	if not running:
 		return
 	time += delta
+	offset = move_toward(offset, offset_goal, delta * 0.03)
 	if not simulated and _player.playing:
 		var heard = _player.get_playback_position() + AudioServer.get_time_since_last_mix() - latency()
 		var error = wrapf(heard - time, -loop / 2.0, loop / 2.0)

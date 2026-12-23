@@ -32,7 +32,7 @@ const LIST: Array[Dictionary] = [
 	},
 	{
 		"name": "DRAINIA", "bpm": 94.0, "key": 2, "backdrop": 1,
-		"twist": "OFF-BEATS", "about": "Some notes hide BETWEEN the drum hits. Small dots are the off-beats.",
+		"twist": "OFF-BEATS", "about": "Small circles come BETWEEN the drum hits. Tap those too!",
 		"story": "The trail leads to Drainia, the sewer moon.\nDown here the groove hides between the drums.",
 		"waves": [
 			{"mice": ["grunt", "splitter"], "t": "0..22..."},
@@ -60,7 +60,7 @@ const LIST: Array[Dictionary] = [
 	},
 	{
 		"name": "FLEXOR", "bpm": 110.0, "key": -5, "backdrop": 3,
-		"twist": "HOLD IT!", "about": "Long notes: press, HOLD until the bar runs out, then let go.",
+		"twist": "HOLD IT!", "about": "Long notes: press, HOLD until the cat reaches the end, then let go.",
 		"story": "Flexor, Sho's own gym planet. The Princess is somewhere behind all those weights.\nEverything here is heavy. Even the notes.",
 		"waves": [
 			{"mice": ["shield_mouse"], "t": "0===2..."},
@@ -137,7 +137,7 @@ const ENDING = "The STAR OF PISITANIA shines again, and every planet plays its o
 # Power-ups: pick 1 of 3 before the boss. "after" = planets to clear before it can show up.
 const POWERS: Array[Dictionary] = [
 	{"id": "singers", "name": "BACKUP SINGERS", "text": "Three friends hit\nalong with every note", "icon": "companion_kiwi", "after": 0},
-	{"id": "echo", "name": "ECHO", "text": "A PERFECT note fires\nagain half a beat later", "icon": "shot_fish", "after": 0},
+	{"id": "echo", "name": "ECHO", "text": "Gold-star hits\nstrike twice", "icon": "shot_fish", "after": 0},
 	{"id": "chance", "name": "SECOND CHANCE", "text": "One missed note a turn\nis forgiven", "icon": "yarn", "after": 0},
 	{"id": "lives", "name": "NINE LIVES", "text": "3 more hearts,\nall filled right now", "icon": "cheese", "after": 0},
 	{"id": "metronome", "name": "METRONOME", "text": "More time to hit\nevery note", "icon": "battery", "after": 1},
