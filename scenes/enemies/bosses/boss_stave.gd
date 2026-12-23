@@ -22,6 +22,14 @@ const FADE_PER_SECOND = 4.0
 const SAMPLE_SECONDS = 0.1
 const MAX_SAMPLES = 160         # 16 s of history: a slow (assisted) note crosses in about 10 s
 const COLOR = Color(0.82, 0.72, 1.0)   # the same lilac as the notes (EnemyShot.NOTE_TINT)
+# Backlog 0.D5 step 3b (rhythm review): the lane a note leaves from lights up at the boss's end of
+# the lines and fades over half a beat of the music, so the stave plays along with the melody.
+const LIT_BEATS = 0.5
+const LIT_ALPHA = 0.35
+const LIT_LENGTH = 130.0
+# While a text on screen talks about "the faint lines" they are drawn stronger (first-time player:
+# next to the cat they could barely be seen).
+const HIGHLIGHT = 2.5
 
 var boss: Node2D   # the Boss that owns the stave (its parent)
 var clock = 0.0    # game seconds since the stave was made
@@ -30,14 +38,18 @@ var last_note_clock = -1.0e9
 var strength = 0.0  # 0 hidden .. 1 shown, at the boss's end of the lines
 var samples: Array = []   # newest first: [clock, boss position, strength, note speed then]
 var _since_sample = 0.0
+var highlight_left = 0.0   # game seconds the lines stay stronger (see HIGHLIGHT)
+var lit: Array = []   # lanes lighting up: [beat position when the note left, its offset from the boss's row]
 
 
 func _ready():
 	z_index = -5   # above the starfield (-10) and beat FX (-9), behind mice, bullets and the cat
 
 
-# Boss.staff_note: a note just left the boss at `speed` px/s.
-func note_fired(speed: float) -> void:
+# Boss.staff_note: a note just left the boss at `speed` px/s, `offset` px below the boss's row.
+func note_fired(speed: float, offset: float = 0.0) -> void:
+	lit = lit.filter(func(l): return _glow(l) > 0.0)
+	lit.append([Conductor.beat_position(), offset])
 	last_note_clock = clock
 	note_speed = maxf(speed, 1.0)
 	strength = 1.0   # the first note of a tune flies inside its lines, not ahead of their fade-in
@@ -49,7 +61,18 @@ func clear() -> void:
 		s[2] = 0.0
 	strength = 0.0
 	last_note_clock = -1.0e9
+	lit.clear()
 	queue_redraw()
+
+
+func highlight(seconds: float) -> void:
+	highlight_left = maxf(highlight_left, seconds)
+
+
+# How bright a lit lane still is: 1 as its note leaves .. 0 half a beat later (or if the song restarted).
+func _glow(lane: Array) -> float:
+	var gone = Conductor.beat_position() - lane[0]
+	return 1.0 - gone / LIT_BEATS if gone >= 0.0 and gone < LIT_BEATS else 0.0
 
 
 # Half the height of the stave: the outer lines, half a pitch step outside the highest/lowest note.
@@ -68,6 +91,7 @@ func _physics_process(delta):
 	if boss == null:
 		return
 	clock += delta
+	highlight_left = maxf(highlight_left - delta, 0.0)
 	strength = move_toward(strength, 1.0 if playing() else 0.0, delta * FADE_PER_SECOND)
 	_since_sample += delta
 	if _since_sample >= SAMPLE_SECONDS:
@@ -120,9 +144,19 @@ func _draw():
 	if points.size() < 2:
 		return
 	var p = 1.0 - Conductor.frame_phase
-	var swell = 0.8 + 0.2 * p * p
+	var swell = (0.8 + 0.2 * p * p) * lerpf(1.0, HIGHLIGHT, minf(highlight_left * 2.0, 1.0))
 	var half = half_height()
 	var span = maxf(here.x, 1.0)
+	var lane = boss.STAFF_SPACING * 0.5
+	for l in lit:
+		var glow = _glow(l)
+		if glow > 0.0:
+			var right = -boss.hit_radius * 0.6
+			var bright = Color(COLOR, LIT_ALPHA * glow * (0.5 if Game.reduce_effects else 1.0))
+			var gone = Color(COLOR, 0.0)
+			draw_polygon(PackedVector2Array([Vector2(right, l[1] - lane), Vector2(right, l[1] + lane),
+				Vector2(right - LIT_LENGTH, l[1] + lane), Vector2(right - LIT_LENGTH, l[1] - lane)]),
+				PackedColorArray([bright, bright, gone, gone]))
 	for i in LINES:
 		var offset = lerpf(-half, half, i / float(LINES - 1))
 		var line = PackedVector2Array()

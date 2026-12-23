@@ -33,8 +33,8 @@ func _initialize():
 
 
 func _watchdog():
-	await create_timer(120.0, true, false, true).timeout
-	print("FAIL: tests timed out after 120s")
+	await create_timer(240.0, true, false, true).timeout
+	print("FAIL: tests timed out after 240s")
 	quit(2)
 
 
@@ -242,6 +242,7 @@ func _run():
 	await _split_orb_tests()
 	await _signature_pattern_tests()
 	await _cheese_wheel_tests()
+	await _wall_gap_note_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -4533,13 +4534,37 @@ func _stave_tests():
 	game.player_hit.emit("shot", "dj_squeak.staff_note")
 	game.lives = 3
 	check(not game.tips_seen.has("staff_notes") and hud.tips_shown == shown, "0.D5 step 3: no music-note tip in the tutorial or behind the GAME OVER screen")
+	var saved_safe = game.safe_phase
+	var saved_boss = hud.current_boss
+	hud.current_boss = dj
+	game.safe_phase = true
+	hud._show_staff_note_tip()
+	game.safe_phase = false
+	hud.current_boss = null   # a mid-boss: no safe phase after it
+	hud._show_staff_note_tip()
+	hud.current_boss = dj
+	check(not game.tips_seen.has("staff_notes"), "0.D5 step 3b: the tip isn't used up when the boss went down before the cat came back")
 	game.player_hit.emit("shot", "dj_squeak.staff_note")
-	check(game.tips_seen.has("staff_notes") and hud.tips_shown == shown + 1, "0.D5 step 3: the first melody note that hits shows the music-note tip")
 	game.player_hit.emit("shot", "sho.staff_note")
+	await frames(5)
+	check(not game.tips_seen.has("staff_notes") and hud.tips_shown == shown, "0.D5 step 3b: the music-note tip doesn't cover the hit itself")
+	await wait(load("res://scenes/player/shmitten.gd").RESPAWN_DELAY + 0.2)
+	check(game.tips_seen.has("staff_notes") and hud.tips_shown == shown + 1, "0.D5 step 3: the first melody note that hits shows the music-note tip (3b: as the cat comes back)")
+	hud._show_staff_note_tip()
 	check(hud.tips_shown == shown + 1 and hud.tips_waiting.is_empty(), "0.D5 step 3: the music-note tip shows once")
 	hud.show_tip("another tip")
-	check(hud.tips_shown == shown + 1 and hud.tips_waiting == ["another tip"], "0.D5 step 3: a tip waits while another one is showing")
+	check(hud.tips_shown == shown + 1 and hud.tips_waiting.size() == 1 and hud.tips_waiting[0][0] == "another tip", "0.D5 step 3: a tip waits while another one is showing")
 	check("lines" in hud.STAFF_NOTE_TIP and "above or below" in hud.STAFF_NOTE_TIP, "0.D5 step 3: the tip points at the lines and says where to go")
+	# a note tip that had to wait: the lines get stronger when it opens, not before
+	hud.tips_waiting.clear()
+	dj.stave.highlight_left = 0.0
+	hud.show_tip(hud.STAFF_NOTE_TIP, hud.STAFF_NOTE_TIP_SECONDS, 0.55)
+	var early = dj.stave.highlight_left
+	hud.tip_box.free()
+	hud.tip_box = null
+	hud.show_tip.callv(hud.tips_waiting.pop_front())
+	check(early == 0.0 and dj.stave.highlight_left == hud.STAFF_NOTE_TIP_SECONDS, "0.D5 step 3b: the lines are drawn stronger while the note tip is on screen, also when it had to wait")
+	hud.current_boss = saved_boss
 	hud.tips_waiting.clear()
 	if is_instance_valid(hud.tip_box):
 		hud.tip_box.free()
@@ -4549,6 +4574,7 @@ func _stave_tests():
 	else:
 		game.tips_seen.erase("staff_notes")
 	game.lives = saved_lives
+	game.safe_phase = saved_safe
 	game.lifetime = saved_lifetime
 	game.session = saved_session
 	dj.queue_free()
@@ -4643,8 +4669,7 @@ func _boss_bullet_tests():
 		orb.split = 4
 		orb.age = 0.3
 		before = _shot_ids()
-		orb._split(1)
-		await frames(1)
+		orb._split(1)   # (read at once: on a real frame the live beat can make the boss fire too)
 		var pieces = _new_enemy_shots(before)
 		var pieces_ok = pieces.size() == 4
 		for piece in pieces:
@@ -4836,6 +4861,7 @@ func _count_card_shots(path: String, card: int, track: String, first_bar: int, b
 	for e in range(first_bar * 8, (first_bar + bars) * 8):
 		for shot in get_nodes_in_group("enemy_shots"):
 			shot.age = 1.0   # old enough to burst; no frames run, so nothing flies away
+		boss.stave.clock = e * conductor.seconds_per_beat / 2.0   # ...but walls age with the song (wall_gap_blocks)
 		if e % 2 == 0:
 			conductor.beat.emit(e / 2)
 		conductor.eighth.emit(e)
@@ -4861,11 +4887,12 @@ func _count_card_shots(path: String, card: int, track: String, first_bar: int, b
 # before H2 (phase 42). The signatures may move bullets, never add or remove one.
 const SIGNATURE_COUNTS = {
 	0: {"dj_squeak": [[528, 0, 0], [272, 48, 0], [80, 416, 0]], "frostbite": [[48, 0, 298], [48, 288, 0], [96, 256, 144]],
-		"big_cheese": [[376, 0, 0], [214, 64, 0], [72, 320, 112]]},
+		"big_cheese": [[376, 0, 0], [210, 64, 0], [72, 320, 112]]},
 	1: {"dj_squeak": [[296, 0, 0], [136, 48, 0], [40, 320, 0]], "frostbite": [[24, 0, 256], [24, 238, 0], [72, 208, 112]],
-		"big_cheese": [[340, 0, 0], [166, 64, 0], [36, 272, 104]]},
+		"big_cheese": [[340, 0, 0], [162, 64, 0], [36, 272, 104]]},
 }
-# (The Big Cheese's counts were measured on main before his wheel, phase 43.)
+# (The Big Cheese's counts were measured on main before his wheel, phase 43. "Cheese Grater" fires
+# fewer candies since phase 44: its melody notes rest in the wall's gap, 0.D5 step 3b.)
 
 
 # Backlog H2 (phase 43): The Big Cheese's rolling cheese wheel replaces the downbeat ring of
@@ -5158,6 +5185,148 @@ func _signature_pattern_tests():
 	check(shards.size() == 12 and shards.all(func(x): return x.kind == EnemyShot.Kind.RICE and x.skin == "ice" and x.source == "frostbite.hail"),
 		"H2: on the downbeat each hailstone shatters into 4 icicle shards (%d)" % shards.size())
 	await _clear_world()
+	game.assist = saved_assist
+	game.challenge = saved_challenge
+	cat.is_invulnerable = false
+	await _clear_world()
+
+
+# Backlog 0.D5 step 3b: a wall's gap stays free of melody notes; the stave's lanes light up with the
+# melody; a one-time line says what the stave is before the first note hits.
+func _wall_gap_note_tests():
+	await _start_main()
+	await _clear_world()
+	var conductor = root.get_node("Conductor")
+	var saved_assist = game.assist
+	var saved_challenge = game.challenge
+	game.challenge = game.Challenge.NORMAL
+	game.assist = 0
+	cat.position = Vector2(200, 650)
+	cat.is_invulnerable = true
+	var boss = await _make_boss("res://scenes/enemies/bosses/big_cheese.gd", Vector2(1060, 360))
+	boss.card = 1
+
+	# Every pitch on every eighth of the two beats after a wall and later, flown out by hand: no note
+	# may pass the wall inside its gap, and only those notes are missing.
+	var e8 = conductor.seconds_per_beat / 2.0
+	var in_gap = 0
+	var rested = 0
+	var wrong_rest = 0
+	for eighth in 8:
+		for pitch in 8:
+			boss.wall(330.0, 190.0, 170.0)
+			var from = _shot_ids()
+			boss.stave.clock += eighth * e8
+			boss.staff_note(pitch, 200.0)
+			var fired = _new_enemy_shots(from)
+			var y = 360.0 - (pitch - 3.5) * 30.0
+			var note_x = 1060.0 - 80.0 * 0.6
+			var wall_x = 1060.0 - 80.0 - 170.0 * eighth * e8
+			while note_x > wall_x and wall_x > boss.WALL_CATCH_X:
+				note_x -= 200.0 / 60.0
+				wall_x -= 170.0 / 60.0
+			var meets = wall_x > boss.WALL_CATCH_X and absf(y - 330.0) <= 95.0
+			if fired.is_empty():
+				rested += 1
+				wrong_rest += 0 if meets else 1
+			elif meets:
+				in_gap += 1
+			for shot in get_nodes_in_group("enemy_shots"):
+				shot.free()
+	check(in_gap == 0 and wrong_rest == 0 and rested > 6 and rested < 40,
+		"0.D5 step 3b: no melody note catches a wall inside its gap, and no other note is missing (%d in the gap, %d of 64 rest, %d without need)" % [in_gap, rested, wrong_rest])
+	boss.wall(360.0, 190.0, 170.0)
+	var before = _shot_ids()
+	boss.staff_note(3, 200.0, 2)
+	check(_new_enemy_shots(before).is_empty() and boss.shot_tag == "", "0.D5 step 3b: a chord in the gap rests too, and the next pattern keeps its own name")
+	boss.wall_gap_half = 100.0
+	check(not boss.wall_gap_blocks(980.0, 465.0, 200.0, 1) and boss.wall_gap_blocks(980.0, 465.0, 200.0, 2), "0.D5 step 3b: a chord rests if its nearest bullet would be in the gap")
+	boss.wall_gap_half = 95.0
+	boss.staff_note(0, 200.0)
+	check(_new_enemy_shots(before).size() == 1, "0.D5 step 3b: a note outside the gap is played")
+	boss.staff_note(3, 160.0)
+	check(_new_enemy_shots(before).size() == 2, "0.D5 step 3b: a note slower than the wall never catches it: played")
+	boss._end_card(false)
+	boss.card_intro = 0
+	before = _shot_ids()
+	boss.staff_note(3, 200.0)
+	check(_new_enemy_shots(before).size() == 1, "0.D5 step 3b: a new card's first notes don't rest for the last card's wall")
+	game.assist = 1
+	boss.wall(330.0, 190.0, 170.0)
+	check(is_equal_approx(boss.wall_gap_half, 190.0 * 1.25 / 2.0), "0.D5 step 3b: with help the whole wider gap is kept free")
+	boss._note_count = 0
+	before = _shot_ids()
+	boss._on_lead_note(3, 1)   # its turn, but it rests in the gap...
+	boss._on_lead_note(0, 1)   # ...so the next note is played (it would have been the silent one)
+	boss._on_lead_note(0, 1)
+	check(_new_enemy_shots(before).size() == 1, "0.D5 step 3b: with help a resting note hands its turn to the next one (no silent bars)")
+	game.assist = 0
+
+	# lanes light up as their notes leave and fade over half a beat of the music
+	var saved_offset = conductor.offset_ms
+	conductor.offset_ms = 0.0
+	boss.wall_clock = -1.0
+	var spb = conductor.seconds_per_beat
+	conductor.time_override = 40.0 * spb
+	boss.stave.clear()
+	boss.staff_note(0, 200.0)
+	var bright = boss.stave._glow(boss.stave.lit[0]) if boss.stave.lit.size() == 1 else -1.0
+	var lane = boss.stave.lit[0][1] if boss.stave.lit.size() == 1 else 0.0
+	conductor.time_override = 40.25 * spb
+	var half = boss.stave._glow(boss.stave.lit[0]) if boss.stave.lit.size() == 1 else -1.0
+	conductor.time_override = 40.5 * spb
+	var dark = boss.stave._glow(boss.stave.lit[0]) if boss.stave.lit.size() == 1 else -1.0
+	check(is_equal_approx(bright, 1.0) and is_equal_approx(lane, 105.0) and absf(half - 0.5) < 0.01 and is_zero_approx(dark),
+		"0.D5 step 3b: the lane a note leaves from lights up and fades over half a beat (%.2f %.2f %.2f, lane %.0f)" % [bright, half, dark, lane])
+	boss.wall(360.0, 190.0, 170.0)
+	boss.staff_note(3, 200.0)
+	check(boss.stave.lit.size() == 1 and is_equal_approx(boss.stave.lit[0][1], 105.0), "0.D5 step 3b: a resting note lights no lane")
+	boss.stave.clear()
+	check(boss.stave.lit.is_empty(), "0.D5 step 3b: a card's end puts the lanes out")
+	conductor.time_override = -1.0
+	conductor.offset_ms = saved_offset
+
+	# the one-time line about the stave, before the first hit
+	var hud = main.hud
+	var saved_tips = game.tips_seen.duplicate()
+	var saved_boss = hud.current_boss
+	var hints = []
+	var on_hint = func(text): hints.append(text)
+	game.hint.connect(on_hint)
+	if is_instance_valid(hud.tip_box):
+		hud.tip_box.free()
+	hud.tip_box = null
+	hud.tips_waiting.clear()
+	hud.current_boss = boss
+	game.tips_seen.erase("stave_hint")
+	game.tips_seen.erase("staff_notes")
+	game.player_alive = true
+	boss.wall_clock = -1.0
+	hud._update_stave_hint()
+	check(hints.is_empty(), "0.D5 step 3b: no stave line before the boss plays its tune")
+	boss.staff_note(3, 200.0)
+	hud.show_tip("another tip")
+	hud._update_stave_hint()
+	game.tutorial_mode = true
+	hud.tip_box.free()
+	hud.tip_box = null
+	hud._update_stave_hint()
+	game.tutorial_mode = false
+	check(hints.is_empty() and not game.tips_seen.has("stave_hint"), "0.D5 step 3b: the stave line waits for a tip box, and isn't used up in the tutorial")
+	await process_frame   # the HUD asks for it by itself
+	await process_frame
+	hud._update_stave_hint()
+	check(boss.stave.highlight_left > hud.HINT_SHOW, "0.D5 step 3b: the lines are drawn stronger while the text talks about them")
+	check(hints == [hud.STAVE_HINT] and "lines" in hud.STAVE_HINT, "0.D5 step 3b: the first tune with no tip on screen says what the lines are, once")
+	game.tips_seen.erase("stave_hint")
+	game.tips_seen["staff_notes"] = true
+	hud._update_stave_hint()
+	check(hints.size() == 1 and game.tips_seen.has("stave_hint"), "0.D5 step 3b: a player who already got the music-note tip doesn't get the line too")
+	game.hint.disconnect(on_hint)
+	hud.current_boss = saved_boss
+	hud.banner_queue.clear()
+	game.tips_seen = saved_tips
+	boss.queue_free()
 	game.assist = saved_assist
 	game.challenge = saved_challenge
 	cat.is_invulnerable = false

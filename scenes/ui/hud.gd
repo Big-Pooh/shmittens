@@ -86,15 +86,42 @@ func _ready():
 	Game.charges_changed.connect(func(charges, _cheese):
 		if charges >= 2 and Game.first_time("bomb"):
 			show_tip("You have spell charges!\nDraw a spell with RIGHT-CLICK over the mice - or press X for an emergency CATNIP BOMB (uses all charges)."))
-	# backlog 0.D5 step 3: the first time a boss's melody note hits the cat, say how notes fly
+	# backlog 0.D5 step 3: the first time a boss's melody note hits the cat, say how notes fly. Step
+	# 3b: as the cat comes back, blinking and safe for 2 s, not at the hit (eyes are on the hit then).
 	Game.player_hit.connect(func(_cause, source):
 		# not on the last life (the GAME OVER screen comes next; lives drop after this signal)
-		if source.ends_with(".staff_note") and not Game.tutorial_mode and Game.lives > 1 and Game.first_time("staff_notes"):
-			show_tip(STAFF_NOTE_TIP))
+		if source.ends_with(".staff_note") and not Game.tutorial_mode and Game.lives > 1 and not Game.tips_seen.has("staff_notes"):
+			get_tree().create_timer(Shmitten.RESPAWN_DELAY, false).timeout.connect(_show_staff_note_tip))
 	overdrive_label.visible = Game.overdrive == 1
 
 
-const STAFF_NOTE_TIP = "MUSIC NOTES!\nThe boss's tune flies left, only between the faint lines.\nStep above or below the lines - to the roomier side."
+const STAFF_NOTE_TIP = "MUSIC NOTES!\nThey only fly between the faint lines.\nMove above or below ALL the lines - whichever side has more room."
+const STAFF_NOTE_TIP_SECONDS = 4.0   # short, and see-through: it covers a side the cat may move to
+
+
+func _show_staff_note_tip() -> void:
+	# (if the boss or mid-boss went down within that second, the tip waits for the next note that hits)
+	if Game.is_game_over or Game.tutorial_mode or Game.safe_phase or not is_instance_valid(current_boss):
+		return
+	if Game.first_time("staff_notes"):
+		show_tip(STAFF_NOTE_TIP, STAFF_NOTE_TIP_SECONDS, 0.55)
+
+
+# Backlog 0.D5 step 3b (first-time player): say what the stave lines are BEFORE the first note hits,
+# once ever: the first time a boss plays its tune with no tip box on screen (the first boss opens
+# with the spell-card tip; two texts at once teach neither).
+const STAVE_HINT = "DODGE THE MUSIC NOTES:  fly above or below ALL the faint lines"
+
+
+func _update_stave_hint() -> void:
+	if Game.tips_seen.has("stave_hint") or Game.tutorial_mode or not Game.player_alive:
+		return
+	if is_instance_valid(tip_box) or not is_instance_valid(current_boss) or not current_boss.stave_active():
+		return
+	Game.first_time("stave_hint")
+	if not Game.tips_seen.has("staff_notes"):   # a note already hit and the tip said it all
+		Game.hint.emit(STAVE_HINT)
+		current_boss.stave.highlight(HINT_SHOW + 1.0)   # (+1: another banner may still be up)
 
 
 var _shown_gun_level = 1
@@ -571,6 +598,7 @@ func _process(delta):
 	_update_twist_chip()
 	_update_challenges()
 	_update_combo_safe()
+	_update_stave_hint()
 	if current_boss and is_instance_valid(current_boss) and current_boss.card >= 0:
 		var c = current_boss.cards[current_boss.card]
 		var name_part = ("~ " + c.name + " ~   ") if c.name != "" else ""
@@ -611,19 +639,22 @@ func _on_fever(active: bool):
 # A one-time tip box at the bottom-middle, gone after a few seconds. One at a time: a tip asked for
 # while another is showing waits for it (0.D5 step 3: two boxes at the same place covered each other).
 var tip_box: Control = null
-var tips_waiting: Array[String] = []
+var tips_waiting: Array[Array] = []   # [text, seconds, background alpha]
+const TIP_SECONDS = 7.0
 var tips_shown = 0
 
-func show_tip(text: String):
+func show_tip(text: String, seconds: float = TIP_SECONDS, alpha: float = 0.88):
 	if is_instance_valid(tip_box):
-		tips_waiting.append(text)
+		tips_waiting.append([text, seconds, alpha])
 		return
 	tips_shown += 1
+	if text == STAFF_NOTE_TIP and is_instance_valid(current_boss):
+		current_boss.stave.highlight(seconds)   # (here, not at the hit: the tip may have waited for another one)
 	var box = PanelContainer.new()
 	box.position = Vector2(140, 470)
 	box.custom_minimum_size = Vector2(1000, 0)
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.1, 0.05, 0.2, 0.88)
+	style.bg_color = Color(0.1, 0.05, 0.2, alpha)
 	style.border_color = Color(1, 0.75, 0.95)
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(8)
@@ -636,13 +667,13 @@ func show_tip(text: String):
 	box.add_child(label)
 	add_child(box)
 	var tween = box.create_tween()
-	tween.tween_interval(7.0)
+	tween.tween_interval(seconds)
 	tween.tween_property(box, "modulate:a", 0.0, 0.6)
 	tween.tween_callback(func():
 		box.queue_free()
 		tip_box = null
 		if not tips_waiting.is_empty():
-			show_tip(tips_waiting.pop_front()))
+			show_tip.callv(tips_waiting.pop_front()))
 	tip_box = box
 
 
