@@ -24,7 +24,7 @@ Bosses attack in named **spell cards**. Each card has a timer and a slice of the
 or survive the timer, to move on. Do it without getting hit or bombing to **CAPTURE** the card for a bonus,
 a battery and, if a spell hit it, a **mech part**.
 Bosses also play their tune at you: lilac music notes that fly left, only between the faint lines. Stay above
-or below all the lines. When a boss fires a wall of bullets, go for its gap: no note meets the wall there.
+or below all the lines. When a boss fires a wall of bullets, go for the middle of its gap: the notes keep out of it.
 Some bosses throw glowing orbs with little ticks around them: soon after, each one pops into small bullets
 that fly along its ticks. Captain Frostbite's hailstones speed up and shatter on the next "one" of the bar.
 DJ Squeak's music notes jump up or down on every clap (the white arrows show where) but never leave the
