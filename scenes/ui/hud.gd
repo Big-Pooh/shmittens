@@ -100,11 +100,11 @@ const STAFF_NOTE_TIP_SECONDS = 4.0   # short, and see-through: it covers a side 
 
 
 func _show_staff_note_tip() -> void:
-	# (safe_phase: the boss went down within that second; the tip waits for the next note that hits)
-	if not Game.is_game_over and not Game.tutorial_mode and not Game.safe_phase and Game.first_time("staff_notes"):
+	# (if the boss or mid-boss went down within that second, the tip waits for the next note that hits)
+	if Game.is_game_over or Game.tutorial_mode or Game.safe_phase or not is_instance_valid(current_boss):
+		return
+	if Game.first_time("staff_notes"):
 		show_tip(STAFF_NOTE_TIP, STAFF_NOTE_TIP_SECONDS, 0.55)
-		if is_instance_valid(current_boss) and current_boss.stave:
-			current_boss.stave.highlight(STAFF_NOTE_TIP_SECONDS)
 
 
 # Backlog 0.D5 step 3b (first-time player): say what the stave lines are BEFORE the first note hits,
@@ -648,6 +648,8 @@ func show_tip(text: String, seconds: float = TIP_SECONDS, alpha: float = 0.88):
 		tips_waiting.append([text, seconds, alpha])
 		return
 	tips_shown += 1
+	if text == STAFF_NOTE_TIP and is_instance_valid(current_boss):
+		current_boss.stave.highlight(seconds)   # (here, not at the hit: the tip may have waited for another one)
 	var box = PanelContainer.new()
 	box.position = Vector2(140, 470)
 	box.custom_minimum_size = Vector2(1000, 0)

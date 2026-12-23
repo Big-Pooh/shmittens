@@ -4535,10 +4535,15 @@ func _stave_tests():
 	game.lives = 3
 	check(not game.tips_seen.has("staff_notes") and hud.tips_shown == shown, "0.D5 step 3: no music-note tip in the tutorial or behind the GAME OVER screen")
 	var saved_safe = game.safe_phase
+	var saved_boss = hud.current_boss
+	hud.current_boss = dj
 	game.safe_phase = true
 	hud._show_staff_note_tip()
-	check(not game.tips_seen.has("staff_notes"), "0.D5 step 3b: the tip isn't used up when the boss went down before the cat came back")
 	game.safe_phase = false
+	hud.current_boss = null   # a mid-boss: no safe phase after it
+	hud._show_staff_note_tip()
+	hud.current_boss = dj
+	check(not game.tips_seen.has("staff_notes"), "0.D5 step 3b: the tip isn't used up when the boss went down before the cat came back")
 	game.player_hit.emit("shot", "dj_squeak.staff_note")
 	game.player_hit.emit("shot", "sho.staff_note")
 	await frames(5)
@@ -4550,6 +4555,16 @@ func _stave_tests():
 	hud.show_tip("another tip")
 	check(hud.tips_shown == shown + 1 and hud.tips_waiting.size() == 1 and hud.tips_waiting[0][0] == "another tip", "0.D5 step 3: a tip waits while another one is showing")
 	check("lines" in hud.STAFF_NOTE_TIP and "above or below" in hud.STAFF_NOTE_TIP, "0.D5 step 3: the tip points at the lines and says where to go")
+	# a note tip that had to wait: the lines get stronger when it opens, not before
+	hud.tips_waiting.clear()
+	dj.stave.highlight_left = 0.0
+	hud.show_tip(hud.STAFF_NOTE_TIP, hud.STAFF_NOTE_TIP_SECONDS, 0.55)
+	var early = dj.stave.highlight_left
+	hud.tip_box.free()
+	hud.tip_box = null
+	hud.show_tip.callv(hud.tips_waiting.pop_front())
+	check(early == 0.0 and dj.stave.highlight_left == hud.STAFF_NOTE_TIP_SECONDS, "0.D5 step 3b: the lines are drawn stronger while the note tip is on screen, also when it had to wait")
+	hud.current_boss = saved_boss
 	hud.tips_waiting.clear()
 	if is_instance_valid(hud.tip_box):
 		hud.tip_box.free()

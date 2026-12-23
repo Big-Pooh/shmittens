@@ -2319,3 +2319,46 @@ Card 0 deaths a minute are within the H2 rule's ±10% (average 1.0 → 1.0 and 1
 - game-balance: tune, one serious: with a fixed 4 wedges the HARD (22) and BULLET HELL (32) rings became 4 solid slices and the cat's column went nearly empty. Fixed: one slice per ~4 bullets (5 and 8). Fixed: Spread "ate" the rolling rim for up to +3-5 cheese a bar (rolling bullets are no longer edible). Follow-ups: point-blank Spread players on the boss's row now get rolled over (owner playtest), a lab run on HARD.
 
 **Tests:** 777 passing (11 new checks over phase 42's 766, and the count check now covers The Big Cheese): same bullets per card and kind as main (assisted and not); the wheel's bullets, rim, cuts and break eighth; not edible while rolling; rolling and turning by the music clock in slow motion; a cut handed on when its bullet is erased; holding until the clap; 4 slices a quarter turn apart at the ring's speed, flying out from the middle after ~245 px; the plain ring in the bridge and on odd bars of the first A section; HARD's 5 slices; help's 12 bullets in slices of 3; a missed clap breaks the wheel.
+
+## Phase 44: the wall's gap is the way through, 0.D5 step 3b (auto-iteration loop, branch `auto/2026-12-23-staff-note-gaps`)
+**Item:** backlog 0.D5 step 3b, the top open item. Phases 40-43 skipped it as "waits for a human session's boss-row numbers", but only one of its points needs those (`STAFF_SPACING`, still open). The rest fixes what exists, which the owner's instructions prefer over another new signature pattern (H2, Sho's dumbbells, is next). The owner's beat-sync priority (2026-12-07) was already merged in PR #16; the four owner playtest items of 2026-11-30 are already in the backlog, so none were added.
+
+**Step 0 of this run:** no open loop PRs (#30 was merged by the loop on 2026-12-22), nothing to merge.
+
+**Why:** three bosses fire a wall of bullets with one gap (The Cheese Saucer P2, The Big Cheese P5, Sho MAX P8), and all of them also fire their melody as notes, which fly a little faster than the walls. A note fired in the first beat or two after a wall catches up with it inside the gap, exactly where the cat has to be.
+
+**Change:**
+- `Boss.wall()` remembers its gap, front and speed; `Boss.staff_note` skips a note that would catch that wall inside the gap before `WALL_CATCH_X` (-100, a little past the left edge: a note about to catch the wall there still trails it ~40 px behind at the cat). Everything else is played. Chosen over the backlog's two suggestions (no notes on those cards, or beats 1 and 3 only) because it removes only the notes that cause the problem. Every mode: a gap is a gap, and walls are denser on HARD.
+- With help, where every other note is already silent, a resting note hands its turn to the next one, so no bar goes silent.
+- `boss_stave.gd`: the lane a note leaves from lights up and fades over half a beat of the music clock (half as bright with reduced effects). A resting note lights nothing. The lines are 2.5x stronger while a text is about them.
+- HUD: a one-time line the first time a boss plays with no tip box on screen, "DODGE THE MUSIC NOTES: fly above or below ALL the faint lines". The after-hit tip comes as the cat respawns, not at the hit (the backlog said one bar after the respawn, but the 2 s of safety are over by then), is shorter, see-through and up for 4 s. It is not used up if the boss went down in between.
+
+**Unchanged:** Conductor, judging, offset, shot sounds, walls, note speeds and heights, hitboxes, health, controls.
+
+**Measured on the real bosses** (game-balance's probe re-run on the final code; 36 bars per card, cat at x 200; notes inside the real hole within 60 px of the wall; notes fired):
+| Card | in the gap, main → branch | notes fired | tightest free slot, px |
+|---|---|---|---|
+| Big Cheese "Cheese Grater" | 8 → 1 | 135 → 119 | 110 → 193 |
+| the same, assist 1 | 5 → 1 | 68 → 61 | 117 → 121 |
+| the same, HARD | 3 → 3 (59 px behind the wall) | 135 → 126 | 111 → 111 |
+| Sho MAX "Protein Tsunami" | 18 → 0 | 170 → 141 | 58 → 131 |
+| the same, assist 1 | 13 → 2 | 85 → 67 | 115 → 106 |
+| the same, HARD | 19 → 2 | 170 → 141 | 73 → 107 |
+| Cheese Saucer "Cheese Rain" | 5 → 0 | 113 → 107 | 73 → 77 |
+| Cheese Saucer "Holey Lattice" | 11 → 1 | 113 → 86 | 78 → 100 |
+
+**Boss lab** (paired seeds, arrival state, deaths a run ± s.e., main → branch): P2 noob, 40 seeds: 1.75 ± 0.19 → 1.27 ± 0.18 (paired -0.48 ± 0.26), hits by the wall 4.8 → 1.8 per 100 volleys. 12 seeds: P2 average 1.42 ± 0.40 → 0.92 ± 0.19; P5 noob 1.42 → 1.50, average 0.92 → 1.08; P8 noob 1.83 → 1.50, average 1.00 → 1.08: all within noise. So P2 gets a little easier for beginners and the rest does not move measurably.
+
+**Bot playthroughs** (`--runs 4`): noob 36.5 → 37.0 deaths a run (0/4 finish, as on main), average 12.0 → 10.0 (4/4), speedrunner 0 → 0 (4/4). P1 is identical; runs diverge from P2's boss on, so the later planets are noise at 4 runs. The noob's P2 boss deaths went 1.5 → 3.5 in these 4 runs; the 40-seed lab above was run to check that, and shows the opposite.
+
+**Reviewer panel** (6 independent agents; nothing blocking):
+- game-balance: tune. **Serious:** the first version only looked at catches on screen, so on The Big Cheese it rested harmless notes and kept the ones trailing the wall through the gap (8 → 8). Fixed with `WALL_CATCH_X` and re-probed (8 → 1). HARD/BULLET HELL should not be exempt; no new safe spot.
+- first-time-player: two serious points, both older than this change: the tip box covers the side the cat should flee to (fixed for the note tip; the other tips are in the backlog), and the tutorial's boss fires unexplained notes (backlog). Fixed: lines too faint while the text is about them; wording of both texts.
+- senior-game-designer: ship with fixes: the tip outlasts the safe time (fixed), name P2 as changed (done), say why 3b went ahead (done).
+- rhythm-specialist: merge. With help whole bars went silent (fixed); Sho MAX loses some phrase openings (octave idea in the backlog); the lane light's clock is right, also in slow motion, pause and after a restart; the owner's beat-sync area is untouched.
+- qa-bug-hunter: ship. Fixed: the tip was used up when a boss (first check) or a mid-boss (second check) died within the second; a queued tip had no stronger lines.
+- godot-code-reviewer: OK after small fixes: no "♪" in the default font (dropped from the new line), chord width in the gap check, a test for the HUD's own call (all fixed).
+
+**Tests:** 796 passing (19 new checks over phase 43's 777). "Cheese Grater"'s expected bullet count drops (candies over 16 bars 214 → 210, with help 166 → 162): the resting notes. A test that raced the live beat (a split orb's pieces, phase 40) now reads them at once. The test watchdog is 240 s (was 120): the suite takes about 100 s and came within 2 s of it on a busy machine.
+
+**New for later runs:** the cloud machine can take real screenshots: `xvfb-run -a -s "-screen 0 1280x720x24" $GODOT --rendering-driver opengl3 --audio-driver Dummy --path . -s <script>` with `root.get_texture().get_image().save_png(...)` after `RenderingServer.frame_post_draw`. The texts, the stronger lines and the lit lane were checked that way.
