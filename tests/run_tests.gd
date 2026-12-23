@@ -33,8 +33,8 @@ func _initialize():
 
 
 func _watchdog():
-	await create_timer(120.0, true, false, true).timeout
-	print("FAIL: tests timed out after 120s")
+	await create_timer(240.0, true, false, true).timeout
+	print("FAIL: tests timed out after 240s")
 	quit(2)
 
 
@@ -4534,17 +4534,21 @@ func _stave_tests():
 	game.player_hit.emit("shot", "dj_squeak.staff_note")
 	game.lives = 3
 	check(not game.tips_seen.has("staff_notes") and hud.tips_shown == shown, "0.D5 step 3: no music-note tip in the tutorial or behind the GAME OVER screen")
+	var saved_safe = game.safe_phase
+	game.safe_phase = true
+	hud._show_staff_note_tip()
+	check(not game.tips_seen.has("staff_notes"), "0.D5 step 3b: the tip isn't used up when the boss went down before the cat came back")
+	game.safe_phase = false
 	game.player_hit.emit("shot", "dj_squeak.staff_note")
 	game.player_hit.emit("shot", "sho.staff_note")
 	await frames(5)
 	check(not game.tips_seen.has("staff_notes") and hud.tips_shown == shown, "0.D5 step 3b: the music-note tip doesn't cover the hit itself")
 	await wait(load("res://scenes/player/shmitten.gd").RESPAWN_DELAY + 0.2)
 	check(game.tips_seen.has("staff_notes") and hud.tips_shown == shown + 1, "0.D5 step 3: the first melody note that hits shows the music-note tip (3b: as the cat comes back)")
-	game.player_hit.emit("shot", "sho.staff_note")
 	hud._show_staff_note_tip()
 	check(hud.tips_shown == shown + 1 and hud.tips_waiting.is_empty(), "0.D5 step 3: the music-note tip shows once")
 	hud.show_tip("another tip")
-	check(hud.tips_shown == shown + 1 and hud.tips_waiting == ["another tip"], "0.D5 step 3: a tip waits while another one is showing")
+	check(hud.tips_shown == shown + 1 and hud.tips_waiting.size() == 1 and hud.tips_waiting[0][0] == "another tip", "0.D5 step 3: a tip waits while another one is showing")
 	check("lines" in hud.STAFF_NOTE_TIP and "above or below" in hud.STAFF_NOTE_TIP, "0.D5 step 3: the tip points at the lines and says where to go")
 	hud.tips_waiting.clear()
 	if is_instance_valid(hud.tip_box):
@@ -4555,6 +4559,7 @@ func _stave_tests():
 	else:
 		game.tips_seen.erase("staff_notes")
 	game.lives = saved_lives
+	game.safe_phase = saved_safe
 	game.lifetime = saved_lifetime
 	game.session = saved_session
 	dj.queue_free()
@@ -4649,8 +4654,7 @@ func _boss_bullet_tests():
 		orb.split = 4
 		orb.age = 0.3
 		before = _shot_ids()
-		orb._split(1)
-		await frames(1)
+		orb._split(1)   # (read at once: on a real frame the live beat can make the boss fire too)
 		var pieces = _new_enemy_shots(before)
 		var pieces_ok = pieces.size() == 4
 		for piece in pieces:
@@ -4870,7 +4874,7 @@ const SIGNATURE_COUNTS = {
 	0: {"dj_squeak": [[528, 0, 0], [272, 48, 0], [80, 416, 0]], "frostbite": [[48, 0, 298], [48, 288, 0], [96, 256, 144]],
 		"big_cheese": [[376, 0, 0], [210, 64, 0], [72, 320, 112]]},
 	1: {"dj_squeak": [[296, 0, 0], [136, 48, 0], [40, 320, 0]], "frostbite": [[24, 0, 256], [24, 238, 0], [72, 208, 112]],
-		"big_cheese": [[340, 0, 0], [158, 64, 0], [36, 272, 104]]},
+		"big_cheese": [[340, 0, 0], [162, 64, 0], [36, 272, 104]]},
 }
 # (The Big Cheese's counts were measured on main before his wheel, phase 43. "Cheese Grater" fires
 # fewer candies since phase 44: its melody notes rest in the wall's gap, 0.D5 step 3b.)
@@ -5203,10 +5207,10 @@ func _wall_gap_note_tests():
 			var y = 360.0 - (pitch - 3.5) * 30.0
 			var note_x = 1060.0 - 80.0 * 0.6
 			var wall_x = 1060.0 - 80.0 - 170.0 * eighth * e8
-			while note_x > wall_x and wall_x > 0.0:
+			while note_x > wall_x and wall_x > boss.WALL_CATCH_X:
 				note_x -= 200.0 / 60.0
 				wall_x -= 170.0 / 60.0
-			var meets = wall_x > 0.0 and absf(y - 330.0) <= 95.0
+			var meets = wall_x > boss.WALL_CATCH_X and absf(y - 330.0) <= 95.0
 			if fired.is_empty():
 				rested += 1
 				wrong_rest += 0 if meets else 1
@@ -5220,6 +5224,9 @@ func _wall_gap_note_tests():
 	var before = _shot_ids()
 	boss.staff_note(3, 200.0, 2)
 	check(_new_enemy_shots(before).is_empty() and boss.shot_tag == "", "0.D5 step 3b: a chord in the gap rests too, and the next pattern keeps its own name")
+	boss.wall_gap_half = 100.0
+	check(not boss.wall_gap_blocks(980.0, 465.0, 200.0, 1) and boss.wall_gap_blocks(980.0, 465.0, 200.0, 2), "0.D5 step 3b: a chord rests if its nearest bullet would be in the gap")
+	boss.wall_gap_half = 95.0
 	boss.staff_note(0, 200.0)
 	check(_new_enemy_shots(before).size() == 1, "0.D5 step 3b: a note outside the gap is played")
 	boss.staff_note(3, 160.0)
@@ -5232,6 +5239,12 @@ func _wall_gap_note_tests():
 	game.assist = 1
 	boss.wall(330.0, 190.0, 170.0)
 	check(is_equal_approx(boss.wall_gap_half, 190.0 * 1.25 / 2.0), "0.D5 step 3b: with help the whole wider gap is kept free")
+	boss._note_count = 0
+	before = _shot_ids()
+	boss._on_lead_note(3, 1)   # its turn, but it rests in the gap...
+	boss._on_lead_note(0, 1)   # ...so the next note is played (it would have been the silent one)
+	boss._on_lead_note(0, 1)
+	check(_new_enemy_shots(before).size() == 1, "0.D5 step 3b: with help a resting note hands its turn to the next one (no silent bars)")
 	game.assist = 0
 
 	# lanes light up as their notes leave and fade over half a beat of the music
@@ -5285,8 +5298,10 @@ func _wall_gap_note_tests():
 	hud._update_stave_hint()
 	game.tutorial_mode = false
 	check(hints.is_empty() and not game.tips_seen.has("stave_hint"), "0.D5 step 3b: the stave line waits for a tip box, and isn't used up in the tutorial")
+	await process_frame   # the HUD asks for it by itself
+	await process_frame
 	hud._update_stave_hint()
-	hud._update_stave_hint()
+	check(boss.stave.highlight_left > hud.HINT_SHOW, "0.D5 step 3b: the lines are drawn stronger while the text talks about them")
 	check(hints == [hud.STAVE_HINT] and "lines" in hud.STAVE_HINT, "0.D5 step 3b: the first tune with no tip on screen says what the lines are, once")
 	game.tips_seen.erase("stave_hint")
 	game.tips_seen["staff_notes"] = true

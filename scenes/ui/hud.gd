@@ -95,18 +95,22 @@ func _ready():
 	overdrive_label.visible = Game.overdrive == 1
 
 
-const STAFF_NOTE_TIP = "MUSIC NOTES!\nThe boss's tune flies left, only between the faint lines.\nStep above or below the lines - to the roomier side."
+const STAFF_NOTE_TIP = "MUSIC NOTES!\nThey only fly between the faint lines.\nMove above or below ALL the lines - whichever side has more room."
+const STAFF_NOTE_TIP_SECONDS = 4.0   # short, and see-through: it covers a side the cat may move to
 
 
 func _show_staff_note_tip() -> void:
-	if not Game.is_game_over and not Game.tutorial_mode and Game.first_time("staff_notes"):
-		show_tip(STAFF_NOTE_TIP)
+	# (safe_phase: the boss went down within that second; the tip waits for the next note that hits)
+	if not Game.is_game_over and not Game.tutorial_mode and not Game.safe_phase and Game.first_time("staff_notes"):
+		show_tip(STAFF_NOTE_TIP, STAFF_NOTE_TIP_SECONDS, 0.55)
+		if is_instance_valid(current_boss) and current_boss.stave:
+			current_boss.stave.highlight(STAFF_NOTE_TIP_SECONDS)
 
 
 # Backlog 0.D5 step 3b (first-time player): say what the stave lines are BEFORE the first note hits,
 # once ever: the first time a boss plays its tune with no tip box on screen (the first boss opens
 # with the spell-card tip; two texts at once teach neither).
-const STAVE_HINT = "♪ MUSIC NOTES ♪  fly between the faint lines - step above or below them"
+const STAVE_HINT = "DODGE THE MUSIC NOTES:  fly above or below ALL the faint lines"
 
 
 func _update_stave_hint() -> void:
@@ -117,6 +121,7 @@ func _update_stave_hint() -> void:
 	Game.first_time("stave_hint")
 	if not Game.tips_seen.has("staff_notes"):   # a note already hit and the tip said it all
 		Game.hint.emit(STAVE_HINT)
+		current_boss.stave.highlight(HINT_SHOW + 1.0)   # (+1: another banner may still be up)
 
 
 var _shown_gun_level = 1
@@ -634,19 +639,20 @@ func _on_fever(active: bool):
 # A one-time tip box at the bottom-middle, gone after a few seconds. One at a time: a tip asked for
 # while another is showing waits for it (0.D5 step 3: two boxes at the same place covered each other).
 var tip_box: Control = null
-var tips_waiting: Array[String] = []
+var tips_waiting: Array[Array] = []   # [text, seconds, background alpha]
+const TIP_SECONDS = 7.0
 var tips_shown = 0
 
-func show_tip(text: String):
+func show_tip(text: String, seconds: float = TIP_SECONDS, alpha: float = 0.88):
 	if is_instance_valid(tip_box):
-		tips_waiting.append(text)
+		tips_waiting.append([text, seconds, alpha])
 		return
 	tips_shown += 1
 	var box = PanelContainer.new()
 	box.position = Vector2(140, 470)
 	box.custom_minimum_size = Vector2(1000, 0)
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.1, 0.05, 0.2, 0.88)
+	style.bg_color = Color(0.1, 0.05, 0.2, alpha)
 	style.border_color = Color(1, 0.75, 0.95)
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(8)
@@ -659,13 +665,13 @@ func show_tip(text: String):
 	box.add_child(label)
 	add_child(box)
 	var tween = box.create_tween()
-	tween.tween_interval(7.0)
+	tween.tween_interval(seconds)
 	tween.tween_property(box, "modulate:a", 0.0, 0.6)
 	tween.tween_callback(func():
 		box.queue_free()
 		tip_box = null
 		if not tips_waiting.is_empty():
-			show_tip(tips_waiting.pop_front()))
+			show_tip.callv(tips_waiting.pop_front()))
 	tip_box = box
 
 
