@@ -28,8 +28,9 @@ import os, re, sys
 out = sys.argv[1]; p = out + "/index.html"; s = open(p).read()
 s = re.sub(r'"index.pck":\d+', '"index.pck":%d' % os.path.getsize(out + "/index.pck"), s)
 s = re.sub(r"<title>.*?</title>", "<title>Shmittens! Musical Duel</title>", s)
-if "audioSession" not in s:
-    s = s.replace("</title>", "</title>\n" + open(sys.argv[2]).read(), 1)
+s = re.sub(r"<script>\n// Sound on phones\..*?</script>\n?", "", s, flags=re.S)   # an older copy, from the engine folder
+s = s.replace("</title>", "</title>\n" + open(sys.argv[2]).read(), 1)
+assert s.count("audioSession") >= 1 and s.count("createDynamicsCompressor") == 1
 s = s.replace("background-color: #242424;", "background-color: #0b0816;")
 open(p, "w").write(s)
 PY
