@@ -1189,16 +1189,19 @@ func _tutorial_tests():
 	check(tutorial.step == 6 and tutorial.practice_boss != null, "after the spells comes the spell-card step (a practice boss)")
 	await frames(3)
 	var trainer = tutorial.practice_boss
-	check("music notes" in tutorial.panel_label.text and "lines" in tutorial.panel_label.text and trainer.stave.highlight_left > tutorial.PRACTICE_SECONDS, "0.D5 step 3b: the practice boss's notes are explained before the first one, with stronger lines")
-	check(tutorial.panel_label.position.y >= main.hud.boss_box.get_global_rect().end.y, "0.D5 step 3b: the text about the boss's health bar doesn't cover it")
+	check("health bar" in tutorial.panel_label.text and tutorial.panel_label.position.y >= main.hud.card_label.get_global_rect().end.y and main.hud.armor_label.text == "", "0.D5 step 3b: the text about the boss's health bar doesn't cover it")
 	check(game.tips_seen.has("spell_cards") and not is_instance_valid(main.hud.tip_box), "0.D5 step 3b: the tutorial's own text explains spell cards, no box on top")
 	check(is_equal_approx(trainer.max_health, tutorial.PRACTICE_HEALTH), "0.D4: the practice boss keeps its health (no planet scale)")
 	trainer.entering = false
 	await frames(2)
 	trainer.card_intro = 0
+	trainer.staff_note(3, 190.0)
+	tutorial._process(0.0)
+	check("music notes" in tutorial.panel_label.text and not "\n" in tutorial.panel_label.text and trainer.stave.highlight_left > 10.0, "0.D5 step 3b: the practice boss's first note is explained as it comes, in one line, with stronger lines")
 	game.player_hit.emit("shot", "")   # got hit during the card: not captured
 	trainer.take_damage(trainer.max_health)
 	await frames(3)
+	check("attempt 2" in tutorial.panel_label.text and tutorial.panel_label.get_line_count() <= 3, "0.D5 step 3b: the retry text keeps to three lines")
 	check(tutorial.step == 6 and tutorial.card_attempts == 1, "a card cleared after being hit doesn't count: try again")
 	await frames(3)
 	trainer = tutorial.practice_boss
@@ -5366,6 +5369,7 @@ func _reset_tips(hud) -> void:
 	hud.tips_waiting.clear()
 	hud.tips_asked.clear()
 	hud._break_started = false
+	hud._rest_break = false
 
 
 func _tip_tests():
@@ -5410,7 +5414,7 @@ func _tip_tests():
 	hud.boss_box.hide()
 
 	# every tip fits its place: under the banners, above the dance line, clear of the cat's spawn point
-	var texts = hud.TIPS.values() + [hud.SPELL_CARDS_TIP, hud.WEAKNESS_TIP, hud.STAFF_NOTE_TIP]
+	var texts = hud.TIPS.values() + hud.CARD_TIPS.values() + [hud.STAFF_NOTE_TIP]
 	var fits = true
 	for text in texts:
 		_reset_tips(hud)
@@ -5441,14 +5445,24 @@ func _tip_tests():
 	hud._open_break_tip()
 	check(hud.tips_asked == ["mech"] and not is_instance_valid(hud.tip_box) and not game.tips_seen.has("mech"), "0.D5 step 3b: a tip asked for in a wave waits, and isn't used up")
 	main.add_child(EnemyShot.create(Vector2(700, 100), Vector2.LEFT, 50.0))
+	var mini = _spawn_grunt(Vector2(900, 100))
 	var seconds = runner.level_seconds
 	runner._on_enemy_gone()   # the last mouse: the break starts
 	hud._open_break_tip()
 	check(is_instance_valid(hud.tip_box) and game.tips_seen.has("mech") and hud.tips_asked.is_empty(), "0.D5 step 3b: it opens when the wave is cleared")
 	var bar = conductor_bar_seconds()
-	check((runner.bars_to_wait - 1) * bar >= runner.READ_SECONDS and (runner.bars_to_wait - 2) * bar < runner.READ_SECONDS, "0.D5 step 3b: the next wave waits long enough to read it, not longer (%d bar lines)" % runner.bars_to_wait)
+	var conductor = root.get_node("Conductor")
+	var hold = bar - fposmod(conductor.song_time(), bar) + (runner.bars_to_wait - 1) * bar
+	check(runner.READ_SECONDS == hud.TIP_SECONDS and hold >= hud.TIP_SECONDS - 0.05 and hold < hud.TIP_SECONDS + bar, "0.D5 step 3b: the next wave waits until the tip was up for its time, on a bar line (%.1f s)" % hold)
+	check(mini.is_dead, "0.D5 step 3b: a mouse left over (a splitter's mini) can't ram the reader")
 	await frames(3)
 	check(get_nodes_in_group("enemy_shots").is_empty(), "0.D5 step 3b: no leftover bullets while reading")
+	paused = true
+	for i in 30:
+		await process_frame
+	var tween_alive = is_instance_valid(hud.tip_box) and not hud.tip_box.can_process()
+	paused = false
+	check(tween_alive, "0.D5 step 3b: a tip doesn't run out in a pause")
 	runner._process(5.0)
 	check(runner.level_seconds == seconds, "0.D5 step 3b: reading doesn't cost the time rank")
 	var waits = runner.bars_to_wait
@@ -5480,6 +5494,22 @@ func _tip_tests():
 	hud._open_break_tip()
 	hud._open_break_tip()
 	check(hud.tips_asked == ["bomb", "cast_grace"] and hud.tips_waiting.is_empty(), "0.D5 step 3b: one tip per break, and the one about charges waits until there are charges")
+	var open_break = func():
+		if is_instance_valid(hud.tip_box):
+			hud.tip_box.free()
+		hud.tip_box = null
+		game.set_dancing(false)
+		game.set_dancing(true)
+		hud._open_break_tip()
+		return is_instance_valid(hud.tip_box)
+	check(not open_break.call(), "0.D5 step 3b: the break after a tip is a plain one")
+	cat.mech_time = 5.0
+	var in_mech = open_break.call()
+	cat.mech_time = 0.0
+	game.overdrive = 2
+	var in_beam = open_break.call()
+	game.overdrive = 0
+	check(not in_mech and not in_beam and open_break.call(), "0.D5 step 3b: a tip doesn't eat the time of the mech or the overdrive beam")
 	_reset_tips(hud)
 	game.tutorial_mode = true
 	hud.ask_tip("bomb")
@@ -5502,13 +5532,19 @@ func _tip_tests():
 	_reset_tips(hud)
 	runner.bars_to_wait = 0
 	game.wave = waves.size()
+	game.tips_seen.erase("cast_grace")
 	hud.ask_tip("cast_grace")
 	game.set_dancing(false)
 	game.set_dancing(true)
 	hud._open_break_tip()
 	check(not is_instance_valid(hud.tip_box) and runner.bars_to_wait == 0 and hud.tips_asked == ["cast_grace"], "0.D5 step 3b: the break before a planet boss leaves the screen to the WARNING's tip")
 	game.weapon = game.Weapon.SPREAD
+	runner.state = runner.State.BOSS_INTRO
+	runner.bars_to_wait = runner.BOSS_INTRO_BARS
+	main.add_child(EnemyShot.create(Vector2(700, 100), Vector2.LEFT, 50.0))
 	main._on_boss_incoming("TEST BOSS")
+	await frames(2)
+	check(runner.bars_to_wait == runner.BOSS_INTRO_BARS + 1 and get_nodes_in_group("enemy_shots").is_empty(), "0.D5 step 3b: a WARNING with a tip lasts one bar longer, without the last wave's bullets")
 	check(is_instance_valid(hud.tip_box) and game.tips_seen.has("weakness") and not "LASER" in hud.message_body.text, "0.D5 step 3b: the WARNING brings the next boss tip instead of the laser line")
 	_reset_tips(hud)
 	main._on_boss_incoming("TEST BOSS")

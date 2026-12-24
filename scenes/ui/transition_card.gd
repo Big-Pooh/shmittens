@@ -105,6 +105,7 @@ func _show_cards(won: Array, y: float):
 		v.position = Vector2(640 - total / 2.0 + i * (SpellCardView.CARD_SIZE.x + gap), y + 24)
 		v.pivot_offset = SpellCardView.CARD_SIZE / 2.0
 		v.scale = Vector2(0, 1)
+		Game.let_mouse_through(v)   # a click on a card moves on like a click next to it
 		add_child(v)
 		var tw = v.create_tween()
 		tw.tween_interval(0.25 + 0.18 * i)

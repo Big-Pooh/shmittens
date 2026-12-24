@@ -181,7 +181,7 @@ func _run():
 	# the bots don't read: a one-time tip would hold the next wave (LevelRunner.hold_break), and which
 	# tips are left would depend on the settings file of the machine
 	var hud_script = load("res://scenes/ui/hud.gd")
-	for tip in hud_script.TIPS.keys() + ["spell_cards", "weakness"]:
+	for tip in hud_script.TIPS.keys() + hud_script.CARD_TIPS.keys():
 		game.tips_seen[tip] = true
 	var first = clampi(focus_planet - 1, 0, game.LEVEL_COUNT - 1) if focus_planet > 0 else 0
 	game.start_level = first

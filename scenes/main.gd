@@ -119,7 +119,10 @@ func _on_level_started(index: int):
 
 func _on_boss_incoming(boss_name: String):
 	# one text at a time: the first bosses explain spell cards, later ones suggest the laser
-	var tip = "" if hud.show_card_tip() or Game.weapon == Game.Weapon.LASER else "\nTip: press 2 for the LASER POINTER - made for bosses"
+	var explained = hud.show_card_tip()
+	if explained:
+		level_runner.hold_break()
+	var tip = "" if explained or Game.weapon == Game.Weapon.LASER else "\nTip: press 2 for the LASER POINTER - made for bosses"
 	hud.show_message("WARNING!\n%s%s" % [boss_name, tip])
 	Sfx.play("siren")
 

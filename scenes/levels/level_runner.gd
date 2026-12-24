@@ -136,17 +136,23 @@ func stop():
 	Game.set_dancing(false)
 
 
-# A one-time tip opened in the break between two waves: the next wave waits until the player had
-# READ_SECONDS (rounded up to whole bars), with no leftover bullets to dodge. The dance break goes on.
-const READ_SECONDS = 5.0
+# A one-time tip just opened: hold what comes next until it was up for READ_SECONDS, still on a bar
+# line, with nothing left over that could hit the reader. Between two waves the dance break goes on;
+# the boss WARNING lasts one bar longer (it is two bars, and a boss first fires a bar after it lands).
+const READ_SECONDS = 6.0   # = Hud.TIP_SECONDS
 
 func hold_break():
-	if state != State.WAVES or alive > 0:
+	if state == State.BOSS_INTRO:
+		bars_to_wait += 1
+	elif state == State.WAVES and alive <= 0:
+		var bar = Conductor.seconds_per_beat * Conductor.BEATS_PER_BAR
+		var to_next_bar = bar - fposmod(Conductor.song_time(), bar)
+		bars_to_wait = 1 + maxi(ceili((READ_SECONDS - to_next_bar) / bar), 0)
+	else:
 		return
-	# + 1: the first bar line can come at any moment
-	bars_to_wait = ceili(READ_SECONDS / (Conductor.seconds_per_beat * Conductor.BEATS_PER_BAR)) + 1
 	for shot in get_tree().get_nodes_in_group("enemy_shots"):
 		shot.queue_free()
+	_pop_leftovers()
 
 
 # The transition card was dismissed: move on at the next bar.
@@ -255,7 +261,7 @@ func _on_enemy_gone():
 	alive -= 1
 	if alive <= 0 and state == State.WAVES and is_inside_tree():
 		Game.set_dancing(true)
-		_pop_spares()
+		_pop_leftovers(true)
 	# the next wave starts on the next bar (handled in _on_bar)
 
 
@@ -344,10 +350,11 @@ func _twist_bar(n: int):
 	get_tree().current_scene.add_child.call_deferred(spare)
 
 
-# The real mice are gone: leftover spare mice pop (no score) so the next wave isn't crowded.
-func _pop_spares():
+# The real mice are gone: leftover spare mice pop (no score) so the next wave isn't crowded. While a
+# tip is up everything left pops (a splitter's minis fly on after the wave is cleared).
+func _pop_leftovers(spares_only: bool = false):
 	for enemy in get_tree().get_nodes_in_group("enemies"):
-		if enemy is EnemyBase and enemy.is_spare and not enemy.is_dead:
+		if enemy is EnemyBase and (enemy.is_spare or not spares_only) and not enemy.is_dead:
 			enemy.drops = false
 			enemy.score_value = 0
 			enemy.die()

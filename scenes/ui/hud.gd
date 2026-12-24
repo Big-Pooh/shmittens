@@ -96,6 +96,8 @@ func _ready():
 		if source.ends_with(".staff_note") and not Game.tutorial_mode and Game.lives > 1 and not Game.tips_seen.has("staff_notes"):
 			get_tree().create_timer(Shmitten.RESPAWN_DELAY, false).timeout.connect(_show_staff_note_tip))
 	overdrive_label.visible = Game.overdrive == 1
+	if Game.overdrive == 1:   # still banked after a retry: its tip may not have had its turn
+		ask_tip("overdrive")
 
 
 const STAFF_NOTE_TIP = "MUSIC NOTES!\nThey only fly between the faint lines.\nMove above or below ALL the lines - whichever side has more room."
@@ -250,7 +252,6 @@ func _build():
 	yarn_bar.size = Vector2(66, 7)
 	yarn_bar.max_value = Game.YARN_EVERY
 	yarn_bar.show_percentage = false
-	yarn_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var yarn_fill = StyleBoxFlat.new()
 	yarn_fill.bg_color = Color(0.95, 0.5, 0.75)
 	yarn_bar.add_theme_stylebox_override("fill", yarn_fill)
@@ -646,14 +647,16 @@ const TIPS = {
 	"overdrive": "CATNIP OVERDRIVE READY!\nPress F for 5 seconds of a giant rainbow beam. Save it for a boss!",
 	"companions": "FRIENDS JOIN YOUR COMBO!\nEvery 10 on-beat hits in a row, a friend flies in to help you.\nThey leave if your combo breaks. Drawing a spell won't break it.",
 	"cast_grace": "SPELLS KEEP YOUR COMBO!\nFor a few beats after a spell, misses don't break your combo.\nGetting hit while drawing only halves it.",
-	"mech": "MECH PART!\nCollect 4 to pilot a giant mech (once per planet).\nCapture a spell card you hit with a spell, or reach a 75 combo.",
-	"bomb": "YOU HAVE SPELL CHARGES!\nHold RIGHT-CLICK and draw a spell over the mice.\nIn trouble? X is a CATNIP BOMB: it uses all your charges.",
-	"yarn": "GUN LEVEL UP!\nTap on the beat to fill the pink bar under Lv: a full bar is another yarn.\n(FISH adds a fish at Lv 3 and Lv 5.)",
+	"mech": "MECH PART!\nCollect 4 to pilot a giant mech (once per planet).\nGet one with a 75 combo, or by capturing a boss card using a spell.",
+	"bomb": "YOU HAVE SPELL CHARGES!\nHold RIGHT-CLICK and draw a spell over the next mice.\nX is a CATNIP BOMB for emergencies: it uses all your charges.",
+	"yarn": "GUN LEVEL UP!\nYarn powers up your gun (FISH adds a fish at Lv 3 and Lv 5).\nTap on the beat to fill the pink bar under Lv: a full bar earns more yarn.",
 }
-const SPELL_CARDS_TIP = "BOSS SPELL CARDS\nEach named attack has a timer and a slice of the health bar.\nEmpty the slice in time to beat it. No hits and no bomb = CAPTURED, big bonus!"
-const WEAKNESS_TIP = "BOSSES HAVE A WEAK SPOT\nThe spell named under the health bar does DOUBLE damage.\nZIGZAG BOLT also shatters beat armour."
+const SPELL_CARDS_TIP = "BOSS SPELL CARDS\nEach named attack has a timer and a slice of the health bar.\nEmpty the slice, or survive the timer.\nEmpty it with no hits and no bomb = CAPTURED, big bonus!"
+const WEAKNESS_TIP = "BOSSES HAVE A WEAK SPELL\nDraw the spell named under the health bar: DOUBLE damage!"
+const CARD_TIPS = {"spell_cards": SPELL_CARDS_TIP, "weakness": WEAKNESS_TIP}   # in this order
 var tips_asked: Array[String] = []   # ids of TIPS waiting for a break
 var _break_started = false
+var _rest_break = false   # the last break had a tip: the next one is a plain dance break again
 
 
 func ask_tip(id: String) -> void:
@@ -675,15 +678,21 @@ func _open_break_tip() -> void:
 	if not _break_started or message.visible:
 		return
 	_break_started = false
-	if not Game.dancing or not Game.player_alive or is_instance_valid(tip_box):
+	if not Game.dancing or not Game.player_alive or is_instance_valid(tip_box) or _power_running():
 		return
 	var opened = false
 	match _next_up():
 		"boss": opened = not _card_tip_left() and _show_asked_tip()   # else the WARNING brings a tip
 		"midboss": opened = show_card_tip() or _show_asked_tip()
-		_: opened = _show_asked_tip()
+		_: opened = not _rest_break and _show_asked_tip()
+	_rest_break = opened
 	if opened:
 		break_tip_opened.emit()
+
+
+# A timed power-up is on: a longer break would eat it, so the tip waits.
+func _power_running() -> bool:
+	return Game.is_fever() or Game.overdrive == 2 or Game.player_ref.is_mech()
 
 
 # What comes after this break: "boss", "midboss" or "" (mice).
@@ -707,14 +716,14 @@ func _show_asked_tip() -> bool:
 
 
 func _card_tip_left() -> bool:
-	return not Game.tips_seen.has("spell_cards") or not Game.tips_seen.has("weakness")
+	return not Game.tips_seen.has_all(CARD_TIPS.keys())
 
 
 # The next tip about bosses, if any is left (one per boss). Returns true if one opened.
 func show_card_tip() -> bool:
-	for tip in [["spell_cards", SPELL_CARDS_TIP], ["weakness", WEAKNESS_TIP]]:
-		if Game.first_time(tip[0]):
-			show_tip(tip[1])
+	for id in CARD_TIPS:
+		if Game.first_time(id):
+			show_tip(CARD_TIPS[id])
 			return true
 	return false
 
@@ -737,6 +746,7 @@ func show_tip(text: String, seconds: float = TIP_SECONDS):
 	if text == STAFF_NOTE_TIP and is_instance_valid(current_boss):
 		current_boss.stave.highlight(seconds)   # (here, not at the hit: the tip may have waited for another one)
 	var box = PanelContainer.new()
+	box.process_mode = Node.PROCESS_MODE_PAUSABLE   # (the HUD runs on in a pause; a tip must not run out there)
 	var style = StyleBoxFlat.new()
 	style.bg_color = Color(0.1, 0.05, 0.2, TIP_ALPHA)
 	style.border_color = Color(1, 0.75, 0.95)
