@@ -1,5 +1,8 @@
 # Changelog
 ## Unreleased
+- **You can draw spells anywhere on the screen** (owner playtest: "spell drawing feels punishing"): tip boxes, the boss's health bar, speech bubbles and pop-up messages used to block the right mouse button and the wheel, so a spell started on one of them did nothing, and a line drawn across one had a hole in it. Now they never get in the way. In the tutorial, a tip box no longer covers the shape you are asked to trace.
+- **Tips wait until nobody is shooting at you:** one-time tips used to pop up in the middle of a fight, in a big solid box. Now they open in the dance break between waves, and the next wave waits until you have had time to read. Tips about bosses come before the boss does. The boxes are smaller and see-through, and the texts are shorter.
+- **The tutorial's last step is clearer:** its text no longer covers the boss's health bar, and it explains the purple music notes when they start flying.
 - **The gap in a boss's bullet wall is really the way through** (owner playtest: "the game feels unbalanced"): The Cheese Saucer, The Big Cheese and Sho, Maximum Flex fire walls of bullets with one gap, and their music notes used to fly through that same gap right as you squeezed in. Now they leave out the notes that would meet the wall in its gap. All other notes, and the walls, are as before, in every mode.
   - The first time a boss plays its tune, a line on screen says what to do before a note hits you: "DODGE THE MUSIC NOTES: fly above or below ALL the faint lines". The lines are drawn stronger while a text talks about them.
   - The tip after the first note that hits you now waits until your cat is back (blinking and safe for 2 seconds), is shorter, see-through, and gone after 4 seconds.
