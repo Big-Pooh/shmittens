@@ -49,6 +49,7 @@ const STEP_READY = 7
 # after CARD_ATTEMPTS_BEFORE_PASS failed attempts, simply clearing it is enough.
 const CARD_ATTEMPTS_BEFORE_PASS = 3
 const PRACTICE_HEALTH = 60.0
+const PRACTICE_SECONDS = 30.0
 var card_attempts = 0
 var practice_boss: Boss
 
@@ -148,7 +149,7 @@ func _show_step():
 			if get_tree().get_nodes_in_group("enemies").size() < 3:
 				_spawn_practice_mice()
 		STEP_CARD:
-			panel_label.text = "STEP 7/7   BOSS SPELL CARDS!\nBosses attack in named SPELL CARDS: a pattern + a timer + a slice of their health bar (top of the screen).\nDodge, shoot it and hit it with spells until the slice is empty. If you aren't hit and don't bomb (X),\nyou CAPTURE the card: big bonus + a battery.   CAPTURE this practice card to finish!" + ("" if card_attempts == 0 else "\n(attempt %d)" % (card_attempts + 1))
+			panel_label.text = "STEP 7/7   BOSS SPELL CARD!\nEmpty its health bar before the timer runs out: shoot, and draw spells on it.\nPurple music notes only fly between the faint lines: stay above or below ALL the lines.\nNo hits and no bomb (X) = you CAPTURE the card. Capture this one to finish!" + ("" if card_attempts == 0 else "\n(attempt %d)" % (card_attempts + 1))
 			_spawn_practice_boss()
 		STEP_READY:
 			panel_label.text = "YOU'RE READY!\nRelease a spell ON THE BEAT to empower it.  X = emergency CATNIP BOMB (uses all charges).\n50 on-beat hits in a row = OVERDRIVE (press F).  Between waves: DANCE on the beat!\nNow go save the Princess!"
@@ -224,6 +225,7 @@ func _on_cast(skill: String, _empowered: bool):
 
 
 func _spawn_practice_boss():
+	Game.first_time("spell_cards")   # this step explains them: no tip box about it at the first boss
 	for e in get_tree().get_nodes_in_group("enemies"):
 		e.queue_free()
 	var cat = _cat()
@@ -232,7 +234,7 @@ func _spawn_practice_boss():
 	Game.lives_changed.emit(Game.lives)
 	Game.add_charge(Game.MAX_CHARGES)
 	practice_boss = load("res://scenes/enemies/bosses/mecha_tank.gd").new()
-	practice_boss.cards = [{"name": "Practice Card: Gentle Parade", "share": 1.0, "seconds": 30.0, "armored": false}]
+	practice_boss.cards = [{"name": "Practice Card: Gentle Parade", "share": 1.0, "seconds": PRACTICE_SECONDS, "armored": false}]
 	practice_boss.max_health = PRACTICE_HEALTH
 	practice_boss.boss_name = "TRAINING TANKY"
 	practice_boss.drops = false
@@ -240,6 +242,7 @@ func _spawn_practice_boss():
 	practice_boss.position = Vector2(1400, 360)
 	practice_boss.card_ended.connect(_on_practice_card)
 	get_tree().current_scene.add_child(practice_boss)
+	practice_boss.stave.highlight(PRACTICE_SECONDS + 5.0)   # the text above points at the faint lines (+5: its entrance)
 	var hud = get_tree().current_scene.get_node_or_null("HUD")
 	if hud:
 		hud.show_boss(practice_boss)

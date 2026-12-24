@@ -58,6 +58,7 @@ func _ready():
 	level_runner.level_started.connect(_on_level_started)
 	level_runner.wave_started.connect(func(_i, _total): hud.hide_message(); banter.wave_chatter())
 	level_runner.count_in.connect(hud.count_in)
+	hud.break_tip_opened.connect(level_runner.hold_break)
 	level_runner.boss_incoming.connect(_on_boss_incoming)
 	level_runner.boss_spawned.connect(_on_boss_spawned)
 	level_runner.level_cleared.connect(_on_level_cleared)
@@ -117,7 +118,8 @@ func _on_level_started(index: int):
 
 
 func _on_boss_incoming(boss_name: String):
-	var tip = "" if Game.weapon == Game.Weapon.LASER else "\nTip: press 2 for the LASER POINTER - made for bosses"
+	# one text at a time: the first bosses explain spell cards, later ones suggest the laser
+	var tip = "" if hud.show_card_tip() or Game.weapon == Game.Weapon.LASER else "\nTip: press 2 for the LASER POINTER - made for bosses"
 	hud.show_message("WARNING!\n%s%s" % [boss_name, tip])
 	Sfx.play("siren")
 

@@ -42,6 +42,8 @@ var boss_bar: ProgressBar
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# nothing in the HUD takes the mouse: right-click drawing and the wheel reach the game through it
+	child_entered_tree.connect(Game.let_mouse_through)
 	_build()
 	Game.lives_changed.connect(_on_lives)
 	Game.score_changed.connect(func(s): score_label.text = "SCORE  %06d" % s)
@@ -72,20 +74,21 @@ func _ready():
 	boss_box.add_child(armor_label)
 	Game.overdrive_changed.connect(func(state):
 		overdrive_label.visible = state == 1
-		if state == 1 and Game.first_time("overdrive"):
-			show_tip("CATNIP OVERDRIVE READY!\n50 on-beat hits in a row. Press F for 5 seconds of a giant rainbow beam - save it for a boss!"))
+		if state == 1:
+			ask_tip("overdrive"))
 	Game.combo_changed.connect(func(combo, _m):
-		if combo >= 10 and Game.level >= 1 and Game.first_time("companions"):
-			show_tip("FRIENDS JOIN YOUR COMBO!\nEvery 10 on-beat hits in a row a companion flies in: PIP zaps, NORI shields you, KIWI shockwaves.\nThey leave if your combo breaks - keep the beat! (Drawing a spell won't break it.)"))
+		if combo >= 10 and Game.level >= 1:
+			ask_tip("companions"))
 	Game.judged.connect(func(judgement):
-		if judgement == Conductor.Judgement.MISS and Game.in_cast_grace() and Game.combo > 0 and not Game.tutorial_mode and Game.first_time("cast_grace"):
-			show_tip("SPELLS KEEP YOUR COMBO!\nAfter a spell you get a few beats to find the rhythm again: misses won't break your combo.\nGetting hit while drawing only halves it."))
+		if judgement == Conductor.Judgement.MISS and Game.in_cast_grace() and Game.combo > 0:
+			ask_tip("cast_grace"))
 	Game.mech_parts_changed.connect(func(parts):
-		if parts > 0 and Game.first_time("mech"):
-			show_tip("MECH PART!\nCollect 4 mech parts (capture a spell card you hit with a spell, or reach a 75 combo)\nto pilot the PAWFRAME MK-IX: beam rifle, beam saber, armour. One per planet."))
+		if parts > 0:
+			ask_tip("mech"))
 	Game.charges_changed.connect(func(charges, _cheese):
-		if charges >= 2 and Game.first_time("bomb"):
-			show_tip("You have spell charges!\nDraw a spell with RIGHT-CLICK over the mice - or press X for an emergency CATNIP BOMB (uses all charges)."))
+		if charges >= 2:
+			ask_tip("bomb"))
+	Game.dance_changed.connect(func(on): _break_started = on)
 	# backlog 0.D5 step 3: the first time a boss's melody note hits the cat, say how notes fly. Step
 	# 3b: as the cat comes back, blinking and safe for 2 s, not at the hit (eyes are on the hit then).
 	Game.player_hit.connect(func(_cause, source):
@@ -96,7 +99,7 @@ func _ready():
 
 
 const STAFF_NOTE_TIP = "MUSIC NOTES!\nThey only fly between the faint lines.\nMove above or below ALL the lines - whichever side has more room."
-const STAFF_NOTE_TIP_SECONDS = 4.0   # short, and see-through: it covers a side the cat may move to
+const STAFF_NOTE_TIP_SECONDS = 4.0   # shorter than the others: this one opens in the middle of a fight
 
 
 func _show_staff_note_tip() -> void:
@@ -104,7 +107,7 @@ func _show_staff_note_tip() -> void:
 	if Game.is_game_over or Game.tutorial_mode or Game.safe_phase or not is_instance_valid(current_boss):
 		return
 	if Game.first_time("staff_notes"):
-		show_tip(STAFF_NOTE_TIP, STAFF_NOTE_TIP_SECONDS, 0.55)
+		show_tip(STAFF_NOTE_TIP, STAFF_NOTE_TIP_SECONDS)
 
 
 # Backlog 0.D5 step 3b (first-time player): say what the stave lines are BEFORE the first note hits,
@@ -135,8 +138,8 @@ func _on_gun_level(level: int) -> void:
 	if Game.resetting and level > 1:
 		gun_label.modulate = Color(2.0, 1.7, 0.4)
 		create_tween().tween_property(gun_label, "modulate", Color.WHITE, 1.2)
-	if level > _shown_gun_level and not Game.resetting and not Game.tutorial_mode and Game.first_time("yarn"):
-		show_tip("GUN LEVEL UP!\nYarn powers up your gun (FISH adds a fish at Lv 3 and Lv 5). Tap on the beat to fill the pink bar under Lv: a full bar (32 on-beat taps) is another yarn.")
+	if level > _shown_gun_level and not Game.resetting:
+		ask_tip("yarn")
 	_shown_gun_level = level
 
 
@@ -475,11 +478,6 @@ func _on_card_started(index: int, card_name: String, _seconds: float, boss: Boss
 		if weak != _last_weak:
 			Sfx.play("power_up", -8.0)
 		_last_weak = weak
-	if boss.weak_spell() != "" and not Game.tips_seen.has("weakness") and Game.tips_seen.has("spell_cards"):
-		Game.first_time("weakness")
-		show_tip("WEAK TO %s!\nEvery spell card shows the spell it's weak to (under the health bar): that spell does DOUBLE damage.\nZIGZAG BOLT also shatters beat armour." % Boss.SPELL_NAMES.get(boss.weak_spell(), ""))
-	if index == 0 and Game.first_time("spell_cards"):
-		show_tip("BOSS SPELL CARDS\nEvery boss attacks in named SPELL CARDS. Each one owns a slice of its health bar and has a timer.\nEmpty the slice (or outlast the timer) to move on. Do it WITHOUT getting hit or bombing\nto CAPTURE the card: big bonus + a battery. Drawn spells hit bosses hard and SHATTER beat armour -\ncapture a card you hit with a spell to earn a MECH PART.")
 
 
 var _last_weak = ""
@@ -599,6 +597,7 @@ func _process(delta):
 	_update_challenges()
 	_update_combo_safe()
 	_update_stave_hint()
+	_open_break_tip()
 	if current_boss and is_instance_valid(current_boss) and current_boss.card >= 0:
 		var c = current_boss.cards[current_boss.card]
 		var name_part = ("~ " + c.name + " ~   ") if c.name != "" else ""
@@ -636,25 +635,110 @@ func _on_fever(active: bool):
 		Sfx.play("jingle")
 
 
-# A one-time tip box at the bottom-middle, gone after a few seconds. One at a time: a tip asked for
-# while another is showing waits for it (0.D5 step 3: two boxes at the same place covered each other).
+# ONE-TIME TIPS (0.D5 step 3b, first-time player: a tip used to pop up in the middle of a fight, an
+# opaque 1000 px box over the cat's half of the arena for 7 s). Now they come when nothing shoots:
+# - TIPS open at the start of a break between waves, one per break, and the next wave waits for the
+#   reader (break_tip_opened -> LevelRunner.hold_break);
+# - the two about bosses open in the break before a mid-boss or with a planet boss's WARNING.
+# A tip counts as seen once it was on screen. The tutorial has its own texts, so none opens there.
+signal break_tip_opened
+const TIPS = {
+	"overdrive": "CATNIP OVERDRIVE READY!\nPress F for 5 seconds of a giant rainbow beam. Save it for a boss!",
+	"companions": "FRIENDS JOIN YOUR COMBO!\nEvery 10 on-beat hits in a row, a friend flies in to help you.\nThey leave if your combo breaks. Drawing a spell won't break it.",
+	"cast_grace": "SPELLS KEEP YOUR COMBO!\nFor a few beats after a spell, misses don't break your combo.\nGetting hit while drawing only halves it.",
+	"mech": "MECH PART!\nCollect 4 to pilot a giant mech (once per planet).\nCapture a spell card you hit with a spell, or reach a 75 combo.",
+	"bomb": "YOU HAVE SPELL CHARGES!\nHold RIGHT-CLICK and draw a spell over the mice.\nIn trouble? X is a CATNIP BOMB: it uses all your charges.",
+	"yarn": "GUN LEVEL UP!\nTap on the beat to fill the pink bar under Lv: a full bar is another yarn.\n(FISH adds a fish at Lv 3 and Lv 5.)",
+}
+const SPELL_CARDS_TIP = "BOSS SPELL CARDS\nEach named attack has a timer and a slice of the health bar.\nEmpty the slice in time to beat it. No hits and no bomb = CAPTURED, big bonus!"
+const WEAKNESS_TIP = "BOSSES HAVE A WEAK SPOT\nThe spell named under the health bar does DOUBLE damage.\nZIGZAG BOLT also shatters beat armour."
+var tips_asked: Array[String] = []   # ids of TIPS waiting for a break
+var _break_started = false
+
+
+func ask_tip(id: String) -> void:
+	if not Game.tutorial_mode and not Game.tips_seen.has(id) and not tips_asked.has(id):
+		tips_asked.append(id)
+
+
+# Is the tip still true? A break can come long after it was asked for.
+func _tip_holds(id: String) -> bool:
+	match id:
+		"overdrive": return Game.overdrive == 1
+		"bomb": return Game.charges >= 2
+	return true
+
+
+# Only at the start of a break: one asked for halfway waits for the next. (The planet's intro is a
+# break too, but its story is on screen until the first wave starts.)
+func _open_break_tip() -> void:
+	if not _break_started or message.visible:
+		return
+	_break_started = false
+	if not Game.dancing or not Game.player_alive or is_instance_valid(tip_box):
+		return
+	var opened = false
+	match _next_up():
+		"boss": opened = not _card_tip_left() and _show_asked_tip()   # else the WARNING brings a tip
+		"midboss": opened = show_card_tip() or _show_asked_tip()
+		_: opened = _show_asked_tip()
+	if opened:
+		break_tip_opened.emit()
+
+
+# What comes after this break: "boss", "midboss" or "" (mice).
+func _next_up() -> String:
+	if Game.endless_mode:
+		return ""
+	var waves: Array = Levels.LEVELS[clampi(Game.level, 0, Levels.count() - 1)].waves
+	if Game.wave < 0 or Game.wave >= waves.size():   # Game.wave counts from 1, so it is the next one's index
+		return "boss"
+	return "midboss" if waves[Game.wave].any(func(group): return group.enemy == "midboss") else ""
+
+
+func _show_asked_tip() -> bool:
+	for id in tips_asked:
+		if _tip_holds(id):
+			tips_asked.erase(id)
+			Game.first_time(id)
+			show_tip(TIPS[id])
+			return true
+	return false
+
+
+func _card_tip_left() -> bool:
+	return not Game.tips_seen.has("spell_cards") or not Game.tips_seen.has("weakness")
+
+
+# The next tip about bosses, if any is left (one per boss). Returns true if one opened.
+func show_card_tip() -> bool:
+	for tip in [["spell_cards", SPELL_CARDS_TIP], ["weakness", WEAKNESS_TIP]]:
+		if Game.first_time(tip[0]):
+			show_tip(tip[1])
+			return true
+	return false
+
+
+# The box itself: see-through, and clear of the cat's side of the screen, the banner lane above and the
+# "DANCE BREAK" and OVERDRIVE lines below. One at a time: a tip that comes while another one is up waits for it.
 var tip_box: Control = null
-var tips_waiting: Array[Array] = []   # [text, seconds, background alpha]
-const TIP_SECONDS = 7.0
+var tips_waiting: Array[Array] = []   # [text, seconds]
+const TIP_SECONDS = 6.0
+const TIP_ALPHA = 0.55
+const TIP_WIDTH = 760.0
+const TIP_BOTTOM = 546.0
 var tips_shown = 0
 
-func show_tip(text: String, seconds: float = TIP_SECONDS, alpha: float = 0.88):
+func show_tip(text: String, seconds: float = TIP_SECONDS):
 	if is_instance_valid(tip_box):
-		tips_waiting.append([text, seconds, alpha])
+		tips_waiting.append([text, seconds])
 		return
 	tips_shown += 1
 	if text == STAFF_NOTE_TIP and is_instance_valid(current_boss):
 		current_boss.stave.highlight(seconds)   # (here, not at the hit: the tip may have waited for another one)
 	var box = PanelContainer.new()
-	box.position = Vector2(140, 470)
-	box.custom_minimum_size = Vector2(1000, 0)
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.1, 0.05, 0.2, alpha)
+	style.bg_color = Color(0.1, 0.05, 0.2, TIP_ALPHA)
 	style.border_color = Color(1, 0.75, 0.95)
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(8)
@@ -663,9 +747,10 @@ func show_tip(text: String, seconds: float = TIP_SECONDS, alpha: float = 0.88):
 	var label = _label(text, 18, Color(1, 0.95, 1))
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.custom_minimum_size = Vector2(970, 0)
+	label.custom_minimum_size = Vector2(TIP_WIDTH - 24.0, 0)
 	box.add_child(label)
 	add_child(box)
+	box.position = Vector2((1280.0 - TIP_WIDTH) / 2.0, TIP_BOTTOM - box.get_combined_minimum_size().y)
 	var tween = box.create_tween()
 	tween.tween_interval(seconds)
 	tween.tween_property(box, "modulate:a", 0.0, 0.6)

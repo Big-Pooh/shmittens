@@ -107,6 +107,8 @@ func _set_safe(on: bool):
 
 
 func _process(delta):
+	if state == State.WAVES and bars_to_wait > 0:
+		return   # reading a tip doesn't cost the time rank (hold_break)
 	if state == State.WAVES or state == State.BOSS_INTRO or state == State.BOSS:
 		level_seconds += delta
 
@@ -132,6 +134,19 @@ func stop():
 	Game.set_twist("")
 	Game.safe_phase = false
 	Game.set_dancing(false)
+
+
+# A one-time tip opened in the break between two waves: the next wave waits until the player had
+# READ_SECONDS (rounded up to whole bars), with no leftover bullets to dodge. The dance break goes on.
+const READ_SECONDS = 5.0
+
+func hold_break():
+	if state != State.WAVES or alive > 0:
+		return
+	# + 1: the first bar line can come at any moment
+	bars_to_wait = ceili(READ_SECONDS / (Conductor.seconds_per_beat * Conductor.BEATS_PER_BAR)) + 1
+	for shot in get_tree().get_nodes_in_group("enemy_shots"):
+		shot.queue_free()
 
 
 # The transition card was dismissed: move on at the next bar.

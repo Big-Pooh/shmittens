@@ -243,6 +243,7 @@ func _run():
 	await _signature_pattern_tests()
 	await _cheese_wheel_tests()
 	await _wall_gap_note_tests()
+	await _tip_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -1178,6 +1179,7 @@ func _tutorial_tests():
 	await wait(0.4)   # the pink poof finishes and the mice leave the scene
 	check(tutorial.step == 5 and game.charges == game.MAX_CHARGES, "step 5 completes when the practice mice are popped; step 6 gives free charges")
 	check(tutorial.guide.focus_shape == "circle", "the spell step shows the shape to trace (circle first)")
+	check(not is_instance_valid(main.hud.tip_box) and main.hud.tips_asked.is_empty(), "0.D5 step 3b: no tip box over the shape the tutorial asks the player to trace")
 	# 5: cast each skill in order (wrong order doesn't count)
 	var gestures = main.get_node("GestureInput")
 	gestures.cast_skill("laser", false, Vector2.RIGHT)
@@ -1187,6 +1189,8 @@ func _tutorial_tests():
 	check(tutorial.step == 6 and tutorial.practice_boss != null, "after the spells comes the spell-card step (a practice boss)")
 	await frames(3)
 	var trainer = tutorial.practice_boss
+	check("music notes" in tutorial.panel_label.text and "lines" in tutorial.panel_label.text and trainer.stave.highlight_left > tutorial.PRACTICE_SECONDS, "0.D5 step 3b: the practice boss's notes are explained before the first one, with stronger lines")
+	check(game.tips_seen.has("spell_cards") and not is_instance_valid(main.hud.tip_box), "0.D5 step 3b: the tutorial's own text explains spell cards, no box on top")
 	check(is_equal_approx(trainer.max_health, tutorial.PRACTICE_HEALTH), "0.D4: the practice boss keeps its health (no planet scale)")
 	trainer.entering = false
 	await frames(2)
@@ -1316,7 +1320,7 @@ func _assist_tests():
 	check(game.gun_level == 3 and game.retry_gun_level == 0 and not game.resetting,
 		"0.D5: a game over costs one gun level from the checkpoint's level, not a reset to 1 (got %d)" % game.gun_level)
 	check(retried.level_runner.checkpoint_gun == 3, "0.D5: the retried checkpoint starts from the kept gun level")
-	check(not game.tips_seen.has("yarn"), "0.D5: a retry above gun level 1 doesn't use up the yarn tip")
+	check(not game.tips_seen.has("yarn") and not current_scene.hud.tips_asked.has("yarn"), "0.D5: a retry above gun level 1 doesn't use up the yarn tip")
 	if had_yarn_tip:
 		game.tips_seen["yarn"] = true
 	# the checkpoint gun is taken when a wave and when the boss intro begin
@@ -4558,7 +4562,7 @@ func _stave_tests():
 	# a note tip that had to wait: the lines get stronger when it opens, not before
 	hud.tips_waiting.clear()
 	dj.stave.highlight_left = 0.0
-	hud.show_tip(hud.STAFF_NOTE_TIP, hud.STAFF_NOTE_TIP_SECONDS, 0.55)
+	hud.show_tip(hud.STAFF_NOTE_TIP, hud.STAFF_NOTE_TIP_SECONDS)
 	var early = dj.stave.highlight_left
 	hud.tip_box.free()
 	hud.tip_box = null
@@ -5331,3 +5335,191 @@ func _wall_gap_note_tests():
 	game.challenge = saved_challenge
 	cat.is_invulnerable = false
 	await _clear_world()
+
+
+# Backlog 0.D5 step 3b: overlays never take the mouse, and one-time tips wait for a quiet moment.
+func _right_click(at: Vector2, pressed: bool) -> void:
+	var event = InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_RIGHT
+	event.pressed = pressed
+	event.position = at
+	event.global_position = at
+	root.push_input(event, true)
+
+
+# Does a right-click in the middle of this overlay reach the spell drawing?
+func _draws_through(overlay: Control) -> bool:
+	var gestures = main.get_node("GestureInput")
+	var at = overlay.get_global_rect().get_center().clamp(Vector2(5, 5), Vector2(1275, 715))
+	_right_click(at, true)
+	var drew = gestures.drawing
+	gestures.cancel()
+	_right_click(at, false)
+	return drew
+
+
+func _reset_tips(hud) -> void:
+	if is_instance_valid(hud.tip_box):
+		hud.tip_box.free()
+	hud.tip_box = null
+	hud.tips_waiting.clear()
+	hud.tips_asked.clear()
+	hud._break_started = false
+
+
+func _tip_tests():
+	await _start_main()
+	await _clear_world()
+	var hud = main.hud
+	var runner = main.level_runner
+	var saved_tips = game.tips_seen.duplicate()
+	var saved_assist = game.assist
+	game.player_alive = true
+	hud.hide_message()
+	_reset_tips(hud)
+
+	# overlays let the mouse through
+	hud.show_tip("a tip\nwith a second line")
+	var tank = load("res://scenes/enemies/bosses/mecha_tank.gd").new()
+	tank.position = Vector2(1000, 300)
+	tank.slot_position = tank.position
+	main.add_child(tank)
+	hud.show_boss(tank)
+	main.banter.say(tank, "a speech bubble", Color.WHITE, 3.0)
+	game.toast("a toast", "with a body", false)
+	for i in 3:
+		await process_frame
+	var toast = root.get_child(root.get_child_count() - 1).get_child(0)
+	check(toast is PanelContainer and toast.get_global_rect().size.x > 100.0, "tip tests: found the toast")
+	var overlays = {"tip": hud.tip_box, "boss bar": hud.boss_bar, "cheese bar": hud.cheese_bar, "speech bubble": main.banter.bubbles[-1][0], "toast": toast}
+	for name in overlays:
+		check(_draws_through(overlays[name]), "0.D5 step 3b: a spell can be drawn right through the %s" % name)
+	var before = game.weapon
+	var wheel = InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	wheel.position = hud.tip_box.get_global_rect().get_center()
+	wheel.global_position = wheel.position
+	root.push_input(wheel, true)
+	check(game.weapon != before, "0.D5 step 3b: the mouse wheel switches weapons over a tip")
+	game.set_weapon(before)
+	toast.get_parent().queue_free()
+	tank.queue_free()
+	hud.current_boss = null
+	hud.boss_box.hide()
+
+	# every tip fits its place: under the banners, above the dance line, clear of the cat's spawn point
+	var texts = hud.TIPS.values() + [hud.SPELL_CARDS_TIP, hud.WEAKNESS_TIP, hud.STAFF_NOTE_TIP]
+	var fits = true
+	for text in texts:
+		_reset_tips(hud)
+		hud.show_tip(text)
+		await process_frame
+		var rect = hud.tip_box.get_global_rect()
+		fits = fits and rect.position.y > 342.0 and rect.end.y <= hud.dance_label.position.y and rect.position.x > cat.spawn_position.x + 40.0
+		fits = fits and hud.tip_box.get_child(0).get_line_count() == text.split("\n").size()   # no line wraps
+	check(fits, "0.D5 step 3b: every tip fits between the banners and the dance line, off the cat's column, without wrapping")
+	check(hud.TIP_ALPHA < 0.7, "0.D5 step 3b: tips are see-through")
+
+	# a tip asked for in a wave opens in the next break, and the next wave waits for the reader
+	_reset_tips(hud)
+	for id in hud.TIPS:
+		game.tips_seen.erase(id)
+	game.tips_seen["spell_cards"] = true
+	game.tips_seen["weakness"] = true
+	game.level = 1
+	game.wave = 1
+	runner.level_index = 1
+	runner.wave_index = 0
+	runner.state = runner.State.WAVES
+	runner.alive = 1
+	runner.bars_to_wait = 0
+	game.set_dancing(false)
+	game.mech_parts_changed.emit(1)
+	game.mech_parts_changed.emit(2)
+	hud._open_break_tip()
+	check(hud.tips_asked == ["mech"] and not is_instance_valid(hud.tip_box) and not game.tips_seen.has("mech"), "0.D5 step 3b: a tip asked for in a wave waits, and isn't used up")
+	main.add_child(EnemyShot.create(Vector2(700, 100), Vector2.LEFT, 50.0))
+	var seconds = runner.level_seconds
+	runner._on_enemy_gone()   # the last mouse: the break starts
+	hud._open_break_tip()
+	check(is_instance_valid(hud.tip_box) and game.tips_seen.has("mech") and hud.tips_asked.is_empty(), "0.D5 step 3b: it opens when the wave is cleared")
+	var bar = conductor_bar_seconds()
+	check((runner.bars_to_wait - 1) * bar >= runner.READ_SECONDS and (runner.bars_to_wait - 2) * bar < runner.READ_SECONDS, "0.D5 step 3b: the next wave waits long enough to read it, not longer (%d bar lines)" % runner.bars_to_wait)
+	await frames(3)
+	check(get_nodes_in_group("enemy_shots").is_empty(), "0.D5 step 3b: no leftover bullets while reading")
+	runner._process(5.0)
+	check(runner.level_seconds == seconds, "0.D5 step 3b: reading doesn't cost the time rank")
+	var waits = runner.bars_to_wait
+	for i in waits - 1:
+		runner._on_bar(i + 1)
+	check(runner.wave_index == 0 and game.dancing, "0.D5 step 3b: still a dance break until the last bar line")
+	runner._on_bar(waits)
+	check(runner.wave_index == 1 and not game.dancing, "0.D5 step 3b: then the next wave starts")
+	runner.stop()
+	await _clear_world()
+
+	# one per break, only from its start, only while still true, never in the tutorial
+	_reset_tips(hud)
+	runner.state = runner.State.WAVES
+	runner.alive = 0
+	runner.bars_to_wait = 0
+	game.wave = 1
+	game.set_dancing(true)
+	hud._open_break_tip()
+	hud.ask_tip("yarn")
+	hud._open_break_tip()
+	check(not is_instance_valid(hud.tip_box) and runner.bars_to_wait == 0, "0.D5 step 3b: a tip asked for in the middle of a break waits for the next one")
+	hud.tips_asked.clear()
+	game.charges = 0
+	for id in ["bomb", "yarn", "cast_grace"]:
+		hud.ask_tip(id)
+	game.set_dancing(false)
+	game.set_dancing(true)
+	hud._open_break_tip()
+	hud._open_break_tip()
+	check(hud.tips_asked == ["bomb", "cast_grace"] and hud.tips_waiting.is_empty(), "0.D5 step 3b: one tip per break, and the one about charges waits until there are charges")
+	_reset_tips(hud)
+	game.tutorial_mode = true
+	hud.ask_tip("bomb")
+	game.tutorial_mode = false
+	check(hud.tips_asked.is_empty(), "0.D5 step 3b: no tips are asked for in the tutorial")
+
+	# bosses: in the break before a mid-boss, or with the WARNING; one per boss
+	game.tips_seen.erase("spell_cards")
+	game.tips_seen.erase("weakness")
+	var waves = Levels.LEVELS[1].waves
+	for i in waves.size():
+		if waves[i][0].enemy == "midboss":
+			game.wave = i   # the break before it
+	check(hud._next_up() == "midboss", "0.D5 step 3b: the HUD knows that a mid-boss is next")
+	hud.ask_tip("bomb")
+	game.set_dancing(false)
+	game.set_dancing(true)
+	hud._open_break_tip()
+	check(game.tips_seen.has("spell_cards") and not game.tips_seen.has("weakness") and runner.bars_to_wait > 0, "0.D5 step 3b: spell cards are explained in the break before a mid-boss")
+	_reset_tips(hud)
+	runner.bars_to_wait = 0
+	game.wave = waves.size()
+	hud.ask_tip("cast_grace")
+	game.set_dancing(false)
+	game.set_dancing(true)
+	hud._open_break_tip()
+	check(not is_instance_valid(hud.tip_box) and runner.bars_to_wait == 0 and hud.tips_asked == ["cast_grace"], "0.D5 step 3b: the break before a planet boss leaves the screen to the WARNING's tip")
+	game.weapon = game.Weapon.SPREAD
+	main._on_boss_incoming("TEST BOSS")
+	check(is_instance_valid(hud.tip_box) and game.tips_seen.has("weakness") and not "LASER" in hud.message_body.text, "0.D5 step 3b: the WARNING brings the next boss tip instead of the laser line")
+	_reset_tips(hud)
+	main._on_boss_incoming("TEST BOSS")
+	check(not is_instance_valid(hud.tip_box) and "LASER" in hud.message_body.text, "0.D5 step 3b: with no boss tip left, the WARNING suggests the laser again")
+	hud.hide_message()
+	_reset_tips(hud)
+	runner.stop()
+	game.tips_seen = saved_tips
+	game.assist = saved_assist
+	await _clear_world()
+
+
+func conductor_bar_seconds() -> float:
+	var conductor = root.get_node("Conductor")
+	return conductor.seconds_per_beat * conductor.BEATS_PER_BAR

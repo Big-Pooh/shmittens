@@ -531,6 +531,13 @@ func set_hat(id: String):
 		save_settings()
 
 
+# Anything drawn over a fight must let the mouse through: spells are drawn and weapons switched in
+# _unhandled_input, and a panel or a progress bar swallows clicks, strokes and the wheel by default.
+func let_mouse_through(node: Node) -> void:
+	if node is Control:
+		node.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+
+
 # A small toast in the top-right (achievements, hat unlocks); works on any screen.
 func toast(title: String, body: String = "", jingle: bool = true):
 	if not is_inside_tree():
@@ -551,6 +558,7 @@ func toast(title: String, body: String = "", jingle: bool = true):
 		b.text = body
 		b.add_theme_font_size_override("font_size", 14)
 		box.add_child(b)
+	let_mouse_through(panel)
 	layer.add_child(panel)
 	get_tree().root.add_child.call_deferred(layer)
 	_toasts += 1
