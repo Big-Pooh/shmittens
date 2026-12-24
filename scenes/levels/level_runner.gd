@@ -107,7 +107,7 @@ func _set_safe(on: bool):
 
 
 func _process(delta):
-	if state == State.WAVES and bars_to_wait > 0:
+	if (state == State.WAVES and bars_to_wait > 0) or (state == State.BOSS_INTRO and bars_to_wait > BOSS_INTRO_BARS):
 		return   # reading a tip doesn't cost the time rank (hold_break)
 	if state == State.WAVES or state == State.BOSS_INTRO or state == State.BOSS:
 		level_seconds += delta
@@ -356,5 +356,6 @@ func _pop_leftovers(spares_only: bool = false):
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		if enemy is EnemyBase and (enemy.is_spare or not spares_only) and not enemy.is_dead:
 			enemy.drops = false
+			enemy.is_elite = false   # no farewell ring of bullets
 			enemy.score_value = 0
 			enemy.die()

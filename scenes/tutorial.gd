@@ -52,6 +52,8 @@ const PRACTICE_HEALTH = 60.0
 const PRACTICE_SECONDS = 30.0
 var card_attempts = 0
 var practice_boss: Boss
+const CARD_TEXT_SECONDS = 6.0   # step 7: its first text stays at least this long
+var card_text_time = 0.0
 var notes_explained = false   # step 7: the text switched to the boss's music notes
 
 var panel_label: Label
@@ -156,6 +158,7 @@ func _show_step():
 			var attempt = "" if card_attempts == 0 else "   (attempt %d)" % (card_attempts + 1)
 			panel_label.text = "STEP 7/7   BOSS SPELL CARD!%s\nEmpty its health bar before the timer runs out: shoot, and draw spells on it.\nNo hits and no bomb (X) = you CAPTURE the card. Capture this one to finish!" % attempt
 			notes_explained = false
+			card_text_time = 0.0
 			_spawn_practice_boss()
 		STEP_READY:
 			panel_label.text = "YOU'RE READY!\nRelease a spell ON THE BEAT to empower it.  X = emergency CATNIP BOMB (uses all charges).\n50 on-beat hits in a row = OVERDRIVE (press F).  Between waves: DANCE on the beat!\nNow go save the Princess!"
@@ -172,7 +175,7 @@ func _spawn_practice_mice():
 		get_tree().current_scene.add_child(mouse)
 
 
-func _process(_delta):
+func _process(delta):
 	if done:
 		return
 	var cat = _cat()
@@ -186,11 +189,13 @@ func _process(_delta):
 		if Game.charges < 1:
 			Game.add_charge(1)
 		advance()
-	elif step == STEP_CARD and not notes_explained and is_instance_valid(practice_boss) and practice_boss.stave and practice_boss.stave.playing():
-		# the first note and its lines are on screen now: one line about them, off the lanes above and below
-		notes_explained = true
-		panel_label.text = "Purple music notes stay between the faint lines: fly above or below ALL the lines"
-		practice_boss.stave.highlight(PRACTICE_SECONDS)
+	elif step == STEP_CARD and not notes_explained:
+		card_text_time += delta
+		if card_text_time >= CARD_TEXT_SECONDS and is_instance_valid(practice_boss) and practice_boss.stave and practice_boss.stave.playing():
+			# the notes and their lines are on screen now: say what they are, in fewer lines
+			notes_explained = true
+			panel_label.text = "Purple music notes stay between the faint lines: fly above or below ALL the lines.\nNo hits and no bomb (X) = you CAPTURE the card and finish!"
+			practice_boss.stave.highlight(PRACTICE_SECONDS)
 
 
 func _on_judged(judgement: int):

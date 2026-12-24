@@ -1196,8 +1196,11 @@ func _tutorial_tests():
 	await frames(2)
 	trainer.card_intro = 0
 	trainer.staff_note(3, 190.0)
-	tutorial._process(0.0)
-	check("music notes" in tutorial.panel_label.text and not "\n" in tutorial.panel_label.text and trainer.stave.highlight_left > 10.0, "0.D5 step 3b: the practice boss's first note is explained as it comes, in one line, with stronger lines")
+	tutorial.card_text_time = 0.0
+	tutorial._process(1.0)
+	check("health bar" in tutorial.panel_label.text, "0.D5 step 3b: the first text of step 7 stays long enough to read")
+	tutorial._process(tutorial.CARD_TEXT_SECONDS)
+	check("music notes" in tutorial.panel_label.text and "CAPTURE" in tutorial.panel_label.text and trainer.stave.highlight_left > 10.0, "0.D5 step 3b: the practice boss's first note is explained with stronger lines, and the goal stays on screen")
 	game.player_hit.emit("shot", "")   # got hit during the card: not captured
 	trainer.take_damage(trainer.max_health)
 	await frames(3)
@@ -5446,6 +5449,7 @@ func _tip_tests():
 	check(hud.tips_asked == ["mech"] and not is_instance_valid(hud.tip_box) and not game.tips_seen.has("mech"), "0.D5 step 3b: a tip asked for in a wave waits, and isn't used up")
 	main.add_child(EnemyShot.create(Vector2(700, 100), Vector2.LEFT, 50.0))
 	var mini = _spawn_grunt(Vector2(900, 100))
+	mini.is_elite = true   # (an elite fires a ring as it dies)
 	var seconds = runner.level_seconds
 	runner._on_enemy_gone()   # the last mouse: the break starts
 	hud._open_break_tip()
@@ -5464,6 +5468,12 @@ func _tip_tests():
 	paused = false
 	check(tween_alive, "0.D5 step 3b: a tip doesn't run out in a pause")
 	runner._process(5.0)
+	runner.state = runner.State.BOSS_INTRO
+	var kept_bars = runner.bars_to_wait
+	runner.bars_to_wait = runner.BOSS_INTRO_BARS + 1
+	runner._process(5.0)
+	runner.state = runner.State.WAVES
+	runner.bars_to_wait = kept_bars
 	check(runner.level_seconds == seconds, "0.D5 step 3b: reading doesn't cost the time rank")
 	var waits = runner.bars_to_wait
 	for i in waits - 1:
