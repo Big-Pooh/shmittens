@@ -140,6 +140,7 @@ func _bubble(text: String, color: Color, target, offset: Vector2, seconds: float
 	label.add_theme_color_override("font_color", Color(0.15, 0.1, 0.25))
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(label)
+	Game.let_mouse_through(panel)
 	add_child(panel)
 	bubbles.append([panel, target, offset, seconds])
 	if target:

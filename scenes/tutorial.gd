@@ -49,8 +49,12 @@ const STEP_READY = 7
 # after CARD_ATTEMPTS_BEFORE_PASS failed attempts, simply clearing it is enough.
 const CARD_ATTEMPTS_BEFORE_PASS = 3
 const PRACTICE_HEALTH = 60.0
+const PRACTICE_SECONDS = 30.0
 var card_attempts = 0
 var practice_boss: Boss
+const CARD_TEXT_SECONDS = 6.0   # step 7: its first text stays at least this long
+var card_text_time = 0.0
+var notes_explained = false   # step 7: the text switched to the boss's music notes
 
 var panel_label: Label
 var hint_label: Label
@@ -118,6 +122,9 @@ func _build_ui():
 func _show_step():
 	step_changed.emit(step)
 	guide.show_focus("")
+	# the boss step's text goes below the boss's health bar and card line, and smaller: it is long
+	panel_label.position.y = 160.0 if step == STEP_CARD else 100.0
+	panel_label.add_theme_font_size_override("font_size", 22 if step == STEP_CARD else 30)
 	match step:
 		0:
 			panel_label.text = "STEP 1/7   Fly around with  W A S D\n(hold SHIFT to FOCUS: slower, and shows your tiny hitbox)"
@@ -148,7 +155,10 @@ func _show_step():
 			if get_tree().get_nodes_in_group("enemies").size() < 3:
 				_spawn_practice_mice()
 		STEP_CARD:
-			panel_label.text = "STEP 7/7   BOSS SPELL CARDS!\nBosses attack in named SPELL CARDS: a pattern + a timer + a slice of their health bar (top of the screen).\nDodge, shoot it and hit it with spells until the slice is empty. If you aren't hit and don't bomb (X),\nyou CAPTURE the card: big bonus + a battery.   CAPTURE this practice card to finish!" + ("" if card_attempts == 0 else "\n(attempt %d)" % (card_attempts + 1))
+			var attempt = "" if card_attempts == 0 else "   (attempt %d)" % (card_attempts + 1)
+			panel_label.text = "STEP 7/7   BOSS SPELL CARD!%s\nEmpty its health bar before the timer runs out: shoot, and draw spells on it.\nNo hits and no bomb (X) = you CAPTURE the card. Capture this one to finish!" % attempt
+			notes_explained = false
+			card_text_time = 0.0
 			_spawn_practice_boss()
 		STEP_READY:
 			panel_label.text = "YOU'RE READY!\nRelease a spell ON THE BEAT to empower it.  X = emergency CATNIP BOMB (uses all charges).\n50 on-beat hits in a row = OVERDRIVE (press F).  Between waves: DANCE on the beat!\nNow go save the Princess!"
@@ -165,7 +175,7 @@ func _spawn_practice_mice():
 		get_tree().current_scene.add_child(mouse)
 
 
-func _process(_delta):
+func _process(delta):
 	if done:
 		return
 	var cat = _cat()
@@ -179,6 +189,13 @@ func _process(_delta):
 		if Game.charges < 1:
 			Game.add_charge(1)
 		advance()
+	elif step == STEP_CARD and not notes_explained:
+		card_text_time += delta
+		if card_text_time >= CARD_TEXT_SECONDS and is_instance_valid(practice_boss) and practice_boss.stave and practice_boss.stave.playing():
+			# the notes and their lines are on screen now: say what they are, in fewer lines
+			notes_explained = true
+			panel_label.text = "Purple music notes stay between the faint lines: fly above or below ALL the lines.\nNo hits and no bomb (X) = you CAPTURE the card and finish!"
+			practice_boss.stave.highlight(PRACTICE_SECONDS)
 
 
 func _on_judged(judgement: int):
@@ -224,6 +241,7 @@ func _on_cast(skill: String, _empowered: bool):
 
 
 func _spawn_practice_boss():
+	Game.first_time("spell_cards")   # this step explains them: no tip box about it at the first boss
 	for e in get_tree().get_nodes_in_group("enemies"):
 		e.queue_free()
 	var cat = _cat()
@@ -232,7 +250,7 @@ func _spawn_practice_boss():
 	Game.lives_changed.emit(Game.lives)
 	Game.add_charge(Game.MAX_CHARGES)
 	practice_boss = load("res://scenes/enemies/bosses/mecha_tank.gd").new()
-	practice_boss.cards = [{"name": "Practice Card: Gentle Parade", "share": 1.0, "seconds": 30.0, "armored": false}]
+	practice_boss.cards = [{"name": "Practice Card: Gentle Parade", "share": 1.0, "seconds": PRACTICE_SECONDS, "armored": false}]
 	practice_boss.max_health = PRACTICE_HEALTH
 	practice_boss.boss_name = "TRAINING TANKY"
 	practice_boss.drops = false

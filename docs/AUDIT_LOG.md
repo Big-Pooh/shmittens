@@ -2362,3 +2362,40 @@ Card 0 deaths a minute are within the H2 rule's ±10% (average 1.0 → 1.0 and 1
 **Tests:** 796 passing (19 new checks over phase 43's 777). "Cheese Grater"'s expected bullet count drops (candies over 16 bars 214 → 210, with help 166 → 162): the resting notes. A test that raced the live beat (a split orb's pieces, phase 40) now reads them at once. The test watchdog is 240 s (was 120): the suite takes about 100 s and came within 2 s of it on a busy machine.
 
 **New for later runs:** the cloud machine can take real screenshots: `xvfb-run -a -s "-screen 0 1280x720x24" $GODOT --rendering-driver opengl3 --audio-driver Dummy --path . -s <script>` with `root.get_texture().get_image().save_png(...)` after `RenderingServer.frame_post_draw`. The texts, the stronger lines and the lit lane were checked that way.
+
+## Phase 45: tips out of the way, spells drawn through every box, 0.D5 step 3b follow-ups (auto-iteration loop, branch `auto/2026-12-24-tips-out-of-the-way`)
+**Item:** the open follow-ups of backlog 0.D5 step 3b that phase 44's first-time player called serious: every tip box was opaque, 1000 px wide and up for 7 s over the lower half of the arena, and the tutorial's practice boss fired notes nobody had explained. Chosen over H2's next pattern (Sho's dumbbells) because it fixes what exists. The owner's beat-sync priority was already merged in PR #16; the four playtest items of 2026-11-30 are already in the backlog, so none were added.
+
+**Step 0 of this run:** no open loop PRs (#31 was merged by the loop on 2026-12-23), nothing to merge.
+
+**Found on the way, the biggest part of this change:** the tip box, the boss health bar, the cheese bar, speech bubbles and toasts swallowed the mouse. Spells are drawn (right-click) and the wheel is read in `_unhandled_input`, which never runs for a click over a Godot panel or progress bar. Measured with real input events on a 1120-point grid on main: a tip box alone blocked 179 points, a boss bar with a bubble and a toast up to 169. A stroke that crossed a tip lost its points there. The tip "Draw a spell with RIGHT-CLICK" blocked drawing under itself, and in tutorial step 6 it opened over the lower part of the circle the player is asked to trace: a stroke started at the bottom of the guide circle did not start at all. This may be part of the owner's "spell drawing feels punishing" (2026-11-30). Shooting (SPACE) was never affected.
+
+**Change:**
+- `Game.let_mouse_through` (Godot's `mouse_behavior_recursive`): every child of the HUD, speech bubbles, toasts, and the won cards on the planet-clear screen (a click on a card now continues, like a click next to it). Now 0 of 1120 points are blocked in every case above.
+- One-time tips wait for a moment when nothing shoots. `Hud.TIPS` open at the start of a break between waves; the next wave waits until the tip was up for its 6 s, on a bar line (`LevelRunner.hold_break`, 6 to about 9 s), with leftover bullets and mini-mice popped. At most every other break has one; none opens while the mech, the overdrive beam or FEVER is running. A tip counts as seen when it was on screen, not when it was triggered. The hold doesn't count for the time rank.
+- The two boss tips come in the break before a mid-boss or with a planet boss's WARNING, which is then a bar longer; the "press 2 for the LASER" line waits for a boss without a tip.
+- The box is see-through, 760 px wide, off the cat's column, above the DANCE BREAK line. All texts are at most three short lines. A tip no longer runs out in a pause.
+- Tutorial: no tip boxes (its own text explains the same things). Step 7's text no longer covers the boss's health bar, and once the first notes fly (after at least 6 s) it says what they are, with the lines drawn stronger.
+- Bots count every tip as seen (`tests/playthrough.gd`): a bot doesn't read, and which tips were left depended on the machine's settings file.
+
+**Unchanged:** Conductor, judging, offset, beat ring, crosshair pulse, shot sounds, damage, health, patterns, spells.
+
+**Measured** (same seeds, bots with no tip seen yet; seconds a tip was up with enemy bullets on screen, without the music-note tip, which opens after a hit on purpose):
+| Run | main | branch |
+|---|---|---|
+| average, seed 1 | 28.1 s (bullets behind the box: 12.7 s) | 0 s |
+| noob, seed 1 | 16.5 s (7.5 s) | 0 s |
+
+**Bot playthroughs** (`--runs 4`, tips off as above): all 12 result files are byte-identical to main (noob 37.0 deaths a run, 0/4 finish; average 10.0, 4/4; speedrunner 0, 4/4). So nothing in the fights changed. Bots cast spells directly, not with a mouse, so they cannot show how much the click-through helps a human.
+
+**Reviewer panel** (6 independent agents, on the first version; QA checked the fixes again):
+- qa-bug-hunter: fix first, then two more fixes on the re-check, all done: a red test (the loop had pushed the step 7 layout fix without re-running the suite); a held break ate the mech's 12 s; a splitter's minis could ram the reader; the WARNING tip ran 1-2 s into the fight; tips ran out in a pause; the banked overdrive tip was lost on a retry; popped elite minis fired their ring at the reader; step 7's first text was gone after 2-3 s; the longer WARNING cost rank time.
+- godot-code-reviewer: right design. Fixed: hold as long as the tip, duplicated tip ids, cards on the clear screen. Not done: let `LevelRunner` announce a break and what comes next, instead of the HUD working it out (`Hud._next_up`).
+- senior-game-designer: ship after the red test; the click-through is the most valuable part. Fixed: step 7's text covered the lane it recommended and pointed at lines not there yet; tips chained in consecutive breaks. Next: the missing symbols (item 24).
+- first-time-player: clear improvement. Fixed: "weak spot" read as a body part, "another yarn" and the mech text were unclear, surviving a card is fine again. Follow-ups in item 25.
+- rhythm-specialist: the sync is safe; all 64 held waves probed started on beat 1. Fixed: the WARNING's extra bar.
+- game-balance: no exploit (each hold happens once per save; dance cheese is capped per break). Fixed: mech, overdrive and FEVER time.
+
+**Tests:** 831 passing (35 new checks over phase 44's 796): real right-clicks and the wheel through each overlay; every tip's place and line count; when tips open, wait, hold and rest; leftovers, pause, rank time, power-ups; mid-boss and WARNING tips; the tutorial's texts.
+
+**New finding, not fixed here (item 24):** 13 of the 14 special symbols in the game's texts are not in Godot's default font. On a computer the system's fonts fill in; the web build has none to fall back on, so the spell icons and stars probably show as boxes there. Not checked in a browser.
