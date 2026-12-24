@@ -119,6 +119,9 @@ func _build_ui():
 func _show_step():
 	step_changed.emit(step)
 	guide.show_focus("")
+	# the boss step's text goes below the boss's health bar and card line, and smaller: it is long
+	panel_label.position.y = 160.0 if step == STEP_CARD else 100.0
+	panel_label.add_theme_font_size_override("font_size", 22 if step == STEP_CARD else 30)
 	match step:
 		0:
 			panel_label.text = "STEP 1/7   Fly around with  W A S D\n(hold SHIFT to FOCUS: slower, and shows your tiny hitbox)"

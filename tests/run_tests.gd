@@ -1190,6 +1190,7 @@ func _tutorial_tests():
 	await frames(3)
 	var trainer = tutorial.practice_boss
 	check("music notes" in tutorial.panel_label.text and "lines" in tutorial.panel_label.text and trainer.stave.highlight_left > tutorial.PRACTICE_SECONDS, "0.D5 step 3b: the practice boss's notes are explained before the first one, with stronger lines")
+	check(tutorial.panel_label.position.y >= main.hud.boss_box.get_global_rect().end.y, "0.D5 step 3b: the text about the boss's health bar doesn't cover it")
 	check(game.tips_seen.has("spell_cards") and not is_instance_valid(main.hud.tip_box), "0.D5 step 3b: the tutorial's own text explains spell cards, no box on top")
 	check(is_equal_approx(trainer.max_health, tutorial.PRACTICE_HEALTH), "0.D4: the practice boss keeps its health (no planet scale)")
 	trainer.entering = false
