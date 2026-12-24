@@ -1036,6 +1036,7 @@ func _ready():
 	Conductor.beat.connect(_on_beat)
 	Conductor.track_started.connect(_forget_yarn_beats)
 	# sprint 3: the pastel UI theme everywhere + soft menu sounds on every button
+	UiTheme.add_symbols()
 	get_tree().root.theme = UiTheme.make()
 	get_tree().node_added.connect(_on_node_added)
 	load_settings()
