@@ -22,8 +22,8 @@ const SYMBOLS = preload("res://Art/Generated/symbols.ttf")
 
 
 # Backlog 24: Godot's built-in font has none of the game's symbols. A computer borrows them from its
-# own fonts, a web export has none to borrow from and showed boxes. Every text in the game (labels,
-# buttons, draw_string) uses the built-in font, so putting ours behind it is enough.
+# own fonts; a web export has none to borrow, so they would be boxes there. Every text in the game
+# (labels, buttons, draw_string) uses the built-in font, so putting ours behind it is enough.
 static func add_symbols():
 	var font = ThemeDB.fallback_font
 	if not SYMBOLS in font.fallbacks:

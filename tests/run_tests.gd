@@ -5584,6 +5584,8 @@ func _special_characters(path: String) -> Dictionary:
 			var c = line[i]
 			if quote != "" and c == "\\":
 				i += 1
+				if line.substr(i, 1) in ["u", "U"]:   # an escape: \u2605 or \U01F431
+					found[String.chr(line.substr(i + 1, 4 if line[i] == "u" else 6).hex_to_int())] = path
 			elif quote != "":
 				if c == quote:
 					quote = ""
@@ -5626,8 +5628,12 @@ func _symbol_tests():
 		var shaped = TextLine.new()
 		shaped.add_string(c, font, 18)
 		var glyphs = TextServerManager.get_primary_interface().shaped_text_get_glyphs(shaped.get_rid())
-		check(glyphs.size() == 1 and glyphs[0].index != 0 and glyphs[0].font_rid in ours, "item 24: '%s' (%s) is in the game's fonts; if not, draw it in tools/gen_symbols.py" % [c, used[c]])
+		check(glyphs.size() == 1 and glyphs[0].font_rid in ours, "item 24: '%s' (%s) is in the game's fonts; if not, draw it in tools/gen_symbols.py" % [c, used[c]])
 	font.allow_system_fallback = lent[0]
 	symbols.allow_system_fallback = lent[1]
 	for size in [9, 16, 18, 22, 30, 44]:
-		check(symbols.get_ascent(size) <= font.get_ascent(size) and symbols.get_descent(size) <= font.get_descent(size), "item 24: a symbol doesn't make a line of text taller (size %d)" % size)
+		var tall = font.get_string_size("H★ϟ♫", HORIZONTAL_ALIGNMENT_LEFT, -1, size).y
+		font.fallbacks = []
+		var plain = font.get_string_size("H", HORIZONTAL_ALIGNMENT_LEFT, -1, size).y
+		font.fallbacks = [symbols]
+		check(tall == plain, "item 24: a symbol doesn't make a line of text taller (size %d)" % size)

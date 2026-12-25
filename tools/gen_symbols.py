@@ -2,7 +2,7 @@
 """The game's own symbol font (backlog 24): Art/Generated/symbols.ttf.
 
 Godot's built-in font has no spell icons, stars, notes, gears or arrows. On a computer the system's
-fonts fill in; a web export has no system fonts, so they showed as boxes. This draws the few symbols
+fonts fill in; a web export has no system fonts, so they would be boxes there. This draws the few symbols
 the game uses from plain shapes, as a real (vector) font: any size, any colour, with outlines.
 UiTheme.add_symbols() puts it behind the built-in font, so every text finds it by itself.
 
@@ -87,7 +87,7 @@ def sparkle():
     for i in range(48):
         a = math.tau * i / 48
         c, s = math.cos(a), math.sin(a)
-        pts.append((400 + 430 * math.copysign(abs(c) ** 2.4, c), MID + 430 * math.copysign(abs(s) ** 2.4, s)))
+        pts.append((400 + 430 * math.copysign(abs(c) ** 3.0, c), MID + 430 * math.copysign(abs(s) ** 3.0, s)))
     return pts
 
 
