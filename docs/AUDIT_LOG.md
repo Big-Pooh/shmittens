@@ -2399,3 +2399,30 @@ Card 0 deaths a minute are within the H2 rule's ±10% (average 1.0 → 1.0 and 1
 **Tests:** 831 passing (35 new checks over phase 44's 796): real right-clicks and the wheel through each overlay; every tip's place and line count; when tips open, wait, hold and rest; leftovers, pause, rank time, power-ups; mid-boss and WARNING tips; the tutorial's texts.
 
 **New finding, not fixed here (item 24):** 13 of the 14 special symbols in the game's texts are not in Godot's default font. On a computer the system's fonts fill in; the web build has none to fall back on, so the spell icons and stars probably show as boxes there. Not checked in a browser.
+
+## Phase 46: the game brings its own symbols, backlog item 24 (auto-iteration loop, branch `auto/2026-12-25-symbols`)
+**Item:** backlog 24, the last run's suggested next item. It fixes what exists and affects the web build, the one the owner playtests. The owner's beat-sync priority was already merged in PR #16; the four playtest items of 2026-11-30 are already in the backlog, so none were added.
+
+**Step 0 of this run:** no open loop PRs (#32 was merged by the loop on 2026-12-24), nothing to merge.
+
+**Why:** 13 symbols in the game's texts (○ △ ϟ ★ ☆ ⚙ ✦ ✓ ♥ ♪ ♫ ↑ ↓) are not in Godot's built-in font. A computer lends them from its own fonts; a web export has none. With that lending switched off (`allow_system_fallback = false`, headless Linux with a virtual screen), main shows a box with a hex code for each: earned and missing stars look the same, and so do the spell icons, the mech gears and the arrow of Drainia's current.
+
+**Change:**
+- `tools/gen_symbols.py` draws the 13 symbols from plain shapes into `Art/Generated/symbols.ttf` (2.4 KB, nothing downloaded, the same file every run). A vector font rather than the bitmap font the backlog suggested: one file is sharp at every size from 9 to 44 px and works with colours and outlines.
+- `UiTheme.add_symbols()` puts it behind the built-in font at start. Every text uses that font, so no text had to change.
+- The spell icons follow the shapes the player draws (`GestureGuide.points_for`): the zigzag is the zigzag, not a lightning letter.
+- On computers the symbols now look the same as on the web, instead of whatever font the system picks.
+
+**Unchanged:** all texts, layout sizes, Conductor, judging, sounds, damage, patterns, controls.
+
+**Not proven:** no browser was used (the loop may not export builds). Owner: after the next web release, look at one planet-clear card (stars, ticks on the map).
+
+**Reviewer panel** (5 independent agents, on the first version; the five the scheduled task names, game-balance left out because no number in the game changes). Nothing serious:
+- qa-bug-hunter: merge. A clean checkout imports and passes; labels, buttons, popups, tooltips and rich text all find the symbols. Fixed: the scan missed escaped characters. Not done: a `"""` text with a `#` in a later line is scanned only up to the `#` (the game has none).
+- godot-code-reviewer: merge after one fix: the line-height test could not fail (a font's height already includes its fallbacks). Fixed, and checked with a font that is too tall.
+- senior-game-designer: ship; the symbols match the UI font. Next: item 21, because every web release is the demo.
+- first-time-player: every symbol reads. Fixed: the sparkle looked like a diamond. Older HUD texts that say little to a new player are now item 26.
+- rhythm-specialist: timing untouched. The first ♪ over the dancing cat cost 9-10 ms on main (looking through the system's fonts) and under 0.4 ms now (headless desktop).
+
+**Tests:** 855 passing (24 new checks over phase 45's 831): the font is in place once; every character outside plain ASCII in the scenes' and scripts' texts comes from the game's own fonts with the system's switched off; a symbol makes no line taller. Checked that they fail with the font not added, an unknown character in a text, and a font that is too tall.
+

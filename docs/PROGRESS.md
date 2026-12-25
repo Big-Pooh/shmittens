@@ -25,7 +25,7 @@ Resume a session by reading this file and `docs/PLAN.md` only. The full history 
 - Godot: `~/Desktop/Godot_v4.7.2.app` (the project needs 4.7.2).
 - Play: open the project and press F5 (main scene: `scenes/main.tscn`).
 - Tests: `~/Desktop/Godot_v4.7.2.app/Contents/MacOS/Godot --headless --path . -s tests/run_tests.gd`. It prints only failures plus a summary and exits non-zero on failure.
-- Regenerate placeholder assets: `python3 tools/gen_art.py`, `python3 tools/gen_audio.py`.
+- Regenerate placeholder assets: `python3 tools/gen_art.py`, `python3 tools/gen_audio.py`. Symbols in texts (spell icons, stars, notes...): `python3 tools/gen_symbols.py` (needs `pip install fonttools`).
 
 ## Where things are
 - **`scripts/autoload/game.gd`** (`Game`):

@@ -1,5 +1,6 @@
 # Changelog
 ## Unreleased
+- **Spell icons, stars and gears show up everywhere:** the little symbols in the game's texts (the spell shapes, the planet stars, mech gears, music notes, hearts, the current's arrow) were borrowed from your computer's fonts, and a browser has none to lend, so on the web they would be boxes. The game now brings its own. The zigzag spell's icon is now the shape you draw.
 - **You can draw spells anywhere on the screen** (owner playtest: "spell drawing feels punishing"): tip boxes, the boss's health bar, speech bubbles and pop-up messages used to block the right mouse button and the wheel, so a spell started on one of them did nothing, and a line drawn across one had a hole in it. Now they never get in the way. In the tutorial, a tip box no longer covers the shape you are asked to trace.
 - **Tips wait until nobody is shooting at you:** one-time tips used to pop up in the middle of a fight, in a big solid box. Now they open in the dance break between waves, and the next wave waits until you have had time to read. Tips about bosses come before the boss does. The boxes are smaller and see-through, and the texts are shorter.
 - **The tutorial's last step is clearer:** its text no longer covers the boss's health bar, and it explains the purple music notes when they start flying.
