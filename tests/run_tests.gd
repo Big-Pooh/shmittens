@@ -244,6 +244,7 @@ func _run():
 	await _cheese_wheel_tests()
 	await _wall_gap_note_tests()
 	await _tip_tests()
+	_symbol_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -5570,3 +5571,69 @@ func _tip_tests():
 func conductor_bar_seconds() -> float:
 	var conductor = root.get_node("Conductor")
 	return conductor.seconds_per_beat * conductor.BEATS_PER_BAR
+
+
+# ---------------------------------------------------------------- symbols in texts (backlog item 24)
+# The characters outside plain ASCII in a script's code or a scene, without the comments.
+func _special_characters(path: String) -> Dictionary:
+	var found = {}
+	for line in FileAccess.get_file_as_string(path).split("\n"):
+		var quote = ""
+		var i = 0
+		while i < line.length():
+			var c = line[i]
+			if quote != "" and c == "\\":
+				i += 1
+				if line.substr(i, 1) in ["u", "U"]:   # an escape: \u2605 or \U01F431
+					found[String.chr(line.substr(i + 1, 4 if line[i] == "u" else 6).hex_to_int())] = path
+			elif quote != "":
+				if c == quote:
+					quote = ""
+			elif c == "\"" or c == "'":
+				quote = c
+			elif c == "#" and path.ends_with(".gd"):
+				break
+			if c.unicode_at(0) > 126:
+				found[c] = path
+			i += 1
+	return found
+
+
+func _files_in(folder: String) -> Array:
+	var files = []
+	for f in DirAccess.get_files_at(folder):
+		if f.get_extension() in ["gd", "tscn"]:
+			files.append(folder.path_join(f))
+	for d in DirAccess.get_directories_at(folder):
+		files.append_array(_files_in(folder.path_join(d)))
+	return files
+
+
+func _symbol_tests():
+	var font: FontFile = ThemeDB.fallback_font
+	var symbols: FontFile = load("res://scripts/ui_theme.gd").SYMBOLS
+	check(font.fallbacks == [symbols] and root.theme.default_font == null, "item 24: every text falls back on the game's own symbols")
+	load("res://scripts/ui_theme.gd").add_symbols()
+	check(font.fallbacks.size() == 1, "item 24: the symbols are added once")
+	var used = {}
+	for path in _files_in("res://scenes") + _files_in("res://scripts"):
+		used.merge(_special_characters(path))
+	check(used.has("★") and used.has("ϟ"), "item 24: the scan finds the symbols in the texts")
+	# as on the web, where the system has no fonts to lend
+	var lent = [font.allow_system_fallback, symbols.allow_system_fallback]
+	font.allow_system_fallback = false
+	symbols.allow_system_fallback = false
+	var ours = font.get_rids()
+	for c in used:
+		var shaped = TextLine.new()
+		shaped.add_string(c, font, 18)
+		var glyphs = TextServerManager.get_primary_interface().shaped_text_get_glyphs(shaped.get_rid())
+		check(glyphs.size() == 1 and glyphs[0].font_rid in ours, "item 24: '%s' (%s) is in the game's fonts; if not, draw it in tools/gen_symbols.py" % [c, used[c]])
+	font.allow_system_fallback = lent[0]
+	symbols.allow_system_fallback = lent[1]
+	for size in [9, 16, 18, 22, 30, 44]:
+		var tall = font.get_string_size("H★ϟ♫", HORIZONTAL_ALIGNMENT_LEFT, -1, size).y
+		font.fallbacks = []
+		var plain = font.get_string_size("H", HORIZONTAL_ALIGNMENT_LEFT, -1, size).y
+		font.fallbacks = [symbols]
+		check(tall == plain, "item 24: a symbol doesn't make a line of text taller (size %d)" % size)

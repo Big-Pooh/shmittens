@@ -17,6 +17,17 @@ const CREAM = Color(1, 0.96, 0.88)
 const BG = Color(0.12, 0.04, 0.12)          # full-screen menu background (deep raspberry)
 const MINT = Color(0.55, 0.95, 0.82)
 const TEXT = Color(1, 0.96, 1)
+# spell icons, stars, notes, gears, arrows (made by tools/gen_symbols.py)
+const SYMBOLS = preload("res://Art/Generated/symbols.ttf")
+
+
+# Backlog 24: Godot's built-in font has none of the game's symbols. A computer borrows them from its
+# own fonts; a web export has none to borrow, so they would be boxes there. Every text in the game
+# (labels, buttons, draw_string) uses the built-in font, so putting ours behind it is enough.
+static func add_symbols():
+	var font = ThemeDB.fallback_font
+	if not SYMBOLS in font.fallbacks:
+		font.fallbacks = font.fallbacks + [SYMBOLS]
 
 
 static func box(bg: Color, border: Color, width: int = 2, radius: int = 12, pad: int = 10) -> StyleBoxFlat:
