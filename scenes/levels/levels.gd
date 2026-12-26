@@ -333,10 +333,17 @@ const ARC_SPREAD = 0.9        # radians either side of straight left
 const PINCER_Y = 210.0        # rows at mid-screen +/- this
 const DEFAULT_RIGHT_X = 1180.0
 const SPAWN_X = 1380.0
+const DEMO_COUNT = 4   # the demo build (every web release) is world 1
 
 
 static func count() -> int:
 	return LEVELS.size()
+
+
+# How many planets this build lets you play. A save can have more unlocked than that: clearing the
+# demo's last planet unlocks planet 5 for the full game.
+static func playable_count() -> int:
+	return DEMO_COUNT if Game.is_demo() else count()
 
 
 # Slot positions for a group, in screen coordinates.

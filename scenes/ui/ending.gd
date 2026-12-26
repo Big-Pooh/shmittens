@@ -1,11 +1,12 @@
 extends Control
 
-# Rescue ending: the cat and the Queen together, final score. Click or any key -> title.
+# Rescue ending: the cat and the Queen together, final score. Click, any key or gamepad button -> title.
 
 const TITLE_SCENE = "res://scenes/ui/title.tscn"
 const CAT_SHEET = preload("res://Art/Popo-AnimationSheet.png")
 const QUEEN = preload("res://Art/Generated/queen.png")
 const GOLD = Color(1, 0.82, 0.25)
+const MIN_SECONDS = 2.5   # players still tap the beat when this opens
 
 var cat: Sprite2D
 var queen: Sprite2D
@@ -15,6 +16,7 @@ var can_leave = false
 
 func _ready():
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	mouse_filter = Control.MOUSE_FILTER_IGNORE   # a full-screen Control keeps clicks from _unhandled_input
 	Engine.time_scale = 1.0
 	Conductor.play("level1", 4)
 	var stars = Node2D.new()
@@ -26,17 +28,19 @@ func _ready():
 	else:
 		add_child(_label("THE STAR SHINES AGAIN!", 72, GOLD, 120))
 		add_child(_label("Shmitten, Pip, Nori, Kiwi and the Princess brought the Star of Pisitania home.", 24, Color(0.9, 0.9, 1), 220))
-	add_child(_label("Sho has been sentenced to 1000 hours of cardio.", 20, Color(1, 0.75, 0.85), 470))
+		add_child(_label("Sho has been sentenced to 1000 hours of cardio.", 20, Color(1, 0.75, 0.85), 470))
 	# the last planet's captured spell cards, small, under the heroes
 	var won = Game.level_cards_won.slice(0, 6)
 	for i in won.size():
 		var v = SpellCardView.make(won[i][0], won[i][1])
 		v.scale = Vector2(0.55, 0.55)
 		v.position = Vector2(640 - won.size() * 36.0 + i * 72.0, 268)
+		Game.let_mouse_through(v)
 		add_child(v)
-	add_child(_label("FINAL SCORE  %06d" % Game.score, 34, GOLD, 520))
+	var score_y = 470 if Game.is_demo() else 520   # the demo has more lines below
+	add_child(_label("FINAL SCORE  %06d" % Game.score, 34, GOLD, score_y))
 	if not Game.ranks.is_empty():
-		add_child(_label("RANKS   " + "  ".join(Game.ranks.map(func(r): return r)), 26, Color(0.9, 0.9, 1), 570))
+		add_child(_label("RANKS   " + "  ".join(Game.ranks.map(func(r): return r)), 26, Color(0.9, 0.9, 1), score_y + 50))
 	if Game.is_demo():
 		add_child(_label("Thanks for playing the DEMO! Sho will be back - wishlist Shmittens! to follow the full journey.", 20, Color(1, 0.85, 0.6), 600))
 		var row = HBoxContainer.new()
@@ -49,6 +53,7 @@ func _ready():
 			btn.custom_minimum_size = Vector2(160, 40)
 			btn.pressed.connect(b[1])
 			row.add_child(btn)
+		add_child(_label("click anywhere else or press any key to return to the title", 16, Color(0.7, 0.7, 0.8), 688))
 	else:
 		add_child(_label("Thanks for playing!  -  click to return to the title", 18, Color(0.7, 0.7, 0.8), 640))
 	cat = Sprite2D.new()
@@ -64,7 +69,7 @@ func _ready():
 	queen.flip_h = true
 	queen.position = Vector2(730, 390)
 	add_child(queen)
-	await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(MIN_SECONDS).timeout
 	can_leave = true
 
 
@@ -89,5 +94,6 @@ func _process(delta):
 
 
 func _unhandled_input(event):
-	if can_leave and ((event is InputEventMouseButton and event.pressed) or (event is InputEventKey and event.pressed)):
+	var click = event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]   # not the wheel
+	if can_leave and (click or event is InputEventKey or event is InputEventJoypadButton) and event.is_pressed() and not event.is_echo():
 		get_tree().change_scene_to_file(TITLE_SCENE)

@@ -368,8 +368,11 @@ const FEEDBACK_URL = "https://github.com/Big-Pooh/shmittens/issues/new?template=
 const BUG_URL = "https://github.com/Big-Pooh/shmittens/issues/new?template=bug_report.yml"
 const STEAM_URL = "https://github.com/Big-Pooh/shmittens"   # swap for the Steam page once it is live
 # DEMO build (export feature "demo"): the story stops after world 1 with a wishlist screen.
+var demo_override: bool = false   # tests play the demo without an export
+
+
 func is_demo() -> bool:
-	return OS.has_feature("demo")
+	return demo_override or OS.has_feature("demo")
 
 
 func open_feedback():

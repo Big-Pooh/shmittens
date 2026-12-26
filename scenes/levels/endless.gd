@@ -21,7 +21,7 @@ static func is_boss_wave(wave: int) -> bool:
 
 static func wave_groups(wave: int) -> Array:
 	var pool = []
-	for level in Levels.LEVELS:
+	for level in Levels.LEVELS.slice(0, Levels.playable_count()):   # clearing the demo opens Endless too
 		for w in level.waves:
 			if not w.any(func(g): return g.enemy == "midboss"):
 				pool.append(w)   # endless has its own boss waves
