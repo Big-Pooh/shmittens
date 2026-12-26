@@ -90,6 +90,7 @@ func _exit_tree():
 	Game.save_session("left_game")
 	Engine.time_scale = 1.0
 	Game.drawing = false
+	Conductor.set_muffled(false)   # leaving in the middle of a drawing kept the music muffled
 
 
 func _on_level_started(index: int):
@@ -143,7 +144,7 @@ func _on_boss_spawned(boss: Boss):
 func _on_level_cleared(index: int):
 	Game.track("levels_cleared")
 	Game.save_session("level_%d_cleared" % (index + 1))
-	if queen_cage and is_instance_valid(queen_cage) and Levels.LEVELS[index].get("princess", false) and (Game.is_demo() or index == Levels.count() - 1):
+	if queen_cage and is_instance_valid(queen_cage) and Levels.LEVELS[index].get("princess", false) and index == Levels.playable_count() - 1:
 		hud.show_message("THE PRINCESS IS FREE!")
 		queen_cage.release(player.global_position)
 	else:

@@ -5659,6 +5659,29 @@ func _planet_behind(button: Button) -> int:
 	return current_scene.level_runner.level_index
 
 
+func _open_ending():
+	change_scene_to_file("res://scenes/ui/ending.tscn")
+	for i in 3:
+		await process_frame
+
+
+func _click(at: Vector2, button := MOUSE_BUTTON_LEFT) -> InputEventMouseButton:
+	var e = InputEventMouseButton.new()
+	e.position = at
+	e.global_position = at
+	e.button_index = button
+	e.pressed = true
+	return e
+
+
+# The event goes through the viewport, so whatever is drawn on top can swallow it as in the game.
+func _leaves_ending(event: InputEvent) -> bool:
+	root.push_input(event, true)
+	for i in 3:
+		await process_frame
+	return current_scene.name == "Title"
+
+
 func _demo_tests():
 	var keep = [game.unlocked_level, game.planet_records.duplicate(true), game.tutorial_mode, game.start_level, game.demo_override]
 	game.demo_override = false
@@ -5673,6 +5696,7 @@ func _demo_tests():
 	game.demo_override = true
 	check(Levels.playable_count() == 4, "item 21: the demo is planets 1-4")
 	buttons = await _open_title()
+	check(buttons.Continue.get_parent() == buttons.Start.get_parent(), "item 21: REPLAY stands next to NEW GAME")
 	check(buttons.Continue.text == "REPLAY (FLEXOR)", "item 21: a finished demo offers its last planet again (%s)" % buttons.Continue.text)
 	check(await _planet_behind(buttons.Continue) == 3, "item 21: ...and starts that one, not planet 5")
 	main = current_scene
@@ -5692,20 +5716,58 @@ func _demo_tests():
 		and planets.slice(4).all(func(b): return b.disabled and "full game" in b.text), "item 21: PLANETS opens only world 1 in the demo")
 	select.free()
 
-	# the demo's last screen says how to leave it, and a gamepad can
-	change_scene_to_file("res://scenes/ui/ending.tscn")
-	for i in 3:
-		await process_frame
-	check(current_scene.find_children("*", "Label", true, false).any(func(l): return "return to the title" in l.text), "item 21: the demo's ending says how to get back to the title")
-	check(not current_scene.find_children("*", "Label", true, false).any(func(l): return "sentenced" in l.text), "item 21: Sho, who just escaped, is not sentenced in the demo")
-	current_scene.can_leave = true
-	var press = InputEventJoypadButton.new()
-	press.button_index = JOY_BUTTON_A
-	press.pressed = true
-	current_scene._unhandled_input(press)
-	for i in 3:
-		await process_frame
-	check(current_scene.name == "Title", "item 21: a gamepad button leaves the ending")
+	# Endless opens after the demo's last planet: only waves of planets 1-4
+	var endless = load("res://scenes/levels/endless.gd")
+	var formations = func(wave):   # Endless only raises the health
+		return wave.map(func(g):
+			var group = g.duplicate()
+			group.erase("health")
+			return group)
+	var world1 = []
+	for level in Levels.LEVELS.slice(0, 4):
+		world1.append_array(level.waves.map(formations))
+	var in_demo = range(40).all(func(w): return formations.call(endless.wave_groups(w)) in world1)
+	game.demo_override = false
+	var in_full = range(40).all(func(w): return formations.call(endless.wave_groups(w)) in world1)
+	check(in_demo and not in_full, "item 21: Endless in the demo has only world 1's waves, the full game has them all")
+
+	# both endings: a real click, key or gamepad button goes back to the title; the wheel and a held key don't
+	var won = game.level_cards_won
+	game.level_cards_won = [[game.all_cards()[0], false]]
+	for demo in [true, false]:
+		game.demo_override = demo
+		var which = "demo" if demo else "full game"
+		await _open_ending()
+		var texts = current_scene.find_children("*", "Label", true, false).map(func(l): return l.text)
+		check(texts.any(func(t): return "return to the title" in t), "item 21: the ending says how to get back to the title (%s)" % which)
+		check(texts.any(func(t): return "sentenced" in t) == not demo, "item 21: Sho, who just escaped, is not sentenced in the demo (%s)" % which)
+		current_scene.can_leave = false
+		check(not await _leaves_ending(_click(Vector2(200, 400))), "item 21: a tap right as the ending opens doesn't skip it (%s)" % which)
+		current_scene.can_leave = true
+		check(not await _leaves_ending(_click(Vector2(200, 400), MOUSE_BUTTON_WHEEL_DOWN)), "item 21: the wheel doesn't leave the ending (%s)" % which)
+		var held = InputEventKey.new()
+		held.keycode = KEY_SPACE
+		held.pressed = true
+		held.echo = true
+		check(not await _leaves_ending(held), "item 21: a held key doesn't leave the ending (%s)" % which)
+		var key = held.duplicate()
+		key.echo = false
+		var pad = InputEventJoypadButton.new()
+		pad.button_index = JOY_BUTTON_A
+		pad.pressed = true
+		# empty space, a captured card, the line itself, a key, a gamepad button
+		for event in [_click(Vector2(200, 400)), _click(Vector2(640, 300)), _click(Vector2(640, 700)), key, pad]:
+			await _open_ending()
+			current_scene.can_leave = true
+			check(await _leaves_ending(event), "item 21: back to the title with %s (%s)" % [event.as_text(), which])
+	game.level_cards_won = won
+
+	# leaving the fight in the middle of a drawing
+	await _start_main()
+	var conductor = root.get_node("Conductor")
+	conductor.set_muffled(true)
+	await _open_ending()
+	check(not AudioServer.is_bus_effect_enabled(AudioServer.get_bus_index("Music"), 0), "item 21: the ending's music is not muffled")
 
 	game.unlocked_level = keep[0]
 	game.planet_records = keep[1]
