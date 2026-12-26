@@ -31,7 +31,6 @@ enum State { IDLE, INTRO, WAVES, BOSS_INTRO, BOSS, CLEARED, INTERLUDE, DONE }
 const INTRO_BARS = 3
 const RETRY_INTRO_BARS = 1
 const BOSS_INTRO_BARS = 2
-const DEMO_LEVELS = 4   # the demo build is world 1 (planets 1-4)
 const CLEARED_BARS = 4   # the transition card (Space skips ahead)
 
 var state = State.IDLE
@@ -76,7 +75,7 @@ func level() -> Dictionary:
 
 # from_wave > 0 resumes at a checkpoint (waves.size() = straight to the boss).
 func start_level(index: int, resume_wave: int = 0):
-	level_index = clamp(index, 0, Levels.count() - 1)
+	level_index = clamp(index, 0, Levels.playable_count() - 1)
 	from_wave = clamp(resume_wave, 0, level().waves.size())
 	wave_index = from_wave - 1
 	alive = 0
@@ -200,7 +199,7 @@ func _on_bar(_n: int):
 
 
 func _is_last_planet() -> bool:
-	return level_index + 1 >= (DEMO_LEVELS if Game.is_demo() else Levels.count())
+	return level_index + 1 >= Levels.playable_count()
 
 
 # Travel between planets: a calm, silly, can't-get-hurt INTERLUDE (see interlude.gd).

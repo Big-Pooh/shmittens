@@ -68,10 +68,13 @@ func _ready():
 	buttons.add_child(start)
 	if Game.unlocked_level > 0:
 		# saved progress: continue at the furthest level, or pick any unlocked level
+		var furthest = mini(Game.unlocked_level, Levels.playable_count() - 1)
+		var finished = Game.planet_records.has("level%d" % Levels.playable_count())   # nothing left to continue to
 		var cont = Button.new()
-		cont.text = "CONTINUE (%s)" % Levels.LEVELS[Game.unlocked_level].title
+		cont.name = "Continue"
+		cont.text = ("REPLAY (%s)" if finished else "CONTINUE (%s)") % Levels.LEVELS[furthest].title
 		cont.custom_minimum_size = Vector2(200, 44)
-		cont.pressed.connect(func(): start_level(Game.unlocked_level))
+		cont.pressed.connect(start_level.bind(furthest))
 		buttons.add_child(cont)
 		# v0.12 playtest: the planet list moved to its own PLANETS screen
 		var planets = Button.new()
@@ -186,7 +189,7 @@ func _relayout(grid: GridContainer):
 			middle.append(item)
 			item.alignment = BoxContainer.ALIGNMENT_CENTER
 			item.add_theme_constant_override("separation", 8)
-		elif item.name == "Start" or (item is Button and item.text.begins_with("CONTINUE")):
+		elif item.name in ["Start", "Continue"]:
 			item.custom_minimum_size = Vector2(300, 48)
 			top.add_child(item)
 		else:

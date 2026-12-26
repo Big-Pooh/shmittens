@@ -26,7 +26,7 @@ func _ready():
 	else:
 		add_child(_label("THE STAR SHINES AGAIN!", 72, GOLD, 120))
 		add_child(_label("Shmitten, Pip, Nori, Kiwi and the Princess brought the Star of Pisitania home.", 24, Color(0.9, 0.9, 1), 220))
-	add_child(_label("Sho has been sentenced to 1000 hours of cardio.", 20, Color(1, 0.75, 0.85), 470))
+		add_child(_label("Sho has been sentenced to 1000 hours of cardio.", 20, Color(1, 0.75, 0.85), 470))
 	# the last planet's captured spell cards, small, under the heroes
 	var won = Game.level_cards_won.slice(0, 6)
 	for i in won.size():
@@ -49,6 +49,7 @@ func _ready():
 			btn.custom_minimum_size = Vector2(160, 40)
 			btn.pressed.connect(b[1])
 			row.add_child(btn)
+		add_child(_label("click anywhere else to return to the title", 16, Color(0.7, 0.7, 0.8), 688))
 	else:
 		add_child(_label("Thanks for playing!  -  click to return to the title", 18, Color(0.7, 0.7, 0.8), 640))
 	cat = Sprite2D.new()
@@ -89,5 +90,5 @@ func _process(delta):
 
 
 func _unhandled_input(event):
-	if can_leave and ((event is InputEventMouseButton and event.pressed) or (event is InputEventKey and event.pressed)):
+	if can_leave and (event is InputEventMouseButton or event is InputEventKey or event is InputEventJoypadButton) and event.pressed:
 		get_tree().change_scene_to_file(TITLE_SCENE)

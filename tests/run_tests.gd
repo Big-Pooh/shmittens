@@ -245,6 +245,7 @@ func _run():
 	await _wall_gap_note_tests()
 	await _tip_tests()
 	_symbol_tests()
+	await _demo_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -5637,3 +5638,78 @@ func _symbol_tests():
 		var plain = font.get_string_size("H", HORIZONTAL_ALIGNMENT_LEFT, -1, size).y
 		font.fallbacks = [symbols]
 		check(tall == plain, "item 24: a symbol doesn't make a line of text taller (size %d)" % size)
+
+
+# ---------------------------------------------------------------- the demo stops after planet 4 (backlog item 21)
+func _open_title() -> Dictionary:
+	change_scene_to_file("res://scenes/ui/title.tscn")
+	for i in 3:
+		await process_frame
+	var by_name = {}
+	for b in current_scene.find_children("*", "Button", true, false):
+		by_name[String(b.name)] = b
+	return by_name
+
+
+# The story planet that starts when a title button is pressed.
+func _planet_behind(button: Button) -> int:
+	button.pressed.emit()
+	for i in 4:
+		await process_frame
+	return current_scene.level_runner.level_index
+
+
+func _demo_tests():
+	var keep = [game.unlocked_level, game.planet_records.duplicate(true), game.tutorial_mode, game.start_level, game.demo_override]
+	game.demo_override = false
+	game.unlocked_level = 4   # what a save holds once planet 4 is cleared
+	game.planet_records = {"level4": {"rank": "A"}}
+	check(Levels.playable_count() == Levels.count(), "item 21: the full game has every planet")
+	var buttons = await _open_title()
+	check(buttons.has("Continue") and buttons.Continue.text == "CONTINUE (CHEDDARIA)", "item 21: the full game continues at planet 5")
+	check(buttons.Continue.get_parent() == buttons.Start.get_parent(), "item 21: CONTINUE stands next to NEW GAME")
+	check(await _planet_behind(buttons.Continue) == 4, "item 21: ...and starts it")
+
+	game.demo_override = true
+	check(Levels.playable_count() == 4, "item 21: the demo is planets 1-4")
+	buttons = await _open_title()
+	check(buttons.Continue.text == "REPLAY (FLEXOR)", "item 21: a finished demo offers its last planet again (%s)" % buttons.Continue.text)
+	check(await _planet_behind(buttons.Continue) == 3, "item 21: ...and starts that one, not planet 5")
+	main = current_scene
+	main.level_runner.start_level(4)
+	check(main.level_runner.level_index == 3 and main.level_runner._is_last_planet(), "item 21: nothing starts a world 2 planet in the demo")
+	game.unlocked_level = 3
+	game.planet_records = {}
+	buttons = await _open_title()
+	check(buttons.Continue.text == "CONTINUE (FLEXOR)", "item 21: an unfinished demo still says CONTINUE")
+
+	# PLANETS: world 1 open, world 2 marked as the full game
+	game.unlocked_level = 7
+	var select = load("res://scenes/ui/level_select.gd").new()
+	current_scene.add_child(select)
+	var planets = select.find_children("*", "Button", true, false).filter(func(b): return b.text != "BACK")
+	check(planets.size() == 8 and planets.slice(0, 4).all(func(b): return not b.disabled)
+		and planets.slice(4).all(func(b): return b.disabled and "full game" in b.text), "item 21: PLANETS opens only world 1 in the demo")
+	select.free()
+
+	# the demo's last screen says how to leave it, and a gamepad can
+	change_scene_to_file("res://scenes/ui/ending.tscn")
+	for i in 3:
+		await process_frame
+	check(current_scene.find_children("*", "Label", true, false).any(func(l): return "return to the title" in l.text), "item 21: the demo's ending says how to get back to the title")
+	check(not current_scene.find_children("*", "Label", true, false).any(func(l): return "sentenced" in l.text), "item 21: Sho, who just escaped, is not sentenced in the demo")
+	current_scene.can_leave = true
+	var press = InputEventJoypadButton.new()
+	press.button_index = JOY_BUTTON_A
+	press.pressed = true
+	current_scene._unhandled_input(press)
+	for i in 3:
+		await process_frame
+	check(current_scene.name == "Title", "item 21: a gamepad button leaves the ending")
+
+	game.unlocked_level = keep[0]
+	game.planet_records = keep[1]
+	game.tutorial_mode = keep[2]
+	game.start_level = keep[3]
+	game.demo_override = keep[4]
+	await _start_main()

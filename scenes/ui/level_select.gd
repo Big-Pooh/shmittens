@@ -44,7 +44,7 @@ func _ready():
 				break
 			var b = Button.new()
 			b.custom_minimum_size = Vector2(245, 170)
-			var open = i <= Game.unlocked_level and not (Game.is_demo() and i >= 4)
+			var open = i <= Game.unlocked_level and i < Levels.playable_count()
 			if open:
 				var st = Game.stars(i)
 				b.text = "%d. %s\n%s\nrank %s\nbest %s" % [i + 1, Levels.LEVELS[i].title, "★".repeat(st) + "☆".repeat(3 - st),
@@ -53,7 +53,7 @@ func _ready():
 				if first == null:
 					first = b
 			else:
-				b.text = "%d. ???\n\n%s" % [i + 1, "full game" if Game.is_demo() and i >= 4 else "locked"]
+				b.text = "%d. ???\n\n%s" % [i + 1, "locked" if i < Levels.playable_count() else "full game"]
 				b.disabled = true
 			row.add_child(b)
 	var back = Button.new()
