@@ -2426,3 +2426,33 @@ Card 0 deaths a minute are within the H2 rule's ±10% (average 1.0 → 1.0 and 1
 
 **Tests:** 855 passing (24 new checks over phase 45's 831): the font is in place once; every character outside plain ASCII in the scenes' and scripts' texts comes from the game's own fonts with the system's switched off; a symbol makes no line taller. Checked that they fail with the font not added, an unknown character in a text, and a font that is too tall.
 
+
+## Phase 47: the demo ends at planet 4, backlog item 21 (auto-iteration loop, branch `auto/2026-12-26-demo-end`)
+**Item:** backlog 21, the last run's suggested next item: every web release is the demo, and that is the build the owner and testers play. No new owner comments; the owner's beat-sync priority was already merged in PR #16, and the four playtest items of 2026-11-30 are already in the backlog.
+
+**Step 0 of this run:** no open loop PRs (#33 was merged by the loop on 2026-12-25), nothing to merge.
+
+**Why:** clearing planet 4 unlocks planet 5 in the save. The title's CONTINUE used that number as it is, so a player who finished the demo was sent into planet 5.
+
+**Change:**
+- `Levels.playable_count()` (4 in the demo, 8 in the full game) replaces three separate demo rules. The title's button, PLANETS, `LevelRunner` and Endless use it. The save still unlocks planet 5, for the full game.
+- The title's button says REPLAY (planet) once the build's last planet is cleared, in the full game too.
+- Endless drew its waves from all 8 planets; in the demo it now uses planets 1-4 (37 waves). The full game's Endless is unchanged.
+- The ending: **mouse clicks never worked there** (the full-screen root Control swallowed them, in the demo and the full game). Now a click, a key or a gamepad button leaves it. It stays at least 2.5 s (was 1 s) and ignores held keys and the wheel, because players still tap the beat when it opens.
+- The demo's ending says how to leave, no longer says Sho was sentenced right after "Sho escaped", and its ranks no longer touch the line below.
+- Leaving a fight in the middle of a drawing no longer leaves the music muffled on the next screen.
+- `Game.demo_override` lets tests play the demo without an export.
+
+**Unchanged:** Conductor, judging, offset, beat ring, crosshair pulse, shot sounds, damage, health, patterns, spells, controls.
+
+**Bot playthroughs** (`--runs 4`): all 12 result files are byte-identical to main.
+
+**Reviewer panel** (6 independent agents, on the first version; game-balance left out because no number in the story changes):
+- qa-bug-hunter, godot-code-reviewer, senior-game-designer and first-time-player: fix first. All four found that the new line "click anywhere else to return to the title" was false, with real click events. Fixed; the tests now push real events through the viewport instead of calling the handler. Also fixed: Endless in the demo, the ending skipped by a leftover tap, overlapping ranks, a missing test for REPLAY's place.
+- rhythm-specialist: pass, no timing or audio defect from the change. Fixed the older muffled music.
+- gtm-lead: ship; the scope matches `docs/GTM_PLAN.md`.
+- Not done: items 27 and 28.
+
+**Tests:** 888 passing (33 new checks over phase 46's 855). Removing the click fix, the Endless cap or the muffle fix makes 8 of them fail.
+
+**Not proven:** no exported web build or real gamepad was used (the loop may not export builds).
