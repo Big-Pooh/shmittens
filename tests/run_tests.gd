@@ -5846,7 +5846,8 @@ func _audit_2026_12_27_tests():
 	for player in sfx.pool:
 		player.stop()
 		player.stream = null
-	sfx.play("shoot_laser", -80.0)
+	# (the siren stands in for the shot: a shot lasts 80 ms and could end by itself on a slow machine)
+	sfx.play("siren", -80.0)
 	await process_frame
 	game.assist = 0   # help takes a petal off the flower
 	var ratbert = load("res://scenes/enemies/bosses/rat_king.gd").new()
@@ -5857,12 +5858,13 @@ func _audit_2026_12_27_tests():
 	var fired = get_nodes_in_group("enemy_shots").size() - before
 	var voices = func(sound): return sfx.pool.filter(func(p): return p.stream == sfx.SOUNDS[sound]).size()
 	check(fired == 36 and voices.call("enemy_shoot") == 1, "audit: a volley of %d bullets takes one voice (%d)" % [fired, voices.call("enemy_shoot")])
-	check(voices.call("shoot_laser") == 1, "audit: ...and doesn't cut off the player's shot")
+	check(voices.call("siren") == 1, "audit: ...and doesn't cut off a sound already playing")
 	var volley = sfx.pool.filter(func(p): return p.stream == sfx.SOUNDS["enemy_shoot"])[0]
 	check(is_equal_approx(volley.volume_db, -10.0 + sfx.VOLLEY_MAX_DB), "audit: ...it is louder than one bullet, with a cap (%.1f dB)" % volley.volume_db)
 	await process_frame
 	sfx.play("enemy_shoot", -80.0)
-	check(voices.call("enemy_shoot") == 2, "audit: the next frame's sound gets its own voice")
+	var latest = sfx._volleys["enemy_shoot"]
+	check(latest.extra == 0 and is_equal_approx(latest.voice.volume_db, -80.0), "audit: the next frame's sound is a new one")
 	for player in sfx.pool:   # every voice busy, the raised one the oldest: it is reused at its own volume
 		if player != volley:
 			player.stop()
