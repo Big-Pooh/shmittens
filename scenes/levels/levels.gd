@@ -180,7 +180,7 @@ const LEVELS = [
 		"boss_track": "boss5",
 		"boss": "big_cheese",
 		"par_seconds": 60.0,
-		"story": "But Sho escaped - with the STAR OF PISITANIA, the heart of our planet!\\nHis trail leads to Cheddaria, where the dunes are made of cheese.",
+		"story": "But Sho escaped - with the STAR OF PISITANIA, the heart of our planet!\nHis trail leads to Cheddaria, where the dunes are made of cheese.",
 		"waves": [
 			[{"enemy": "grunt", "formation": "ring", "count": 16, "health": 5, "volleys": 4}],
 			[{"enemy": "splitter", "formation": "column", "count": 3, "health": 5, "x": 1000},
@@ -212,7 +212,7 @@ const LEVELS = [
 		"boss_track": "boss6",
 		"boss": "dj_squeak",
 		"par_seconds": 60.0,
-		"story": "Sho's goons are partying on Neon Nibble.\\nDJ Squeak is spinning - and guarding the way.",
+		"story": "Sho's goons are partying on Neon Nibble.\nDJ Squeak is spinning - and guarding the way.",
 		"waves": [
 			[{"enemy": "weaver", "formation": "line", "count": 5, "health": 5, "x": 1100}],
 			[{"enemy": "grunt", "formation": "diamond", "size": 4, "health": 6, "volleys": 4},
@@ -245,7 +245,7 @@ const LEVELS = [
 		"boss_track": "boss7",
 		"boss": "frostbite",
 		"par_seconds": 60.0,
-		"story": "On icy Frostwhisker, Captain Frostbite blocks the road\\nto Sho's mountain. Keep your paws warm!",
+		"story": "On icy Frostwhisker, Captain Frostbite blocks the road\nto Sho's mountain. Keep your paws warm!",
 		"waves": [
 			[{"enemy": "shield", "formation": "grid", "columns": 3, "rows": 3, "health": 6}],
 			[{"enemy": "weaver", "formation": "line", "count": 4, "health": 5, "x": 1100},
@@ -279,7 +279,7 @@ const LEVELS = [
 		"boss_track": "boss8",
 		"boss": "sho_max",
 		"par_seconds": 70.0,
-		"story": "The summit of Mount Flexmore. Sho, at MAXIMUM FLEX,\\nholds the Star of Pisitania. This is it!",
+		"story": "The summit of Mount Flexmore. Sho, at MAXIMUM FLEX,\nholds the Star of Pisitania. This is it!",
 		"waves": [
 			[{"enemy": "grunt", "formation": "stagger", "columns": 4, "rows": 4, "health": 7},
 			 {"enemy": "weaver", "formation": "line", "count": 3, "health": 5, "x": 840}],

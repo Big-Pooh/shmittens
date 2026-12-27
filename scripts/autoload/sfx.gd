@@ -40,6 +40,13 @@ const SOUNDS = {
 const POOL_SIZE = 12
 
 var pool: Array[AudioStreamPlayer] = []
+# ONE VOLLEY = ONE SOUND (audit 2026-12-27). Every bullet of a boss's ring asks for its own
+# "enemy_shoot" in the same frame: up to 36 calls, which took all 12 voices and cut off the sound of a
+# shot the player fired just before the beat. The same sound again in the same frame now makes the
+# voice it already has a little louder (VOLLEY_DB per extra call, VOLLEY_MAX_DB at most) instead.
+const VOLLEY_DB = 1.5
+const VOLLEY_MAX_DB = 6.0
+var _volleys: Dictionary = {}   # sound name -> {frame, voice, volume_db (the loudest call), extra}
 
 
 func _ready():
@@ -111,11 +118,19 @@ func play(sound_name: String, volume_db: float = 0.0):
 	if not SOUNDS.has(sound_name):
 		push_warning("Unknown sound: %s" % sound_name)
 		return
+	var frame: int = Engine.get_process_frames()
+	var volley: Dictionary = _volleys.get(sound_name, {})
+	if not volley.is_empty() and volley.frame == frame and volley.voice.stream == SOUNDS[sound_name]:
+		volley.extra += 1
+		volley.volume_db = maxf(volley.volume_db, volume_db)
+		volley.voice.volume_db = volley.volume_db + minf(VOLLEY_DB * volley.extra, VOLLEY_MAX_DB)
+		return
 	var player = free_player()
 	player.stream = SOUNDS[sound_name]
 	player.volume_db = volume_db
 	player.pitch_scale = 1.0
 	player.play()
+	_volleys[sound_name] = {"frame": frame, "voice": player, "volume_db": volume_db, "extra": 0}
 
 
 # A free voice, or (all 12 busy in a hectic fight) the one that has played longest, so a shot's

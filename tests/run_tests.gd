@@ -246,6 +246,7 @@ func _run():
 	await _tip_tests()
 	_symbol_tests()
 	await _demo_tests()
+	await _audit_2026_12_27_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -3871,8 +3872,10 @@ func _beat_sync_tests():
 
 	# a busy fight: all 12 sound voices playing, a shot still gets a voice
 	var sfx = root.get_node("Sfx")
-	for i in sfx.POOL_SIZE:
-		sfx.play("explode", -80.0)
+	for player in sfx.pool:   # (directly: sfx.play merges the same sound in one frame, audit 2026-12-27)
+		player.stream = sfx.SOUNDS["explode"]
+		player.volume_db = -80.0
+		player.play()
 	sfx.play("perfect", -80.0)
 	var found = false
 	for player in sfx.pool:
@@ -5775,3 +5778,90 @@ func _demo_tests():
 	game.start_level = keep[3]
 	game.demo_override = keep[4]
 	await _start_main()
+
+
+# ---------------------------------------------------------------- weekly audit 2026-12-27
+# Puts the cat on the boss's edge and waits for the contact.
+func _touch(boss) -> void:
+	boss.position = boss.slot_position
+	boss.entering = false
+	await frames(2)
+	cat.is_invulnerable = false
+	cat.guardian_ready = false
+	cat.companion_bubble = false
+	cat.position = boss.position + Vector2(-boss.hit_radius * 0.7, 0)
+	await frames(4)
+
+
+func _audit_2026_12_27_tests():
+	# 1. touching a boss costs a life; it used to defeat the boss and clear the planet
+	await _start_main()
+	var keep = [game.assist, game.lives, game.unlocked_level, game.level_deaths, game.tutorial_mode]
+	var runner = main.level_runner
+	var cleared = []
+	runner.level_cleared.connect(func(i): cleared.append(i))
+	runner.start_level(0, Levels.LEVELS[0].waves.size())
+	runner._start_boss_intro()
+	runner._spawn_boss()
+	game.lives = 3
+	await _touch(runner.boss)
+	check(cat.is_dead and game.lives == 2, "audit: touching a boss costs a life (%d left)" % game.lives)
+	check(not runner.boss.is_dead and cleared.is_empty() and runner.state == runner.State.BOSS, "audit: ...and the boss fights on")
+	runner.stop()
+	runner.boss.queue_free()
+	var midboss = Levels.create_group({"enemy": "midboss", "boss": "tanky_jr"})[0]
+	main.add_child(midboss)
+	await wait(1.2)
+	await _touch(midboss)
+	check(cat.is_dead and not midboss.is_dead, "audit: touching a mid-boss doesn't defeat it either")
+	midboss.queue_free()
+
+	# ...and it used to leave the tutorial's last step without a boss, for good
+	game.tutorial_mode = true
+	change_scene_to_file("res://scenes/main.tscn")
+	for i in 3:
+		await process_frame
+	main = current_scene
+	cat = main.get_node("Shmitten")
+	var tutorial = main.get_node("Tutorial")
+	tutorial.step = tutorial.STEP_CARD
+	tutorial._show_step()
+	await _touch(tutorial.practice_boss)
+	check(cat.is_dead, "audit: the practice boss can be touched")
+	check(is_instance_valid(tutorial.practice_boss) and not tutorial.practice_boss.is_dead, "audit: ...and stays, so the tutorial can go on")
+	game.tutorial_mode = keep[4]
+	await _start_main()
+
+	# 2. a volley is one sound: the shot fired just before the beat keeps its voice
+	var sfx = root.get_node("Sfx")
+	for player in sfx.pool:
+		player.stop()
+		player.stream = null
+	sfx.play("shoot_laser", -80.0)
+	await process_frame
+	var ratbert = load("res://scenes/enemies/bosses/rat_king.gd").new()
+	ratbert.position = Vector2(1060, 360)
+	main.add_child(ratbert)
+	var before = get_nodes_in_group("enemy_shots").size()
+	ratbert.flower(3, 12, 180.0)
+	var fired = get_nodes_in_group("enemy_shots").size() - before
+	var voices = func(sound): return sfx.pool.filter(func(p): return p.stream == sfx.SOUNDS[sound]).size()
+	check(fired == 36 and voices.call("enemy_shoot") == 1, "audit: a volley of %d bullets takes one voice (%d)" % [fired, voices.call("enemy_shoot")])
+	check(voices.call("shoot_laser") == 1, "audit: ...and doesn't cut off the player's shot")
+	var volley = sfx.pool.filter(func(p): return p.stream == sfx.SOUNDS["enemy_shoot"])[0]
+	check(is_equal_approx(volley.volume_db, -10.0 + sfx.VOLLEY_MAX_DB), "audit: ...it is louder than one bullet, with a cap (%.1f dB)" % volley.volume_db)
+	await process_frame
+	sfx.play("enemy_shoot", -80.0)
+	check(voices.call("enemy_shoot") == 2, "audit: the next frame's sound gets its own voice")
+	ratbert.queue_free()
+	for shot in get_nodes_in_group("enemy_shots"):
+		shot.queue_free()
+
+	# 3. planets 5-8 showed a literal backslash-n in their story
+	for level in Levels.LEVELS:
+		check(not "\\" in level.story and level.story.count("\n") == 1, "audit: %s's story has a real line break" % level.title)
+
+	game.assist = keep[0]
+	game.lives = keep[1]
+	game.unlocked_level = keep[2]
+	game.level_deaths = keep[3]
