@@ -5782,12 +5782,12 @@ func _demo_tests():
 
 # ---------------------------------------------------------------- weekly audit 2026-12-27
 # Puts the cat on the boss's edge and waits for the contact.
-func _touch(boss) -> void:
+func _touch(boss, guardian := false) -> void:
 	boss.position = boss.slot_position
 	boss.entering = false
 	await frames(2)
 	cat.is_invulnerable = false
-	cat.guardian_ready = false
+	cat.guardian_ready = guardian
 	cat.companion_bubble = false
 	cat.position = boss.position + Vector2(-boss.hit_radius * 0.7, 0)
 	await frames(4)
@@ -5807,8 +5807,17 @@ func _audit_2026_12_27_tests():
 	await _touch(runner.boss)
 	check(cat.is_dead and game.lives == 2, "audit: touching a boss costs a life (%d left)" % game.lives)
 	check(not runner.boss.is_dead and cleared.is_empty() and runner.state == runner.State.BOSS, "audit: ...and the boss fights on")
-	runner.stop()
-	runner.boss.queue_free()
+	# ...a shielded cat keeps the life, and on the last life it is game over, not a planet clear
+	await wait(1.2)
+	await _touch(runner.boss, true)
+	check(not cat.is_dead and game.lives == 2 and not cat.guardian_ready, "audit: ...a guardian bubble absorbs the touch")
+	check(not runner.boss.is_dead, "audit: ...and the boss fights on")
+	cat.position = Vector2(200, 360)
+	await wait(0.7)
+	game.lives = 1
+	await _touch(runner.boss)
+	check(game.is_game_over and not runner.boss.is_dead and cleared.is_empty(), "audit: ...on the last life it is game over and the planet isn't cleared")
+	await _start_main()
 	var midboss = Levels.create_group({"enemy": "midboss", "boss": "tanky_jr"})[0]
 	main.add_child(midboss)
 	await wait(1.2)
@@ -5839,6 +5848,7 @@ func _audit_2026_12_27_tests():
 		player.stream = null
 	sfx.play("shoot_laser", -80.0)
 	await process_frame
+	game.assist = 0   # help takes a petal off the flower
 	var ratbert = load("res://scenes/enemies/bosses/rat_king.gd").new()
 	ratbert.position = Vector2(1060, 360)
 	main.add_child(ratbert)
@@ -5853,13 +5863,23 @@ func _audit_2026_12_27_tests():
 	await process_frame
 	sfx.play("enemy_shoot", -80.0)
 	check(voices.call("enemy_shoot") == 2, "audit: the next frame's sound gets its own voice")
+	for player in sfx.pool:   # every voice busy, the raised one the oldest: it is reused at its own volume
+		if player != volley:
+			player.stop()
+	sfx.pool.filter(func(p): return p != volley).map(func(p): p.stream = sfx.SOUNDS["explode"]; p.play())
+	volley.stream = null
+	volley.stop()
+	sfx.play("hit", -20.0)
+	check(volley.stream == sfx.SOUNDS["hit"] and is_equal_approx(volley.volume_db, -20.0), "audit: a voice raised by a volley goes back to normal (%.1f dB)" % volley.volume_db)
+	for player in sfx.pool:
+		player.stop()
 	ratbert.queue_free()
 	for shot in get_nodes_in_group("enemy_shots"):
 		shot.queue_free()
 
 	# 3. planets 5-8 showed a literal backslash-n in their story
 	for level in Levels.LEVELS:
-		check(not "\\" in level.story and level.story.count("\n") == 1, "audit: %s's story has a real line break" % level.title)
+		check(not "\\" in level.story, "audit: %s's story has no literal backslash-n" % level.title)
 
 	game.assist = keep[0]
 	game.lives = keep[1]

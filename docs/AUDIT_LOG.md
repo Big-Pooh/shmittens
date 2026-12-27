@@ -2456,3 +2456,25 @@ Card 0 deaths a minute are within the H2 rule's ±10% (average 1.0 → 1.0 and 1
 **Tests:** 888 passing (33 new checks over phase 46's 855). Removing the click fix, the Endless cap or the muffle fix makes 8 of them fail.
 
 **Not proven:** no exported web build or real gamepad was used (the loop may not export builds).
+
+## Phase 48: first weekly audit (auto-iteration loop, branch `auto/2026-12-27-weekly-audit`)
+**Item:** the weekly audit instead of a backlog item (Sunday run). The full report, with evidence and lines, is `docs/audits/2026-12-27.md`: 14 findings, 3 fixed here, 11 in the backlog as items 29-39.
+
+**Step 0 of this run:** no open loop PRs (#34 was merged by the loop on 2026-12-26), nothing to merge.
+
+**Fixed:**
+- **Touching a boss defeated it** (`shmitten.gd`): for one life any boss or mid-boss was gone and the planet cleared, in every mode. In the tutorial's last step the practice boss vanished without ending its card, and only TAB led on. Now the boss fights on.
+- **A volley took every sound voice** (`sfx.gd`): one sound per bullet, up to 36 in a frame for 12 voices, cut off a shot fired just before the beat. The same sound in the same frame now shares one voice (+1.5 dB per call, +6 dB at most). 1.83 → 0.06 ms for 36 sounds.
+- **A literal `\n`** in the stories of planets 5-8 (`levels.gd`).
+
+**Beat sync:** the clock of PR #16 is intact; all readers traced, all 16 tracks are exactly 128 beats. Not tested in a browser.
+
+**Bot playthroughs** (`--runs 4`): all 12 result files are byte-identical to main (no bot touched a boss on either build).
+
+**Reviewer panel** (5 independent agents): all say merge the code.
+- qa-bug-hunter: no regression in the three fixes. Added its missing tests (guardian, last life, volume after a volley). Corrected findings 3, 6 and 12 of the report.
+- godot-code-reviewer and rhythm-specialist: both caught a wrong number in finding 7 (0.67 s, not 1.2 s) and an overstated line about the desync; corrected. The mix is right: the player's shot now sits level with or above a volley (except an off-beat Fish shot), where the old stack was about 14 dB over it. Not done: a typed class for the volley state; pitching the volley to the track's root.
+- senior-game-designer: right rule for bosses, but contact must become fair next (item 29). Gave the order of items 29-39 and the rank formula in item 35.
+- first-time-player: the tutorial can be finished after touching the boss (three attempts running). Nothing on screen says that touching hurts (item 29).
+
+**Tests:** 909 passing (21 new checks over phase 47's 888). Without the fixes they fail.

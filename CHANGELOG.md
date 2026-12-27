@@ -1,5 +1,8 @@
 # Changelog
 ## Unreleased
+- **Touching a boss no longer defeats it:** flying into any boss used to cost you a life and win the fight on the spot. Now it still costs a life (a shield or bubble absorbs it), but the boss stays. In the tutorial, touching the practice boss no longer leaves you with nothing to do.
+- **You can hear your own shots in boss fights:** when a boss fired a ring of bullets, every bullet made its own sound at once. That was very loud and could cut off the sound of the shot you had just fired on the beat. Now a volley is one sound.
+- **Planets 5-8 tell their story properly:** their texts showed a stray "\n" in the middle.
 - **The demo ends where it should:** after you beat planet 4 in the demo (the web version), CONTINUE on the title screen started planet 5, which belongs to the full game. Now the button says REPLAY and starts planet 4 again. Endless in the demo plays only waves from planets 1-4.
 - **You can click your way out of the ending:** the ending screen ignored mouse clicks; only a key or the wheel closed it. Now a click, a key or a gamepad button takes you back to the title, the demo's ending says so, and a tap left over from the fight no longer skips it. The music there is no longer muffled if you were drawing a spell as the fight ended.
 - **Spell icons, stars and gears show up everywhere:** the little symbols in the game's texts (the spell shapes, the planet stars, mech gears, music notes, hearts, the current's arrow) were borrowed from your computer's fonts, and a browser has none to lend, so on the web they would be boxes. The game now brings its own. The zigzag spell's icon is now the shape you draw.
