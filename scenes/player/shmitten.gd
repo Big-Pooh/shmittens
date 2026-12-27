@@ -315,7 +315,9 @@ func _on_hitbox_area_entered(area):
 		if hit("shot", area.source):
 			area.queue_free()
 	elif area is EnemyBase:
-		if hit("ram", area.source_name() + ".ram"):
+		# a mouse pops when it rams the cat. A boss doesn't: touching one used to defeat it and clear the
+		# planet for one life, and left the tutorial's last step without a boss (audit 2026-12-27).
+		if hit("ram", area.source_name() + ".ram") and not area is Boss:
 			area.die()
 
 
