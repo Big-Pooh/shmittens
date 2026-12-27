@@ -55,6 +55,7 @@ var practice_boss: Boss
 const CARD_TEXT_SECONDS = 6.0   # step 7: its first text stays at least this long
 var card_text_time = 0.0
 var notes_explained = false   # step 7: the text switched to the boss's music notes
+var card_hit = false   # step 7: hit during this attempt, so the card can't be captured any more
 
 var panel_label: Label
 var hint_label: Label
@@ -86,6 +87,7 @@ func _ready():
 	Conductor.play("level1", 2)
 	Conductor.beat.connect(_on_beat)
 	Game.judged.connect(_on_judged)
+	Game.player_hit.connect(_on_player_hit)
 	_gestures().cast.connect(_on_cast)
 	Game.weapon_changed.connect(_on_weapon)
 	var cat = _cat()
@@ -158,6 +160,7 @@ func _show_step():
 			var attempt = "" if card_attempts == 0 else "   (attempt %d)" % (card_attempts + 1)
 			panel_label.text = "STEP 7/7   BOSS SPELL CARD!%s\nEmpty its health bar before the timer runs out: shoot, and draw spells on it.\nNo hits and no bomb (X) = you CAPTURE the card. Capture this one to finish!" % attempt
 			notes_explained = false
+			card_hit = false
 			card_text_time = 0.0
 			_spawn_practice_boss()
 		STEP_READY:
@@ -194,8 +197,24 @@ func _process(delta):
 		if card_text_time >= CARD_TEXT_SECONDS and is_instance_valid(practice_boss) and practice_boss.stave and practice_boss.stave.playing():
 			# the notes and their lines are on screen now: say what they are, in fewer lines
 			notes_explained = true
-			panel_label.text = "Purple music notes stay between the faint lines: fly above or below ALL the lines.\nNo hits and no bomb (X) = you CAPTURE the card and finish!"
+			panel_label.text = "Purple music notes stay between the faint lines: fly above or below ALL the lines.\n%s" % _card_goal()
 			practice_boss.stave.highlight(PRACTICE_SECONDS)
+
+
+# Step 7: what this attempt can still give. The texts promised a capture even after a hit (backlog 29).
+func _card_goal() -> String:
+	if not card_hit:
+		return "No hits and no bomb (X) = you CAPTURE the card and finish!"
+	if card_attempts + 1 >= CARD_ATTEMPTS_BEFORE_PASS:
+		return "Empty its health bar to finish!"
+	return "Too late to CAPTURE it this time: empty the bar, then you get another try."
+
+
+func _on_player_hit(_cause: String, _source: String):
+	if step != STEP_CARD or card_hit:
+		return
+	card_hit = true
+	panel_label.text = "Ouch! Bullets and the boss both hurt: keep to the left and dodge.\n%s" % _card_goal()
 
 
 func _on_judged(judgement: int):

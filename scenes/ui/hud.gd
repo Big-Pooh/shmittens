@@ -129,6 +129,19 @@ func _update_stave_hint() -> void:
 		current_boss.stave.highlight(HINT_SHOW + 1.0)   # (+1: another banner may still be up)
 
 
+# Backlog 29 (first-time player): nothing said that touching a boss hurts. Once ever, the first time
+# the cat comes close to one. The tutorial's last step says it in its own text.
+const CONTACT_HINT = "DON'T TOUCH THE BOSS!  Keep to the left"
+
+
+func _update_contact_hint() -> void:
+	if Game.tips_seen.has("boss_contact") or Game.tutorial_mode or not Game.player_alive:
+		return
+	if is_instance_valid(current_boss) and current_boss.is_close(Game.player_core):
+		Game.first_time("boss_contact")
+		Game.hint.emit(CONTACT_HINT)
+
+
 var _shown_gun_level = 1
 
 func _on_gun_level(level: int) -> void:
@@ -598,6 +611,7 @@ func _process(delta):
 	_update_challenges()
 	_update_combo_safe()
 	_update_stave_hint()
+	_update_contact_hint()
 	_open_break_tip()
 	if current_boss and is_instance_valid(current_boss) and current_boss.card >= 0:
 		var c = current_boss.cards[current_boss.card]

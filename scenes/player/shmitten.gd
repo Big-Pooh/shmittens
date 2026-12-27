@@ -23,6 +23,7 @@ const SCREEN_MARGIN = Vector2(40, 36)
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var hitbox: Area2D = $Hitbox
 @onready var pickup_area: Area2D = $PickupArea
+@onready var core_radius: float = ($Hitbox/CollisionShape2D.shape as CircleShape2D).radius
 
 var spawn_position: Vector2
 var is_dead = false
@@ -229,6 +230,16 @@ func _physics_process(delta):
 		position.y += Game.twist_flow * PlanetTwists.CURRENT_SPEED * delta
 	# keep the cat on screen
 	position = position.clamp(Game.SCREEN.position + SCREEN_MARGIN, Game.SCREEN.end - SCREEN_MARGIN)
+	_check_boss_contact()
+
+
+# Backlog 29: asked on every frame, not only when contact begins (as the hitbox's signal does), so a
+# cat can't sit inside a boss for free once a shield or its blinking has absorbed the first touch.
+func _check_boss_contact():
+	for boss in get_tree().get_nodes_in_group("bosses"):
+		if boss.touches(global_position + hitbox.position, core_radius):
+			hit("ram", boss.source_name() + ".ram")
+			return
 
 
 func get_input_axis():
@@ -314,11 +325,9 @@ func _on_hitbox_area_entered(area):
 	if area is EnemyShot:
 		if hit("shot", area.source):
 			area.queue_free()
-	elif area is EnemyBase:
-		# a mouse pops when it rams the cat. A boss doesn't: touching one used to defeat it and clear the
-		# planet for one life, and left the tutorial's last step without a boss (audit 2026-12-27).
-		if hit("ram", area.source_name() + ".ram") and not area is Boss:
-			area.die()
+	elif area is EnemyBase and not area is Boss:   # bosses: _check_boss_contact
+		if hit("ram", area.source_name() + ".ram"):
+			area.die()   # a mouse pops when it rams the cat (a boss doesn't)
 
 
 func _on_pickup_area_entered(area):

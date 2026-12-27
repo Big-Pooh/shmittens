@@ -69,6 +69,12 @@ var stunned_beats = 0
 var spiral_angle = 0.0
 var _note_count = 0
 var hit_radius = 80.0
+# Backlog 29: what hurts to touch is smaller than what can be shot. The shot circle (hit_radius)
+# reaches past the flat bosses above and below, so contact uses an ellipse of CONTACT_SHARE of the
+# drawn picture instead (half sizes in pixels, set in build()). See touches().
+const CONTACT_SHARE = 0.8
+const CONTACT_NEAR = 110.0   # this close to the ellipse, the HUD's one-time warning comes up
+var contact_half = Vector2(60.0, 60.0)
 # Backlog 0.D4: the share of its scripted health a planet boss keeps on NORMAL (set per boss in its
 # _init; numbers and reasons in docs/AUDIT_LOG.md phase 27). HARD/TOUHOU, Endless, mid-bosses
 # and the tutorial's practice boss keep the full scripted health.
@@ -119,6 +125,7 @@ func build(texture: Texture2D, sprite_scale: float, radius: float, health: float
 	hit_radius = radius
 	shape.shape = circle
 	add_child(shape)
+	contact_half = texture.get_size() * sprite_scale * 0.5 * CONTACT_SHARE
 	max_health = health
 	score_value = 5000
 	explosion_amount = 80
@@ -160,6 +167,25 @@ func _process(delta):
 		if card_time <= 0.0:
 			_timeout()
 	queue_redraw()
+
+
+# Is `point` within `margin` pixels of the contact ellipse?
+func _in_contact_shape(point: Vector2, margin: float) -> bool:
+	return ((point - global_position) / (contact_half + Vector2.ONE * margin)).length_squared() < 1.0
+
+
+# Does the boss hurt a cat whose hitbox (a circle of `radius`) is at `point`? The cat asks on every
+# physics frame. Not while the boss flies in, nor while its first card's name shows: a cat that
+# waited where the boss lands gets those two beats to leave.
+func touches(point: Vector2, radius: float) -> bool:
+	if is_dead or entering or card < 0 or (card == 0 and card_intro > 0):
+		return false
+	return _in_contact_shape(point, radius)
+
+
+# Is the cat about to touch the boss? Also true while it flies in, when there is still time to leave.
+func is_close(point: Vector2) -> bool:
+	return not is_dead and _in_contact_shape(point, CONTACT_NEAR)
 
 
 # Session stats (0.D5 step 3, see ROW_BAND). Not in the tutorial; only while the cat is alive.
