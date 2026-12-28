@@ -149,8 +149,8 @@ func pulse():
 
 
 func unleash_overdrive() -> bool:
-	if Game.overdrive != 1 or not player.can_shoot():
-		return false
+	if Game.overdrive != 1 or not player.can_shoot() or not get_tree().get_nodes_in_group("overdrive_beams").is_empty():
+		return false   # (CATNIP STASH can bank one while the last still burns)
 	get_tree().current_scene.add_child(OverdriveBeam.create(player))
 	return true
 
@@ -170,6 +170,8 @@ func click():
 func fire(damage: float = CLICK_DAMAGE, judgement: int = -1):
 	if not player.can_shoot():
 		return
+	if Game.has_treat("claws"):
+		damage *= ZoomiesRun.CLAWS_DAMAGE
 	var aim = Game.aim_override if Game.aim_override != null else get_global_mouse_position()
 	var direction = aim - global_position
 	if direction.length() < 1.0:

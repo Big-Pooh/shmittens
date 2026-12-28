@@ -70,7 +70,7 @@ func _on_beat(n: int):
 
 
 func level() -> Dictionary:
-	return Levels.LEVELS[level_index]
+	return Levels.current(level_index)
 
 
 # from_wave > 0 resumes at a checkpoint (waves.size() = straight to the boss).
@@ -85,7 +85,9 @@ func start_level(index: int, resume_wave: int = 0):
 	checkpoint_gun = Game.gun_level
 	bars_to_wait = RETRY_INTRO_BARS if from_wave > 0 else INTRO_BARS
 	Game.set_level(level_index, level().waves.size(), from_wave > 0)
-	if Conductor.track == level().track and Conductor.playing:
+	if Game.run:
+		Game.start_run_planet()
+	if Conductor.track == level().track and Conductor.playing and Game.run == null:   # (a run's first planet: from the top)
 		Conductor.set_layers(Game.multiplier() + 1)   # the interlude already plays this planet's song
 	else:
 		Conductor.play(level().track, Game.multiplier() + 1)
@@ -126,6 +128,30 @@ func start_endless():
 	Game.set_level(0, 0)
 	Conductor.play(Endless.TRACKS[0], Game.multiplier() + 1)
 	level_started.emit(level_index)
+
+
+# ZOOMIES RUN (backlog 13): waits in the CLEARED state until a treat is picked, before the first
+# planet too; skip_transition() then moves on at the next bar.
+const WAIT_FOR_PICK = 1 << 30
+
+func start_run():
+	level_index = Game.run.next_planet()
+	alive = 0
+	boss = null
+	state = State.CLEARED
+	bars_to_wait = WAIT_FOR_PICK
+	Conductor.play(Levels.LEVELS[level_index].track, 2)   # calm: drums + bass
+	_set_safe(true)
+
+
+func _next_run_stop():
+	if Game.run.is_last_stop():
+		state = State.DONE
+		all_levels_cleared.emit()
+		return
+	var planet: int = Game.run.next_planet()
+	Game.run.stop += 1
+	start_level(planet)
 
 
 func stop():
@@ -187,7 +213,9 @@ func _on_bar(_n: int):
 		State.BOSS_INTRO:
 			_spawn_boss()
 		State.CLEARED:
-			if not _is_last_planet():
+			if Game.run:
+				_next_run_stop()
+			elif not _is_last_planet():
 				Game.carry_assist()   # struggling players keep one level less of help
 				if interludes_enabled:
 					_start_interlude()
@@ -231,7 +259,8 @@ func _next_wave():
 	if twist != "" and Game.twist != twist:
 		Game.set_twist(twist)   # the HUD shows the banner and the chip
 	# HALFWAY 1UP (beginner care): reaching the middle of a planet refills one lost life
-	if wave_index == waves.size() / 2 and Game.lives < Game.START_LIVES:
+	# (not in a ZOOMIES RUN: its lives are for the whole trip)
+	if wave_index == waves.size() / 2 and Game.lives < Game.START_LIVES and Game.run == null:
 		Game.lives += 1
 		Game.lives_changed.emit(Game.lives)
 		Game.track("halfway_1ups")
@@ -269,6 +298,7 @@ func _start_boss_intro():
 	checkpoint_gun = Game.gun_level
 	bars_to_wait = BOSS_INTRO_BARS
 	Game.set_twist("")   # twists are for the mice; bosses keep their own spell cards
+	Game.fill_run_charges()
 	boss = Levels.create_boss(level_index)
 	Game.set_wave(-1)   # HUD shows BOSS
 	# switching tracks restarts the bar count, so the intro is measured in boss-music bars
@@ -281,7 +311,7 @@ const BOSS_MIN_LIVES = 2   # lives are topped up to at least this when a boss ap
 func _spawn_boss():
 	state = State.BOSS
 	Game.set_dancing(false)
-	if Game.lives < BOSS_MIN_LIVES:
+	if Game.lives < BOSS_MIN_LIVES and Game.run == null:
 		Game.lives = BOSS_MIN_LIVES
 		Game.lives_changed.emit(Game.lives)
 	boss.died.connect(_on_boss_died)
@@ -315,6 +345,15 @@ func _next_endless_wave():
 func _on_boss_died(_boss):
 	# a boss that times out behind the GAME OVER screen doesn't clear the planet
 	if endless or Game.is_game_over:
+		return
+	if Game.run:   # no ranks, stars or story progress: it is not the whole planet
+		Game.run.finished = Game.run.is_last_stop()
+		state = State.CLEARED
+		bars_to_wait = CLEARED_BARS if Game.run.finished else WAIT_FOR_PICK
+		_set_safe(true)
+		Conductor.set_layers(2)   # calm while the player reads and picks
+		Game.set_dancing(false)
+		level_cleared.emit(level_index)
 		return
 	var ratio = float(Game.level_perfects) / max(Game.level_judged, 1)
 	last_rank = Levels.rank(level_seconds, level().par_seconds, ratio, Game.planet_had_help() or Game.level_from_checkpoint)

@@ -29,6 +29,7 @@ static func create(from: Node2D) -> OverdriveBeam:
 
 func _ready():
 	z_index = 18
+	add_to_group("overdrive_beams")
 	Game.set_overdrive(2)
 	Game.track("overdrives_used")
 	Conductor.set_layers(4)

@@ -81,7 +81,7 @@ static func gains_beats() -> int:
 static func for_wave(level: Dictionary, wave_index: int) -> String:
 	if wave_index < level.get("twist_from", FROM_WAVE) or Game.tutorial_mode or Game.endless_mode:
 		return ""
-	if Game.planet_game_overs_level == Game.level and Game.planet_game_overs >= GAME_OVERS_OFF:
+	if Game.run == null and Game.planet_game_overs_level == Game.level and Game.planet_game_overs >= GAME_OVERS_OFF:
 		return ""
 	return level.get("twist", "")
 

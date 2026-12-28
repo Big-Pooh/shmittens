@@ -336,6 +336,11 @@ const SPAWN_X = 1380.0
 const DEMO_COUNT = 4   # the demo build (every web release) is world 1
 
 
+# The level data being played: in a ZOOMIES RUN each planet has only the waves drawn for it.
+static func current(index: int) -> Dictionary:
+	return Game.run.level() if Game.run else LEVELS[clampi(index, 0, count() - 1)]
+
+
 static func count() -> int:
 	return LEVELS.size()
 

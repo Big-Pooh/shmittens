@@ -414,6 +414,9 @@ func _update_challenges():
 	if Game.tutorial_mode or Game.endless_mode:
 		challenge_label.text = ""
 		return
+	if Game.run:   # no stars in a run: the treats are what matters here
+		challenge_label.text = "   ".join(Game.run.treats.map(func(t): return ZoomiesRun.TREATS[t].name))
+		return
 	var star = func(done): return "★" if done else "☆"
 	var now: Dictionary = Game.challenge_results()
 	var spells: String = "%s spells %d/4" % [star.call(now.all_spells), Game.level_spells.size()]
@@ -427,19 +430,24 @@ func _planet() -> String:
 	return Levels.LEVELS[clamp(Game.level, 0, Levels.count() - 1)].title
 
 
+const MAX_LIFE_ICONS = 5
+
 func _on_lives(lives: int):
 	for child in lives_box.get_children():
 		child.queue_free()
-	for i in lives:
+	for i in (1 if lives > MAX_LIFE_ICONS else lives):
 		var atlas = AtlasTexture.new()
 		atlas.atlas = CAT_SHEET
 		atlas.region = Rect2(0, 0, 64, 48)
 		lives_box.add_child(_icon(atlas, Vector2(48, 36)))
+	if lives > MAX_LIFE_ICONS:   # a ZOOMIES RUN starts with 9: the row would reach the score
+		lives_box.add_child(_label("x %d" % lives, 26))
 
 
 func _on_charges(charges: int, cheese: int):
 	for i in charge_icons.size():
 		charge_icons[i].modulate = Color.WHITE if i < charges else Color(1, 1, 1, 0.2)
+	cheese_bar.max_value = Game.cheese_per_charge()
 	cheese_bar.value = cheese
 
 
@@ -739,7 +747,7 @@ func _power_running() -> bool:
 func _next_up() -> String:
 	if Game.endless_mode:
 		return ""
-	var waves: Array = Levels.LEVELS[clampi(Game.level, 0, Levels.count() - 1)].waves
+	var waves: Array = Levels.current(Game.level).waves
 	if Game.wave < 0 or Game.wave >= waves.size():   # Game.wave counts from 1, so it is the next one's index
 		return "boss"
 	return "midboss" if waves[Game.wave].any(func(group): return group.enemy == "midboss") else ""

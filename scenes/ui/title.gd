@@ -14,6 +14,7 @@ var time = 0.0
 
 func _ready():
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Game.end_run()   # every way out of a ZOOMIES RUN leads here
 	call_deferred("_maybe_auto_tutorial")
 	Engine.time_scale = 1.0
 	Conductor.play("level1", 1)
@@ -83,6 +84,14 @@ func _ready():
 		planets.custom_minimum_size = Vector2(200, 44)
 		planets.pressed.connect(open_planets)
 		buttons.add_child(planets)
+	if Game.unlocked_level > 0:
+		var run = Button.new()
+		run.name = "ZoomiesRun"
+		run.text = "ZOOMIES RUN" if Game.run_unlocked() else "ZOOMIES: beat planet %d" % ZoomiesRun.UNLOCK_LEVEL
+		run.tooltip_text = "%d planets, %d lives, and a treat to pick before each planet.  Best: %s   on HARD: %s" % [ZoomiesRun.STOPS, ZoomiesRun.LIVES, Game.best_score_text("zoomies"), Game.best_score_text("zoomies_hard")]
+		run.disabled = not Game.run_unlocked()
+		run.pressed.connect(start_run)
+		buttons.add_child(run)
 	if Game.story_complete:
 		var endless = Button.new()
 		endless.text = "ENDLESS (best %d%s)" % [Game.best_score("endless"), " with help" if Game.best_is_with_help("endless") else ""]
@@ -324,6 +333,14 @@ func start_level(index: int):
 	Game.start_level = index
 	Game.start_wave = 0
 	Game.clear_assist()
+	get_tree().change_scene_to_file(MAIN_SCENE)
+
+
+func start_run():
+	if Game.is_touhou():   # (Settings can change it while this screen is open)
+		Game.toast("NOT IN BULLET HELL", "Pick HARD or easier in SETTINGS first", false)
+		return
+	Game.begin_run(randi())
 	get_tree().change_scene_to_file(MAIN_SCENE)
 
 
