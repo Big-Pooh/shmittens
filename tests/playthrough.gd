@@ -14,6 +14,8 @@ extends SceneTree
 # state a persona usually reaches that boss with ("arrivals" records it in full runs).
 # model=notebar (the bot reads a bar of staff notes as one pattern) and model=offaxis (at a boss
 # it doesn't park level with it) are bot-model switches for comparing the staff-note deaths.
+# zoomies plays ZOOMIES RUNs (backlog 13) instead of the story: one trip per seed, with every planet
+# open, treats picked at random by the seed; it ends with the trip or the ninth life.
 # Every death records what dealt it and the assist level ("killers": "frostbite.curtain|c1|a0",
 # "gunner|w3|a1"); "volleys" counts what was fired the same way, for deaths per 100 volleys.
 # Gameplay timers run on the simulated clock (Conductor.ticks_msec), so a seed replays the same run.
@@ -46,6 +48,7 @@ var start_charges = 0    # spell charges of the first attempt
 var start_lives = 0      # lives of the first attempt (0 = the normal start)
 var start_assist = -1    # assist level of the first attempt (-1 = the normal start)
 var start_guardian = false   # first attempt starts with the early guardian on
+var zoomies = false      # play one ZOOMIES RUN
 var bot_model = []       # bot-model switches: "notebar", "offaxis"
 var seen_volleys = {}    # volley ids counted in the current level
 var row_mark = [0.0, 0.0, 0.0]   # 0.D5 step 3: Game.session boss-card / row / band seconds when this level began
@@ -55,7 +58,7 @@ var row_mark = [0.0, 0.0, 0.0]   # 0.D5 step 3: Game.session boss-card / row / b
 # after the seed. "boss" without a planet means planet 1.
 static func parse_args(args: Array) -> Dictionary:
 	var out = {"persona": "average", "seed": 1, "mode": "normal", "planet": 0, "boss": false, "gun": 0,
-		"charges": 0, "lives": 0, "assist": -1, "guardian": false, "model": []}
+		"charges": 0, "lives": 0, "assist": -1, "guardian": false, "model": [], "zoomies": false}
 	var positional = []
 	for arg in args:
 		var text = str(arg)
@@ -71,6 +74,8 @@ static func parse_args(args: Array) -> Dictionary:
 			out.lives = clampi(int(text.substr(6)), 1, 9) if text.substr(6).is_valid_int() else 0
 		elif text.begins_with("assist="):
 			out.assist = clampi(int(text.substr(7)), 0, 3) if text.substr(7).is_valid_int() else -1   # Game.MAX_ASSIST
+		elif text == "zoomies":
+			out.zoomies = true
 		elif text == "guardian":
 			out.guardian = true
 		elif text.begins_with("model="):
@@ -102,6 +107,7 @@ func _initialize():
 	start_assist = args.assist
 	start_guardian = args.guardian
 	bot_model = args.model
+	zoomies = args.zoomies
 	seed(seed_value)
 	_run.call_deferred()
 
@@ -197,6 +203,10 @@ func _run():
 	elif start_assist >= 0:
 		game.assist = maxi(start_assist, game.assist)   # RELAXED keeps 1; before main.tscn: Game.reset() gives +1 life per assist level (max 2)
 		start_assist = game.assist
+	if zoomies:
+		game.unlocked_level = game.LEVEL_COUNT - 1
+		game.begin_run(seed_value)
+		first = game.run.planets[0]
 	conductor.sim_msec = 100000.0   # as if the game had been running a while (throttles start open, like in play)
 	node_added.connect(_on_node_added)
 	game.judged.connect(_on_judged)
@@ -238,6 +248,13 @@ func _run():
 					game.lives_changed.emit(game.lives)
 				if start_guardian:
 					game.level_deaths = maxi(game.level_deaths, 1)   # Shmitten.EARLY_GUARDIAN_DEATHS
+		if zoomies and scene.run_summary != null:   # the trip is over, one way or the other
+			finished = game.run.finished
+			level_stats.cleared = finished
+			level_stats.game_overs += int(not finished)
+			break
+		if zoomies and scene.treat_pick != null and is_instance_valid(scene.treat_pick):
+			scene.treat_pick.take(hash([seed_value, game.run.stop]) % scene.treat_pick.offers.size())
 		if focus_done:
 			level_stats.cleared = true
 			break
@@ -276,6 +293,8 @@ func _run():
 		"game_seconds": snappedf(sim_seconds, 0.1), "score": game.score, "levels": levels,
 		"focus": {"planet": focus_planet, "boss": focus_boss, "gun": start_gun, "mode": mode,
 			"charges": start_charges, "lives": start_lives, "assist": start_assist, "guardian": start_guardian, "model": bot_model}}
+	if zoomies:
+		summary["run"] = {"planets": game.run.planets, "treats": game.run.treats, "stop": game.run.stop, "lives": game.lives}
 	print("RESULT " + JSON.stringify(summary))
 	quit()
 

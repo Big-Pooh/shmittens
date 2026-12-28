@@ -139,6 +139,8 @@ func _process(delta):
 		recharge = GUARDIAN_RECHARGE[min(Game.assist, 3)]
 	elif Game.level_deaths >= EARLY_GUARDIAN_DEATHS:
 		recharge = EARLY_GUARDIAN_RECHARGE
+	if Game.has_treat("bubble") and (recharge <= 0.0 or recharge > ZoomiesRun.BUBBLE_SECONDS):
+		recharge = ZoomiesRun.BUBBLE_SECONDS   # a treat of the ZOOMIES RUN, on every difficulty
 	if recharge > 0.0 and not guardian_ready:
 		guardian_timer += delta
 		if guardian_timer >= recharge:

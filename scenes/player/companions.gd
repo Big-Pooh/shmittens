@@ -43,16 +43,22 @@ func _player() -> Node2D:
 	return Game.player_ref if Game.player_ref and is_instance_valid(Game.player_ref) else null
 
 
+# LOYAL PIP was just picked: he joins now, not at the next shot.
+func refresh():
+	_on_combo(Game.combo, Game.multiplier())
+
+
 func _on_combo(combo: int, _multiplier: int):
 	if not is_inside_tree():
 		return
-	if Game.level < 1 and not Game.endless_mode:
+	if Game.level < 1 and not Game.endless_mode and Game.run == null:
 		return   # playtest 7: companions arrive from planet 2 (one new system at a time)
-	var want = min(combo / JOIN_EVERY, CREW.size())
+	var staying = 1 if Game.has_treat("pip") else 0   # LOYAL PIP: the first of the crew never leaves
+	var want = max(min(combo / JOIN_EVERY, CREW.size()), staying)
 	while members.size() < want:
 		_join(members.size())
-	if combo == 0 and not members.is_empty():
-		_leave_all()
+	if combo == 0 and members.size() > staying:
+		_leave_from(staying)
 	elif members.size() > want:
 		_leave_from(want)   # a hit mid-spell halves the combo: the newest friends fly off
 
@@ -79,12 +85,6 @@ func _join(index: int):
 		banter.say(sprite, CREW[index].line, CREW[index].color)
 	else:
 		_say(sprite.position + Vector2(0, -30), CREW[index].line, CREW[index].color)
-
-
-func _leave_all():
-	for m in members:
-		_fly_off(m.sprite)
-	members.clear()
 
 
 func _fly_off(sprite: Sprite2D):

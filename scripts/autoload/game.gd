@@ -424,6 +424,8 @@ var story_complete = false   # unlocks Endless
 var best_scores = {}         # "level1".."level8", "endless" -> best score without help
 var best_scores_help = {}    # same keys: best score with help (assist), shown only while it beats best_scores
 var endless_mode = false
+# ZOOMIES RUN (backlog 13): the current run, or null in every other mode. The title screen ends it.
+var run: ZoomiesRun = null
 # false in simulations (tests/playthrough.gd): never write the player's real save/settings
 var persist = true
 var is_game_over = false
@@ -437,7 +439,7 @@ func reset():
 	end_cast_grace()
 	score = 0
 	score_had_help = assist > 0
-	lives = START_LIVES + min(assist, 2)
+	lives = (ZoomiesRun.LIVES if run else START_LIVES) + min(assist, 2)
 	charges = 0
 	cheese = 0
 	gun_level = clampi(retry_gun_level, 1, MAX_GUN_LEVEL)
@@ -477,18 +479,86 @@ func add_score(points: int):
 
 func add_cheese(amount: int = 1):
 	cheese += amount
-	while cheese >= CHEESE_PER_CHARGE:
-		cheese -= CHEESE_PER_CHARGE
+	var per_charge: int = cheese_per_charge()
+	while cheese >= per_charge:
+		cheese -= per_charge
 		charges = min(charges + 1, MAX_CHARGES)
 	# at max charges the meter stays full instead of being wasted
 	if charges == MAX_CHARGES:
-		cheese = min(cheese, CHEESE_PER_CHARGE)
+		cheese = min(cheese, per_charge)
 	charges_changed.emit(charges, cheese)
 
 
 func add_charge(amount: int = 1):
 	charges = min(charges + amount, MAX_CHARGES)
 	charges_changed.emit(charges, cheese)
+
+
+func cheese_per_charge() -> int:
+	return ZoomiesRun.NOSE_CHEESE_PER_CHARGE if has_treat("nose") else CHEESE_PER_CHARGE
+
+
+# ---- ZOOMIES RUN (backlog 13, scripts/zoomies_run.gd)
+func has_treat(id: String) -> bool:
+	return run != null and run.has(id)
+
+
+# The run mode can be played once world 1 is cleared.
+func run_unlocked() -> bool:
+	return unlocked_level >= ZoomiesRun.UNLOCK_LEVEL
+
+
+# A new run, ready for main.tscn to load. Nothing banked in another mode comes along.
+func begin_run(run_seed: int) -> void:
+	run = ZoomiesRun.create(run_seed, mini(unlocked_level + 1, Levels.playable_count()))
+	endless_mode = false
+	tutorial_mode = false
+	start_level = run.planets[0]
+	start_wave = 0
+	ranks.clear()
+	clear_assist()
+	overdrive = 0
+	mech_parts = 0
+	_steady_ready_at = -1.0
+	track("zoomies_runs")
+
+
+# Leaving the run (the title screen): its overdrive and mech parts stay behind.
+func end_run() -> void:
+	if run == null:
+		return
+	run = null
+	overdrive = 0
+	mech_parts = 0
+	start_level = 0
+
+
+func take_treat(id: String) -> void:
+	run.treats.append(id)
+	track("treat_" + id)
+	if id == "milk":
+		lives += ZoomiesRun.MILK_LIVES
+		lives_changed.emit(lives)
+	elif id == "nose":
+		add_cheese(0)   # the meter is shorter now: it may already be full
+
+
+# Called when a planet of the run begins (after set_level).
+func start_run_planet() -> void:
+	if has_treat("snack"):
+		add_charge(MAX_CHARGES)
+	if has_treat("stash") and overdrive == 0:
+		set_overdrive(1)
+
+
+# STEADY PAWS: true when this miss is forgiven (one every PAWS_SECONDS of play).
+var _steady_ready_at: float = -1.0
+
+func _steady_paws() -> bool:
+	if combo <= 0 or not has_treat("paws") or play_time < _steady_ready_at:
+		return false
+	_steady_ready_at = play_time + ZoomiesRun.PAWS_SECONDS
+	return true
 
 
 # Returns false if there was no charge to spend.
@@ -712,6 +782,11 @@ func register_judgement(judgement: int):
 			_combo_grace_hit_beat = -1
 			judged.emit(judgement)
 			return   # combo frozen (drawing / cast grace / safe phase)
+		if _steady_paws():
+			_steadied = true   # the popup says "miss (kept)", like every other protected miss
+			judged.emit(judgement)
+			_steadied = false
+			return
 		if combo > 0:
 			track("combo_break_miss")
 		combo = 0
@@ -723,7 +798,7 @@ func register_judgement(judgement: int):
 		if combo % BATTERY_EVERY == 0:
 			reward.emit("battery")
 		if combo % FEVER_EVERY == 0:
-			fever_beats = FEVER_BEATS
+			fever_beats = FEVER_BEATS * (ZoomiesRun.FEVER_TIMES if has_treat("fever") else 1)
 			fever_changed.emit(true)
 		if combo % MECH_COMBO == 0:
 			add_mech_part("combo")
@@ -853,8 +928,10 @@ func _set_yarn_hits(value: int) -> void:
 
 
 # True while a MISS can't break the combo (the HUD and the judgement popup show this).
+var _steadied: bool = false
+
 func combo_protected() -> bool:
-	return drawing or safe_phase or in_cast_grace()
+	return drawing or safe_phase or in_cast_grace() or _steadied
 
 
 func reset_combo():
@@ -939,7 +1016,7 @@ func difficulty_name() -> String:
 func set_difficulty(name: String):
 	set_relaxed(name == "relaxed")
 	challenge = {"hard": Challenge.HARD, "touhou": Challenge.TOUHOU}.get(name, Challenge.NORMAL)
-	if challenge == Challenge.TOUHOU and not hard_cleared:
+	if challenge == Challenge.TOUHOU and (not hard_cleared or run != null):   # no BULLET HELL in a run
 		challenge = Challenge.HARD
 	if challenge != Challenge.NORMAL:
 		clear_assist()
@@ -1181,7 +1258,10 @@ func stars(level_index: int) -> int:
 
 # A story level was cleared: unlock the next one and keep the best score.
 func record_level_clear(level_index: int):
+	var had_run: bool = run_unlocked()
 	unlocked_level = max(unlocked_level, min(level_index + 1, LEVEL_COUNT - 1))
+	if run_unlocked() and not had_run:
+		toast("NEW MODE!  ZOOMIES RUN", "4 planets, 9 lives, a treat before each one. Find it on the title screen")
 	record_score("level%d" % (level_index + 1))
 	save_settings()
 
@@ -1257,7 +1337,8 @@ func lose_life() -> int:
 			second_wind_changed.emit(true)
 	lives = max(lives - 1, 0)
 	lives_changed.emit(lives)
-	add_gun_level(-1)
+	if not has_treat("yarn"):
+		add_gun_level(-1)
 	if combo > 0 and lives > 0 and (drawing or in_cast_grace()):
 		# hit mid-spell (or while finding the beat again after one): keep half the combo
 		track("combo_halved_hit_cast")
@@ -1276,7 +1357,8 @@ func lose_life() -> int:
 	if lives == 0 and not is_game_over:
 		is_game_over = true
 		# planet twists' beginner care counts game overs on THIS planet (not the carried assist)
-		planet_game_overs = planet_game_overs + 1 if planet_game_overs_level == level else 1
-		planet_game_overs_level = level
+		if run == null:
+			planet_game_overs = planet_game_overs + 1 if planet_game_overs_level == level else 1
+			planet_game_overs_level = level
 		game_over.emit()
 	return lives

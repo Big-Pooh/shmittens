@@ -70,6 +70,9 @@ func _ready():
 		var tutorial = Tutorial.new()
 		tutorial.name = "Tutorial"
 		add_child(tutorial)
+	elif Game.run:
+		level_runner.start_run()
+		_offer_treat()
 	elif Game.endless_mode:
 		level_runner.start_endless()
 	else:
@@ -100,6 +103,9 @@ func _on_level_started(index: int):
 		transition_card = null
 	if Game.endless_mode:
 		hud.show_message("ENDLESS\nbest %s" % Game.best_score_text("endless"))
+		return
+	if Game.run:
+		hud.show_message("PLANET %d OF %d - %s\n%d waves and a boss" % [Game.run.stop + 1, ZoomiesRun.STOPS, Levels.LEVELS[index].title, ZoomiesRun.WAVES_PER_STOP])
 		return
 	var level = Levels.LEVELS[index]
 	# 0.D5 step 2: a retry gives back the gun level its checkpoint began with, minus one
@@ -135,15 +141,51 @@ func _on_boss_spawned(boss: Boss):
 	boss.armor_changed.connect(func(_p, stunned): if stunned: banter.boss_stunned(boss))
 	boss.died.connect(func(_b): banter.boss_defeated(boss))
 	# the final boss (Sho) keeps the Princess caged in the corner
-	if Levels.LEVELS[level_runner.level_index].get("princess", false) and not boss.is_midboss:
+	if Levels.LEVELS[level_runner.level_index].get("princess", false) and not boss.is_midboss and Game.run == null:
 		queen_cage = QueenCage.new()
 		queen_cage.position = QUEEN_CAGE_POSITION
 		add_child(queen_cage)
 
 
+# ZOOMIES RUN (backlog 13): pick a treat, then the runner goes on to the next planet.
+var treat_pick: TreatPick
+var run_summary: RunSummary
+
+func _offer_treat():
+	treat_pick = TreatPick.create(Game.run.offer())
+	treat_pick.picked.connect(func(treat):
+		Game.take_treat(treat)
+		companions.refresh()   # LOYAL PIP comes at once
+		level_runner.skip_transition())
+	add_child(treat_pick)
+
+
+# The last boss is down, or the last life is gone.
+func _end_run():
+	if Game.run.finished:
+		Game.score += Game.lives * ZoomiesRun.LIFE_BONUS
+		Game.score_changed.emit(Game.score)
+		Game.track("zoomies_finished")
+	var is_best: bool = Game.record_score("zoomies")
+	level_runner.stop()
+	Game.safe_phase = true   # nothing left to fight, and taps on the end card don't count
+	crosshair.set_captured(false)
+	Game.save_session("run_finished" if Game.run.finished else "run_over")
+	run_summary = RunSummary.create(is_best)
+	run_summary.again.connect(retry)
+	run_summary.leave.connect(func(): get_tree().change_scene_to_file(TITLE_SCENE))
+	add_child(run_summary)
+
+
 func _on_level_cleared(index: int):
 	Game.track("levels_cleared")
 	Game.save_session("level_%d_cleared" % (index + 1))
+	if Game.run:
+		if Game.run.finished:
+			hud.show_message("THE LAST BOSS IS DOWN!")
+		else:
+			_offer_treat()
+		return
 	if queen_cage and is_instance_valid(queen_cage) and Levels.LEVELS[index].get("princess", false) and index == Levels.playable_count() - 1:
 		hud.show_message("THE PRINCESS IS FREE!")
 		queen_cage.release(player.global_position)
@@ -208,6 +250,11 @@ func _on_reward(kind: String):
 
 
 func _on_all_levels_cleared():
+	if Game.run:
+		hud.hide_message()
+		_end_run()
+		Conductor.play("level1", 4)
+		return
 	Game.track("story_completes")
 	if level_runner.cleared_on_hard:
 		Game.track("hard_completes")
@@ -227,6 +274,11 @@ func _best_note(is_best: bool) -> String:
 
 
 func _on_game_over():
+	if Game.run:
+		Game.track("zoomies_game_overs")
+		_end_run()
+		Conductor.stop()
+		return
 	if Game.endless_mode:
 		var best = Game.record_score("endless")
 		level_runner.stop()
@@ -251,7 +303,7 @@ func _on_game_over():
 
 # Beginner care (playtest 3): from the 2nd game over on, offer Relaxed in one key press.
 func offers_relaxed() -> bool:
-	return Game.assist >= 1 and not Game.relaxed_mode and not Game.endless_mode
+	return Game.assist >= 1 and not Game.relaxed_mode and not Game.endless_mode and Game.run == null
 
 
 func switch_to_relaxed():
@@ -274,6 +326,10 @@ func _unhandled_input(event):
 
 # Game over -> retry from the checkpoint with one more assist level (beginner care).
 func retry():
+	if Game.run:   # a new trip, not the same one again
+		Game.begin_run(randi())
+		get_tree().reload_current_scene()
+		return
 	if Game.endless_mode:
 		get_tree().reload_current_scene()
 		return

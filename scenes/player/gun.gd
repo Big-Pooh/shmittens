@@ -170,6 +170,8 @@ func click():
 func fire(damage: float = CLICK_DAMAGE, judgement: int = -1):
 	if not player.can_shoot():
 		return
+	if Game.has_treat("claws"):
+		damage *= ZoomiesRun.CLAWS_DAMAGE
 	var aim = Game.aim_override if Game.aim_override != null else get_global_mouse_position()
 	var direction = aim - global_position
 	if direction.length() < 1.0:
