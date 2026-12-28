@@ -247,6 +247,7 @@ func _run():
 	_symbol_tests()
 	await _demo_tests()
 	await _audit_2026_12_27_tests()
+	await _boss_contact_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -5785,6 +5786,9 @@ func _demo_tests():
 func _touch(boss, guardian := false) -> void:
 	boss.position = boss.slot_position
 	boss.entering = false
+	if boss.card < 0:
+		boss._start_card(0)
+	boss.card_intro = 0   # (it doesn't hurt while its first card's name shows)
 	await frames(2)
 	cat.is_invulnerable = false
 	cat.guardian_ready = guardian
@@ -5887,3 +5891,222 @@ func _audit_2026_12_27_tests():
 	game.lives = keep[1]
 	game.unlocked_level = keep[2]
 	game.level_deaths = keep[3]
+
+
+# ---------------------------------------------------------------- backlog 29: boss contact reads fairly
+func _boss_contact_tests():
+	await _start_main()
+	var keep = [game.assist, game.lives, game.tips_seen.duplicate(), game.level_deaths, game.tutorial_mode]
+	game.assist = 0
+
+	# the contact shape: inside the picture and inside the shot circle, for every boss
+	var folder = "res://scenes/enemies/bosses/"
+	var count = 0
+	for file in DirAccess.get_files_at(folder):
+		if not file.ends_with(".gd") or file in ["boss.gd", "boss_stave.gd"]:
+			continue
+		count += 1
+		var b = load(folder + file).new()
+		var picture = b.get_node("Sprite2D").texture.get_size() * b.base_scale * 0.5
+		check(b.contact_half.is_equal_approx(picture * 0.8), "29: %s hurts on 80%% of its picture (%s of %s)" % [file, b.contact_half, picture])
+		check(maxf(b.contact_half.x, b.contact_half.y) < b.hit_radius, "29: ...and never outside the circle that can be shot")
+		b.free()
+	check(count == 11, "29: all 11 bosses and mid-bosses checked (%d)" % count)
+
+	# a silent, still Cheese Saucer (the flattest boss): 82 px shot circle, 45 px drawn above and below
+	var saucer = load("res://scenes/enemies/bosses/mothership.gd").new()
+	saucer.position = Vector2(1000, 360)
+	main.add_child(saucer)
+	saucer.set_physics_process(false)
+	# (still and silent: on a slow machine a beat would let it shoot or call grunts, and those kill too)
+	for pair in [["beat", "_on_conductor_beat"], ["lead_note", "_on_lead_note"], ["eighth", "_on_eighth"]]:
+		root.get_node("Conductor").disconnect(pair[0], Callable(saucer, pair[1]))
+	check(not saucer.touches(saucer.position, 7.0), "29: no contact before the first card")
+	saucer._start_card(0)
+	saucer.card_intro = 1_000_000   # silent; touches() is asked with the intro over, below
+	var radius = cat.core_radius
+	check(is_equal_approx(radius, 7.0), "29: the cat's own hitbox is used (%.1f px)" % radius)
+	var at = func(offset): return saucer.touches(saucer.global_position + offset, radius)
+	check(not at.call(Vector2.ZERO), "29: no contact while the first card's name shows")
+	saucer.card_intro = 0
+	check(at.call(Vector2.ZERO) and at.call(Vector2(-70, 0)) and at.call(Vector2(0, -40)), "29: touching the saucer's picture hurts")
+	check(not at.call(Vector2(0, -52)) and not at.call(Vector2(0, 52)) and not at.call(Vector2(-60, -40)), "29: the empty space above, below and at its corners doesn't")
+	saucer.entering = true
+	check(not at.call(Vector2.ZERO) and saucer.is_close(saucer.global_position), "29: no contact while it flies in, but the cat is warned")
+	saucer.entering = false
+	saucer.card = 1
+	saucer.card_intro = 2
+	check(at.call(Vector2.ZERO), "29: a later card's intro is no free ride inside the boss")
+	saucer.card = 0
+	saucer.card_intro = 1_000_000
+
+	# parking: the cat enters while it can't be hurt, and stays
+	var shield_time = func(on): cat.is_invulnerable = on
+	cat.is_dead = false
+	cat.guardian_ready = false
+	cat.companion_bubble = false
+	shield_time.call(true)
+	cat.position = saucer.position - cat.hitbox.position
+	await frames(3)
+	shield_time.call(false)
+	await frames(2)
+	check(not cat.is_dead, "29: a cat waiting where the boss lands isn't hurt during the first intro")
+	shield_time.call(true)
+	saucer.card_intro = 0
+	saucer.set_process(false)
+	await frames(5)
+	check(not cat.is_dead, "29: a blinking cat isn't hurt")
+	var causes = []
+	var on_hit = func(cause, source): causes.append([cause, source])
+	game.player_hit.connect(on_hit)
+	game.lives = 3
+	shield_time.call(false)
+	await frames(2)
+	check(cat.is_dead and game.lives == 2, "29: parking inside a boss costs a life once the blinking ends (%d left)" % game.lives)
+	check(causes == [["ram", "mothership.ram"]], "29: ...and the boss's touch is what is counted (%s)" % [causes])
+	game.player_hit.disconnect(on_hit)
+	await wait(1.2)
+	cat.position = saucer.position - cat.hitbox.position
+	shield_time.call(false)
+	cat.guardian_ready = true
+	await frames(2)
+	check(not cat.is_dead and not cat.guardian_ready, "29: the guardian bubble still absorbs the first touch")
+	await wait(0.7)
+	check(cat.is_dead and game.lives == 1, "29: ...and staying inside after it costs a life (%d left)" % game.lives)
+	await wait(1.2)
+	saucer.is_dead = true
+	cat.position = saucer.position - cat.hitbox.position
+	shield_time.call(false)
+	await frames(3)
+	check(not cat.is_dead and not saucer.is_close(saucer.position), "29: a beaten boss that is popping doesn't hurt")
+	saucer.is_dead = false
+	cat.position = Vector2(200, 360)
+
+	# safety: the end of a short one doesn't cut a longer one (bubble 0.6 s, bomb 1.5 s). Stepped by hand.
+	cat.set_physics_process(false)
+	var step = func(seconds):
+		for i in roundi(seconds * 60.0):
+			cat._tick_safety(1.0 / 60.0)
+	for bubble in ["guardian_ready", "companion_bubble"]:
+		shield_time.call(false)
+		cat.set(bubble, true)
+		check(not cat.hit("ram", "") and cat.is_invulnerable, "29: %s absorbs a hit" % bubble)
+		step.call(0.3)
+		cat.grant_invulnerability(1.5)   # what the bomb does
+		step.call(1.4)
+		check(cat.is_invulnerable and not cat.hit("ram", ""), "29: a bomb after %s pops protects for its full time" % bubble)
+		step.call(0.2)
+		check(not cat.is_invulnerable, "29: ...and no longer")
+	cat.respawn()
+	step.call(1.0)
+	cat.grant_invulnerability(1.5)
+	step.call(1.4)
+	check(cat.is_invulnerable, "29: a bomb during the blinking protects for its full time")
+	cat.respawn()
+	cat.grant_invulnerability(0.6)
+	step.call(1.9)
+	check(cat.is_invulnerable, "29: ...and a short safety doesn't shorten the blinking")
+	step.call(0.2)
+	check(not cat.is_invulnerable, "29: ...which then ends")
+	shield_time.call(true)
+	step.call(5.0)
+	cat.grant_invulnerability(1.5)
+	step.call(5.0)
+	check(cat.is_invulnerable, "29: safety set by hand (tutorial) stays, also after a bomb")
+	cat.set_physics_process(true)
+
+	# the one-time warning: the HUD's own _process raises it, ahead of the banners that wait
+	var hud = main.hud
+	shield_time.call(true)
+	hud.hide_message()
+	game.tips_seen.erase("boss_contact")
+	hud.current_boss = saucer
+	hud.banner_busy = 1000.0   # a banner is up, others wait
+	hud.banner_queue.clear()
+	hud.queue_banner("CARD NAME", Color.WHITE)
+	var waiting = func(): return hud.banner_queue.map(func(b): return b[0])
+	cat.position = saucer.position - Vector2(saucer.contact_half.x + saucer.CONTACT_NEAR + 20.0, 0)
+	for i in 3:
+		await physics_frame
+		await process_frame
+	check(waiting.call() == ["CARD NAME"] and not game.tips_seen.has("boss_contact"), "29: no warning while the cat keeps its distance")
+	game.tutorial_mode = true
+	cat.position.x += 60.0
+	for i in 3:
+		await physics_frame
+		await process_frame
+	check(waiting.call() == ["CARD NAME"], "29: the tutorial has its own text")
+	game.tutorial_mode = false
+	for i in 3:
+		await process_frame
+	check(waiting.call() == [hud.CONTACT_HINT, "CARD NAME"], "29: DON'T TOUCH THE BOSS comes up once, first in line, when the cat comes close (%s)" % [waiting.call()])
+	check(saucer.CONTACT_NEAR >= 0.5 * cat.max_speed, "29: ...at least half a second before a cat at full speed touches it")
+	# ...and the first cat that dies of a touch is told why after she is back
+	game.tips_seen.erase("boss_contact_hit")
+	hud.banner_queue.clear()
+	game.lives = 3
+	game.player_hit.emit("ram", "grunt.ram")
+	game.player_hit.emit("shot", "mothership.ring")
+	await wait(1.1)
+	check(waiting.call().is_empty(), "29: a mouse's or a bullet's hit doesn't blame the boss")
+	hud.current_boss = null
+	hud._show_contact_hit()
+	check(waiting.call().is_empty() and not game.tips_seen.has("boss_contact_hit"), "29: a boss beaten meanwhile doesn't use the reason up")
+	hud.current_boss = saucer
+	hud.queue_banner(hud.CONTACT_HINT, Color.WHITE)
+	game.player_hit.emit("ram", "mothership.ram")
+	check(waiting.call() == [hud.CONTACT_HINT], "29: the reason waits for the respawn")
+	await wait(1.1)
+	check(waiting.call() == [hud.CONTACT_HIT_HINT], "29: the first touch is explained once the cat is back, instead of a warning still waiting")
+	hud.banner_queue.clear()
+	game.player_hit.emit("ram", "mothership.ram")
+	await wait(1.1)
+	check(waiting.call().is_empty(), "29: ...once ever")
+	hud.banner_busy = 0.0
+	hud.current_boss = null
+	saucer.queue_free()
+
+	# the tutorial's last step: no promise of a capture after a hit
+	game.tutorial_mode = true
+	change_scene_to_file("res://scenes/main.tscn")
+	for i in 3:
+		await process_frame
+	main = current_scene
+	cat = main.get_node("Shmitten")
+	var tutorial = main.get_node("Tutorial")
+	tutorial.step = tutorial.STEP_CARD
+	tutorial._show_step()
+	var text = func(): return tutorial.panel_label.text
+	check("you CAPTURE the card" in text.call(), "29: before a hit, step 7 promises the capture")
+	game.player_hit.emit("ram", "mecha_tank.ram")
+	check("You touched the boss" in text.call() and "try again" in text.call() and not "you CAPTURE" in text.call(), "29: after a touch it says what hurt, and that there is another try")
+	var trainer = tutorial.practice_boss
+	trainer.entering = false
+	await frames(2)
+	trainer.card_intro = 0
+	trainer.staff_note(3, 190.0)
+	tutorial.card_text_time = tutorial.CARD_TEXT_SECONDS - 0.1
+	game.player_hit.emit("shot", "mecha_tank.arc")
+	tutorial._process(1.0)
+	check("dodge the bullets" in text.call(), "29: the reason isn't replaced at once by the text about the notes")
+	tutorial._process(tutorial.CARD_TEXT_SECONDS)
+	check("Purple music notes" in text.call() and "try again" in text.call() and not "you CAPTURE" in text.call(), "29: the text about the notes doesn't promise a capture either")
+	game.player_hit.emit("shot", "mecha_tank.staff_note")
+	check("above or below ALL" in text.call() and "Ouch" in text.call(), "29: a note's hit keeps the advice about the lines")
+	tutorial._show_step()
+	check(not tutorial.card_spoiled and "you CAPTURE" in text.call(), "29: a new attempt starts clean")
+	main.get_node("GestureInput").bombed.emit()
+	check("costs the CAPTURE" in text.call() and "try again" in text.call(), "29: a bomb doesn't leave the promise standing")
+	tutorial.card_attempts = tutorial.CARD_ATTEMPTS_BEFORE_PASS - 1
+	tutorial._show_step()
+	check("Clear this one to finish" in text.call(), "29: the last attempt only asks to clear the card")
+	game.player_hit.emit("shot", "")
+	check("to finish" in text.call() and not "try again" in text.call(), "29: ...also after a hit")
+	check(tutorial.panel_label.get_line_count() <= 3, "29: the text keeps to three lines")
+
+	game.assist = keep[0]
+	game.lives = keep[1]
+	game.tips_seen = keep[2]
+	game.level_deaths = keep[3]
+	game.tutorial_mode = keep[4]
+	await _start_main()

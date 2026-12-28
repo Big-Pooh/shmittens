@@ -1,5 +1,9 @@
 # Changelog
 ## Unreleased
+- **Touching a boss is fair now:** only the middle 80% of a boss's picture hurts, so flying past just above or below one no longer costs a life (your shots still hit the whole boss). A boss flying in, or showing the name of its first attack, doesn't hurt you either, so you have time to get out of its way. But you can no longer sit inside a boss for free after a shield, bubble or bomb absorbed the first touch.
+  - The first time you come close to a boss, a line warns you: "DON'T TOUCH THE BOSS!" If one does cost you a life, the game says so once your cat is back.
+  - In the tutorial's boss fight, the text now says what hit you, and no longer promises a capture after a hit or a bomb.
+- **A bomb protects you for its full time:** if a bubble popped, or you were still blinking after a respawn, just before you used a CATNIP BOMB, the end of that short protection also ended the bomb's. Now the longest one counts.
 - **Touching a boss no longer defeats it:** flying into any boss used to cost you a life and win the fight on the spot. Now it still costs a life (a shield or bubble absorbs it), but the boss stays. In the tutorial, touching the practice boss no longer leaves you with nothing to do.
 - **You can hear your own shots in boss fights:** when a boss fired a ring of bullets, every bullet made its own sound at once. That was very loud and could cut off the sound of the shot you had just fired on the beat. Now a volley is one sound.
 - **Planets 5-8 tell their story properly:** their texts showed a stray "\n" in the middle.
