@@ -350,7 +350,7 @@ func _ko() -> void:
 	dim(0.72)
 	var r = game.result
 	words("KNOCKED OUT!", Vector2(640, 150), 78, PINK, 18)
-	fit(("+1 heart for the next try.  " if r.kos < 3 else "") + DuelWorlds.LIST[r.planet].about, Vector2(640, 240), 30, 1160.0, Color.WHITE)
+	fit(("+1 heart for the next try.  " if r.kos < 3 else "") + ("Bullets take hearts: keep the pink dot in the gaps!" if r.planet <= 3 else DuelWorlds.LIST[r.planet].about), Vector2(640, 240), 30, 1160.0, Color.WHITE)
 	cat_face(Vector2(640, 350), 3.4)
 	button("retry", Rect2(420, 450, 440, 96), "BACK TO THE BOSS" if r.at_boss else "TRY AGAIN", MINT, 36)
 	button("map", Rect2(420, 562, 212, 70), "MAP", Color(0.8, 0.72, 1.0), 26)

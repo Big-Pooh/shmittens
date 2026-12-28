@@ -234,6 +234,28 @@ func _dodging() -> void:
 			b.bullets.clear()
 			b._fire(from, Worlds.parse("0.......")[0])
 			check(b.bullets.size() == 3 and not b.bullets.any(func(s): return absf(s.v.angle_to(b.cat_pos - from)) < 0.1), "but not on the last heart of the first worlds")
+	var b2 = _turn("0...3...")   # the Saucer's ring and wave spare the last heart too
+	b2.planet = 1
+	b2.world = Worlds.LIST[1]
+	b2.in_boss = true
+	b2.hearts = 1
+	b2.cat_pos = b2.CAT_HOME
+	b2._fire(Vector2(940, 290), Worlds.parse("0.......")[0])
+	b2._fire(Vector2(940, 290), Worlds.parse(".0......")[0])
+	check(not b2.bullets.any(func(s): return absf(s.v.angle_to(b2.cat_pos - Vector2(940, 290))) < 0.1), "a boss of the first worlds spares the last heart as well")
+	for hits in [0, 1, 2]:   # of two notes, after a clean dodge
+		b2 = _turn("0...3...")
+		b2.hearts = 3
+		for n in b2.notes.slice(0, hits):
+			n.state = "perfect"
+		b2._judge_turn()
+		check(b2.hearts == (4 if hits else 3), "a clean dodge and %d of 2 notes" % hits)
+	b2 = _turn("0.3.")
+	b2.hearts = 3
+	for n in b2.notes:
+		n.state = "perfect"
+	b2._judge_turn()
+	check(b2.hearts == 3, "RAPID FIRE is too short to win a heart")
 	for job in [[3, 0.0], [4, 0.0], [4, 1.0]]:   # planet, share of turns dodged
 		Save.data.level = 1
 		g.planet = job[0]
@@ -255,6 +277,7 @@ func _dodging() -> void:
 					before = 4
 				elif b.turn == "ready":
 					worst = maxi(worst, before - b.hearts)
+				elif b.turn == "" and old == "mine":
 					healed += 1 if b.clean and b.hearts == 5 else 0
 					spoiled += 1 if b.clean == (b.hearts < 5) else 0
 				old = b.turn

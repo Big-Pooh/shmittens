@@ -346,7 +346,8 @@ func _phrase(tune: Array, length: float = 4.0, how: String = "") -> void:
 	turn = "ready"
 	if clean:
 		meter = minf(meter + 2.0, METER_FULL)
-		_heal()   # dodging keeps you alive, playing back does the damage
+		if lesson.is_empty() and not encore:
+			ui.pop("DODGED!", _over_cat(), MINT, 32, 0.8)
 	_bullets_to_sparks()
 	await until(mine - 0.4)
 	turn = "mine"
@@ -374,6 +375,8 @@ func _judge_turn() -> void:
 	stats.turns += 1
 	var real = notes.filter(func(x): return not x.fake)
 	var hits = real.filter(func(x): return x.state in ["perfect", "good"]).size()
+	if clean and hits * 2 >= real.size() and turn_len >= 4.0:   # both halves of the duel: dodge it, then play it
+		_heal()
 	if hits == real.size() and not wrong:
 		streak += 1
 		stats.perfect_turns += 1
@@ -451,8 +454,11 @@ func _fire(p: Vector2, note: Dictionary) -> void:
 	var aim = (cat_pos - p).normalized()
 	var turn_to = 1.0 if note.p % 2 == 0 else -1.0
 	# One bullet of every aimed volley flies straight at the cat, so standing still is never safe. Only
-	# on the last heart of the first two worlds is the cat between two bullets.
-	var miss_by = 0.5 if _gentle() and planet <= 1 and hearts == 1 else 0.0
+	# on the last heart of the first four worlds is the cat between two bullets.
+	var miss_by = 0.0
+	if _gentle() and hearts == 1:
+		miss_by = 0.5
+		what = "pair" if note.w == "ba" else "fan"
 	match what:
 		"pair":
 			for k in 2:
@@ -518,7 +524,7 @@ func _step_bullets(delta: float) -> void:
 			for k in 6:
 				born.append([s.p, s.v.normalized().rotated(TAU * k / 6.0) * 520.0 * _bullet_speed(), s.skin.replace("_orb", "_candy")])
 			s.age = 99.0
-		elif cat_safe <= 0.0 and turn == "theirs" and s.p.distance_to(cat_pos) < s.r + core:
+		elif clean and turn == "theirs" and s.p.distance_to(cat_pos) < s.r + core:
 			_ouch()
 			s.age = 99.0
 	for b in born:
@@ -528,25 +534,29 @@ func _step_bullets(delta: float) -> void:
 
 func _ouch() -> void:
 	clean = false
-	cat_safe = maxf((turn_start + turn_len - song.beat()) * song.spb, 1.0)   # a turn costs one heart at most
+	cat_safe = maxf((turn_start + turn_len - song.beat()) * song.spb, 1.0)   # blinks: a turn costs one heart at most
 	stats.hurt += 1
 	song.play("player_hit", -4.0)
 	shake = 14.0
 	flash = Color(1, 0.2, 0.35, 0.35)
-	ui.pop("OW!", screen(cat_pos + Vector2(0, -80)), Color(1, 0.4, 0.45), 40, 0.6)
+	ui.pop("OW!  -1 HEART" if lesson.is_empty() else "OW!", _over_cat(), Color(1, 0.4, 0.45), 36, 0.9)
 	if lesson.is_empty():
 		_lose_heart()
 
 
-func _gentle() -> bool:   # the first worlds: fewer bullets, shorter bosses
+func _gentle() -> bool:   # the first worlds: fewer bullets, shorter bosses, a safer last heart
 	return kind == "planet" and planet <= 3 and not side_b
 
 
 func _heal() -> void:
 	if hearts < hearts_max and lesson.is_empty() and kind != "jam" and not encore:
 		hearts += 1
-		var p = screen(cat_pos + Vector2(0, -80))
-		ui.pop("DODGED!  +1 HEART", Vector2(maxf(p.x, 200.0), p.y), MINT, 32, 1.0)
+		ui.pop("+1 HEART", _over_cat(), PINK, 32, 1.0)
+
+
+func _over_cat() -> Vector2:
+	var p = screen(cat_pos + Vector2(0, -80))
+	return Vector2(maxf(p.x, 160.0), p.y)
 
 
 func _lose_heart() -> void:
@@ -1211,7 +1221,7 @@ func _practice_tap() -> void:
 
 
 func _learn_to_dodge() -> void:
-	_teach(3, "THEIR TURN: DODGE", "Only the pink dot can be hit. Dodge a whole turn to win back a heart!")
+	_teach(3, "THEIR TURN: DODGE", "Only the pink dot on your cat can be hit. Slip it through the gaps!")
 	_enter(["grunt"])
 	for attempt in 4:
 		next_beat = 0.0
@@ -1461,11 +1471,12 @@ func _draw_floor() -> void:
 func _draw_fx() -> void:
 	var c = fx
 	var b = song.beat()
+	var ghost = 1.0 if clean else 0.35   # these can't hurt any more this turn
 	for s in bullets:
 		var sz = s.t.get_size() * s.s * (1.0 + 0.18 * pow(1.0 - (b - floorf(b)), 3.0))
-		c.draw_circle(s.p, s.r * 1.9, Color(PINK, 0.2))
+		c.draw_circle(s.p, s.r * 1.9, Color(PINK, 0.2 * ghost))
 		c.draw_set_transform(s.p, s.age * 4.0)
-		c.draw_texture_rect(s.t, Rect2(-sz / 2.0, sz), false)
+		c.draw_texture_rect(s.t, Rect2(-sz / 2.0, sz), false, Color(1, 1, 1, ghost))
 		c.draw_set_transform(Vector2.ZERO)
 	for m in beams:
 		var w = m.w * m.life
