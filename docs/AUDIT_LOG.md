@@ -2478,3 +2478,35 @@ Card 0 deaths a minute are within the H2 rule's ±10% (average 1.0 → 1.0 and 1
 - first-time-player: the tutorial can be finished after touching the boss (three attempts running). Nothing on screen says that touching hurts (item 29).
 
 **Tests:** 909 passing (21 new checks over phase 47's 888). Without the fixes they fail.
+
+## Phase 49: boss contact that reads fairly, backlog item 29 (auto-iteration loop, branch `auto/2026-12-28-boss-contact`)
+**Item:** backlog 29, the top open item (finding 12 of the 2026-12-27 audit). No new owner comments; the owner's playtest items are already in the backlog.
+
+**Step 0 of this run:** no open loop PRs (#35 was merged by the loop on 2026-12-27), nothing to merge.
+
+**Why:** since phase 48 a boss no longer dies when touched, so contact always costs something, and it wasn't fair: the round hitbox reached up to 37 px past the flat bosses, a boss flying in took a life, a cat could sit inside a boss once a contact was absorbed, and no text said that touching hurts.
+
+**Change:**
+- `Boss.touches()`: an ellipse of 80% of the picture (`contact_half`, from the texture's size), always inside the shot circle, which is unchanged. 75-100% of the ellipse is drawn boss, for all 11 bosses and both animation frames. Cheese Saucer: 82 px → 36 px above and below, 72 px left and right.
+- No contact while a boss flies in or shows its first card's name: 1 to 2 beats after it lands.
+- `Shmitten._check_boss_contact()` asks on every physics frame instead of waiting for the hitbox's signal.
+- **One safety countdown** (`_safe_left`) replaces a timer per grace. The end of a popped bubble's 0.6 s used to end a bomb's 1.5 s as well. The bug is older, but with contact asked every frame it became a sure death inside a boss.
+- HUD: "DON'T TOUCH THE BOSS! It hurts: stay on the left side" once, 300 px before contact, ahead of waiting banners; "YOU TOUCHED THE BOSS!..." once, after the respawn, for the first touch that costs a life.
+- Tutorial step 7 says what hit the cat (boss, music note, bullet) or that a bomb costs the capture, for 6 s, and what the attempt can still give.
+
+**Unchanged:** Conductor, judging, combo, attack timing, health, damage, patterns, spells, controls.
+
+**Bot playthroughs** (`--runs 4`): all 12 result files are byte-identical to main (run on d741680; the one later code commit touches only texts and safety set by hand). No bot touches a boss, so the runs show that nothing else moved, not how contact feels.
+
+**Reviewer panel** (6 independent agents, on the first version; qa-bug-hunter again on the fixes):
+- senior-game-designer: fix first. The warning came 0.19 s before contact and could wait behind other banners. Fixed. Next item: 30.
+- qa-bug-hunter: fix first (the bomb's safety cut short); fixed. On the re-check: merge, with three low findings, all fixed.
+- first-time-player: fix first. The tutorial's "Ouch" could vanish at once and didn't say what hit. Fixed, with most of its wording.
+- godot-code-reviewer: fix first. The still boss of the new tests could shoot on a slow machine; the HUD call was untested. Fixed.
+- rhythm-specialist: merge. Timing untouched. Corrected: the time to leave is 1 to 2 beats, not 2.
+- game-balance: merge. Point-blank Spread gains nothing from the smaller shape (the same damage at 81, 92 and 180 px).
+- Not done: the follow-ups under item 29.
+
+**Tests:** 975 passing (66 new checks over phase 48's 909).
+
+**Not proven:** no human has seen the texts in play. Whether 0.6 s after a popped bubble is enough to get out is a calculation.
