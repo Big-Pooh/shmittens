@@ -2,11 +2,11 @@
 """Bots play Musical Duel: GODOT=... python3 duel/tools/bots.py [--runs 4] [--planets 1-8] [--jam] [--level 1]
 
 Three players: skilled, average, clumsy (timing spread, share of notes they skip, share of turns they
-dodge at all). They model hands, not ears or eyes: they always know which notes to play, so blind and
+dodge at all), and "still", who plays well but never moves: it must get hurt on every planet. They model hands, not ears or eyes: they always know which notes to play, so blind and
 backwards turns are easier for them than for a person."""
 import argparse, concurrent.futures as cf, json, os, statistics as st, subprocess
 ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
-WHO = {"skilled": (0.025, 0.02, 1.0), "average": (0.055, 0.10, 0.8), "clumsy": (0.085, 0.24, 0.5)}
+WHO = {"skilled": (0.025, 0.02, 1.0), "average": (0.055, 0.10, 0.8), "clumsy": (0.085, 0.24, 0.5), "still": (0.025, 0.02, 0.0)}
 ap = argparse.ArgumentParser()
 ap.add_argument("--runs", type=int, default=4); ap.add_argument("--planets", default="1-8")
 ap.add_argument("--jam", action="store_true"); ap.add_argument("--level", type=int, default=1)

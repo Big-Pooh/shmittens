@@ -38,6 +38,7 @@ func _go() -> void:
 	await frames(3)
 	await _judging()
 	await _thumb()
+	await _dodging()
 	await _reviewed()
 	await _screens()
 	await _stopping()
@@ -211,6 +212,59 @@ func _thumb() -> void:
 			var first = b.notes.filter(func(x): return not x.fake)[0]
 			hit += 1 if first.state in ["perfect", "good", "holding"] else 0
 	check(firsts >= 4 and hit == firsts, "a thumb that was steering gets the first note every time (%d of %d)" % [hit, firsts])
+
+
+# Dodging has to matter on every planet, and must never be a wall (2026-12-28: a cat that stood still
+# was never hit on planet 4, and lost four hearts in one turn on planet 5).
+func _dodging() -> void:
+	for planet in 8:
+		var b = _turn("0...3...")
+		b.planet = planet
+		b.world = Worlds.LIST[planet]
+		b.cat_pos = b.CAT_HOME
+		var from = Vector2(900, 230)
+		var ok = true
+		for tune in ["0.......", "1.......", ".0......", ".1......"]:
+			b.bullets.clear()
+			b._fire(from, Worlds.parse(tune)[0])
+			ok = ok and b.bullets.any(func(s): return absf(s.v.angle_to(b.cat_pos - from)) < 0.001)
+		check(ok, "planet %d: every volley of the mice has a bullet for a cat that stands still" % (planet + 1))
+		if planet == 0:
+			b.hearts = 1
+			b.bullets.clear()
+			b._fire(from, Worlds.parse("0.......")[0])
+			check(b.bullets.size() == 3 and not b.bullets.any(func(s): return absf(s.v.angle_to(b.cat_pos - from)) < 0.1), "but not on the last heart of the first worlds")
+	for job in [[3, 0.0], [4, 0.0], [4, 1.0]]:   # planet, share of turns dodged
+		Save.data.level = 1
+		g.planet = job[0]
+		g.bot = {"sd": 0.0, "miss": 0.0, "dodge": job[1], "seed": 5}
+		g.fight("planet")
+		var b = g.battle
+		var worst = 0
+		var healed = 0
+		var spoiled = 0
+		var before = 4
+		var old = ""
+		for f in 60 * 45:
+			await process_frame
+			if g.battle != b or b.choosing:
+				break
+			if b.turn != old:
+				if b.turn == "theirs":
+					b.hearts = 4
+					before = 4
+				elif b.turn == "ready":
+					worst = maxi(worst, before - b.hearts)
+					healed += 1 if b.clean and b.hearts == 5 else 0
+					spoiled += 1 if b.clean == (b.hearts < 5) else 0
+				old = b.turn
+		if job[1] == 0.0:
+			check(worst == 1 and b.stats.hurt >= 2, "planet %d, standing still: hit (%d times), but one heart a turn at most (%d)" % [job[0] + 1, b.stats.hurt, worst])
+		else:
+			check(healed >= 2, "dodging a whole turn wins a heart back (%d times)" % healed)
+		check(spoiled == 0, "and only then")
+	g.bot = {}
+	g._end_fight()
 
 
 func _touch(pressed: bool) -> void:

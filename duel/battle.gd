@@ -346,6 +346,7 @@ func _phrase(tune: Array, length: float = 4.0, how: String = "") -> void:
 	turn = "ready"
 	if clean:
 		meter = minf(meter + 2.0, METER_FULL)
+		_heal()   # dodging keeps you alive, playing back does the damage
 	_bullets_to_sparks()
 	await until(mine - 0.4)
 	turn = "mine"
@@ -378,9 +379,6 @@ func _judge_turn() -> void:
 		stats.perfect_turns += 1
 		meter = minf(meter + 3.0, METER_FULL)
 		score += 250 * mini(streak, 8)
-		if hearts < hearts_max and lesson.is_empty() and kind != "jam" and not encore:
-			hearts += 1
-			ui.pop("+1", Vector2(60 + hearts * 40, 100), PINK, 30, 0.9)
 		if turn_len >= 4.0:
 			ui.pop("PERFECT TURN!" + (" x%d" % streak if streak > 1 else ""), Vector2(640, 485), GOLD, 46, 1.1)
 			song.play("cheer", -13.0)
@@ -446,17 +444,23 @@ func _fire(p: Vector2, note: Dictionary) -> void:
 		what = "pair"
 	if mode == "blind" and what != "fan":
 		what = "pair"   # room to listen
-	var fewer = 1 if level == 0 or (kind == "planet" and planet <= 3) else 0   # the first world is gentle
+	var fewer = 1 if level == 0 else 0
+	if _gentle():
+		fewer = 2 if planet <= 1 else 1
 	var more = 1 if level == 2 else 0
 	var aim = (cat_pos - p).normalized()
+	var turn_to = 1.0 if note.p % 2 == 0 else -1.0
+	# One bullet of every aimed volley flies straight at the cat, so standing still is never safe. Only
+	# on the last heart of the first two worlds is the cat between two bullets.
+	var miss_by = 0.5 if _gentle() and planet <= 1 and hearts == 1 else 0.0
 	match what:
 		"pair":
 			for k in 2:
-				_bullet(p, aim.rotated((k - 0.5) * 0.22) * speed * 1.08, skin + "_candy", 3.4, 10.0)
+				_bullet(p, aim.rotated((k - miss_by) * 0.22 * turn_to) * speed * 1.08, skin + "_candy", 3.4, 10.0)
 		"fan":
 			var count = 5 - fewer + more + (1 if in_boss else 0)
 			for k in count:
-				_bullet(p, aim.rotated((k - (count - 1) / 2.0) * 0.27) * speed, skin + "_orb", 3.2, 14.0)
+				_bullet(p, aim.rotated((k - (count - 1) / 2 - miss_by) * 0.27 * turn_to) * speed, skin + "_orb", 3.2, 14.0)
 		"wall":
 			var gap = clampi(int(cat_pos.y / 90.0) + (1 if note.p % 2 == 0 else -1), 1, 6)
 			for k in 8:
@@ -512,7 +516,7 @@ func _step_bullets(delta: float) -> void:
 		s.p += s.v * delta + Vector2(0, sin(s.age * 7.0) * s.sway - old)
 		if s.split > 0.0 and s.age >= s.split:
 			for k in 6:
-				born.append([s.p, s.v.normalized().rotated(TAU * (k + 0.5) / 6.0) * 520.0 * _bullet_speed(), s.skin.replace("_orb", "_candy")])
+				born.append([s.p, s.v.normalized().rotated(TAU * k / 6.0) * 520.0 * _bullet_speed(), s.skin.replace("_orb", "_candy")])
 			s.age = 99.0
 		elif cat_safe <= 0.0 and turn == "theirs" and s.p.distance_to(cat_pos) < s.r + core:
 			_ouch()
@@ -524,7 +528,7 @@ func _step_bullets(delta: float) -> void:
 
 func _ouch() -> void:
 	clean = false
-	cat_safe = 1.0
+	cat_safe = maxf((turn_start + turn_len - song.beat()) * song.spb, 1.0)   # a turn costs one heart at most
 	stats.hurt += 1
 	song.play("player_hit", -4.0)
 	shake = 14.0
@@ -532,6 +536,17 @@ func _ouch() -> void:
 	ui.pop("OW!", screen(cat_pos + Vector2(0, -80)), Color(1, 0.4, 0.45), 40, 0.6)
 	if lesson.is_empty():
 		_lose_heart()
+
+
+func _gentle() -> bool:   # the first worlds: fewer bullets, shorter bosses
+	return kind == "planet" and planet <= 3 and not side_b
+
+
+func _heal() -> void:
+	if hearts < hearts_max and lesson.is_empty() and kind != "jam" and not encore:
+		hearts += 1
+		var p = screen(cat_pos + Vector2(0, -80))
+		ui.pop("DODGED!  +1 HEART", Vector2(maxf(p.x, 200.0), p.y), MINT, 32, 1.0)
 
 
 func _lose_heart() -> void:
@@ -866,7 +881,7 @@ func _boss_fight() -> void:
 	var real = 0
 	for p in world.phrases:
 		real += DuelWorlds.parse(DuelWorlds.phrase(p).t).filter(func(x): return not x.fake).size()
-	hp_max = maxf(real * 1.62 * [0.85, 1.0, 1.1][level], 10.0)
+	hp_max = maxf(real * 1.62 * [0.85, 1.0, 1.1][level] * (0.8 if _gentle() else 1.0), 10.0)
 	hp = hp_max
 	hp_floor = 1.0
 	var i = 0
@@ -1196,7 +1211,7 @@ func _practice_tap() -> void:
 
 
 func _learn_to_dodge() -> void:
-	_teach(3, "THEIR TURN: DODGE", "Only the pink dot on your cat can be hit. Slip it through the gaps!")
+	_teach(3, "THEIR TURN: DODGE", "Only the pink dot can be hit. Dodge a whole turn to win back a heart!")
 	_enter(["grunt"])
 	for attempt in 4:
 		next_beat = 0.0
