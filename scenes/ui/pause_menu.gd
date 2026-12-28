@@ -11,6 +11,7 @@ var panel: PanelContainer
 var offset_label: Label
 var offset_slider: HSlider
 var settings: SettingsMenu
+var quit: Button
 
 
 func _ready():
@@ -65,7 +66,7 @@ func _build():
 	bug.text = "Report a bug"
 	bug.pressed.connect(func(): Game.open_bug_report())
 	box.add_child(bug)
-	var quit = Button.new()
+	quit = Button.new()
 	quit.text = "Quit to title"
 	quit.pressed.connect(quit_to_title)
 	box.add_child(quit)
@@ -88,6 +89,7 @@ func toggle():
 	if not paused:
 		settings.close()
 	if paused:
+		quit.text = "Quit to title (ends this run)" if Game.run else "Quit to title"
 		offset_slider.set_value_no_signal(Conductor.offset_ms)
 		_update_label()
 	var crosshair = get_tree().current_scene.get_node_or_null("Crosshair")

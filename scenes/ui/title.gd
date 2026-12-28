@@ -88,7 +88,7 @@ func _ready():
 		var run = Button.new()
 		run.name = "ZoomiesRun"
 		run.text = "ZOOMIES RUN" if Game.run_unlocked() else "ZOOMIES: beat planet %d" % ZoomiesRun.UNLOCK_LEVEL
-		run.tooltip_text = "4 planets, 9 lives, and a treat to pick before each one.  Best: %s" % Game.best_score_text("zoomies")
+		run.tooltip_text = "%d planets, %d lives, and a treat to pick before each planet.  Best: %s   on HARD: %s" % [ZoomiesRun.STOPS, ZoomiesRun.LIVES, Game.best_score_text("zoomies"), Game.best_score_text("zoomies_hard")]
 		run.disabled = not Game.run_unlocked()
 		run.pressed.connect(start_run)
 		buttons.add_child(run)
@@ -338,7 +338,7 @@ func start_level(index: int):
 
 func start_run():
 	if Game.is_touhou():   # (Settings can change it while this screen is open)
-		Game.toast("NOT IN BULLET HELL", "Choose HARD or an easier difficulty in SETTINGS for a ZOOMIES RUN", false)
+		Game.toast("NOT IN BULLET HELL", "Pick HARD or easier in SETTINGS first", false)
 		return
 	Game.begin_run(randi())
 	get_tree().change_scene_to_file(MAIN_SCENE)

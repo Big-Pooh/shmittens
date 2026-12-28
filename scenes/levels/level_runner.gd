@@ -87,7 +87,7 @@ func start_level(index: int, resume_wave: int = 0):
 	Game.set_level(level_index, level().waves.size(), from_wave > 0)
 	if Game.run:
 		Game.start_run_planet()
-	if Conductor.track == level().track and Conductor.playing:
+	if Conductor.track == level().track and Conductor.playing and Game.run == null:   # (a run's first planet: from the top)
 		Conductor.set_layers(Game.multiplier() + 1)   # the interlude already plays this planet's song
 	else:
 		Conductor.play(level().track, Game.multiplier() + 1)
@@ -298,6 +298,7 @@ func _start_boss_intro():
 	checkpoint_gun = Game.gun_level
 	bars_to_wait = BOSS_INTRO_BARS
 	Game.set_twist("")   # twists are for the mice; bosses keep their own spell cards
+	Game.fill_run_charges()
 	boss = Levels.create_boss(level_index)
 	Game.set_wave(-1)   # HUD shows BOSS
 	# switching tracks restarts the bar count, so the intro is measured in boss-music bars
@@ -350,6 +351,7 @@ func _on_boss_died(_boss):
 		state = State.CLEARED
 		bars_to_wait = CLEARED_BARS if Game.run.finished else WAIT_FOR_PICK
 		_set_safe(true)
+		Conductor.set_layers(2)   # calm while the player reads and picks
 		Game.set_dancing(false)
 		level_cleared.emit(level_index)
 		return

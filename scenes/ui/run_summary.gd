@@ -8,7 +8,8 @@ class_name RunSummary
 signal again
 signal leave
 
-const GUARD = 1.0   # the player may still be tapping
+const GUARD = 1.0       # the player may still be pressing things
+const PAD_GUARD = 2.5   # A is also the shoot button, tapped on every beat
 
 var new_best: bool = false
 var time: float = 0.0
@@ -30,12 +31,12 @@ func _ready():
 	add_child(bg)
 	var stop: int = maxi(run.stop, 0)
 	var won: bool = run.finished
-	add_child(TreatPick.line("YOU RAN THE WHOLE TRIP!" if won else "THE ZOOMIES ARE OVER", 48, UiTheme.GOLD, 60))
+	add_child(TreatPick.line("YOU RAN THE WHOLE TRIP!" if won else "OUT OF LIVES!", 48, UiTheme.GOLD, 60))
 	var where: String = "%d lives left:  +%d" % [Game.lives, Game.lives * ZoomiesRun.LIFE_BONUS] if won else "You got to %s of planet %d of %d" % ["the boss" if Game.wave < 0 else "wave %d" % maxi(Game.wave, 1), stop + 1, ZoomiesRun.STOPS]
 	add_child(TreatPick.line(where, 22, Color(0.9, 0.9, 1), 130))
 	add_child(RunRoute.create(run, Vector2(640, 220)))
 	add_child(TreatPick.line("SCORE  %06d" % Game.score, 40, UiTheme.GOLD, 320))
-	var best: String = "best " + Game.best_score_text("zoomies")
+	var best: String = "best " + Game.best_score_text(run.score_key())
 	if new_best:
 		best = "NEW BEST WITH HELP!" if Game.run_had_help() else "NEW BEST!"
 	add_child(TreatPick.line(best, 22, UiTheme.PINK_LIGHT, 376))
@@ -55,7 +56,10 @@ func _ready():
 		button.custom_minimum_size = Vector2(240, 48)
 		button.pressed.connect(_go.bind(b[2]))
 		row.add_child(button)
-	add_child(TreatPick.line("Every run draws new planets, waves and treats", 17, Color(0.75, 0.75, 0.9), 630))
+	var tip: String = "Every run draws new waves and treats"
+	if not won and Game.challenge == Game.Challenge.NORMAL and not Game.relaxed_mode:
+		tip += "      Too tough?  Try RELAXED in SETTINGS on the title screen"
+	add_child(TreatPick.line(tip, 17, Color(0.75, 0.75, 0.9), 630))
 
 
 func _process(delta: float):
@@ -71,7 +75,7 @@ func _go(where: Signal):
 
 func _input(event: InputEvent):
 	var pad_a: bool = event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A
-	if event.is_action_pressed("restart") or pad_a:
+	if event.is_action_pressed("restart") or (pad_a and time >= PAD_GUARD):
 		get_viewport().set_input_as_handled()
 		_go(again)
 	elif event.is_action_pressed("pause"):

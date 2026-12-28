@@ -6132,6 +6132,8 @@ func _press(action: String):
 	root.push_input(event)
 
 
+const GOLDEN_RUN = "[1, 2, 4, 6] [0, 1, 2, 5, 7, 8] [\"snack\", \"bubble\", \"claws\"]"
+
 func _zoomies_tests():
 	var keep = {}
 	for key in ["unlocked_level", "planet_records", "best_scores", "best_scores_help", "demo_override", "story_complete", "hard_cleared", "challenge", "weapon", "tips_seen", "assist", "relaxed_mode", "planet_game_overs", "planet_game_overs_level"]:
@@ -6164,7 +6166,12 @@ func _zoomies_tests():
 	check(Levels.LEVELS.all(func(l): return l.waves.size() == 10), "13: the story keeps all its waves")
 	var a = Run.create(77, 8)
 	var b = Run.create(77, 8)
+	check(a.offer() == a.offer(), "13: asking twice doesn't roll the treats again")
 	check(a.planets == b.planets and a.waves == b.waves and a.offer() == b.offer(), "13: the same seed gives the same trip and treats")
+
+	# the same seed on every machine: the daily run (backlog 15) needs it
+	var golden = Run.create(77, 8)
+	check("%s %s %s" % [golden.planets, golden.waves[0], golden.offer()] == GOLDEN_RUN, "13: seed 77 is still the same trip (%s %s %s)" % [golden.planets, golden.waves[0], golden.offer()])
 
 	# --- the offers
 	var ok = true
@@ -6221,6 +6228,24 @@ func _zoomies_tests():
 	pick.time = pick.GUARD
 	_press("shoot")
 	check(game.run.treats.is_empty() and game.level_judged == judged, "13: SPACE picks nothing (and doesn't shoot) until a treat is chosen")
+	pick._process(0.0)
+	var over_card = InputEventMouseMotion.new()
+	over_card.position = pick.cards[2].position + Vector2(100, 100)
+	over_card.global_position = over_card.position
+	root.push_input(over_card, true)
+	await process_frame
+	_press("shoot")
+	check(game.run.treats.is_empty(), "13: ...also with the mouse, still aimed at the boss, over a card")
+	game.charges = 2
+	game.overdrive = 1
+	_press("bomb")
+	_press("overdrive")
+	check(game.charges == 2 and game.overdrive == 1, "13: no bomb and no overdrive wasted behind the card")
+	game.overdrive = 0
+	main.get_node("PauseMenu").toggle()
+	_press("weapon_1")
+	check(game.run.treats.is_empty() and "ends this run" in main.get_node("PauseMenu").quit.text, "13: paused, the card takes no keys, and the menu says that quitting ends the run")
+	main.get_node("PauseMenu").toggle()
 	pick.choose(1)
 	_press("shoot")
 	check(Array(game.run.treats) == [pick.offers[1]] and game.weapon == weapon, "13: SPACE takes the chosen treat")
@@ -6228,12 +6253,12 @@ func _zoomies_tests():
 	check(runner.state == runner.State.INTRO and game.run.stop == 0 and runner.level_index == game.run.planets[0], "13: then the first planet begins")
 	check(not game.safe_phase and game.wave_total == Run.WAVES_PER_STOP, "13: ...with 6 waves")
 	await _start_run(5)
-	main.treat_pick.time = 1.0
+	main.treat_pick.time = 2.0
 	var second = main.treat_pick.offers[2]
 	_press("weapon_3")
 	check(Array(game.run.treats) == [second], "13: 3 takes the third treat")
 	await _start_run(5)
-	main.treat_pick.time = 1.0
+	main.treat_pick.time = 2.0
 	var card = main.treat_pick.cards[0]
 	card.pressed.emit()
 	card.pressed.emit()
@@ -6257,7 +6282,10 @@ func _zoomies_tests():
 		boss.queue_free()
 		if stop < Run.STOPS - 1:
 			check(game.safe_phase and is_instance_valid(main.treat_pick) and not main.treat_pick.done, "13: a treat after boss %d" % (stop + 1))
-			main.treat_pick.time = 1.0
+			main.treat_pick.time = 2.0
+			game.score = 100 + stop
+			main.treat_pick._process(0.0)
+			check("%06d" % game.score in main.treat_pick.status.text, "13: the card shows the score with the last card's bonus")
 			main.treat_pick.take(0)
 	check(game.run.finished and game.run.treats.size() == Run.STOPS, "13: the trip ends with 4 treats")
 	game.score = 500
@@ -6278,7 +6306,7 @@ func _zoomies_tests():
 	check(main.name == "Main" and game.run.run_seed != old_seed and game.run.stop == -1 and game.lives == Run.LIVES and game.score == 0, "13: R starts a different run")
 
 	# --- the last life
-	main.treat_pick.time = 1.0
+	main.treat_pick.time = 2.0
 	main.treat_pick.take(0)
 	main.level_runner._on_bar(0)
 	cat = main.get_node("Shmitten")
@@ -6333,16 +6361,31 @@ func _zoomies_tests():
 	game.reset_combo()
 	check(main.companions.count() == 1, "13: ...and stays when the combo breaks")
 	with.call("paws")
+	conductor.time_override = 40.0 * conductor.seconds_per_beat
+	game.combo = 4
+	game.register_judgement(0)
+	check(game.combo == 0, "13: STEADY PAWS: not spent on a combo of 4")
 	game.combo = 7
 	game.register_judgement(0)
-	check(game.combo == 7, "13: STEADY PAWS: one miss is forgiven")
+	game.register_judgement(0)
+	check(game.combo == 7, "13: STEADY PAWS: one miss is forgiven, a double tap too")
+	conductor.time_override = 42.0 * conductor.seconds_per_beat
 	game.register_judgement(0)
 	check(game.combo == 0, "13: ...but not two in a row")
 	with.call("fever")
-	game.combo = game.FEVER_EVERY - 1
-	game.register_judgement(2)
-	check(game.fever_beats == game.FEVER_BEATS * 2, "13: DOUBLE FEVER")
+	game._fever_rest = 0
 	game.fever_beats = 0
+	var on_beats = 0
+	game.combo = 0
+	for i in 240:   # two judged taps on every beat
+		game._on_beat(i)
+		game.register_judgement(2)
+		game.register_judgement(2)
+		on_beats += int(game.is_fever())
+	check(on_beats > 120 and on_beats <= 168, "13: QUICK FEVER: often, but never permanent, even with double taps (%d of 240 beats)" % on_beats)
+	game.fever_beats = 0
+	game.overdrive = 0
+	conductor.time_override = -1.0
 	with.call("bubble")
 	cat.guardian_ready = false
 	cat.guardian_timer = Run.BUBBLE_SECONDS - 0.01
@@ -6350,7 +6393,15 @@ func _zoomies_tests():
 	cat._process(0.02)
 	check(cat.guardian_ready, "13: BUBBLE BATH: a bubble, on HARD too")
 	game.challenge = 0
+	game.assist = 1   # RELAXED's guardian comes every 10 s
+	cat.guardian_ready = false
+	cat.guardian_timer = cat.GUARDIAN_RECHARGE[1] / 2.0 - 0.01
+	cat._process(0.02)
+	check(cat.guardian_ready, "13: BUBBLE BATH makes a guardian you already have twice as quick")
+	game.assist = 0
+	game.gun_level = 1
 	with.call("yarn")
+	check(game.gun_level == 3, "13: YARN KNOT: 2 gun levels at once")
 	game.gun_level = 4
 	game.lives = 5
 	game.lose_life()
@@ -6363,6 +6414,40 @@ func _zoomies_tests():
 	game.overdrive = 0
 	game.start_run_planet()
 	check(game.overdrive == 1, "13: CATNIP STASH: a planet starts with an overdrive")
+	game.charges = 0
+	game.start_run_planet()
+	check(game.overdrive == 1 and game.charges == 1, "13: ...or a spell charge if one is still banked")
+	game.overdrive = 2
+	game.start_run_planet()
+	check(game.overdrive == 1, "13: ...also while the last one burns")
+	game.overdrive = 0
+	game.run.stop = 2
+	game.gun_level = 1
+	game.start_run_planet()
+	check(game.gun_level == 3, "13: the third planet starts with a gun of at least Lv 3")
+	game.gun_level = 5
+	game.start_run_planet()
+	check(game.gun_level == 5, "13: ...a better one stays")
+	# HARD has its own best, only for a run played there from the start
+	game.run.hard = true
+	check(game.run.score_key() == "zoomies_hard", "13: HARD has its own best score")
+	game.challenge = 0
+	game._process(0.01)
+	check(game.run.score_key() == "zoomies", "13: ...lost by switching to NORMAL on the way")
+	# leaving after the last boss, before the end card
+	game.run.finished = true
+	game.score = 900000
+	game.lives = 1
+	game.bank_run()
+	game.bank_run()
+	check(game.score == 900000 + Run.LIFE_BONUS and game.best_scores.zoomies == game.score, "13: a finished run is banked once")
+	game.run.banked = false
+	game.score = 950000
+	change_scene_to_file("res://scenes/ui/title.tscn")
+	for i in 3:
+		await process_frame
+	check(game.best_scores.zoomies == 950000 + Run.LIFE_BONUS, "13: ...also when the player leaves before the end card")
+	await _start_run(3)
 	game.hard_cleared = true
 	game.set_difficulty("touhou")
 	check(game.challenge == game.Challenge.HARD, "13: the pause menu can't switch a run to BULLET HELL")

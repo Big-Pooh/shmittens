@@ -9,13 +9,14 @@ class_name ZoomiesRun
 #   - LIVES lives for the whole trip and no refills: when they are gone the run is over.
 # Everything random comes from `run_seed`, so the same seed gives the same trip and the same offers
 # (the daily run, backlog 15, needs that). Game.run holds the current run, null in every other mode.
-# Not in BULLET HELL. A run never touches the story's progress, ranks or stars.
+# Not in BULLET HELL. A run never touches the story's progress, ranks or stars; captured cards and the
+# lifetime counts behind trophies do count.
 
 const STOPS = 4
 const WAVES_PER_STOP = 6
 const OFFERS = 3
 const LIVES = 9
-const LIFE_BONUS = 1000        # points per life left at the end of a finished run
+const LIFE_BONUS = 5000        # points per life left at the end of a finished run
 const UNLOCK_LEVEL = 4         # Game.unlocked_level once planet 4 (the end of world 1) is cleared
 const TWIST_FROM = 2           # the planet's twist starts at the 3rd wave (also on planet 1)
 
@@ -23,20 +24,23 @@ const TWIST_FROM = 2           # the planet's twist starts at the 3rd wave (also
 const TREATS = {
 	"milk": {"name": "WARM MILK", "text": "+2 lives, right now"},
 	"claws": {"name": "SHARP CLAWS", "text": "Your shots do 25% more damage"},
-	"nose": {"name": "CHEESE NOSE", "text": "All cheese flies to you, and 11 cheese make a spell charge (not 15)"},
-	"pip": {"name": "LOYAL PIP", "text": "Pip flies with you for the whole run, even without a combo"},
+	"nose": {"name": "CHEESE NOSE", "text": "Cheese and other pickups fly to you. 11 cheese make a spell charge, not 15"},
+	"pip": {"name": "LOYAL PIP", "text": "Pip flies and shoots with you for the whole run, combo or not"},
 	"paws": {"name": "STEADY PAWS", "text": "Every 8 seconds, one off-beat shot doesn't break your combo"},
-	"fever": {"name": "DOUBLE FEVER", "text": "FEVER lasts twice as long (24 on-beat shots in a row start it)"},
-	"bubble": {"name": "BUBBLE BATH", "text": "A bubble takes one hit for you. A new one comes after 20 seconds"},
-	"yarn": {"name": "YARN KNOT", "text": "Getting hit never costs you a gun level"},
-	"snack": {"name": "SPELL SNACK", "text": "You start every planet with 3 spell charges"},
-	"stash": {"name": "CATNIP STASH", "text": "You start every planet with an OVERDRIVE ready (press F)"},
+	"fever": {"name": "QUICK FEVER", "text": "FEVER (stronger, piercing shots) comes after 12 on-beat hits in a row, not 24"},
+	"bubble": {"name": "BUBBLE BATH", "text": "A bubble takes a hit for you. A new one comes every 20 seconds or faster"},
+	"yarn": {"name": "YARN KNOT", "text": "+2 gun levels now, and getting hit never costs you one"},
+	"snack": {"name": "SPELL SNACK", "text": "3 spell charges at the start of every planet and every boss"},
+	"stash": {"name": "CATNIP STASH", "text": "You start every planet with an OVERDRIVE ready: a giant rainbow beam (press %s)"},
 }
 const MILK_LIVES = 2
 const CLAWS_DAMAGE = 1.25
 const NOSE_CHEESE_PER_CHARGE = 11
 const PAWS_SECONDS = 8.0
-const FEVER_TIMES = 2
+const PAWS_MIN_COMBO = 5        # a shorter combo isn't worth the forgiven miss
+const FEVER_EVERY = 12
+const FEVER_REST_BEATS = 10     # ...but never again sooner than this: 8 beats on, 4 off at best, also with double taps
+const YARN_LEVELS = 2
 const BUBBLE_SECONDS = 20.0
 
 var run_seed: int = 0
@@ -45,8 +49,11 @@ var waves: Array[Array] = []        # each stop's drawn waves, as indices into i
 var stop: int = -1                  # current stop, -1 before the first pick
 var treats: Array[String] = []      # treats picked so far
 var finished: bool = false          # the last boss is down
+var banked: bool = false            # the life bonus and the best score are settled (once)
+var hard: bool = false              # played on HARD from the first planet on: it has its own best score
 var _levels: Array[Dictionary] = [] # each stop's level data with only the drawn waves
 var _last_offer: Array[String] = []
+var _offered_at: int = -2           # the stop _last_offer was drawn for
 
 
 # open_planets: how many planets (from the first) the trip may visit; at least STOPS.
@@ -103,6 +110,9 @@ func is_last_stop() -> bool:
 # The treats to choose from before the next stop: none already picked, and none of the ones just
 # turned down while there are others.
 func offer() -> Array[String]:
+	if _offered_at == stop:
+		return _last_offer   # asking again doesn't roll again
+	_offered_at = stop
 	var rng = RandomNumberGenerator.new()
 	rng.seed = hash([run_seed, stop])
 	var fresh: Array = TREATS.keys().filter(func(t): return not has(t) and not _last_offer.has(t))
@@ -113,6 +123,16 @@ func offer() -> Array[String]:
 		out.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
 	_last_offer = out
 	return out
+
+
+func score_key() -> String:
+	return "zoomies_hard" if hard else "zoomies"
+
+
+# What the treat's card says (with the key of the device in use).
+static func describe(treat: String) -> String:
+	var text: String = TREATS[treat].text
+	return text % Game.btn("F", "Y") if "%s" in text else text
 
 
 static func icon(treat: String) -> Texture2D:

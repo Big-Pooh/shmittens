@@ -90,6 +90,8 @@ func _process(delta):
 
 
 func _exit_tree():
+	if Game.run and Game.run.finished:
+		Game.bank_run()   # left between the last boss and the end card
 	Game.save_session("left_game")
 	Engine.time_scale = 1.0
 	Game.drawing = false
@@ -105,7 +107,7 @@ func _on_level_started(index: int):
 		hud.show_message("ENDLESS\nbest %s" % Game.best_score_text("endless"))
 		return
 	if Game.run:
-		hud.show_message("PLANET %d OF %d - %s\n%d waves and a boss" % [Game.run.stop + 1, ZoomiesRun.STOPS, Levels.LEVELS[index].title, ZoomiesRun.WAVES_PER_STOP])
+		hud.show_message("PLANET %d OF %d - %s\n%d waves and a boss\nYour gun: Lv %d" % [Game.run.stop + 1, ZoomiesRun.STOPS, Levels.LEVELS[index].title, ZoomiesRun.WAVES_PER_STOP, Game.gun_level])
 		return
 	var level = Levels.LEVELS[index]
 	# 0.D5 step 2: a retry gives back the gun level its checkpoint began with, minus one
@@ -162,11 +164,7 @@ func _offer_treat():
 
 # The last boss is down, or the last life is gone.
 func _end_run():
-	if Game.run.finished:
-		Game.score += Game.lives * ZoomiesRun.LIFE_BONUS
-		Game.score_changed.emit(Game.score)
-		Game.track("zoomies_finished")
-	var is_best: bool = Game.record_score("zoomies")
+	var is_best: bool = Game.bank_run()
 	level_runner.stop()
 	Game.safe_phase = true   # nothing left to fight, and taps on the end card don't count
 	crosshair.set_captured(false)

@@ -520,6 +520,8 @@ func begin_run(run_seed: int) -> void:
 	overdrive = 0
 	mech_parts = 0
 	_steady_ready_at = -1.0
+	_fever_rest = 0
+	run.hard = challenge == Challenge.HARD
 	track("zoomies_runs")
 
 
@@ -534,6 +536,8 @@ func end_run() -> void:
 
 
 func take_treat(id: String) -> void:
+	if run == null:
+		return
 	run.treats.append(id)
 	track("treat_" + id)
 	if id == "milk":
@@ -541,22 +545,55 @@ func take_treat(id: String) -> void:
 		lives_changed.emit(lives)
 	elif id == "nose":
 		add_cheese(0)   # the meter is shorter now: it may already be full
+	elif id == "yarn":
+		add_gun_level(ZoomiesRun.YARN_LEVELS)
 
 
 # Called when a planet of the run begins (after set_level).
 func start_run_planet() -> void:
+	# a gun floor of 1, 2, 3, 4: the mice of later planets are built for a gun that has grown (game-balance)
+	add_gun_level(maxi(run.stop + 1 - gun_level, 0))
+	fill_run_charges()
+	if has_treat("stash"):
+		if overdrive == 1:
+			add_charge()   # one is still banked: a spell instead
+		else:
+			set_overdrive(1)   # (also while the last one still burns: that one ends without touching it)
+
+
+# SPELL SNACK: at the start of every planet and every boss.
+func fill_run_charges() -> void:
 	if has_treat("snack"):
 		add_charge(MAX_CHARGES)
-	if has_treat("stash") and overdrive == 0:
-		set_overdrive(1)
 
 
-# STEADY PAWS: true when this miss is forgiven (one every PAWS_SECONDS of play).
+# The end of a run: the bonus for the lives left (only for a finished one) and the best score. Once per
+# run, also when the player leaves before the end card. Returns true for a new best.
+func bank_run() -> bool:
+	if run == null or run.banked:
+		return false
+	run.banked = true
+	if run.finished:
+		score += lives * ZoomiesRun.LIFE_BONUS
+		score_changed.emit(score)
+		track("zoomies_finished")
+	return record_score(run.score_key())
+
+
+# STEADY PAWS: true when this miss is forgiven (one every PAWS_SECONDS of play; a nervous second tap in
+# the same beat is the same miss).
 var _steady_ready_at: float = -1.0
+var _steady_beat: int = NO_BEAT
 
 func _steady_paws() -> bool:
-	if combo <= 0 or not has_treat("paws") or play_time < _steady_ready_at:
+	if combo < ZoomiesRun.PAWS_MIN_COMBO or not has_treat("paws"):
 		return false
+	var beat_index = int(round(Conductor.beat_position()))
+	if beat_index == _steady_beat:
+		return true
+	if play_time < _steady_ready_at:
+		return false
+	_steady_beat = beat_index
 	_steady_ready_at = play_time + ZoomiesRun.PAWS_SECONDS
 	return true
 
@@ -797,8 +834,8 @@ func register_judgement(judgement: int):
 		combo += 1
 		if combo % BATTERY_EVERY == 0:
 			reward.emit("battery")
-		if combo % FEVER_EVERY == 0:
-			fever_beats = FEVER_BEATS * (ZoomiesRun.FEVER_TIMES if has_treat("fever") else 1)
+		if _starts_fever():
+			fever_beats = FEVER_BEATS
 			fever_changed.emit(true)
 		if combo % MECH_COMBO == 0:
 			add_mech_part("combo")
@@ -808,6 +845,18 @@ func register_judgement(judgement: int):
 	judged.emit(judgement)
 	combo_changed.emit(combo, multiplier())
 	Conductor.set_layers(4 if is_fever() else multiplier() + 1)
+
+
+# QUICK FEVER (a treat): twice as often, with a rest in between so FEVER never becomes permanent.
+var _fever_rest: int = 0   # beats
+
+func _starts_fever() -> bool:
+	if not has_treat("fever"):
+		return combo % FEVER_EVERY == 0
+	if combo % ZoomiesRun.FEVER_EVERY != 0 or _fever_rest > 0:
+		return false
+	_fever_rest = ZoomiesRun.FEVER_REST_BEATS
+	return true
 
 
 # v0.12 playtest: "I never used the spread gun" -> when armoured mice / turrets show up and
@@ -918,6 +967,7 @@ func _charge_yarn_miss() -> void:
 func _forget_yarn_beats(_track := "") -> void:
 	_yarn_hit_beat = NO_BEAT
 	_yarn_miss_beat = NO_BEAT
+	_steady_beat = NO_BEAT
 
 
 func _set_yarn_hits(value: int) -> void:
@@ -1050,6 +1100,8 @@ func _process(delta):
 	if assist > 0:   # counted in play, not in the pause menu: ticking RELAXED on and off there is free
 		level_had_help = true
 		score_had_help = true
+	if run and challenge != Challenge.HARD:
+		run.hard = false
 	if challenge == Challenge.NORMAL and wave != 0:   # wave 0 = the planet's intro: still free to choose
 		level_below_hard = true
 	if was and not second_wind_active():
@@ -1261,7 +1313,7 @@ func record_level_clear(level_index: int):
 	var had_run: bool = run_unlocked()
 	unlocked_level = max(unlocked_level, min(level_index + 1, LEVEL_COUNT - 1))
 	if run_unlocked() and not had_run:
-		toast("NEW MODE!  ZOOMIES RUN", "4 planets, 9 lives, a treat before each one. Find it on the title screen")
+		toast("NEW MODE!  ZOOMIES RUN", "%d planets, %d lives, a treat before each planet.\nPlay it from the title screen" % [ZoomiesRun.STOPS, ZoomiesRun.LIVES])
 	record_score("level%d" % (level_index + 1))
 	save_settings()
 
@@ -1313,11 +1365,13 @@ func _on_beat(_n: int):
 		combo_grace_beats -= 1
 		if combo_grace_beats == 0:
 			end_cast_grace()
+	_fever_rest = maxi(_fever_rest - 1, 0)
 	if fever_beats > 0:
 		fever_beats -= 1
 		if fever_beats == 0:
 			fever_changed.emit(false)
-			Conductor.set_layers(multiplier() + 1)
+			if run == null or not safe_phase:   # (the treat card keeps its calm music)
+				Conductor.set_layers(multiplier() + 1)
 
 
 func set_wave(value: int):

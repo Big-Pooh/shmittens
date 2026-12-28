@@ -111,7 +111,7 @@ func _on_difficulty(index: int):
 func _sync_difficulty():
 	var current = "relaxed" if Game.relaxed_mode else DIFFICULTIES[1 + Game.challenge]
 	difficulty.select(DIFFICULTIES.find(current))
-	difficulty.set_item_disabled(3, not Game.hard_cleared)
+	difficulty.set_item_disabled(3, not Game.hard_cleared or Game.run != null)   # no BULLET HELL in a ZOOMIES RUN
 	relaxed.set_pressed_no_signal(Game.relaxed_mode)
 
 

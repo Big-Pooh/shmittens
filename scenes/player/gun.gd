@@ -149,8 +149,8 @@ func pulse():
 
 
 func unleash_overdrive() -> bool:
-	if Game.overdrive != 1 or not player.can_shoot():
-		return false
+	if Game.overdrive != 1 or not player.can_shoot() or not get_tree().get_nodes_in_group("overdrive_beams").is_empty():
+		return false   # (CATNIP STASH can bank one while the last still burns)
 	get_tree().current_scene.add_child(OverdriveBeam.create(player))
 	return true
 

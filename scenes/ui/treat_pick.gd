@@ -4,12 +4,13 @@ class_name TreatPick
 
 # ZOOMIES RUN: pick 1 of 3 treats before each planet (main.gd opens it, the level runner waits).
 # 1/2/3 or a click picks at once; A/D (or the gamepad) chooses one and SPACE (or A) takes it.
-# Nothing can be taken in the first GUARD seconds, and SPACE does nothing until one is chosen: the
-# player is still dodging and tapping the beat when this opens.
+# Nothing can be taken in the first GUARD seconds. After that SPACE still does nothing until one is
+# chosen with A/D: the player is tapping the beat with the mouse aimed at the boss when this opens, so
+# a mouse over a card must not count as a choice.
 
 signal picked(treat: String)
 
-const GUARD = 0.8
+const GUARD = 1.5
 const CARD = Vector2(300, 250)
 const GAP = 30.0
 
@@ -19,6 +20,7 @@ var icons: Array[TextureRect] = []
 var chosen: int = -1
 var time: float = 0.0
 var done: bool = false
+var status: Label   # lives and score
 
 
 static func create(treats: Array[String]) -> TreatPick:
@@ -30,17 +32,19 @@ static func create(treats: Array[String]) -> TreatPick:
 func _ready():
 	layer = 20
 	var bg = ColorRect.new()
-	bg.color = Color(0.06, 0.04, 0.14, 0.93)
+	bg.color = Color(0.06, 0.04, 0.14, 0.4)   # the boss still pops behind it
 	bg.size = Game.SCREEN.size   # (it also keeps the mouse from drawing spells underneath)
 	add_child(bg)
+	create_tween().tween_property(bg, "color:a", 0.93, GUARD)
 	var first: bool = Game.run.stop < 0
 	add_child(line("ZOOMIES RUN!" if first else "PLANET %d OF %d CLEAR!" % [Game.run.stop + 1, ZoomiesRun.STOPS], 44, UiTheme.GOLD, 26))
-	var rules: String = "%d planets, %d waves and a boss on each.  Your %d lives are for the whole trip." % [ZoomiesRun.STOPS, ZoomiesRun.WAVES_PER_STOP, Game.lives]
-	add_child(line(rules if first else "%d lives left      score %06d" % [Game.lives, Game.score], 20, Color(0.9, 0.9, 1), 84))
+	var rules: String = "%d planets, %d waves and a boss on each.  Lose all %d lives and the run is over!" % [ZoomiesRun.STOPS, ZoomiesRun.WAVES_PER_STOP, Game.lives]
+	status = line(rules if first else _status(), 20, Color(0.9, 0.9, 1), 84)
+	add_child(status)
 	var route = RunRoute.create(Game.run, Vector2(640, 160))
 	route.cleared = Game.run.stop + 1
 	add_child(route)
-	add_child(line("PICK A TREAT  -  it lasts for the whole run", 26, UiTheme.PINK_LIGHT, 244))
+	add_child(line("PICK A TREAT FOR THIS RUN", 26, UiTheme.PINK_LIGHT, 244))
 	for i in offers.size():
 		_add_card(i)
 	var keys: String = "/".join(range(1, offers.size() + 1).map(func(n): return str(n)))
@@ -58,7 +62,6 @@ func _add_card(i: int):
 	card.size = CARD
 	card.pivot_offset = CARD / 2.0
 	card.pressed.connect(take.bind(i))
-	card.mouse_entered.connect(choose.bind(i))
 	add_child(card)
 	cards.append(card)
 	var icon = TextureRect.new()
@@ -69,7 +72,7 @@ func _add_card(i: int):
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icons.append(icon)
 	var title = line("%d  %s" % [i + 1, info.name], 22, UiTheme.CREAM, 122, CARD.x)
-	var text = line(info.text, 17, UiTheme.INK, 158, CARD.x - 36)
+	var text = line(ZoomiesRun.describe(offers[i]), 17, UiTheme.INK, 158, CARD.x - 36)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.position.x = 18
 	text.custom_minimum_size = Vector2(CARD.x - 36, 72)
@@ -78,6 +81,10 @@ func _add_card(i: int):
 	for part in [icon, title, text]:
 		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(part)
+
+
+func _status() -> String:
+	return "%d lives left      score %06d" % [Game.lives, Game.score]
 
 
 # A centred line of text.
@@ -137,8 +144,12 @@ func take(i: int):
 
 func _process(delta: float):
 	time += delta
-	for icon in icons:   # the treats hop on the beat
-		icon.scale = Vector2(1.0, 1.0 + 0.12 * (1.0 - Conductor.beat_phase()))
+	if Game.run.stop >= 0 and not done:
+		status.text = _status()   # the last card's bonus comes just after the boss goes down
+	var beat: int = int(floor(Conductor.beat_position())) % Conductor.BEATS_PER_BAR
+	for i in icons.size():   # the treats hop on the beat: 1, 2, 3, then all together
+		var hop: float = 0.14 * (1.0 - Conductor.beat_phase()) if beat == i or beat == 3 else 0.0
+		icons[i].scale = Vector2(1.0, 1.0 + hop)
 	if time < GUARD:
 		return
 	var step: int = int(Input.is_action_just_pressed("move_right")) - int(Input.is_action_just_pressed("move_left"))
@@ -146,7 +157,8 @@ func _process(delta: float):
 		choose(posmod(chosen + step, offers.size()) if chosen >= 0 else (0 if step > 0 else offers.size() - 1))
 
 
-# Before the game sees them: 1/2/3 would also switch weapons and SPACE would shoot.
+# Before the game sees them: 1/2/3 would also switch weapons, SPACE would shoot, and X, F or the
+# gamepad's drawing trigger would waste a bomb, an overdrive or a spell on nothing.
 func _input(event: InputEvent):
 	for i in 3:
 		if event.is_action_pressed("weapon_%d" % (i + 1)):
@@ -156,3 +168,5 @@ func _input(event: InputEvent):
 	if event.is_action_pressed("shoot"):
 		get_viewport().set_input_as_handled()
 		take(chosen)
+	elif event.is_action_pressed("bomb") or event.is_action_pressed("overdrive") or (event is InputEventJoypadMotion and event.is_action_pressed("draw")):
+		get_viewport().set_input_as_handled()
