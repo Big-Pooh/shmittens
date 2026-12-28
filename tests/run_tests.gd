@@ -6010,7 +6010,9 @@ func _boss_contact_tests():
 	check(not cat.is_invulnerable, "29: ...which then ends")
 	shield_time.call(true)
 	step.call(5.0)
-	check(cat.is_invulnerable, "29: safety set by hand (tutorial) stays")
+	cat.grant_invulnerability(1.5)
+	step.call(5.0)
+	check(cat.is_invulnerable, "29: safety set by hand (tutorial) stays, also after a bomb")
 	cat.set_physics_process(true)
 
 	# the one-time warning: the HUD's own _process raises it, ahead of the banners that wait
@@ -6047,10 +6049,15 @@ func _boss_contact_tests():
 	game.player_hit.emit("shot", "mothership.ring")
 	await wait(1.1)
 	check(waiting.call().is_empty(), "29: a mouse's or a bullet's hit doesn't blame the boss")
+	hud.current_boss = null
+	hud._show_contact_hit()
+	check(waiting.call().is_empty() and not game.tips_seen.has("boss_contact_hit"), "29: a boss beaten meanwhile doesn't use the reason up")
+	hud.current_boss = saucer
+	hud.queue_banner(hud.CONTACT_HINT, Color.WHITE)
 	game.player_hit.emit("ram", "mothership.ram")
-	check(waiting.call().is_empty(), "29: the reason waits for the respawn")
+	check(waiting.call() == [hud.CONTACT_HINT], "29: the reason waits for the respawn")
 	await wait(1.1)
-	check(waiting.call() == [hud.CONTACT_HIT_HINT], "29: the first touch is explained once the cat is back")
+	check(waiting.call() == [hud.CONTACT_HIT_HINT], "29: the first touch is explained once the cat is back, instead of a warning still waiting")
 	hud.banner_queue.clear()
 	game.player_hit.emit("ram", "mothership.ram")
 	await wait(1.1)

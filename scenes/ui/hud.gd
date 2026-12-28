@@ -155,7 +155,11 @@ func _on_player_hit_contact(cause: String, source: String) -> void:
 
 
 func _show_contact_hit() -> void:
-	if not Game.is_game_over and Game.first_time("boss_contact_hit"):
+	# (if the boss went down within that second, it waits for the next touch)
+	if Game.is_game_over or Game.safe_phase or not is_instance_valid(current_boss):
+		return
+	if Game.first_time("boss_contact_hit"):
+		banner_queue = banner_queue.filter(func(b): return b[0] != CONTACT_HINT)   # too late for the warning
 		queue_banner(CONTACT_HIT_HINT, CONTACT_COLOR, 26, HINT_SHOW, true)
 
 

@@ -319,6 +319,8 @@ func _tick_safety(delta: float):
 
 
 func grant_invulnerability(seconds: float):
+	if is_invulnerable and _safe_left <= 0.0:
+		return   # set by hand: a bomb in the tutorial must not end it
 	_safe_left = maxf(_safe_left if is_invulnerable else 0.0, seconds)
 	is_invulnerable = true
 
