@@ -2510,3 +2510,38 @@ Card 0 deaths a minute are within the H2 rule's ±10% (average 1.0 → 1.0 and 1
 **Tests:** 975 passing (66 new checks over phase 48's 909).
 
 **Not proven:** no human has seen the texts in play. Whether 0.6 s after a popped bubble is enough to get out is a calculation.
+
+## Phase 50: ZOOMIES RUN, backlog item 13, first slice (auto-iteration loop, branch `auto/2026-12-28-2257-zoomies-run`)
+**Item:** new content (the owner's instruction of 2026-12-28: fixes and new content in turn; the last log line had no kind). Run mode is the first item of section 3 and answers "the gameplay doesn't change" best. No new owner comments.
+
+**Step 0 of this run:** no open loop PRs, nothing to merge.
+
+**Change:**
+- `scripts/zoomies_run.gd`: a run is 4 planets drawn by a seed, one from each quarter of the planets the player has reached (so always in story order), with 6 of each planet's 10 waves and its boss. No formation shape twice in a row. The same seed gives the same trip and offers (a test pins seed 77).
+- `Game.run` holds the run and is null in every other mode; the title screen ends it. `Levels.current()` gives the drawn waves to the level runner and the HUD.
+- 9 lives, no halfway 1UP and no top-up at bosses. The gun starts at Lv 1 and is at least Lv 2, 3, 4 on the next planets.
+- 10 treats, 1 of 3 before each planet (`scenes/ui/treat_pick.gd`), icons by `tools/gen_treats.py`. End card `run_summary.gd`, trip map `run_route.gd`.
+- Best scores `zoomies` and `zoomies_hard`; 5000 points per life left. No ranks, stars, unlocks or story progress from a run. Not in BULLET HELL.
+- `tests/playthrough.gd` takes `zoomies`: bots play whole runs and pick treats at random by the seed.
+
+**Decisions:** a game over ends the run (no checkpoint, no added help): that is what makes the treats matter; RELAXED is the way in for beginners. Unlocked by planet 4, so it doesn't compete with the story.
+
+**Bot playthroughs:** story (`--runs 4`): all 12 result files byte-identical to main. Run mode, NORMAL, 8 seeds each, first version → after the review fixes:
+
+| Bot | Finished | Minutes | Hits a run | Lives left |
+|---|---|---|---|---|
+| speedrunner | 8/8 → 8/8 | 5.2 → 5.0 | 0 → 0 | 9-11 → 9-11 |
+| average | 8/8 → 8/8 | 12.7 → 11.9 | 4.0 → 3.5 | 4-7 → 3-8 |
+| noob | 0/8 → 0/8 | 8.2 → 8.7 | 9.2 → 9.2 | 0 (planet 2 or 3 → 2 to 4) |
+
+**Reviewer panel** (6 independent agents on the first version; qa-bug-hunter again on the fixes):
+- senior-game-designer, qa-bug-hunter, first-time-player, rhythm-specialist: fix first. All of them found that a mouse resting over a card made the next beat tap take that treat. Now only A/D chooses, and nothing can be taken for 1.5 s.
+- qa-bug-hunter: a finished run's score was lost when leaving before the end card; X and F worked behind the card. Fixed. Re-check: merge; its one leftover (a half-drawn spell cast onto the card) fixed too.
+- rhythm-specialist: the fever treat could make FEVER permanent with double taps; it now starts after 12 hits with a rest, at most 8 beats in 12. The first planet's song starts from the top.
+- game-balance: tune, then merge. Yarn Knot also gives 2 gun levels, Bubble Bath halves a guardian's recharge instead of being replaced by it, Spell Snack also fills up at bosses, the life bonus went from 1000 to 5000, and the gun floor is new.
+- godot-code-reviewer: merge after one text fix ("new planets" is untrue in the demo). It ran the class cycle Game - ZoomiesRun - Levels from an exported pack: works.
+- Not done: the follow-ups under item 13.
+
+**Tests:** 1059 passing (84 new checks over phase 49's 975).
+
+**Not proven:** no human has played it; bots can't tell whether picking treats is fun. HARD had 2 bot runs on the first version, both lost. No gamepad or browser test.
