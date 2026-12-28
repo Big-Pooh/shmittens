@@ -6278,7 +6278,10 @@ func _zoomies_tests():
 		check(game.lives == 1, "13: no free lives at the boss")
 		check(main.queen_cage == null, "13: no Princess in a cage in a run")
 		var boss = runner.boss
+		if stop == 0:
+			main.get_node("GestureInput").begin(Vector2(400, 300))
 		runner._on_boss_died(boss)
+		check(not game.drawing, "13: a spell half drawn as the boss dies is let go, for free")
 		boss.queue_free()
 		if stop < Run.STOPS - 1:
 			check(game.safe_phase and is_instance_valid(main.treat_pick) and not main.treat_pick.done, "13: a treat after boss %d" % (stop + 1))

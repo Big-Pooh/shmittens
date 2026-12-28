@@ -38,6 +38,26 @@ wheel out of himself; on beat 4 it breaks and its slices fly straight out from t
 - **Catnip Overdrive** (F): 5 s of a rainbow beam.
 - **PAWFRAME MK-IX:** collect 4 mech parts (spell captures, 75-combos) for 12 s in the mech, with a beam rifle and beam saber.
 
+## Zoomies Run
+Unlocked by beating planet 4. A trip over 4 planets (easier ones first) with 6 waves and the boss on each, different
+every time. You have **9 lives for the whole trip**; no wave or boss gives one back. Before each planet, pick 1 of 3
+**treats** for this run: press 1, 2 or 3, click one, or choose with A / D and take it with SPACE.
+Your gun starts at Lv 1 and is at least Lv 2, 3 and 4 on the next planets. Each life left at the end is worth 5000 points.
+Losing the last life ends the run; R starts a new one. HARD has its own best score. Not in BULLET HELL.
+
+| Treat | What it does |
+|---|---|
+| Warm Milk | +2 lives |
+| Sharp Claws | your shots do 25% more damage |
+| Cheese Nose | pickups fly to you; 11 cheese make a spell charge instead of 15 |
+| Loyal Pip | Pip flies and shoots with you, combo or not |
+| Steady Paws | every 8 seconds, one off-beat shot doesn't break a combo of 5 or more |
+| Quick Fever | FEVER after 12 on-beat hits in a row instead of 24, with a short rest in between |
+| Bubble Bath | a bubble takes a hit, a new one every 20 seconds (twice as quick as the guardian if you have one) |
+| Yarn Knot | +2 gun levels now, and hits never cost you one |
+| Spell Snack | 3 spell charges at the start of every planet and boss |
+| Catnip Stash | an Overdrive ready at the start of every planet |
+
 ## Difficulty
 RELAXED (fewer, slower shots, extra life, guardian) · NORMAL · HARD (denser, faster, no help) ·
 BULLET HELL (unlocked by beating the whole last planet on HARD: twice the bullets, a bomb per life, graze ×3).

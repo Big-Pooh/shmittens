@@ -154,6 +154,8 @@ var treat_pick: TreatPick
 var run_summary: RunSummary
 
 func _offer_treat():
+	if Game.drawing:
+		$GestureInput.cancel()   # a stroke begun in the fight must not spend a charge on the card
 	treat_pick = TreatPick.create(Game.run.offer())
 	treat_pick.picked.connect(func(treat):
 		Game.take_treat(treat)
