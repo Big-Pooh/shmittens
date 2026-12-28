@@ -73,7 +73,7 @@ var hit_radius = 80.0
 # reaches past the flat bosses above and below, so contact uses an ellipse of CONTACT_SHARE of the
 # drawn picture instead (half sizes in pixels, set in build()). See touches().
 const CONTACT_SHARE = 0.8
-const CONTACT_NEAR = 110.0   # this close to the ellipse, the HUD's one-time warning comes up
+const CONTACT_NEAR = 300.0   # this close to the ellipse (half a second at full speed), the HUD's one-time warning comes up
 var contact_half = Vector2(60.0, 60.0)
 # Backlog 0.D4: the share of its scripted health a planet boss keeps on NORMAL (set per boss in its
 # _init; numbers and reasons in docs/AUDIT_LOG.md phase 27). HARD/TOUHOU, Endless, mid-bosses
@@ -176,7 +176,7 @@ func _in_contact_shape(point: Vector2, margin: float) -> bool:
 
 # Does the boss hurt a cat whose hitbox (a circle of `radius`) is at `point`? The cat asks on every
 # physics frame. Not while the boss flies in, nor while its first card's name shows: a cat that
-# waited where the boss lands gets those two beats to leave.
+# waited where the boss lands gets that time (1 to 2 beats, contact starts on a beat) to leave.
 func touches(point: Vector2, radius: float) -> bool:
 	if is_dead or entering or card < 0 or (card == 0 and card_intro > 0):
 		return false

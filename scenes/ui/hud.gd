@@ -95,6 +95,7 @@ func _ready():
 		# not on the last life (the GAME OVER screen comes next; lives drop after this signal)
 		if source.ends_with(".staff_note") and not Game.tutorial_mode and Game.lives > 1 and not Game.tips_seen.has("staff_notes"):
 			get_tree().create_timer(Shmitten.RESPAWN_DELAY, false).timeout.connect(_show_staff_note_tip))
+	Game.player_hit.connect(_on_player_hit_contact)
 	overdrive_label.visible = Game.overdrive == 1
 	if Game.overdrive == 1:   # still banked after a retry: its tip may not have had its turn
 		ask_tip("overdrive")
@@ -130,8 +131,12 @@ func _update_stave_hint() -> void:
 
 
 # Backlog 29 (first-time player): nothing said that touching a boss hurts. Once ever, the first time
-# the cat comes close to one. The tutorial's last step says it in its own text.
-const CONTACT_HINT = "DON'T TOUCH THE BOSS!  Keep to the left"
+# the cat comes close to one, ahead of any waiting banner. Half a second can be too short to read it, so
+# the first cat that does lose a life to a boss's touch is told why when she is back, blinking and safe.
+# The tutorial's last step says it in its own text.
+const CONTACT_HINT = "DON'T TOUCH THE BOSS!  It hurts: stay on the left side"
+const CONTACT_HIT_HINT = "YOU TOUCHED THE BOSS!  It hurts: stay on the left side"
+const CONTACT_COLOR = Color(1, 0.65, 0.3)
 
 
 func _update_contact_hint() -> void:
@@ -139,7 +144,19 @@ func _update_contact_hint() -> void:
 		return
 	if is_instance_valid(current_boss) and current_boss.is_close(Game.player_core):
 		Game.first_time("boss_contact")
-		Game.hint.emit(CONTACT_HINT)
+		queue_banner(CONTACT_HINT, CONTACT_COLOR, 26, HINT_SHOW, true)
+
+
+func _on_player_hit_contact(cause: String, source: String) -> void:
+	if cause != "ram" or Game.tutorial_mode or Game.lives <= 1 or Game.tips_seen.has("boss_contact_hit"):
+		return
+	if is_instance_valid(current_boss) and source == current_boss.source_name() + ".ram":
+		get_tree().create_timer(Shmitten.RESPAWN_DELAY, false).timeout.connect(_show_contact_hit)
+
+
+func _show_contact_hit() -> void:
+	if not Game.is_game_over and Game.first_time("boss_contact_hit"):
+		queue_banner(CONTACT_HIT_HINT, CONTACT_COLOR, 26, HINT_SHOW, true)
 
 
 var _shown_gun_level = 1
@@ -553,11 +570,16 @@ func _flash_text(text: String, color: Color):
 	queue_banner(text, color)
 
 
-func queue_banner(text: String, color: Color, size: int = 32, seconds: float = 0.0):
+# seconds > 0: a longer minimum time on screen. urgent: goes ahead of the banners already waiting.
+func queue_banner(text: String, color: Color, size: int = 32, seconds: float = 0.0, urgent: bool = false):
 	for b in banner_queue:
 		if b[0] == text:
 			return
-	banner_queue.append([text, color, size, seconds])   # seconds > 0: a longer minimum time on screen
+	var banner = [text, color, size, seconds]
+	if urgent:
+		banner_queue.push_front(banner)
+	else:
+		banner_queue.append(banner)
 
 
 func _pump_banners(delta: float):
