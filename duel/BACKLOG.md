@@ -12,7 +12,7 @@ The scheduled loop takes the top open item, alternating between the two lists (l
 6. **The boss's last words cover ENCORE!** with long names or lines (planet 5). Move one of them.
 7. **TINY CAT parked at the left edge** dodges 7 of 11 turns on planet 8, because slower bullets arrive after the turn. Slow them by 5%, not 15%; the same edge is too safe in RAPID FIRE.
 8. **Attacks that ignore where the cat is:** walls and rain (planets 3, 6, 8) often leave their gap right on the cat, because the row maths of the gap (90) and the bullets (75) differ; ring and wave (planet 2) are not aimed. Put the gap one step away from the cat.
-9. **EXPERT on Drainia is harder than on Ratopolis and Flexor** (average bot: about 60% against 100%).
+9. **EXPERT on Neon Nibble is the hardest planet** (average bot: 3 of 5 first tries, against 80-100% elsewhere), harder than the final boss.
 10. **The daily jam is not the same for everybody:** difficulty changes hearts, timing and score. Show the difficulty with the score, or fix it to NORMAL.
 11. **iPad (4:3):** the planet and the floor stop in a hard line below the picture, and menus are not dimmed there.
 12. **Small text on phones:** version, tips and "beats a minute" are 15-23 px of 720. Nothing a player needs should be under 24.
