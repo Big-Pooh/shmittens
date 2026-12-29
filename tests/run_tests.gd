@@ -252,6 +252,7 @@ func _run():
 	await _zoomies_tests()
 	await _boss_rush_tests()
 	await _beat_marks_tests()
+	await _interrupted_drawing_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -7267,3 +7268,97 @@ func _beat_marks_tests():
 	await process_frame
 	check(bar.flash() == 0.0 and is_equal_approx(crosshair.sprite.scale.x, crosshair.BASE_SCALE), "30: without music the marks rest")
 	conductor.offset_ms = saved_offset
+
+
+func _trigger(value: float) -> void:
+	var event = InputEventJoypadMotion.new()
+	event.axis = JOY_AXIS_TRIGGER_LEFT
+	event.axis_value = value
+	Input.parse_input_event(event)   # (the whole way in, so Input knows what is held too)
+	Input.flush_buffered_events()
+
+
+# Backlog 32: a drawing that is interrupted (pause menu, another window) is dropped for free. The time a
+# stroke may take runs on the real clock, so the spell used to be cast by itself on resume.
+func _interrupted_drawing_tests():
+	var conductor = root.get_node("Conductor")
+	await _start_main()
+	await _clear_world()
+	var gestures = main.get_node("GestureInput")
+	var pause = main.get_node("PauseMenu")
+	var casts: Array = []
+	gestures.cast.connect(func(skill, _empowered): casts.append(skill))
+	var muffled = func(): return AudioServer.is_bus_effect_enabled(conductor._music_bus, 0)
+	var popups = func(): return main.get_children().filter(func(n): return n is Label and n.text == "SPELL CANCELLED").size()
+	var half_line = func():
+		gestures.begin(Vector2(300, 300))
+		for i in range(1, 12):
+			gestures.add_point(Vector2(300 + i * 25, 300))
+	game.charges = 2
+	game.combo = 12
+	half_line.call()
+	check(gestures.drawing and Engine.time_scale < 0.5 and muffled.call(), "32: a line is being drawn, in slow motion")
+
+	pause.toggle()
+	check(not gestures.drawing and not game.drawing and Engine.time_scale == 1.0, "32: the pause menu ends the drawing at once")
+	check(not gestures.tint.visible and not gestures.guide.panel and not muffled.call(), "32: ...with its tint, its guide and the muffled music")
+	gestures.started_msec -= 5000   # five seconds in the menu
+	_right_click(Vector2(600, 300), false)
+	pause.toggle()
+	for i in 3:
+		await process_frame
+	check(casts.is_empty() and game.charges == 2, "32: back in the game no spell is cast and no charge is gone")
+	check(popups.call() == 1, "32: ...and a text says that the spell was cancelled")
+	check(game.combo == 12 and game.in_cast_grace(), "32: the combo gets the few beats it gets after any drawing")
+	check(gestures.fizzles_in_a_row == 0, "32: an interrupted drawing doesn't count as a fizzle")
+
+	# the button still held after the menu draws nothing until it is pressed again
+	gestures.add_point(Vector2(900, 300))
+	check(not gestures.drawing and gestures.points.size() == 12, "32: the old stroke doesn't go on")
+
+	# a new stroke right away is visible from start to end (the old one's fade used to take it along)
+	half_line.call()
+	await create_timer(0.5, true, false, true).timeout
+	check(gestures.drawing and gestures.trail.modulate.a == 1.0, "32: a stroke begun while the last one fades out stays visible")
+	gestures.finish()
+	check(casts == ["laser"] and game.charges == 1, "32: ...and is cast as always")
+	gestures.trail.modulate.a = 1.0
+
+	# pausing without a drawing says nothing
+	var before = popups.call()
+	pause.toggle()
+	pause.toggle()
+	await process_frame
+	check(popups.call() <= before and not gestures.drawing, "32: a pause without a drawing cancels nothing")
+
+	# another window comes to the front: the button's release never arrives
+	half_line.call()
+	root.propagate_notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	check(not gestures.drawing and Engine.time_scale == 1.0, "32: losing the window's focus ends the drawing too")
+	gestures.started_msec -= 5000
+	await process_frame
+	check(casts.size() == 1 and game.charges == 1, "32: ...for free")
+
+	# gamepad: a trigger sends an event for every small move, and only the pull starts a stroke
+	game.aim_override = Vector2(500, 300)
+	_trigger(0.8)
+	check(gestures.drawing and gestures.pad_drawing, "32: pulling the trigger starts a stroke")
+	gestures.pad_pen = Vector2(700, 300)
+	_trigger(0.9)
+	check(gestures.pad_pen == Vector2(700, 300), "32: a trigger that moves a little doesn't throw the pen back to the start")
+	pause.toggle()
+	pause.toggle()
+	_trigger(0.85)
+	check(not gestures.drawing, "32: a trigger still held after the menu doesn't start a new stroke")
+	_trigger(0.0)
+	_trigger(0.8)
+	check(gestures.drawing, "32: ...pulled again, it does")
+	# let go in the menu: the next pull counts
+	pause.toggle()
+	_trigger(0.0)
+	pause.toggle()
+	_trigger(0.8)
+	check(gestures.drawing, "32: a trigger let go in the menu can be pulled again")
+	gestures.cancel()
+	_trigger(0.0)
+	game.aim_override = null
