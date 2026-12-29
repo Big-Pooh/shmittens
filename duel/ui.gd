@@ -59,6 +59,13 @@ func pop(t: String, p: Vector2, color: Color, size: int, life: float) -> void:
 	pops.append({"t": t, "p": p.clamp(Vector2(110, 90), Vector2(1170, 540)), "color": color, "size": size, "life": life, "max": life})
 
 
+# What went wrong with a tap, just over the bar: only the newest one, they would pile up.
+func hint(t: String, color: Color, size: int, life: float) -> void:
+	pops = pops.filter(func(p): return not p.has("hint"))
+	pop(t, Vector2(640, 540), color, size, life)
+	pops[-1].hint = true
+
+
 func big(t: String, b: float, length: float, color: Color, sub: String = "") -> void:
 	bigs.append({"t": t, "b": b, "len": length, "color": color, "sub": sub})
 
@@ -350,7 +357,7 @@ func _ko() -> void:
 	dim(0.72)
 	var r = game.result
 	words("KNOCKED OUT!", Vector2(640, 150), 78, PINK, 18)
-	fit(("+1 heart for the next try.  " if r.kos < 3 else "") + ("Bullets take hearts: keep the pink dot in the gaps!" if r.planet <= 3 else DuelWorlds.LIST[r.planet].about), Vector2(640, 240), 30, 1160.0, Color.WHITE)
+	fit(("+1 heart for the next try.  " if r.kos < 3 else "") + ("Tap ONCE for each note: too many taps, and the cat is out of breath!" if r.stats.get("winded", 0) > 2 else "Bullets take hearts: keep the pink dot in the gaps!" if r.planet <= 3 else DuelWorlds.LIST[r.planet].about), Vector2(640, 240), 30, 1160.0, Color.WHITE)
 	cat_face(Vector2(640, 350), 3.4)
 	button("retry", Rect2(420, 450, 440, 96), "BACK TO THE BOSS" if r.at_boss else "TRY AGAIN", MINT, 36)
 	button("map", Rect2(420, 562, 212, 70), "MAP", Color(0.8, 0.72, 1.0), 26)
@@ -377,7 +384,9 @@ func _results() -> void:
 	if r.encore:
 		words("ENCORE!  +1000", Vector2(320, 420), 26, GOLD)
 	var tip = ""
-	if r.stars < 2:
+	if r.stars < 3 and r.stats.get("winded", 0) > 2:
+		tip = "More stars: tap ONCE for each note. Too many taps, and the cat is out of breath"
+	elif r.stars < 2:
 		tip = "2 stars: play back 75% of the notes"
 	elif r.stars < 3:
 		tip = "3 stars: 90% of the notes, without a knock-out"
@@ -515,6 +524,9 @@ func _track(f) -> void:
 	var blind = mine and f.mode == "blind"
 	var back = mine and f.mode == "reverse"
 	var tone = PINK if not mine else (ICE if blind else (GOLD if back else MINT))
+	var tired = f.winded and f.turn == "mine"
+	if tired:
+		tone = Color(0.72, 0.74, 0.9)
 	var pulse = pow(1.0 - (beat - floorf(beat)), 2.0)
 	panel(box.grow(3.0 * pulse), INK, tone, 4, 26)
 	var x0 = box.position.x + 62.0
@@ -565,7 +577,7 @@ func _track(f) -> void:
 							words("HOLD", p + tail / 2.0, 26, Color.WHITE, 7)
 					draw_circle(p, r, Color(0.24, 0.18, 0.3))
 					draw_arc(p, r, 0, TAU, 32, Color.WHITE, 4.0)
-					if d > -0.1 and d < 1.0:
+					if d > -0.1 and d < 1.0 and not tired:
 						draw_arc(p, r + 30.0 * maxf(d, 0.0), 0, TAU, 32, Color(tone, 1.0 - d), 4.0)
 				else:
 					if note.hold > 0.0:
@@ -622,6 +634,8 @@ func _track(f) -> void:
 		text = "YOUR TURN - PLAY BY EAR"
 	elif back:
 		text = "YOUR TURN - BACK TO FRONT"
+	if tired:
+		text = "PHEW!" if L < 4.0 else "OUT OF BREATH"
 	var tw = 200.0 if L < 4.0 else 460.0
 	panel(Rect2(640 - tw / 2.0, 680, tw, 38), tone, INK, 3, 16)
 	plain(text, Vector2(640, 699), 25, DARK)

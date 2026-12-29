@@ -37,6 +37,7 @@ func _go() -> void:
 	current_scene = g
 	await frames(3)
 	await _judging()
+	await _breath()
 	await _thumb()
 	await _dodging()
 	await _reviewed()
@@ -168,6 +169,71 @@ func _judging() -> void:
 	check(g.screen == "ko" and g.battle == null, "the knock-out screen opens")
 	g.press("retry")
 	check(g.screen == "battle" and g.battle.hearts == 6, "and leads back into the fight, with one more heart")
+
+
+# A turn has a tap for each note and a few to spare, so mashing never pays (2026-12-29: tapping as fast
+# as you can hit every note, three stars on every planet).
+func _breath() -> void:
+	var s = g.song.spb
+	for job in [["0.3.5.7.", 0.05], ["0.3.5.7.", 0.09], ["0.3.5.7.", 0.12], ["0.3.5.7.", 0.2], ["0.35", 0.1], ["0.2.3.2. 5...3...", 0.12]]:
+		var b = _turn(job[0])
+		b.planet = 4
+		b.breath = b.notes.size() + b.SPARE[1]
+		var t = -0.4 * s
+		while t < b.turn_len * s:
+			b.tap(100.0 + t / s)
+			t += job[1]
+		var hits = b.stats.perfect + b.stats.good
+		check(b.winded and b.stats.winded == 1 and hits * 2 <= b.notes.size(), "mashing %s every %d ms runs out of breath (%d hits)" % [job[0], int(job[1] * 1000), hits])
+		b._judge_turn()
+		check(b.hearts == 4 and b.streak == 0, "and costs a heart from planet 5 on")
+		b.hearts = 3
+		b.planet = 0
+		b._judge_turn()
+		check(b.hearts == 3, "on the first planets it costs none, but wins none back")
+	var b = _turn("0.3.5.7.")
+	b.breath = 4 + b.SPARE[1]
+	for i in 4:   # a finger that bounces on every note
+		b.tap(100.0 + i)
+		b.tap(100.0 + i + 0.05 / s)
+	check(b.stats.perfect == 4 and not b.wrong and not b.winded and b.combo == 4, "a bouncing finger costs nothing")
+	b = _turn("0.3.5.7.")
+	b.breath = 4 + b.SPARE[1]
+	for t in [100.0, 100.5, 101.0, 101.5, 102.0, 103.0, 103.5]:
+		b.tap(t)
+	check(b.stats.perfect == 4 and b.wrong and not b.winded, "two spare taps don't stop the tune, and a tap after its end is harmless")
+	b = _turn("0.3.5.7.")
+	b.breath = 4 + b.SPARE[1]
+	b.forgive = 1
+	b.tap(100.5)
+	check(b.breath == 6 and not b.wrong, "SECOND CHANCE gives the tap back")
+	b = _turn("0==.3...")
+	b.breath = 2 + b.SPARE[1]
+	b.tap(100.0)
+	b.release(101.0)
+	b.tap(102.0)
+	check(b.stats.perfect == 2 and b.breath == b.SPARE[1], "a held note is one tap")
+	# in a real fight the count starts again every turn, and tapping along with 3-2-1 is free
+	for mash in [0.0, 9.0]:
+		Save.data.level = 1
+		g.planet = 0
+		g.bot = {"sd": 0.0, "miss": 0.0, "dodge": 1.0, "seed": 5, "mash": mash}
+		g.fight("planet")
+		b = g.battle
+		var full = true
+		var old = ""
+		for f in 60 * 40:
+			await process_frame
+			if g.battle != b or b.choosing:
+				break
+			if b.turn != old and b.turn == "ready":
+				b.tap(b.mine_start - 2.0)
+				full = full and b.breath == b.notes.size() + b.SPARE[1] and not b.winded
+			old = b.turn
+		check(full and b.stats.turns >= 3, "every turn starts with a full breath")
+		check((b.stats.winded == 0) if mash == 0.0 else (b.stats.winded >= 3 and b.stats.perfect_turns == 0), "taps a second %d: out of breath %d times" % [int(mash), b.stats.winded])
+	g.bot = {}
+	g._end_fight()
 
 
 # A phone player: steers while the mice play, needs 0.35 s after that to lift and tap, taps 0.09 s
