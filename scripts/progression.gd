@@ -22,6 +22,7 @@ const ACHIEVEMENTS = [
 	["untouchable", "Untouchable", "Clear a planet without being hit", "no_hit_planets", 1],
 	["star_collector", "Star Collector", "Earn 12 challenge stars", "stars", 12],
 	["spell_breaker", "Spell Breaker", "Shatter beat armour with a ZIGZAG BOLT", "spell_breaks", 1],
+	["cat_of_the_day", "Cat of the Day", "Make it home in a DAILY RUN on 5 days", "daily_days_home", 5],
 	["hard_claws", "Hard as Claws", "Beat the whole last planet on HARD", "hard_completes", 1],
 ]
 

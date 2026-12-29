@@ -1,5 +1,11 @@
 # Changelog
 ## Unreleased
+- **New mode: DAILY RUN.** One short trip a day, on the title screen once you have beaten planet 4:
+  - 3 planets drawn from the date, with 6 waves and the boss on each, and 6 lives. The same trip all day, a new one at midnight, and other planets than the day before;
+  - a **treat of the day** changes how you play (Cross Slash, Cheese Whirl, Fish Bowl, Live Wire or The Big One): it is yours from the start, on top of the treats you pick;
+  - try it as often as you like and beat your best score of the day. HARD has its own. Leaving on the way keeps your score;
+  - its card shows your last seven days: a gold paw for every trip you finished, a pink one for every day you played. Missing a day costs nothing. Finish it on 5 days for a new trophy, Cat of the Day.
+- **Fairer best scores in ZOOMIES RUN:** only the first 20 grazes of a wave (60 of a boss) and one tap per beat in a dance break give points, so waiting around and mashing no longer beat playing well. A new planet's song no longer costs you your combo while you find its beat, and picking RELAXED just before you quit no longer marks the score as one with help.
 - **Pausing while you draw a spell is safe:** if you opened the pause menu in the middle of a drawing, the spell went off by itself when you came back, and a charge was gone. Now the drawing is dropped, it costs nothing, your combo is kept for a few beats, and the game says "SPELL CANCELLED". The same happens when another window comes to the front.
   - A spell you start drawing right after the last one no longer fades from view while you draw it.
   - Gamepad: a trigger that moves a little while you hold it no longer throws the pen back to the start, and a light touch on it no longer ends what you draw with the mouse.

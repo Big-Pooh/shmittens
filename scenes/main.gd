@@ -24,6 +24,7 @@ var kept_gun: int = 0          # > 0: this scene is a retry that started above g
 const DANCE_SCORE = 50
 const DANCE_CHEESE = 4
 var dance_hits = 0
+var _dance_beat: int = -1000   # the last beat that scored in a run
 var transition_card: TransitionCard
 var companions: Companions
 var backdrop: PlanetBackdrop
@@ -96,6 +97,7 @@ func _process(delta):
 func _exit_tree():
 	if Game.run and Game.run.finished:
 		Game.bank_run()   # left between the last boss and the end card
+	Game.keep_left_daily()
 	Game.save_session("left_game")
 	Engine.time_scale = 1.0
 	Game.drawing = false
@@ -113,7 +115,7 @@ func _on_level_started(index: int):
 	if Game.run is BossRush:
 		return   # the boss's warning comes at once
 	if Game.run:
-		hud.show_message("PLANET %d OF %d - %s\n%d waves and a boss\nYour gun: Lv %d" % [Game.run.stop + 1, ZoomiesRun.STOPS, Levels.LEVELS[index].title, ZoomiesRun.WAVES_PER_STOP, Game.gun_level])
+		hud.show_message("PLANET %d OF %d - %s\n%d waves and a boss\nYour gun: Lv %d" % [Game.run.stop + 1, Game.run.stops, Levels.LEVELS[index].title, ZoomiesRun.WAVES_PER_STOP, Game.gun_level])
 		return
 	var level = Levels.LEVELS[index]
 	# 0.D5 step 2: a retry gives back the gun level its checkpoint began with, minus one
@@ -177,7 +179,12 @@ func _end_run():
 	Game.safe_phase = true   # nothing left to fight, and taps on the end card don't count
 	crosshair.set_captured(false)
 	Game.save_session("run_finished" if Game.run.finished else "run_over")
-	run_summary = RushSummary.create(is_best) if Game.run is BossRush else RunSummary.create(is_best)
+	if Game.run is BossRush:
+		run_summary = RushSummary.create(is_best)
+	elif Game.run is DailyRun:
+		run_summary = DailySummary.create(is_best)
+	else:
+		run_summary = RunSummary.create(is_best)
 	run_summary.again.connect(retry)
 	run_summary.leave.connect(func(): get_tree().change_scene_to_file(TITLE_SCENE))
 	add_child(run_summary)
@@ -256,6 +263,11 @@ func _on_grazed(at: Vector2, on_beat: bool):
 func _on_judged(judgement: int):
 	if not Game.dancing or judgement == Conductor.Judgement.MISS:
 		return
+	if Game.run:   # one tap a beat: mashing here was worth four lives' bonus in a best score (game-balance)
+		var beat: int = int(round(Conductor.beat_position()))
+		if beat == _dance_beat:
+			return
+		_dance_beat = beat
 	dance_hits += 1
 	Game.track("dance_taps")
 	Game.add_score(DANCE_SCORE)
@@ -297,7 +309,7 @@ func _best_note(is_best: bool) -> String:
 
 func _on_game_over():
 	if Game.run:
-		Game.track("rush_game_overs" if Game.run is BossRush else "zoomies_game_overs")
+		Game.track(Game.run.stat_key() + "_game_overs")
 		_end_run()
 		Conductor.stop()
 		return
@@ -353,12 +365,8 @@ func _unhandled_input(event):
 
 # Game over -> retry from the checkpoint with one more assist level (beginner care).
 func retry():
-	if Game.run is BossRush:
-		Game.begin_rush(Game.run.size())
-		get_tree().reload_current_scene()
-		return
-	if Game.run:   # a new trip, not the same one again
-		Game.begin_run(randi())
+	if Game.run:
+		Game.begin_next_run()
 		get_tree().reload_current_scene()
 		return
 	if Game.endless_mode:

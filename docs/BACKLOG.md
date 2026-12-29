@@ -211,7 +211,7 @@ E. `owner-only` decisions from PR #3: click-rate limit (input change), whether c
    - Drawing needs a held right-click drag, hard on a trackpad; the left button draws too (it is bound in `project.godot`), but every text says RIGHT-CLICK: say "hold a mouse button" (first-time player; corrected in the 2026-12-27 audit).
    - "DANCE BREAK! tap SPACE" competes with a tip under which it stands: while a tip is up, "Take your time - next wave soon" (first-time player).
    - The DOUBLE TIME chip can flash "NOW!" and the current's arrow keeps running in a break with nothing shooting: show only the twist's name while `Game.dancing` (rhythm, older, more visible in a held break).
-   - Several on-beat clicks in one beat each count for the combo and the dance score (game-balance, older; see the click-rate decision in E).
+   - Several on-beat clicks in one beat each count for the combo and the dance score (game-balance, older; see the click-rate decision in E). In runs the dance score counts one tap a beat since phase 56; the story still pays every tap.
    - Tips asked for but not shown yet are lost on a retry until their trigger comes again (only the overdrive one is asked for again): keep the list in `Game` (designer).
    - `LevelRunner` could announce a break and what comes next, instead of `Hud._next_up` working it out (code reviewer).
 26. `open` **Small HUD texts a new player can't use** (first-time player and designer, PR of phase 46; all older):
@@ -240,9 +240,15 @@ Owner goal: grow replay value through systems, not by making levels longer. Each
    - For the owner's playtest: is NORMAL tense enough (the average bot ends with about 6 of 9 lives), is HARD winnable (2 bot runs, both lost), which treats are never picked? The last planet cost the average bot 0-1 lives, so the finale may lack tension (designer).
    - Runs take 5-15 minutes, not the 30 above; the designer would keep it.
 14. `open` **Cats as builds (MVP): one second playable cat.** First make cats data-driven (a cat = spell set + weapon + one passive), then add one cat that plays clearly differently, reusing existing sprites with a palette swap. More cats later become data, not code.
-15. `in progress: slice 1 done (PR #44, phase 54), next slice: the daily run` **Mastery: daily seeded run + boss rush.** Daily run = run mode with a date seed and a local best score. Boss rush = the existing bosses back to back with a timer. Online leaderboards stay owner-only (they need Steam).
+15. `done, two slices (PR #44 phase 54, PR #47 phase 56); follow-ups below` **Mastery: daily seeded run + boss rush.** Daily run = run mode with a date seed and a local best score. Boss rush = the existing bosses back to back with a timer. Online leaderboards stay owner-only (they need Steam).
    - Slice 1 done: **BOSS RUSH** (`scripts/boss_rush.gd`): 4 bosses with 5 lives, all 8 with 9 once planet 8 is beaten; splits against your best, own best times for HARD and with help, restart from the pause menu.
-   - Slice 2, **the daily run**: see "Before the daily run and boss rush" under item 13 (`start_lives` is a field now; `STOPS` and `WAVES_PER_STOP` are still constants).
+   - Slice 2 done: **DAILY RUN** (`scripts/daily_run.gd`): one trip a day from the date, 3 planets, 6 lives, a treat of the day, today's best score, seven days of paw prints, a trophy. The preparation listed under item 13 is done: planets per trip is a field (`stops`), `Game.begin_next_run()`, the pool of planets settled by the day's first try, scoring grazes capped in runs. **Next new content: item 2** (mice that learn) or item 14 (a second cat).
+   - Follow-ups of slice 2 (panel, not done):
+     - WARM MILK's 2 lives can be worth 10,000 points at the end, more visible now that a day is one score to beat: look at pick rates (designer).
+     - The title has 12 buttons, TUTORIAL near the end: put the run modes behind one button before adding another (designer).
+     - Grazes beyond the cap still spark: dim the spark (designer).
+     - Stalling next to a turret or a splitter still refills charges, gun and overdrive, in every mode (game-balance, older).
+     - For the owner's playtest: 6 lives on HARD (average bot 0 of 6, the perfect one 2 of 2), and how often people really graze.
    - Follow-ups of slice 1 (panel, not done):
      - **Point-blank SPREAD beats every other weapon on bosses**, in the story too: at Lv 5 with PERFECT shots 18.2 damage a tap against LASER's 5.4, while the warning screen recommends LASER. game-balance: half damage per pellet on bosses (`player_shot.gd`), measured in the boss lab first. The best next step here.
      - A lost rush leaves no record: show "furthest: boss 3 of 4" on the choice cards and the end card (designer; the noob bot never finishes on NORMAL).

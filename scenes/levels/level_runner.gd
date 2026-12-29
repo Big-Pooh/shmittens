@@ -91,6 +91,8 @@ func start_level(index: int, resume_wave: int = 0):
 		Conductor.set_layers(Game.multiplier() + 1)   # the interlude already plays this planet's song
 	else:
 		Conductor.play(level().track, Game.multiplier() + 1)
+	if Game.run:
+		Game.start_cast_grace()   # the next song has its own tempo: a miss while finding it keeps the combo
 	Game.set_dancing(true)
 	_set_safe(false)
 	for shot in get_tree().get_nodes_in_group("enemy_shots") if is_inside_tree() else []:

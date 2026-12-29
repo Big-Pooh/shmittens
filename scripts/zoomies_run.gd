@@ -54,6 +54,7 @@ const BOWL_FISH = 12            # per shield
 const BOWL_DAMAGE = 2.0         # per fish
 
 var run_seed: int = 0
+var stops: int = STOPS                # planets of the trip (a DAILY RUN, daily_run.gd, has fewer)
 var start_lives: int = LIVES        # (a BOSS RUSH, boss_rush.gd, has its own)
 var planets: Array[int] = []        # level index of each stop
 var waves: Array[Array] = []        # each stop's drawn waves, as indices into its planet's wave list
@@ -70,22 +71,29 @@ var _offered_at: int = -2           # the stop _last_offer was drawn for
 # open_planets: how many planets (from the first) the trip may visit; at least STOPS.
 static func create(new_seed: int, open_planets: int) -> ZoomiesRun:
 	var run = ZoomiesRun.new()
-	run.run_seed = new_seed
+	run._draw_trip(new_seed, STOPS, open_planets)
+	return run
+
+
+func _draw_trip(new_seed: int, how_many: int, open_planets: int) -> void:
+	run_seed = new_seed
+	stops = how_many
 	var rng = RandomNumberGenerator.new()
 	rng.seed = new_seed
-	open_planets = clampi(open_planets, STOPS, Levels.count())
-	for i in STOPS:
-		# one planet from each quarter of the open ones, so a run never starts with the hardest
-		var first: int = i * open_planets / STOPS
-		var last: int = (i + 1) * open_planets / STOPS - 1
-		var planet: int = rng.randi_range(first, last)
-		run.planets.append(planet)
-		run.waves.append(_draw_waves(Levels.LEVELS[planet].waves, rng))
-		var level: Dictionary = Levels.LEVELS[planet].duplicate()
-		level["waves"] = run.waves[i].map(func(w): return Levels.LEVELS[planet].waves[w])
-		level["twist_from"] = TWIST_FROM
-		run._levels.append(level)
-	return run
+	open_planets = clampi(open_planets, stops, Levels.count())
+	for i in stops:
+		var planet: int = _pick_planet(i, open_planets, rng)
+		planets.append(planet)
+		waves.append(_draw_waves(Levels.LEVELS[planet].waves, rng))
+		var data: Dictionary = Levels.LEVELS[planet].duplicate()
+		data["waves"] = waves[i].map(func(w): return Levels.LEVELS[planet].waves[w])
+		data["twist_from"] = TWIST_FROM
+		_levels.append(data)
+
+
+# One planet from each quarter (or third) of the open ones, so a run never starts with the hardest.
+func _pick_planet(i: int, open_planets: int, rng: RandomNumberGenerator) -> int:
+	return rng.randi_range(i * open_planets / stops, (i + 1) * open_planets / stops - 1)
 
 
 # WAVES_PER_STOP waves in their planet's order; like the planets themselves (backlog 0.C), never the
@@ -153,6 +161,15 @@ func offer() -> Array[String]:
 		out[rng.randi_range(0, out.size() - 1)] = playful[rng.randi_range(0, playful.size() - 1)]
 	_last_offer = out
 	return out
+
+
+func title() -> String:
+	return "ZOOMIES RUN"
+
+
+# The start of its keys in the session stats.
+func stat_key() -> String:
+	return "zoomies"
 
 
 func score_key() -> String:
