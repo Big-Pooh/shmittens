@@ -4,7 +4,7 @@ class_name Dasher
 
 # Dasher mouse: waits at the right, sliding on each beat to line up with the cat's height.
 # After about a bar it flashes on beat 3, shows its line for 2 beats, then charges on the downbeat.
-# TRAINED (MouseTricks): that charge is a feint, and its line is dashed. It lunges and skids to a stop on the downbeat, jumps to
+# TRAINED (MouseTricks): that charge is a feint, and its warning is dashed. It lunges and skids to a stop on the downbeat, jumps to
 # the cat's row on the next beat with a solid line, up as long as the first, and then really charges.
 
 const DASH_SPEED = 900.0

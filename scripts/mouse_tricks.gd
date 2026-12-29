@@ -6,7 +6,7 @@ class_name MouseTricks
 # half of planet 5 on, some mice have been training. They wear a red HEADBAND and know a second trick:
 #   - gunner: its 3 bullets come one by one, on the off-beats after 1, 2 and 3, each aimed at the cat
 #     where she is then (instead of a fan on the downbeat): keep moving;
-#   - dasher: its first charge is a feint, behind a dashed line; it then lines up again behind a solid
+#   - dasher: its first charge is a feint, behind dashed lines; it then lines up again behind a solid
 #     one and means it (a plain dasher beside it charges on the first beat, so the lines must differ).
 # Same bullets per bar, bullet speed and health as before, and the same warnings: only when and where
 # changes. Which mice: a wave group in Levels with "trained": "half" (every second mouse: the plain and
@@ -19,7 +19,7 @@ const BAND_B = preload("res://Art/Generated/headband_b.png")
 const BAND_COLOR = Color(1, 0.6, 0.6)
 const HINTS = {
 	"gunner": "RED HEADBAND = TRAINED!  These gunners shoot one bullet at a time: keep moving",
-	"dasher": "RED HEADBAND = TRAINED!  A DASHED line is a trick: dodge the SOLID one",
+	"dasher": "RED HEADBAND = TRAINED!  DASHED lines are a trick: dodge the SOLID one",
 }
 
 
