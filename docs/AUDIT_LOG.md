@@ -2792,7 +2792,7 @@ Final code, 4 days each (the planets of a day changed): average 3/4, noob on REL
 
 **Decisions:** coming back doesn't resume by itself: the player decides when. No setting to switch it off.
 
-**Bot playthroughs** (`--runs 4`): BOTS. The bots never pause, so this only shows that nothing else moved.
+**Bot playthroughs** (`--runs 4`): all 12 result files byte-identical to main. The bots never pause, so this only shows that nothing else moved.
 
 **Reviewer panel** (5 independent agents on the first version, qa-bug-hunter again on the fixes; no game-balance, as no damage, health, bullets or rewards changed):
 - senior-game-designer, qa-bug-hunter, godot-code-reviewer: fix first, all for the same bug: the menu opened hidden under the sound check at the end of the tutorial, the music stopped, and Esc could then load planet 1 frozen. Fixed.
