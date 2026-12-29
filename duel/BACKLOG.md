@@ -26,10 +26,12 @@ The scheduled loop takes the top open item, alternating between the two lists (l
 20. **LISTEN! and BACKWARDS! come 0.4 beat late:** `_phrase` plans them for `b0 - 0.5` but only runs at `b0 - 0.12`, so their pop-in is lost too.
 21. **"STANDING OVATION! +1000" covers the cat's and the boss's faces.** Higher or smaller.
 22. **The boss's verdict after CALL THE TUNE** can hide the first BOOM of his next tune.
+23. **Frostbite's weak spot is the narrowest** (3 of 218 calls make him flop; the others 7-50) and Sho Max's the fastest (an average bot manages it half the time at 122 bpm). Watch for it in playtests; don't drop Frostbite's "skip one", or steady tapping makes 5 of 7 bosses flop.
+24. **Steady tapping at about 5 a second makes Sho (planet 4) flop in CALL THE TUNE** (measured: 3 of 4 times; it was the same before). Idea: a tap that missed its circle costs the flop.
 
 ## NEW CONTENT (ranked, each one leaves the game complete)
-1. **Every boss trips on something else** in CALL THE TUNE (now all of them: a beat, then the half beat after it). One rule per boss in `worlds.gd`, e.g. Ratbert on two notes in a row, DJ Squeak copies only half a bar, the last Sho copies backwards. One tune is the best call everywhere now (two pairs late in the bar), and this ends it.
-2. **Bosses gossip:** a boss doesn't trip on the rhythm that felled the boss before him ("Heard that one!").
+1. **He knows that you know:** once a boss has flopped, his example and the glowing circles go away and only the short label stays; flooring him without help earns a medal on the map. Now the glow does some of the thinking. Small.
+2. **Side B swaps the weak spots:** every boss has another boss's weak spot (`trip` in `worlds.gd`) and only his brag gives it away. Goes with gossip: he laughs at the tune that felled the boss before him ("Heard that one!").
 3. **Your tune, his twist:** in the last chorus Frostbite freezes your own tune (play it by heart), Sho Max turns it back to front, Ratbert slips a fake into it.
 4. **Sho's mixtape:** the tune called on every planet is kept, and the final boss plays them back as a medley; the ENCORE is your tune.
 5. **Echo mouse:** plays your last answer back at you as bullets, so your own rhythm is what you dodge. Brings the idea to the waves, planet 1 and the jam.
@@ -42,3 +44,4 @@ The scheduled loop takes the top open item, alternating between the two lists (l
 12. **Song book:** listen to the tunes of beaten bosses and tap along, no bullets.
 13. **Weekly boss:** one boss with a new set of tunes each week, the same for everybody.
 14. **Tune code:** your called tune as a short code; a friend types it in, dodges it and plays it back.
+15. **Greed pays:** every copied note you dodge makes the next trip hurt more, so a longer set-up means more bullets and a bigger fall. Now one five-note call gets the heart and the trips without a choice.

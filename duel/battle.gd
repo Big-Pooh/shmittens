@@ -40,7 +40,7 @@ const CALL_TUNE: Array[int] = [0, 3, 2, 5, 3, 7, 5, 8]   # the pitch of every ha
 const OWN_NOTES: int = 3             # LAST CHORUS: a called tune this long is worth learning
 const OWN_HIT: float = 1.5           # ...and how much harder its notes hit
 const TRIP_HIT: float = 0.06         # a trip in CALL THE TUNE, as a share of his health...
-const TRIP_HITS: Array[float] = [1.6, 3.2]           # ...but never less or more than this
+const TRIP_HITS: Array[float] = [1.6, 4.0]           # ...but never less or more than this
 const SOLO_TAPS: Array[float] = [8.0, 9.0, 10.0, 10.5, 11.0, 11.5]
 
 var game                       # game.gd: song, ui, touch
@@ -671,7 +671,7 @@ func tap(b: float = -INF) -> void:
 	if soloing:
 		_solo_tap(b)
 		return
-	if turn == "ready" and b < mine_start - 0.4:
+	if (turn == "ready" or (own_turn and turn == "theirs" and b >= turn_start + turn_len + 0.5)) and b < mine_start - 0.4:   # his last bullets may fly into the count-in
 		_count_along(b)
 	if not turn in ["ready", "mine"] or b < mine_start - 0.4:
 		return
@@ -1092,20 +1092,22 @@ func _call_the_tune() -> void:
 	mode = "call"
 	var way = DuelWorlds.TRIPS[world.boss.trip]
 	var first = not DuelSave.data.called
-	showing = first or not "trip_" + world.boss.trip in DuelSave.data.told
-	if showing:   # two bars to read and to watch him do it, until he has tripped once (_copy)
+	var explain = first or not "trip_" + world.boss.trip in DuelSave.data.told
+	if explain:   # two bars to read and to watch him do it, until he has tripped once (_copy)
 		next_beat += 8.0
 	if first:   # the first one ever: what this is, then his weak spot
 		DuelSave.data.called = true
 		DuelSave.write()
 		ui.big("NOW YOU GO FIRST!", song.beat(), next_beat - 4.2 - song.beat(), GOLD, "Tap up to %d notes. The boss has to copy you!" % CALL_NOTES)
-	elif showing:
+	elif explain:
+		showing = true
 		ui.say("boss", world.boss.brag, song.beat() + 0.1, next_beat - 0.8 - song.beat())
 	var b0 = next_beat
 	next_beat += 16.0
 	mine_start = b0 + 4.0
 	turn_len = 4.0
-	if showing:
+	if explain:
+		at(b0 - 4.2, func(): showing = true)
 		var from = b0 - 4.1 if first else song.beat() + 0.1
 		ui.big("WEAK SPOT!", from, b0 - 0.7 - from, GOLD, way.tip, 0.0 if first else DuelUi.UNDER_BUBBLE)
 		_show_off(b0 - 4.0, way.demo)

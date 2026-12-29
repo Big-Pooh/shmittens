@@ -711,7 +711,7 @@ func _call_track(f, mine: bool, x0: float, span: float, y: float) -> void:
 			continue
 		var r = 25.0 if k % 2 == 0 else 16.0
 		var lit = f.call_left > 0 and f.trap(k)
-		if rule == "loops" and (beat - f.mine_start) * 2.0 < k - 3.6:   # not before that spot of the first half has gone by
+		if rule == "loops" and (beat - f.mine_start) * 2.0 < k - 3.5:   # not before that spot of the first half has gone by
 			lit = false
 		if not demo.is_empty():
 			lit = k == demo[-1] and now >= k
@@ -720,10 +720,10 @@ func _call_track(f, mine: bool, x0: float, span: float, y: float) -> void:
 			draw_circle(p, r, Color(MINT, glow))
 		draw_arc(p, r, 0, TAU, 32, Color(1, 1, 1, 0.85) if k % 2 == 0 else Color(GOLD, 0.75), 4.0)
 		if lit and not demo.is_empty():
-			words("TRIP!", p, 24, Color.WHITE, 7)
+			words("TRIP!", Vector2(p.x, 568), 26, MINT, 7)
 		elif k in demo and now >= k:   # pink like all his notes, so it doesn't look like the cat's
 			draw_circle(p, r * 0.72, Color(PINK, 0.85))
-		elif rule == "claps" and k % 2 == 0:
+		if rule == "claps" and k % 2 == 0:
 			words(str(k / 2 + 1), p, 26, Color.WHITE, 6)
 	if f.showing:
 		return

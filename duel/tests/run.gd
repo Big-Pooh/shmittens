@@ -643,7 +643,7 @@ func _call() -> void:
 					var hp = b.hp
 					b._copy(n)
 					costs.append(snappedf(hp - b.hp, 0.01))
-				check(costs == [0.0, 0.0, 3.2, 3.2, 1.6], "a trip costs him a share of his health, the third one half (%s)" % [costs])
+				check(costs == [0.0, 0.0, 4.0, 4.0, 2.0], "a trip costs him a share of his health, the third one half (%s)" % [costs])
 				var said = g.ui.pops.filter(func(p): return p.t in ["OOPS!", "WHOA!", "OOF!", "EEK!"])
 				check(said.size() == 3 and said[0].t != said[1].t and said[0].p.distance_to(said[1].p) > 100.0, "two trips in a row don't write over each other")
 				# the last notes get time to arrive, but not for ever
@@ -654,14 +654,37 @@ func _call() -> void:
 					var end = g.song.beat()
 					await b._last_bullets(end)
 					check(absf(g.song.beat() - end - job2[1]) < 0.1, "waits %.1f beats for the last bullets" % job2[1])
+				# they may fly into the count-in: tapping along counts all the same
+				b.mode = ""
+				b.own_turn = true
+				b.turn = "theirs"
+				b.meter = 0.0
+				b.counted = -1
+				b.turn_start = 100.0
+				b.mine_start = 108.0
+				b.tap(102.0)
+				check(b.meter == 0.0, "a tap while he plays counts for nothing")
+				b.tap(105.0)
+				check(b.meter == 1.0, "a tap on the 3 counts while his last bullet is in the air")
+				# and before the call nothing is lost by tapping
+				b.own_turn = false
+				b.turn = ""
+				b.mode = "call"
+				b.showing = true
+				b.notes = []
+				b.call_left = 5
+				b.tap(101.0)
+				check(b.meter == 1.0 and b.notes.is_empty() and b.call_left == 5, "tapping during his example costs nothing")
+				b.showing = false
 			"silent":
 				b.turn = "theirs"
 				b._call_verdict()
 				check(b.stats.hurt == 0 and b.hp == 100.0 and b.ui.says[-1].t.begins_with("Cat got"), "a cat that plays nothing is only teased")
 	# ways it can end in the middle: the boss lives until he copies, then may fall; a knock-out has no verdict;
 	# a knock-out by misses just before it doesn't use up the explanation; leaving and pausing are clean
-	for job in ["dies", "echo", "knocked out", "misses", "leave"]:
+	for job in ["dies", "echo", "knocked out", "misses", "leave", "explained"]:
 		Save.data.called = false
+		Save.data.told = []
 		g.planet = 4
 		g.bot = {"sd": 0.0, "miss": 0.0, "dodge": 1.0, "seed": 4, "call": 4}
 		g.fight("planet", {"powers": ["echo"] if job == "echo" else []})
@@ -683,6 +706,13 @@ func _call() -> void:
 				b.hp = b.hp_max * 0.5
 				b.hearts = 1
 				b.bot_plan.clear()
+			if job == "explained" and b.showing:   # pausing and leaving while he shows his weak spot
+				g.press("pause")
+				await frames(20)
+				g.press("quit")
+				await frames(30)
+				done = g.screen == "map" and g.battle == null and not Save.data.told.any(func(x): return str(x).begins_with("trip_"))
+				break
 			if job in ["dies", "echo"] and b.in_boss and b.stats.turns >= 1 and b.mode != "call" and not b.called and b.turn == "":
 				b.hp = minf(b.hp, 0.4)
 			if b.mode == "call" and b.turn == "theirs":
@@ -704,6 +734,7 @@ func _call() -> void:
 			"dies", "echo": check(copied and b.encore, "%s: a boss at his last bit of health still copies, falls, and the fight is won" % job)
 			"knocked out": check(done and copied and g.ui.says.is_empty(), "knocked out by the copy: no verdict afterwards")
 			"misses": check(done and not Save.data.called, "a knock-out just before the call keeps its explanation for later")
+			"explained": check(done, "leaving during the explanation is clean, and it comes again")
 			"leave": check(done, "leaving in the middle of the call leads to the map")
 	# whole fights: once per boss, from planet 2 on, and the music's grid is kept; also with a delay
 	for job in [[0, 0.0], [1, 0.0], [2, 0.0], [3, 0.0], [4, 0.0], [5, 0.0], [6, 0.0], [7, 0.25]]:
