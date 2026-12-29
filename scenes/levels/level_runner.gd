@@ -113,7 +113,9 @@ func _process(delta):
 	if state == State.WAVES or state == State.BOSS_INTRO or state == State.BOSS:
 		level_seconds += delta
 	if state == State.BOSS and Game.run is BossRush and not Game.is_game_over:
-		Game.run.clock += delta / maxf(Engine.time_scale, 0.01)   # not slowed by drawing (see boss_rush.gd)
+		# not slowed by drawing (see boss_rush.gd). Never divided by Engine.time_scale: a hit-pause can set
+		# that to 0.05 in the middle of a frame whose delta is still whole
+		Game.run.clock += delta / (GestureInput.SLOW_MO_SCALE if Game.drawing else 1.0)
 
 
 # Endless mode: no level ends; bosses every Endless.BOSS_EVERY waves.

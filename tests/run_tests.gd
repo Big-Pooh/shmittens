@@ -6775,6 +6775,7 @@ func _boss_rush_tests():
 		game.gun_level = 1
 		game.charges = 0
 		var before = game.run.clock
+		var splits_at = before
 		runner._process(5.0)
 		check(game.run.clock == before, "15: warnings are off the clock")
 		game.lives = 1
@@ -6783,11 +6784,16 @@ func _boss_rush_tests():
 		runner._process(10.0 + i)
 		check(is_equal_approx(game.run.clock, before + 10.0 + i), "15: the clock runs while a boss is here")
 		before = game.run.clock
-		Engine.time_scale = 0.3
+		game.drawing = true
 		runner._process(0.3)
+		game.drawing = false
+		check(is_equal_approx(game.run.clock, before + 0.3 / load("res://scenes/gestures/gesture_input.gd").SLOW_MO_SCALE), "15: ...at full speed while the cat draws")
+		before = game.run.clock
+		Engine.time_scale = 0.05
+		runner._process(0.03)
 		Engine.time_scale = 1.0
-		check(is_equal_approx(game.run.clock, before + 1.0), "15: ...at full speed while the cat draws")
-		game.run.clock = before
+		check(is_equal_approx(game.run.clock, before + 0.03), "15: ...and a hit-pause doesn't make it jump")
+		game.run.clock = splits_at + 10.0 + i
 		game.charges = 3
 		main.get_node("GestureInput").begin(Vector2(400, 300))
 		main.hud.banner_queue.append(["SPELL CARD CAPTURED!", Color.WHITE, 32, 0.0])
@@ -6880,7 +6886,8 @@ func _boss_rush_tests():
 	check(game.run.score_key() == "rush4", "15: ...until it is played on NORMAL")
 	var pause = main.get_node("PauseMenu")
 	pause.toggle()
-	check(pause.restart.visible, "15: the pause menu can restart a rush")
+	await process_frame
+	check(pause.restart.visible and pause.panel.get_global_rect().end.y <= 710, "15: the pause menu can restart a rush, and fits on the screen (%d)" % pause.panel.get_global_rect().end.y)
 	game.run.clock = 9.0
 	pause.restart.pressed.emit()
 	for i in 4:
@@ -6897,6 +6904,21 @@ func _boss_rush_tests():
 	for i in 3:
 		await process_frame
 	check(game.rush_seconds("rush4") == 50.0, "15: leaving before the end card keeps the time")
+	# the long rush is announced once
+	game.planet_records = {}
+	var toasts = game._toasts
+	game.record_planet(7, "C")
+	check(game._toasts == toasts + 1, "15: beating planet 8 announces all eight bosses")
+	game.record_planet(7, "B")
+	check(game._toasts == toasts + 1, "15: ...once")
+	# HARD picked while the first treat card is up (ZOOMIES RUN)
+	await _start_run(3)
+	game.set_difficulty("hard")
+	main.treat_pick.time = 2.0
+	main.treat_pick.take(0)
+	main.level_runner._on_bar(0)
+	check(game.run.score_key() == "zoomies_hard", "13: HARD picked on the first treat card counts as HARD")
+	game.set_difficulty("normal")
 	# eight bosses fit on the card
 	await _start_rush(8)
 	game.run.stop = 7
