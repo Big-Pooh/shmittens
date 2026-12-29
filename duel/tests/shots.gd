@@ -1,6 +1,6 @@
 extends SceneTree
 # Real screenshots (needs a display or xvfb): OUT=dir $GODOT --rendering-driver opengl3 --audio-driver Dummy
-#   --fixed-fps 60 --resolution 1560x720 --path . -s duel/tests/shots.gd -- menus | fights
+#   --fixed-fps 60 --resolution 1560x720 --path . -s duel/tests/shots.gd -- menus | fights | call
 var g
 func _initialize(): _go.call_deferred()
 func snap(n):
@@ -44,4 +44,14 @@ func _go():
 				if key == "" or done.has(key): continue
 				if done.get("_" + key, 0) < (25 if key != "held" else 12): done["_" + key] = done.get("_" + key, 0) + 1; continue
 				done[key] = true; await snap("p%d_%s" % [job[0] + 1, key])
+	if "call" in what:   # CALL THE TUNE, from planet 5's boss
+		g.planet = 4; S.data.called = false; g.bot = {"sd": 0.02, "miss": 0.0, "dodge": 1.0, "seed": 4, "call": 4}
+		g.fight("planet", {"powers": []})
+		for f in 60 * 130:
+			await physics_frame
+			var b = g.battle
+			if b == null: break
+			if b.mode == "call" and f % 30 == 0: await snap("call_%05d_%s" % [f, b.turn])
+			if b.called and b.mode == "" and f % 40 == 0: await snap("call_%05d_after" % f)
+			if b.called and b.turn == "theirs" and b.mode != "call": break
 	quit()

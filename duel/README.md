@@ -1,6 +1,6 @@
 # Shmittens! Musical Duel
 A game of its own, next to the shooter: the mice play a rhythm while you dodge their bullets, a 3-2-1, then you play it back.
-8 planets, each with its own song, boss and twist; power-ups; a power solo; stars, hats, saves; Side B after the ending; an endless and a daily jam.
+8 planets, each with its own song, boss and twist; power-ups; CALL THE TUNE (once per boss, from planet 2 on, the cat goes first and the boss has to copy); a power solo; stars, hats, saves; Side B after the ending; an endless and a daily jam.
 Built for phones first (one thumb: drag to fly, tap to play), also mouse + keyboard and gamepad.
 
 | File | What |
@@ -11,7 +11,7 @@ Built for phones first (one thumb: drag to fly, tap to play), also mouse + keybo
 | `game.gd` | screens, input, saves, settings |
 | `song.gd` | the music and the clock (everything reads `beat()`) |
 | `save.gd` | progress, `user://musical_duel.cfg` |
-| `tools/gen_music.py` | makes the songs into `duel/audio/` (not in git: run it once) |
+| `tools/gen_music.py` | makes the songs and the boss's stumble into `duel/audio/` (not in git: run it once) |
 | `tools/build_web.sh` | the web build |
 | `tools/bots.py` | three kinds of bots play every planet: the balance table |
 | `tests/run.gd` | tests; `tests/shots.gd` takes real screenshots |
