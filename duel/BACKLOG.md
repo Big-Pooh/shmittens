@@ -18,22 +18,26 @@ The scheduled loop takes the top open item, alternating between the two lists (l
 12. **Power icons sit under the backup singers and the cat** at the top left.
 13. **The last notes of a turn never reach the cat** (about the last 0.7 s; 15 of 48 on planet 6's boss). Idea from the rhythm review: let the aimed bullet land exactly 2 beats after its note, so you dodge the tune as an echo. (The boss's copy in CALL THE TUNE already stays open a beat longer for this.)
 14. **The pink dot is pink among pink bullets.** Bigger, with a thicker white ring, and always visible in step 3 of the lesson.
-15. **With ECHO, a beaten boss can start one more tune** when the echo of the last note is what beats him: `_phrase` only looks at his health in the player's turn.
-16. **Tapping every drum beat, without listening, still gets stars** (NORMAL: 2-3 on six planets, measured before stray taps counted against the stars; CHILL: 3 taps a second gets 2-3 on planet 6). Third star: also a share of PERFECTs, or tunes with fewer notes on the beat (goes well with fix 2).
-17. **200 ms late (Bluetooth) on planet 6 is never tuned in:** late taps are matched to the next note (measured, 60 turns). When a turn has as many taps as notes, pair them in order.
-18. **A held note is lost when the finger bounces on it** (20 ms up, down again). Ignore a release within 80 ms of the press.
-19. **Mashing the POWER SOLO** hits all six rings. Let a tap between rings cost the next one.
-20. **A masher needs 4-6 minutes for planets 1-4.** After three turns out of breath in a row, a big, friendly "tap ONCE" tip.
+15. **Tapping every drum beat, without listening, still gets stars** (NORMAL: 2-3 on six planets, measured before stray taps counted against the stars; CHILL: 3 taps a second gets 2-3 on planet 6). Third star: also a share of PERFECTs, or tunes with fewer notes on the beat (goes well with fix 2).
+16. **200 ms late (Bluetooth) on planet 6 is never tuned in:** late taps are matched to the next note (measured, 60 turns). When a turn has as many taps as notes, pair them in order.
+17. **A held note is lost when the finger bounces on it** (20 ms up, down again). Ignore a release within 80 ms of the press.
+18. **Mashing the POWER SOLO** hits all six rings. Let a tap between rings cost the next one.
+19. **A masher needs 4-6 minutes for planets 1-4.** After three turns out of breath in a row, a big, friendly "tap ONCE" tip.
+
+20. **Text that is timed before a tune can come a bar early** (LAST CHORUS!, RAPID FIRE!): `_phrase` may move the start after the text was planned. `_own_intro` shows how: call `_soon()` first.
 
 ## NEW CONTENT (ranked, each one leaves the game complete)
-1. **LAST CHORUS IS YOUR TUNE:** the boss has learned what you called in CALL THE TUNE. Under 30% health he plays it properly, off-beats too; you dodge your own tune and play it back.
-2. **Every boss trips on something else** in CALL THE TUNE (now all of them: a beat, then the half beat after it). One rule per boss in `worlds.gd`, e.g. Ratbert on two notes in a row, DJ Squeak copies only half a bar, the last Sho copies backwards.
-3. **Echo mouse:** plays your last answer back at you as bullets, so your own rhythm is what you dodge. Brings the idea to the waves, planet 1 and the jam.
-4. **Duet mouse (Drainia on):** two mice sing one tune in turns, high and low; the bullets come from two sides.
-5. **Gig modifiers for cleared planets:** FASTER, ONE HEART, NOTES HIDDEN; each gives a medal on the map.
-6. **Planet 9, the Moon of Cheese:** a new song in 3/4, a waltz, and a boss who drops the third beat.
-7. **Power-up FREESTYLE:** extra taps on the beat, between the notes, count as small hits instead of mistakes.
-8. **Tail swipe:** a bullet that passes very close on the beat charges the POWER SOLO.
-9. **Hats that do something small:** headphones make the mice's notes louder, the crown shows the next pitch.
-10. **Song book:** listen to the tunes of beaten bosses and tap along, no bullets.
-11. **Weekly boss:** one boss with a new set of tunes each week, the same for everybody.
+1. **Every boss trips on something else** in CALL THE TUNE (now all of them: a beat, then the half beat after it). One rule per boss in `worlds.gd`, e.g. Ratbert on two notes in a row, DJ Squeak copies only half a bar, the last Sho copies backwards. One tune is the best call everywhere now (two pairs late in the bar), and this ends it.
+2. **Bosses gossip:** a boss doesn't trip on the rhythm that felled the boss before him ("Heard that one!").
+3. **Your tune, his twist:** in the last chorus Frostbite freezes your own tune (play it by heart), Sho Max turns it back to front, Ratbert slips a fake into it.
+4. **Sho's mixtape:** the tune called on every planet is kept, and the final boss plays them back as a medley; the ENCORE is your tune.
+5. **Echo mouse:** plays your last answer back at you as bullets, so your own rhythm is what you dodge. Brings the idea to the waves, planet 1 and the jam.
+6. **Duet mouse (Drainia on):** two mice sing one tune in turns, high and low; the bullets come from two sides.
+7. **Gig modifiers for cleared planets:** FASTER, ONE HEART, NOTES HIDDEN; each gives a medal on the map.
+8. **Planet 9, the Moon of Cheese:** a new song in 3/4, a waltz, and a boss who drops the third beat.
+9. **Power-up FREESTYLE:** extra taps on the beat, between the notes, count as small hits instead of mistakes.
+10. **Tail swipe:** a bullet that passes very close on the beat charges the POWER SOLO.
+11. **Hats that do something small:** headphones make the mice's notes louder, the crown shows the next pitch.
+12. **Song book:** listen to the tunes of beaten bosses and tap along, no bullets.
+13. **Weekly boss:** one boss with a new set of tunes each week, the same for everybody.
+14. **Tune code:** your called tune as a short code; a friend types it in, dodges it and plays it back.
