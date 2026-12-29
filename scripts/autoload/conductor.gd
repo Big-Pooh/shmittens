@@ -119,6 +119,8 @@ func play(track_name: String, layers: int = 2):
 	# release the previous track's stream + playback before building the new one (avoids a leak)
 	_player.stop()
 	_player.stream = null
+	_pause_started_usec = -1   # that pause was the last track's; if it still lasts, _process holds this one
+	_player.stream_paused = false
 	_stream = AudioStreamSynchronized.new()
 	_stream.stream_count = LAYERS.size()
 	for i in LAYERS.size():

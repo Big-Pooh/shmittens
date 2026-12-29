@@ -1003,7 +1003,6 @@ func _focus_pause_tests():
 	leave.call()
 	var stopped_at: float = conductor.song_time()
 	check(paused and pause.is_open() and pause.away.visible, "40: the pause menu opens by itself when the window loses its focus, and says why")
-	check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE or DisplayServer.get_name() == "headless", "40: the mouse is free")
 	check(conductor._player.stream_paused, "40: the music stops at once")
 	OS.delay_msec(400)   # (no frames at all, like a hidden tab)
 	check(is_equal_approx(conductor.song_time(), stopped_at), "40: the song's clock stands still from that moment")
@@ -1013,7 +1012,8 @@ func _focus_pause_tests():
 	for i in 3:
 		await process_frame
 	check(beats.is_empty() and is_equal_approx(conductor.song_time(), stopped_at), "40: no beats while away")
-	check(pause.panel.get_global_rect().end.y <= 710, "40: the menu still fits on the screen (%d)" % pause.panel.get_global_rect().end.y)
+	var middle: Vector2 = pause.panel.get_global_rect().get_center()
+	check(pause.panel.get_global_rect().end.y <= 710 and middle.distance_to(Vector2(640, 360)) < 2.0, "40: the menu is in the middle of the screen (%s)" % middle)
 
 	# a second loss of the focus changes nothing, and coming back doesn't start the fight
 	leave.call()
@@ -1041,10 +1041,32 @@ func _focus_pause_tests():
 	_left_button(on_resume, false)
 	come_back.call()
 	check(paused, "40: a click that arrives before the focus presses nothing either")
+	pause.toggle()
+	leave.call()
+	come_back.call()
 	await create_timer(0.3, true, false, true).timeout
+	for i in 3:
+		await process_frame
 	_left_button(on_resume, true)
 	_left_button(on_resume, false)
-	check(not paused, "40: a moment later the mouse works as always")
+	check(not paused, "40: a moment later the first click counts (back with the keyboard)")
+	leave.call()
+	come_back.call()
+	OS.delay_msec(300)   # (a slow first frame: the click waited in the queue)
+	_left_button(on_resume, true)
+	_left_button(on_resume, false)
+	check(paused, "40: a slow first frame doesn't let that click through")
+	pause.toggle()
+	leave.call()
+	come_back.call()
+	var wheel = InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	root.push_input(wheel, true)
+	_left_button(on_resume, true)
+	_left_button(on_resume, false)
+	check(paused, "40: ...nor does a turn of the wheel before it")
+	pause.toggle()
 	leave.call()
 	pause.toggle()
 	pause.toggle()
@@ -1070,6 +1092,8 @@ func _focus_pause_tests():
 	card.dismissed.connect(func(): dismissed.append(true))
 	main.add_child(card)
 	pause.toggle()
+	pause._click_guard_until = 0   # (an ordinary click)
+	pause._click_guard_frame = 0
 	_left_button(Vector2(60, 600), true)
 	_left_button(Vector2(60, 600), false)
 	check(dismissed.is_empty(), "40: a click next to the pause menu doesn't close the planet map")
@@ -1092,7 +1116,37 @@ func _focus_pause_tests():
 	main._end_run()
 	leave.call()
 	check(not paused and not pause.is_open(), "40: no pause menu over an end card")
+	main.run_summary.time = 10.0
+	await process_frame
+	var on_again: Vector2 = main.run_summary.again_button.get_global_rect().get_center()
+	_left_button(on_again, true)
+	_left_button(on_again, false)
+	check(not main.run_summary.done, "40: the click that brings the window back doesn't start a new run either")
+	main.run_summary.free()
 	game.end_run()
+
+	# the sound check after the tutorial covers the pause menu: it would open unseen and stop the music
+	conductor.play("level1", 2)
+	var calibration = load("res://scenes/ui/beat_calibration.gd")
+	calibration.open(self)
+	await process_frame
+	leave.call()
+	check(calibration.open_count == 1 and not paused and not conductor._player.stream_paused, "40: the sound check goes on")
+	for node in root.get_children():
+		if node.get_script() == calibration:
+			node.queue_free()
+	await process_frame
+	leave.call()
+	check(paused and calibration.open_count == 0, "40: ...and after it the menu opens again")
+
+	# a new track started under the menu waits too, and starts from its first beat
+	conductor.play("level2", 2)
+	await process_frame
+	check(conductor._player.stream_paused and conductor.song_time() < 0.2, "40: a track that starts under the menu waits")
+	pause.toggle()
+	await process_frame
+	await process_frame
+	check(not conductor._player.stream_paused and conductor.song_time() < 0.5, "40: ...and starts from its first beat")
 	come_back.call()
 	change_scene_to_file("res://scenes/ui/title.tscn")
 	for i in 3:

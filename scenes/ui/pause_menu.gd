@@ -16,9 +16,12 @@ var quit: Button
 var restart: Button   # BOSS RUSH and DAILY RUN only
 var away: Label       # says why the game paused by itself
 # The click that brings the window back must not press what happens to be under it ("Quit to title"):
-# the first press before this time (msec) is ignored.
+# the first press is ignored until this time (msec) and this frame (the first one back can be slow).
 const CLICK_GUARD_MSEC = 250
+const CLICK_GUARD_FRAMES = 3
+const AWAY = 1_000_000_000
 var _click_guard_until: int = 0
+var _click_guard_frame: int = 0
 
 
 func _ready():
@@ -32,7 +35,6 @@ func _ready():
 
 func _build():
 	panel = PanelContainer.new()
-	panel.position = Vector2(440, 100)   # (_center() sets the height)
 	panel.custom_minimum_size = Vector2(400, 0)
 	add_child(panel)
 	var box = VBoxContainer.new()
@@ -44,8 +46,8 @@ func _build():
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 	away = Label.new()
-	away.text = "The game waited while you were in another window."
-	away.add_theme_font_size_override("font_size", 14)
+	away.text = "Paused while you were away"
+	away.add_theme_font_size_override("font_size", 18)
 	away.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(away)
 	var resume = Button.new()
@@ -91,28 +93,37 @@ func _build():
 # The mice, their bullets and the song used to go on without the player (backlog 40).
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
-		_click_guard_until = Time.get_ticks_msec() + 1_000_000_000   # until the window is back
+		_click_guard_until = Time.get_ticks_msec() + AWAY   # until the window is back
 		if can_open_itself():
 			toggle()
 			away.show()
 			_center()
 	elif what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
 		_click_guard_until = Time.get_ticks_msec() + CLICK_GUARD_MSEC
+		_click_guard_frame = Engine.get_process_frames() + CLICK_GUARD_FRAMES
 
 
-# Not over a game over or an end card (nothing runs there), nor for bots and the movie writer.
+# Not over a game over or an end card (nothing runs there), nor under the sound check (it covers this
+# menu, and needs the music), nor for bots and the movie writer.
 func can_open_itself() -> bool:
 	if not is_node_ready() or get_tree().paused or Game.is_game_over or Conductor.sim_clock or OS.has_feature("movie"):
 		return false
+	return BeatCalibration.open_count == 0 and get_tree().current_scene != null and not _end_card_up()
+
+
+func _end_card_up() -> bool:
 	var scene: Node = get_tree().current_scene
-	return scene != null and scene.is_ancestor_of(self) and not is_instance_valid(scene.get("run_summary"))
+	return scene != null and is_instance_valid(scene.get("run_summary"))
 
 
-# Before the buttons see it.
+# Before the buttons see it, here and on the end cards.
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and Time.get_ticks_msec() < _click_guard_until:
+	if not (event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]):
+		return
+	if Time.get_ticks_msec() < _click_guard_until or Engine.get_process_frames() < _click_guard_frame:
 		_click_guard_until = 0   # one click only, in case no FOCUS_IN ever comes
-		if is_open():
+		_click_guard_frame = 0
+		if is_open() or _end_card_up():
 			get_viewport().set_input_as_handled()
 
 
@@ -150,10 +161,10 @@ func toggle():
 		crosshair.set_captured(not paused)
 
 
-# Its height depends on what it shows.
+# In the middle of the screen: its height depends on what it shows.
 func _center():
 	panel.reset_size()
-	panel.position.y = roundf((Game.SCREEN.size.y - panel.size.y) / 2.0)
+	panel.position = ((Game.SCREEN.size - panel.size) / 2.0).round()
 
 
 func set_beat_offset(value: float):
