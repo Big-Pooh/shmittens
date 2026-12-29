@@ -1,5 +1,8 @@
 # Changelog
 ## Unreleased
+- **The game asks how you want to play:** new players start in the tutorial and used to land on planet 1 without ever hearing about RELAXED. Now the end of the tutorial (or skipping it) shows two cards: RELAXED ("New to this? Start here!") and NORMAL. Press 1 or 2, click one, or choose with A / D and take it with SPACE. The first START on the title screen shows the same cards, with HARD. You are asked only once, and you can change your mind at any time in Settings.
+  - The game over screen offers T, "try again on RELAXED", from your first game over instead of the second (on NORMAL), and says that R brings a little help too.
+  - The treat cards of ZOOMIES RUN are see-through until they can be taken, and holding SPACE no longer fires behind them.
 - **You can see the beat while you draw a spell:** releasing a spell on the beat makes it stronger, but in the slow motion of drawing, the ring at the bottom of the screen stayed lit for almost the whole beat, and the crosshair's pulse was three times too long. Now both blink with the music, whatever the speed of the game. The pen that shows how to draw each shape starts when you do and finishes the shape in time (it used to need almost 6 seconds, and you have 2), and a PERFECT or MISS text no longer hangs around while you draw.
 - **New mode: ZOOMIES RUN.** A short trip that is different every time, on the title screen once you have beaten planet 4:
   - 4 planets drawn from the ones you have reached (easier ones first), with 6 of their 10 waves and the boss on each. In the demo the planets are always 1 to 4, but the waves and treats change;

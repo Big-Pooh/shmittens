@@ -1433,6 +1433,9 @@ func _difficulty_pick_tests():
 	var file = FileAccess.open(TutorialScript.SETTINGS_PATH, FileAccess.WRITE)
 	file.store_buffer(real_settings)
 	file.close()
+	if game.session_file != "":   # not a real playtest
+		DirAccess.remove_absolute(game.session_file)
+		game.session_file = ""
 	game.difficulty_chosen = false
 	var settings = load("res://scenes/ui/settings_menu.gd").new()
 	root.add_child(settings)

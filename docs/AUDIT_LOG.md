@@ -2626,3 +2626,34 @@ The bots draw a circle about once in two runs, so they say nothing about CHEESE 
 **Tests:** 1115 passing (36 new checks over phase 51's 1079).
 
 **Not proven:** no human has played it. Screenshots were checked frame by frame (bot casts, set up for the picture). No gamepad or browser test, no HARD runs.
+
+## Phase 53: how do you want to play?, backlog item 31 (auto-iteration loop, branch `auto/2026-12-29-0757-first-difficulty`)
+**Item:** a fix (the last run was new content), the top open one from the weekly audit of 2026-12-27. No new owner comments.
+
+**Step 0 of this run:** no open loop PRs, nothing to merge.
+
+**Why:** a new player goes title → tutorial → planet 1 and never sees the title's difficulty question. RELAXED was first offered on the second game over, so the players it is for were the last to hear of it. The owner's playtests called the game unbalanced and too quick for new players.
+
+**Change:**
+- `Tutorial.finish()` (last step or TAB) asks "HOW DO YOU WANT TO PLAY?" when `Game.difficulty_chosen` is false: RELAXED, marked "NEW TO THIS? START HERE!", or NORMAL. The stroke, practice mice, boss and bullets are gone by then, the cat is safe and the music calm. The tutorial already counts as done, so leaving here never repeats it; the title's START asks instead.
+- The title's first START shows the same cards with HARD (and BULLET HELL once unlocked) instead of a small panel; Esc goes back.
+- `Game.pick_difficulty()`: the player's own answer, saved. Settings and T count as one, so nobody is asked twice. A difficulty set in Settings while the cards are up starts planet 1 with it.
+- T is offered from the first game over, on NORMAL only. At the first one it brings one more level of help than R; later the same help, but on every planet. The texts say so, and R now says "with a little help".
+- Code: `card_pick.gd` is the card screen taken out of `treat_pick.gd` (guard, keys, hop on the beat); `TreatPick` and `DifficultyPick` extend it. Held fire waits while cards are up, and cards are see-through until they can be taken.
+
+**Decisions:** two cards after the tutorial, not three; the line above them says HARD is in Settings. Nothing is preselected: SPACE does nothing until a card is chosen, as the player may still be tapping the beat. RELAXED's card says "Planets rank C at best" (designer: say the cost; first-time player: not needed).
+
+**Bot playthroughs** (`--runs 4`): all 12 result files byte-identical to main. The bots start at planet 1 on NORMAL and answer no cards, so they say nothing about this change.
+
+**Reviewer panel** (6 independent agents on the first version, qa-bug-hunter again on the fixes: merge):
+- senior-game-designer, qa-bug-hunter, godot-code-reviewer: fix first; first-time-player, rhythm-specialist, game-balance: merge, texts first.
+- Three of them found the same bug: the cards said "Esc, then Settings", but HARD set there was undone by the cards. Fixed.
+- game-balance and first-time-player: the game over screen made R look like no help, and T promised what R gives too. Fixed. NORMAL's card said help comes only after running out of lives; the guardian bubble comes earlier. Fixed.
+- qa-bug-hunter and code reviewer: key 4 fired a rebound bomb behind the treat cards; the tutorial could advance behind the question. Fixed. QA: Tab and Enter reached the title's menu behind the cards. Fixed.
+- rhythm-specialist: all four music layers played on under the cards. Fixed.
+- godot-code-reviewer: 4 of 9 deliberate mistakes went unnoticed by the tests. A check added for each.
+- Not done: the follow-ups under item 31.
+
+**Tests:** 1151 passing (36 more than phase 52's 1115).
+
+**Not proven:** no human has played it. Screenshots of the four screens were checked. No gamepad or browser test.
