@@ -2775,3 +2775,36 @@ Final code, 4 days each (the planets of a day changed): average 3/4, noob on REL
 **Tests:** 1355 passing (68 more than phase 55's 1287). On an overloaded machine the suite crashed (signal 11) in `_playtest3_tests` for two reviewers, on main too: older, not from this branch.
 
 **Not proven:** no human has played it, no gamepad or browser test. Screenshots of the title, the card, the first pick, the pause menu and the end card were checked.
+
+## Phase 57: the game waits when the window loses its focus, backlog item 40 (auto-iteration loop, branch `auto/2026-12-29-2010-focus-pause`)
+**Item:** a fix (the last run was new content), the top open one. No new owner comments.
+
+**Step 0 of this run:** no open loop PRs, nothing to merge.
+
+**Why:** switching to another window or browser tab left the song, the enemies and the bullets running. The cat was hit while the player was away, and "SPELL CANCELLED" and the combo's few beats of grace (item 32) were used up unseen.
+
+**Change:**
+- `PauseMenu` opens itself on `NOTIFICATION_WM_WINDOW_FOCUS_OUT`, with the line "Paused while you were away". Not over a game over or an end card (nothing runs there), not under the sound check after the tutorial (it covers the menu and needs the music), not in bot runs or with the movie writer.
+- `Conductor.hold()`: music and clock stop in the same instant, not on the next frame. A hidden browser tab gets no next frame until the player is back, so the clock would have jumped by the whole time away.
+- The click that brings the window back is swallowed, in the pause menu and on the end cards: until 250 ms and 3 frames after the focus is back, and one click at most.
+- `Conductor.play()` forgets a pause of the last track; a track started under the menu waits and starts from its first beat.
+- The planet map ignores clicks while the pause menu is open on top of it. The menu is centred by its real size (it was 25 px too far right).
+
+**Decisions:** coming back doesn't resume by itself: the player decides when. No setting to switch it off.
+
+**Bot playthroughs** (`--runs 4`): BOTS. The bots never pause, so this only shows that nothing else moved.
+
+**Reviewer panel** (5 independent agents on the first version, qa-bug-hunter again on the fixes; no game-balance, as no damage, health, bullets or rewards changed):
+- senior-game-designer, qa-bug-hunter, godot-code-reviewer: fix first, all for the same bug: the menu opened hidden under the sound check at the end of the tutorial, the music stopped, and Esc could then load planet 1 frozen. Fixed.
+- qa-bug-hunter: a slow first frame or a turn of the wheel let the click through. Fixed. Its re-check: merge.
+- godot-code-reviewer: two tests that proved nothing. Fixed.
+- senior-game-designer: the returning click pressed NEW RUN on an end card. Fixed. Menu off-centre. Fixed.
+- first-time-player: merge; clearer and bigger text. Done.
+- rhythm-specialist: merge; 16 pauses at two latencies: the clock moved 0 ms while paused (main: the whole pause) and at most one beat came right after. `play()` during a pause: fixed.
+- Not done: the follow-ups under item 40.
+
+**Tests:** 1384 passing (29 more than phase 56's 1355).
+
+**Tried in a real window** (X11, virtual screen): another window takes the focus, the menu opens; a real click on "Quit to title" brings the window back and presses nothing; the next one quits. The dropdown in Settings still works.
+
+**Not proven:** no browser, no gamepad, no sound card. The loop may not export a web build.

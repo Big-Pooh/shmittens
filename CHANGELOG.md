@@ -1,5 +1,8 @@
 # Changelog
 ## Unreleased
+- **The game waits for you:** switching to another window or browser tab used to leave the mice, their bullets and the song running, so you came back to a lost life. Now the pause menu opens by itself, the music stops at once, and the song goes on from the same beat when you resume.
+  - The click that brings the game's window back only does that: it never presses a button of the menu or of an end card by accident.
+  - A click next to the pause menu no longer closes the planet map behind it, and the menu is in the middle of the screen.
 - **New mode: DAILY RUN.** One short trip a day, on the title screen once you have beaten planet 4:
   - 3 planets drawn from the date, with 6 waves and the boss on each, and 6 lives. The same trip all day, a new one at midnight, and other planets than the day before;
   - a **treat of the day** changes how you play (Cross Slash, Cheese Whirl, Fish Bowl, Live Wire or The Big One): it is yours from the start, on top of the treats you pick;
