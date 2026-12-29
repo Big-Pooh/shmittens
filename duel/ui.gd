@@ -71,8 +71,8 @@ func unhint(all: bool = true) -> void:
 	pops = pops.filter(func(p): return not p.has("stays") or (p.stays and not all))
 
 
-func big(t: String, b: float, length: float, color: Color, sub: String = "") -> void:
-	bigs.append({"t": t, "b": b, "len": length, "color": color, "sub": sub})
+func big(t: String, b: float, length: float, color: Color, sub: String = "", lower: float = 0.0) -> void:
+	bigs.append({"t": t, "b": b, "len": length, "color": color, "sub": sub, "lower": lower})
 
 
 func say(who: String, t: String, b: float, length: float) -> void:
@@ -466,7 +466,7 @@ func _battle() -> void:
 			var grow = 1.0 + 0.9 * pow(1.0 - minf((beat - g.b) * 4.0, 1.0), 2.0)
 			var small = minf(1.0, 1180.0 / bold.get_string_size(g.t, HORIZONTAL_ALIGNMENT_LEFT, -1, 74).x)
 			var a = clampf((1.0 - k) * 6.0, 0.0, 1.0)
-			var y = 168 if f.lesson.is_empty() else 245
+			var y = g.lower + (168 if f.lesson.is_empty() else 245)
 			words(g.t, Vector2(640, y), int(74 * grow * small), Color(g.color, a), 16)
 			if g.sub != "":
 				fit(g.sub, Vector2(640, y + 66), 30, 1160.0, Color(1, 1, 1, a), 10)
@@ -582,6 +582,8 @@ func _track(f) -> void:
 						if beat - f.mine_start < note.m:
 							words("HOLD", p + tail / 2.0, 26, Color.WHITE, 7)
 					draw_circle(p, r, Color(0.24, 0.18, 0.3))
+					if f.own_turn:
+						star(p, r * 0.6, Color(GOLD, 0.25 if tired else 0.8), 0.1)
 					draw_arc(p, r, 0, TAU, 32, Color(1, 1, 1, 0.3 if tired else 1.0), 4.0)
 					if d > -0.1 and d < 1.0 and not tired:
 						draw_arc(p, r + 30.0 * maxf(d, 0.0), 0, TAU, 32, Color(tone, 1.0 - d), 4.0)
@@ -591,7 +593,10 @@ func _track(f) -> void:
 						draw_line(p, p + tail, Color(PINK, 0.25), r * 1.3)
 						draw_line(p, p + tail * sung, PINK, r * 1.3)
 					draw_circle(p, r * stamp, PINK)
-					draw_circle(p + Vector2(-r, -r) * 0.28, r * 0.28, Color(1, 1, 1, 0.6))
+					if f.own_turn:   # the cat wrote this one
+						star(p, r * 0.75, GOLD, 0.1)
+					else:
+						draw_circle(p + Vector2(-r, -r) * 0.28, r * 0.28, Color(1, 1, 1, 0.6))
 			"holding":
 				var done = clampf((beat - f.mine_start - note.m) / note.hold, 0.0, 1.0)
 				draw_line(p, p + tail, Color(1, 1, 1, 0.3), r * 1.3)
@@ -636,6 +641,8 @@ func _track(f) -> void:
 		text = {"theirs": "DODGE!", "ready": "READY?", "mine": "YOU!"}[f.turn]
 	elif f.mode == "call":
 		text = {"theirs": "THE BOSS COPIES - DODGE", "ready": "YOU GO FIRST - GET READY", "mine": "TAP: WHITE, THEN GOLD!"}[f.turn]
+	elif f.own_turn:
+		text = {"theirs": "YOUR OWN TUNE - DODGE", "ready": "YOUR OWN TUNE - GET READY", "mine": "YOUR OWN TUNE - PLAY IT!"}[f.turn]
 	elif blind:
 		text = "YOUR TURN - PLAY BY EAR"
 	elif back:

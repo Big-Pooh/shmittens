@@ -1,6 +1,6 @@
 extends SceneTree
 # Real screenshots (needs a display or xvfb): OUT=dir $GODOT --rendering-driver opengl3 --audio-driver Dummy
-#   --fixed-fps 60 --resolution 1560x720 --path . -s duel/tests/shots.gd -- menus | fights | call | breath
+#   --fixed-fps 60 --resolution 1560x720 --path . -s duel/tests/shots.gd -- menus | fights | call | chorus | breath
 var g
 func _initialize(): _go.call_deferred()
 func snap(n):
@@ -54,6 +54,17 @@ func _go():
 			if b.mode == "call" and f % 30 == 0: await snap("call_%05d_%s" % [f, b.turn])
 			if b.called and b.mode == "" and f % 40 == 0: await snap("call_%05d_after" % f)
 			if b.called and b.turn == "theirs" and b.mode != "call": break
+	if "chorus" in what:   # LAST CHORUS: the boss plays the called tune; PLANET=1-8
+		g.planet = maxi(int(OS.get_environment("PLANET")), 1) - 1; g.bot = {"sd": 0.02, "miss": 0.0, "dodge": 1.0, "seed": 4, "call": 4}
+		g.fight("planet", {"powers": []})
+		var own = 0
+		for f in 60 * 200:
+			await physics_frame
+			var b = g.battle
+			if b == null or b.encore: break
+			if b.over and f % 45 == 0: await snap("chorus_%05d_won" % f)
+			if b.own_turn and not b.over and f % 25 == 0: own += 1; await snap("chorus_%05d_%s" % [f, b.turn])
+			if own > 40: b.hp = minf(b.hp, 1.0)
 	if "breath" in what:   # mashing: the warning, out of breath, and the tips it leads to
 		for job in [[4, "planet"], [5, "planet"], [0, "lesson"]]:
 			g.planet = job[0]; g.bot = {"sd": 0.0, "miss": 0.0, "dodge": 1.0, "seed": 4, "mash": 7.0}
