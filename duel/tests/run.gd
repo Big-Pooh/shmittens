@@ -40,6 +40,7 @@ func _go() -> void:
 	await _thumb()
 	await _dodging()
 	await _reviewed()
+	await _call()
 	await _screens()
 	await _stopping()
 	print("%d passed, %d failed" % [passed, failed])
@@ -341,6 +342,99 @@ func _screens() -> void:
 	check(g.screen == "battle" and g.battle.world.twist == "SIDE B", "side B after the ending")
 	g.press("quit")
 	g.press("side")
+
+
+# CALL THE TUNE: the cat goes first, the boss copies and trips between the beats.
+func _call() -> void:
+	check(load("res://duel/audio/trip.wav") != null, "the sound of a boss tripping")
+	Save.data = Save.DEFAULTS.duplicate(true)
+	Save.data.level = 1
+	var s = 0.0
+	for job in ["tune", "mash", "sloppy", "silent"]:
+		g.planet = 1
+		g.bot = {}
+		g.fight("planet", {"powers": []})
+		var b = g.battle
+		b.queue.clear()
+		s = g.song.spb
+		b._enter(["grunt"])
+		b.boss = b.singers[0]
+		b.in_boss = true
+		b.hp_max = 100.0
+		b.hp = 100.0
+		b.mode = "call"
+		b.notes = []
+		b.turn_len = 4.0
+		b.mine_start = 100.0
+		b.turn_start = 104.0
+		b.call_left = b.CALL_NOTES
+		b.turn = "mine"
+		match job:
+			"tune":
+				b.tap(99.7)
+				check(b.call_left == 5 and b.notes.is_empty(), "a tap before the bar costs nothing")
+				for at in [100.0, 100.5 + 0.04 / s, 101.0, 102.5]:
+					b.tap(at)
+				b.tap(102.5 + 0.02 / s)
+				check(b.notes.map(func(x): return x.b) == [0.0, 0.5, 1.0, 2.5] and b.call_left == 1, "taps on the grid become the cat's tune, the same spot counts once")
+				check(b.hp < 100.0 and b.stats.perfect == 0 and b.combo == 0, "they hurt the boss, and leave the accuracy alone")
+				var hp = b.hp
+				b.turn = "theirs"
+				b.cat_pos = b.CAT_HOME
+				b._copy(b.notes[0])
+				check(b.notes[0].state == "sung" and not b.bullets.is_empty() and b.hp == hp, "the boss copies a note on the beat: bullets")
+				b.bullets.clear()
+				b._copy(b.notes[1])
+				check(b.notes[1].state == "trip" and b.bullets.is_empty() and b.hp < hp, "and trips over one between the beats: no bullets, it hurts")
+				check(b.queue.filter(func(e): return e[0] >= 104.0 and e[2]).size() == 4, "every note of the tune is copied one bar later")
+			"mash":
+				for k in 60:
+					b.tap(100.0 + k * 0.11 / s)
+				check(b.notes.size() <= 5 and b.call_left == 0, "mashing runs out of notes (%d landed)" % b.notes.size())
+			"sloppy":
+				b.tap(100.25)
+				check(b.notes.is_empty() and b.call_left == 4 and b.hp == 100.0, "a tap off the grid wastes a note")
+			"silent":
+				b.turn = "theirs"
+				b._call_verdict()
+				check(b.stats.hurt == 0 and b.hp == 100.0 and b.ui.says[-1].t.begins_with("Cat got"), "a cat that plays nothing is only teased")
+	# whole fights: once per boss, from planet 2 on, and the music's grid is kept; also with a delay
+	for job in [[0, 0.0], [1, 0.0], [7, 0.25]]:
+		Save.data.called = false
+		g.song.set_offset(job[1])
+		g.planet = job[0]
+		g.bot = {"sd": 0.0, "miss": 0.0, "dodge": 1.0, "seed": 4}
+		g.fight("planet", {"powers": []})
+		var b = g.battle
+		var calls = []
+		var trips = 0
+		var late = 0.0
+		var after = -1.0
+		for f in 60 * 200:
+			var before = b.queue.filter(func(e): return e[2])
+			await process_frame
+			if g.battle != b or b.encore:
+				break
+			b.hearts = 5
+			b.meter = 0.0
+			for e in before:
+				if not e in b.queue:
+					late = maxf(late, (g.song.sound_beat() - e[0]) * g.song.spb)
+			if b.mode == "call" and b.turn == "mine" and not b.mine_start in calls:
+				calls.append(b.mine_start)
+			if b.mode == "call" and b.turn == "theirs":
+				trips = maxi(trips, b.notes.filter(func(x): return x.state == "trip").size())
+			elif not calls.is_empty() and after < 0.0 and b.turn == "theirs":
+				after = b.turn_start
+		if job[0] == 0:
+			check(calls.is_empty(), "planet 1 has no CALL THE TUNE yet")
+			continue
+		check(calls.size() == 1 and trips >= 2 and Save.data.called, "planet %d: one call, and the boss trips (%d times)" % [job[0] + 1, trips])
+		check(not calls.is_empty() and fmod(calls[0], 4.0) == 0.0 and (after < 0.0 or after == calls[0] + 12.0), "the call and the tune after it start on their bars")
+		check(late < 0.04, "with %d ms of delay the copy starts in time (worst %d ms late)" % [int(job[1] * 1000), int(late * 1000)])
+	g.song.set_offset(0.0)
+	g.bot = {}
+	g._end_fight()
 
 
 # Leaving in the middle of anything must not leave a fight running in the background.

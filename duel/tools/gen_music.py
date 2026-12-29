@@ -8,6 +8,7 @@ Every song is a loop of 8 bars of 4/4 in seven stems that play together (duel/so
 The cat's, the mice's and the friends' notes are samples in C minor pentatonic; song.gd plays them
 `key` semitones up or down, so chords here are written in C minor and transposed by `key`.
 Planet 6 (DJ Squeak) keeps the prototype's song: its stems are mixed down from prototypes/duel/audio.
+trip.wav is the boss stumbling over the cat's own tune (CALL THE TUNE).
 Everything is synthesised here; no outside sounds.
 """
 import os
@@ -330,8 +331,22 @@ def from_prototype():
 LEVEL = {"drums_a": 0.108, "drums_b": 0.109, "bass_a": 0.135, "bass_b": 0.135, "lead_a": 0.048, "lead_b": 0.055, "drop": 0.115}
 
 
+def trip():   # a note that slides off its pitch with a wobble, and a bump at the end
+    t = T(0.42)
+    f = hz(67) * 2 ** (-14 * t ** 1.3 / 12) * (1 + 0.05 * np.sin(2 * np.pi * 17 * t) * np.clip(t * 8, 0, 1))
+    phase = 2 * np.pi * np.cumsum(f) / SR
+    x = np.tanh(1.8 * sum(np.sin(k * phase) / k for k in range(1, 8))) * env(t, 0.42, 0.003, 0.12) * np.exp(-t * 2.5)
+    x = 0.8 * lp(x, 3000)
+    bump = tom(43, 0.2)
+    at = int(0.2 * SR)
+    x[at:at + len(bump)] += 0.7 * bump[:len(x) - at]
+    return x
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
+    x = trip()
+    wavfile.write(os.path.join(OUT, "trip.wav"), SR, (x * 0.7 / np.abs(x).max() * 32767).astype(np.int16))
     for planet in [int(a) for a in sys.argv[1:]] or range(1, 9):
         stems = from_prototype() if planet == 6 else make(planet)[0]
         for name, x in stems.items():

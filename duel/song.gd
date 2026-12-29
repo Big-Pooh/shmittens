@@ -135,8 +135,10 @@ func tick(delta: float) -> void:
 # path; sounds planned ahead go through the same path as the music to stay in step with it.
 func play(sound: String, volume_db: float = 0.0, now: bool = true, tuned: bool = false) -> void:
 	if not _sounds.has(sound):
-		var own = NOTES + sound + ".wav"
-		_sounds[sound] = load(own if ResourceLoader.exists(own) else "res://Audio/%s.wav" % sound)
+		for folder in [NOTES, "res://duel/audio/", "res://Audio/"]:
+			if ResourceLoader.exists(folder + sound + ".wav"):
+				_sounds[sound] = load(folder + sound + ".wav")
+				break
 	var voice = _voices[0]
 	for v in _voices:
 		if not v.playing:
