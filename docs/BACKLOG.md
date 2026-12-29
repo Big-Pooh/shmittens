@@ -27,7 +27,7 @@ From `docs/audits/2026-12-27.md` (evidence, files and lines there), in the order
      - The game over joke "She only had three" is wrong on RELAXED, which starts with 4 (first-time player, `banter.gd`).
      - First-time players still never see the opening story, which only NEW GAME plays (audit 9).
    - For a human playtest: do beginners press T or R, and is planet 1 too easy with both levels of help?
-32. `done (PR #NN, AUDIT_LOG phase 55)` **Pausing while drawing casts the spell on resume** (audit 8). The pause menu and losing the window's focus drop the drawing for free, with "SPELL CANCELLED". Also: a new stroke is not hidden by the last one's fade, and only pulling or letting go of a gamepad trigger starts or ends a stroke.
+32. `done (PR #46, AUDIT_LOG phase 55)` **Pausing while drawing casts the spell on resume** (audit 8). The pause menu and losing the window's focus drop the drawing for free, with "SPELL CANCELLED". Also: a new stroke is not hidden by the last one's fade, and only pulling or letting go of a gamepad trigger starts or ends a stroke.
    - Follow-ups from the panel (not done):
      - A trigger still held when a treat, rush or difficulty card closes, or after a retry, can start a stroke on its next small move (`card_pick.gd` takes the pull; QA and designer, from reading the code). Do it with item 28.
      - `trigger_held` is read from the action after a pause, so with the right mouse button held through the menu, one trigger pull can be missed (QA and code reviewer, rare).
