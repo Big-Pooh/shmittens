@@ -235,7 +235,18 @@ Owner goal: grow replay value through systems, not by making levels longer. Each
    - For the owner's playtest: is NORMAL tense enough (the average bot ends with about 6 of 9 lives), is HARD winnable (2 bot runs, both lost), which treats are never picked? The last planet cost the average bot 0-1 lives, so the finale may lack tension (designer).
    - Runs take 5-15 minutes, not the 30 above; the designer would keep it.
 14. `open` **Cats as builds (MVP): one second playable cat.** First make cats data-driven (a cat = spell set + weapon + one passive), then add one cat that plays clearly differently, reusing existing sprites with a palette swap. More cats later become data, not code.
-15. `open` **Mastery: daily seeded run + boss rush.** Daily run = run mode with a date seed and a local best score. Boss rush = the existing bosses back to back with a timer. Online leaderboards stay owner-only (they need Steam).
+15. `in progress: slice 1 done (PR #PRNUM, phase 54), next slice: the daily run` **Mastery: daily seeded run + boss rush.** Daily run = run mode with a date seed and a local best score. Boss rush = the existing bosses back to back with a timer. Online leaderboards stay owner-only (they need Steam).
+   - Slice 1 done: **BOSS RUSH** (`scripts/boss_rush.gd`): 4 bosses with 5 lives, all 8 with 9 once planet 8 is beaten; splits against your best, own best times for HARD and with help, restart from the pause menu.
+   - Slice 2, **the daily run**: see "Before the daily run and boss rush" under item 13 (`start_lives` is a field now; `STOPS` and `WAVES_PER_STOP` are still constants).
+   - Follow-ups of slice 1 (panel, not done):
+     - **Point-blank SPREAD beats every other weapon on bosses**, in the story too: at Lv 5 with PERFECT shots 18.2 damage a tap against LASER's 5.4, while the warning screen recommends LASER. game-balance: half damage per pellet on bosses (`player_shot.gd`), measured in the boss lab first. The best next step here.
+     - A lost rush leaves no record: show "furthest: boss 3 of 4" on the choice cards and the end card (designer; the noob bot never finishes on NORMAL).
+     - A green or pink gap to your best under each boss on the end card (designer).
+     - Count in 3-2-1 on the warning's last beats, GO as the boss and the clock start (rhythm).
+     - Drawing stretches an OVERDRIVE from 5 to about 17 seconds, in every mode (game-balance; `overdrive_beam.gd` uses slowed time).
+     - A locked "BOTH WORLDS" card before planet 8 is beaten (designer). A trophy for a finished rush.
+     - "With help" is not explained where best scores and times are shown (first-time player; older).
+   - For the owner's playtest: is HARD a race or a wall (average bot 0 of 6), and do beginners on NORMAL find RELAXED after losing?
 16. `open` **Player-made levels (foundation only):** move wave and boss-pattern definitions to a documented data format (JSON) that the game loads, with a loader that validates custom files from user:// and a test that round-trips the built-in levels. No editor UI and no Workshop yet.
 17. `open` **Campaign worlds 3–4: design doc only.** One page per world: theme, planet twists, 1–2 new mice, boss idea, and the music/art it needs (a shopping list for commissions). Building them is owner-only until the budget is approved.
 

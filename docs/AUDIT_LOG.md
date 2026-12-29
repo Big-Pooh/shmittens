@@ -2657,3 +2657,48 @@ The bots draw a circle about once in two runs, so they say nothing about CHEESE 
 **Tests:** 1151 passing (36 more than phase 52's 1115).
 
 **Not proven:** no human has played it. Screenshots of the four screens were checked. No gamepad or browser test.
+
+## Phase 54: BOSS RUSH, backlog item 15, first slice (auto-iteration loop, branch `auto/2026-12-29-1057-boss-rush`)
+**Item:** new content (the last run was a fix). Item 15 has two halves; the boss rush came first because it is the one a player has never seen before. The daily run is the next slice. No new owner comments.
+
+**Step 0 of this run:** no open loop PRs, nothing to merge.
+
+**Change:**
+- `scripts/boss_rush.gd`: `BossRush` extends `ZoomiesRun` and lives in `Game.run`, so a rush gets the run's rules for free (own lives, nothing kept for the story, not in BULLET HELL). World 1's 4 bosses with 5 lives, all 8 with 9 lives once planet 8 is beaten. Gun at least Lv 3 and 1 spell charge at each boss.
+- `LevelRunner.start_rush()`: rules, then warning, boss, rest, warning, boss... The clock runs in state BOSS only. After each boss the screen shows the time and the gap to your best rush.
+- `Game.best_rushes`: the splits of the fastest rush, for each length, on HARD apart, and with help apart (as scores, item 18).
+- End card with each boss's own time and the total; "Restart the rush" in the pause menu; a choice of length on the title (only once both are open); a longer unlock message, and one when the long rush opens.
+- The menu keys of the difficulty cards moved to `CardPick.menu_key()`, and `RunSummary` is split into parts, so both rush screens reuse them.
+- ZOOMIES RUN gets two small things from this: HARD picked while the first treat card is up counts as a HARD run, and a spell half drawn as the last boss dies is let go for free.
+
+**Decisions:** in the rests a hit doesn't grow the combo (the rest is off the clock, so mashing there bought damage for free); misses there and in the first beats of the next song keep it. Lives and gun were kept as first guessed: the reviewers found them right.
+
+**Bot playthroughs:** story (`--runs 4`): see PR #PRNUM. BOSS RUSH, 6 seeds each, on the final code:
+
+| Bot | Bosses | Finished | Clock, minutes | Lives left |
+|---|---|---|---|---|
+| speedrunner, NORMAL | 4 | 6/6 | 1.5-1.8 | 5 |
+| average, NORMAL | 4 | 4/6 | 4.4-4.9 | 2-4 |
+| noob, NORMAL | 4 | 0/6 | - | 0 |
+| noob, RELAXED | 4 | 5/6 | 4.5-6.7 | 2-5 |
+| average, HARD | 4 | 0/6 | - | 0 |
+| speedrunner, NORMAL | 8 | 6/6 | 3.2-4.1 | 9 |
+| average, NORMAL | 8 | 5/6 | 10.7-12.1 | 1-7 |
+| noob, NORMAL | 8 | 0/6 | - | 0 |
+| speedrunner, HARD | 8 | 6/6 | 6.3-7.5 | 6-9 |
+
+On the first version the average bot finished 6 of 6 at both lengths; the reviewers judged the lives on those numbers. The final rules are a little harder (no combo from the rests).
+
+**Reviewer panel** (6 independent agents on the first version, qa-bug-hunter again on the fixes):
+- godot-code-reviewer: merge; the other five: fix first.
+- senior-game-designer, game-balance, rhythm-specialist: the clock ran in game time, so holding a stroke between beats halved every time (Tanky 35 s → 16 s). It now keeps its speed while drawing. QA's re-check found that the first fix made the clock jump at every hit-pause; fixed.
+- game-balance: mashing in the rests reached the first boss with a combo of 35. Fixed.
+- rhythm-specialist: the last boss's moment was cut short, the calm music of the rest came back after one tap, a new tempo broke the combo. Fixed.
+- qa-bug-hunter: a spell drawn as a boss died was wasted; banners about the last boss showed over the next; wrong lives on the cards with RELAXED; Esc on the cards focused NEW GAME; the pause menu was taller than the screen. Fixed.
+- first-time-player: on a lost rush the time looked like a record; AGAIN didn't say from where. Fixed.
+- godot-code-reviewer: 9 deliberate mistakes went unnoticed by the tests; checks added for most of them ("WITH HELP" and "s faster" on the end card are still unchecked).
+- Not done: the follow-ups under item 15, above all point-blank SPREAD, which beats every other weapon on bosses.
+
+**Tests:** 1264 passing (113 more than phase 53's 1151).
+
+**Not proven:** no human has played it, no gamepad or browser test. Screens were checked in screenshots of the first version; the changed texts of the end card and the pause menu by tests only.

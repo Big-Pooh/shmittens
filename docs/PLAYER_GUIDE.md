@@ -65,6 +65,13 @@ Losing the last life ends the run; R starts a new one. HARD has its own best sco
 
 The four treats with a shape also give a spell charge when you pick them. Every offer has one of the last five while there are any you haven't picked or just turned down.
 
+## Boss Rush
+Unlocked by beating planet 4. World 1's **4 bosses in a row with 5 lives** for all of them, against the clock; once planet 8
+is beaten, also **all 8 bosses with 9 lives**. No waves and no treats. You meet every boss with a gun of at least Lv 3 and at
+least 1 spell charge. The clock runs only while a boss is on screen, at full speed also while you draw. After each boss you see
+how far ahead of or behind your best rush you are. Losing the last life ends the rush; R (or "Restart the rush" in the pause
+menu) starts again from the first boss. HARD and rushes with help (RELAXED) keep their own best times. Not in BULLET HELL.
+
 ## Difficulty
 RELAXED (fewer, slower shots, extra life, guardian) · NORMAL · HARD (denser, faster, no help) ·
 BULLET HELL (unlocked by beating the whole last planet on HARD: twice the bullets, a bomb per life, graze ×3).

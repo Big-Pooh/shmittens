@@ -21,7 +21,7 @@ Sho, the buff demon lord of the mice.
 
 Features: four planets and a final boss with bullet-hell **spell cards**, bullets that pulse to
 the music, companions that join your combo, the rare PAWFRAME MK-IX mech, Relaxed / Normal / Hard / Bullet Hell
-modes, Endless mode, and a tutorial.
+modes, Endless mode, ZOOMIES RUN (a different trip every time), BOSS RUSH (against the clock), and a tutorial.
 
 ## Development
 - Engine: **Godot 4.7.2**. Open `project.godot`.

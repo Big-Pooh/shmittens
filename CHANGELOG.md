@@ -1,5 +1,10 @@
 # Changelog
 ## Unreleased
+- **New mode: BOSS RUSH.** The planet bosses back to back, against the clock, on the title screen once you have beaten planet 4:
+  - 4 bosses with 5 lives for all of them. Beat planet 8 and you can also take on all 8 bosses, with 9 lives;
+  - no mice and no treats: you meet every boss with a gun of at least Lv 3 and at least one spell charge, and what a boss drops helps you with the next one;
+  - the clock runs only while a boss is on screen. After each boss you see your time, and how far ahead of or behind your best you are;
+  - the end card shows how long each boss took. HARD, and rushes with help (RELAXED), have their own best times. R, or "Restart the rush" in the pause menu, starts again from the first boss. Your story progress, ranks and stars stay as they are. Not in BULLET HELL.
 - **The game asks how you want to play:** new players start in the tutorial and used to land on planet 1 without ever hearing about RELAXED. Now the end of the tutorial (or skipping it) shows two cards: RELAXED ("New to this? Start here!") and NORMAL. Press 1 or 2, click one, or choose with A / D and take it with SPACE. The first START on the title screen shows the same cards, with HARD. You are asked only once, and you can change your mind at any time in Settings.
   - The game over screen offers T, "try again on RELAXED", from your first game over instead of the second (on NORMAL), and says that R brings a little help too.
   - The treat cards of ZOOMIES RUN are see-through until they can be taken, and holding SPACE no longer fires behind them.
