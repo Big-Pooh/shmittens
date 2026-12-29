@@ -16,6 +16,7 @@ extends SceneTree
 # it doesn't park level with it) are bot-model switches for comparing the staff-note deaths.
 # zoomies plays ZOOMIES RUNs (backlog 13) instead of the story: one trip per seed, with every planet
 # open, treats picked at random by the seed; it ends with the trip or the ninth life.
+# rush=4 or rush=8 plays a BOSS RUSH (backlog 15) with that many bosses.
 # Every death records what dealt it and the assist level ("killers": "frostbite.curtain|c1|a0",
 # "gunner|w3|a1"); "volleys" counts what was fired the same way, for deaths per 100 volleys.
 # Gameplay timers run on the simulated clock (Conductor.ticks_msec), so a seed replays the same run.
@@ -49,6 +50,7 @@ var start_lives = 0      # lives of the first attempt (0 = the normal start)
 var start_assist = -1    # assist level of the first attempt (-1 = the normal start)
 var start_guardian = false   # first attempt starts with the early guardian on
 var zoomies = false      # play one ZOOMIES RUN
+var rush = 0             # ...or one BOSS RUSH with this many bosses
 var bot_model = []       # bot-model switches: "notebar", "offaxis"
 var seen_volleys = {}    # volley ids counted in the current level
 var row_mark = [0.0, 0.0, 0.0]   # 0.D5 step 3: Game.session boss-card / row / band seconds when this level began
@@ -58,7 +60,7 @@ var row_mark = [0.0, 0.0, 0.0]   # 0.D5 step 3: Game.session boss-card / row / b
 # after the seed. "boss" without a planet means planet 1.
 static func parse_args(args: Array) -> Dictionary:
 	var out = {"persona": "average", "seed": 1, "mode": "normal", "planet": 0, "boss": false, "gun": 0,
-		"charges": 0, "lives": 0, "assist": -1, "guardian": false, "model": [], "zoomies": false}
+		"charges": 0, "lives": 0, "assist": -1, "guardian": false, "model": [], "zoomies": false, "rush": 0}
 	var positional = []
 	for arg in args:
 		var text = str(arg)
@@ -76,6 +78,9 @@ static func parse_args(args: Array) -> Dictionary:
 			out.assist = clampi(int(text.substr(7)), 0, 3) if text.substr(7).is_valid_int() else -1   # Game.MAX_ASSIST
 		elif text == "zoomies":
 			out.zoomies = true
+		elif text.begins_with("rush="):
+			out.rush = 8 if text == "rush=8" else 4
+			out.zoomies = true   # (a rush is a run: it ends the same way)
 		elif text == "guardian":
 			out.guardian = true
 		elif text.begins_with("model="):
@@ -108,6 +113,7 @@ func _initialize():
 	start_guardian = args.guardian
 	bot_model = args.model
 	zoomies = args.zoomies
+	rush = args.rush
 	seed(seed_value)
 	_run.call_deferred()
 
@@ -205,7 +211,10 @@ func _run():
 		start_assist = game.assist
 	if zoomies:
 		game.unlocked_level = game.LEVEL_COUNT - 1
-		game.begin_run(seed_value)
+		if rush > 0:
+			game.begin_rush(rush)
+		else:
+			game.begin_run(seed_value)
 		first = game.run.planets[0]
 	conductor.sim_msec = 100000.0   # as if the game had been running a while (throttles start open, like in play)
 	node_added.connect(_on_node_added)
@@ -295,6 +304,8 @@ func _run():
 			"charges": start_charges, "lives": start_lives, "assist": start_assist, "guardian": start_guardian, "model": bot_model}}
 	if zoomies:
 		summary["run"] = {"planets": game.run.planets, "treats": game.run.treats, "stop": game.run.stop, "lives": game.lives}
+		if rush > 0:
+			summary.run["splits"] = game.run.splits
 	print("RESULT " + JSON.stringify(summary))
 	quit()
 

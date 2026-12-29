@@ -24,11 +24,18 @@ static func create(is_best: bool) -> RunSummary:
 
 func _ready():
 	layer = 20
-	var run: ZoomiesRun = Game.run
 	var bg = ColorRect.new()
 	bg.color = Color(0.06, 0.04, 0.14, 0.93)
 	bg.size = Game.SCREEN.size
 	add_child(bg)
+	_fill()
+	_add_buttons()
+	add_child(TreatPick.line(_tip(), 17, Color(0.75, 0.75, 0.9), 630))
+
+
+# What the card says about the run, above the buttons.
+func _fill():
+	var run: ZoomiesRun = Game.run
 	var stop: int = maxi(run.stop, 0)
 	var won: bool = run.finished
 	add_child(TreatPick.line("YOU RAN THE WHOLE TRIP!" if won else "OUT OF LIVES!", 48, UiTheme.GOLD, 60))
@@ -42,13 +49,16 @@ func _ready():
 	add_child(TreatPick.line(best, 22, UiTheme.PINK_LIGHT, 376))
 	add_child(TreatPick.line("YOUR TREATS", 18, Color(0.75, 0.75, 0.9), 430))
 	TreatPick.add_owned(self, 458)
+
+
+func _add_buttons():
 	var row = HBoxContainer.new()
 	row.position = Vector2(0, 556)
 	row.size = Vector2(1280, 52)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 20)
 	add_child(row)
-	for b in [["NewRun", "NEW RUN (%s)" % Game.btn("R", "A"), again], ["Leave", "TITLE (%s)" % Game.btn("Esc", "START"), leave]]:
+	for b in [["NewRun", _again_text() + " (%s)" % Game.btn("R", "A"), again], ["Leave", "TITLE (%s)" % Game.btn("Esc", "START"), leave]]:
 		var button = Button.new()
 		button.name = b[0]
 		button.text = b[1]
@@ -56,10 +66,21 @@ func _ready():
 		button.custom_minimum_size = Vector2(240, 48)
 		button.pressed.connect(_go.bind(b[2]))
 		row.add_child(button)
-	var tip: String = "Every run draws new waves and treats"
-	if not won and Game.challenge == Game.Challenge.NORMAL and not Game.relaxed_mode:
+
+
+func _again_text() -> String:
+	return "NEW RUN"
+
+
+func _tip() -> String:
+	var tip: String = _hint()
+	if not Game.run.finished and Game.challenge == Game.Challenge.NORMAL and not Game.relaxed_mode:
 		tip += "      Too tough?  Try RELAXED in SETTINGS on the title screen"
-	add_child(TreatPick.line(tip, 17, Color(0.75, 0.75, 0.9), 630))
+	return tip
+
+
+func _hint() -> String:
+	return "Every run draws new waves and treats"
 
 
 func _process(delta: float):

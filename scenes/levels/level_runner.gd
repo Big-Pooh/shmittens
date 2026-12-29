@@ -112,6 +112,8 @@ func _process(delta):
 		return   # reading a tip doesn't cost the time rank (hold_break)
 	if state == State.WAVES or state == State.BOSS_INTRO or state == State.BOSS:
 		level_seconds += delta
+	if state == State.BOSS and Game.run is BossRush and not Game.is_game_over:
+		Game.run.clock += delta
 
 
 # Endless mode: no level ends; bosses every Endless.BOSS_EVERY waves.
@@ -151,7 +153,32 @@ func _next_run_stop():
 		return
 	var planet: int = Game.run.next_planet()
 	Game.run.stop += 1
-	start_level(planet)
+	if Game.run is BossRush:
+		_start_rush_boss(planet)
+	else:
+		start_level(planet)
+
+
+# BOSS RUSH (backlog 15): the rules for RUSH_INTRO_BARS bars, then boss after boss, each with its usual
+# two-bar warning and RUSH_REST_BARS to breathe before it.
+const RUSH_INTRO_BARS = 3
+const RUSH_REST_BARS = 2
+
+func start_rush():
+	start_run()
+	bars_to_wait = RUSH_INTRO_BARS
+
+
+func _start_rush_boss(planet: int):
+	level_index = planet
+	alive = 0
+	level_seconds = 0.0
+	Game.set_level(planet, 0)
+	Game.start_run_planet()
+	Game.set_dancing(true)
+	_set_safe(false)
+	level_started.emit(planet)
+	_start_boss_intro()
 
 
 func stop():
@@ -350,6 +377,10 @@ func _on_boss_died(_boss):
 		Game.run.finished = Game.run.is_last_stop()
 		state = State.CLEARED
 		bars_to_wait = CLEARED_BARS if Game.run.finished else WAIT_FOR_PICK
+		if Game.run is BossRush:
+			Game.run.boss_down()
+			bars_to_wait = RUSH_REST_BARS
+			_pop_leftovers()   # (the Cheese Saucer's grunts)
 		_set_safe(true)
 		Conductor.set_layers(2)   # calm while the player reads and picks
 		Game.set_dancing(false)

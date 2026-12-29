@@ -34,6 +34,7 @@ var combo_label: Label
 var fever_label: Label
 var wind_label: Label
 var twist_label: Label   # PLANET TWIST chip under the wave counter
+var rush_label: Label   # BOSS RUSH: the clock, in the same place
 var beat_bar: BeatBar
 var boss_box: VBoxContainer
 var boss_label: Label
@@ -244,6 +245,13 @@ func _build():
 	twist_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(twist_label)
 
+	rush_label = _label("", 26, UiTheme.CREAM)
+	rush_label.position = Vector2(800, 42)
+	rush_label.size = Vector2(460, 34)
+	rush_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	rush_label.visible = Game.run is BossRush
+	add_child(rush_label)
+
 	var bottom = HBoxContainer.new()
 	bottom.position = Vector2(20, 664)
 	bottom.add_theme_constant_override("separation", 8)
@@ -388,6 +396,8 @@ func _update_wave_label():
 		wave_label.text = "TUTORIAL"
 	elif Game.endless_mode:
 		wave_label.text = "ENDLESS   WAVE %d" % Game.wave
+	elif Game.run is BossRush:
+		wave_label.text = "BOSS RUSH   %d/%d" % [maxi(Game.run.stop + 1, 1), Game.run.size()]
 	elif Game.wave < 0:
 		wave_label.text = "%s   BOSS" % _planet()
 	else:
@@ -642,6 +652,8 @@ func _process(delta):
 	_nag(delta)
 	_pump_banners(delta)
 	_update_twist_chip()
+	if Game.run is BossRush:
+		rush_label.text = BossRush.time_text(Game.run.clock)
 	_update_challenges()
 	_update_combo_safe()
 	_update_stave_hint()

@@ -8,6 +8,7 @@ class_name CardPick
 # the beat with the mouse anywhere when this opens, so a mouse over a card must not count as a choice.
 
 signal picked(id: String)
+signal cancelled
 
 const GUARD = 1.5
 const CARD = Vector2(300, 250)
@@ -21,6 +22,7 @@ var icons: Array[TextureRect] = []
 var chosen: int = -1
 var time: float = 0.0
 var done: bool = false
+var can_cancel: bool = false   # on the title, Esc goes back to the menu
 
 
 func _enter_tree():
@@ -129,6 +131,24 @@ func _process(delta: float):
 	var step: int = int(Input.is_action_just_pressed("move_right")) - int(Input.is_action_just_pressed("move_left"))
 	if step != 0:
 		choose(posmod(chosen + step, offers.size()) if chosen >= 0 else (0 if step > 0 else offers.size() - 1))
+
+
+# For cards over a menu: Esc cancels (if it may), ENTER takes the chosen card, and Tab goes nowhere, as
+# these would reach the menu behind the cards. True when the event was one of them.
+func menu_key(event: InputEvent) -> bool:
+	if can_cancel and not done and event.is_action_pressed("pause"):
+		get_viewport().set_input_as_handled()
+		done = true
+		cancelled.emit()
+		queue_free()
+		return true
+	for action in ["ui_focus_next", "ui_focus_prev", "ui_accept"]:
+		if event.is_action_pressed(action) and not event.is_action_pressed("shoot"):
+			get_viewport().set_input_as_handled()
+			if action == "ui_accept":
+				take(chosen)
+			return true
+	return false
 
 
 # Before the game sees them: 1/2/3 would also switch weapons, SPACE would shoot, and X, F or the

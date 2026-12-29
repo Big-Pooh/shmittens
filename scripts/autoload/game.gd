@@ -423,6 +423,7 @@ var unlocked_level = 0       # highest story level the player may start
 var story_complete = false   # unlocks Endless
 var best_scores = {}         # "level1".."level8", "endless" -> best score without help
 var best_scores_help = {}    # same keys: best score with help (assist), shown only while it beats best_scores
+var best_rushes = {}         # BOSS RUSH: BossRush.key_for() (+ "_help") -> the splits of the fastest one, in seconds
 var endless_mode = false
 # ZOOMIES RUN (backlog 13): the current run, or null in every other mode. The title screen ends it.
 var run: ZoomiesRun = null
@@ -439,7 +440,7 @@ func reset():
 	end_cast_grace()
 	score = 0
 	score_had_help = assist > 0
-	lives = (ZoomiesRun.LIVES if run else START_LIVES) + min(assist, 2)
+	lives = (run.start_lives if run else START_LIVES) + min(assist, 2)
 	charges = 0
 	cheese = 0
 	gun_level = clampi(retry_gun_level, 1, MAX_GUN_LEVEL)
@@ -508,9 +509,26 @@ func run_unlocked() -> bool:
 	return unlocked_level >= ZoomiesRun.UNLOCK_LEVEL
 
 
-# A new run, ready for main.tscn to load. Nothing banked in another mode comes along.
+# The lengths of BOSS RUSH open to the player: world 1's bosses, and all eight once planet 8 is beaten.
+func rush_sizes() -> Array:
+	var beaten_all: bool = planet_records.has("level%d" % Levels.count()) and not is_demo()
+	return BossRush.SIZES if beaten_all else BossRush.SIZES.slice(0, 1)
+
+
+# A new run, ready for main.tscn to load.
 func begin_run(run_seed: int) -> void:
-	run = ZoomiesRun.create(run_seed, mini(unlocked_level + 1, Levels.playable_count()))
+	_begin(ZoomiesRun.create(run_seed, mini(unlocked_level + 1, Levels.playable_count())))
+	track("zoomies_runs")
+
+
+func begin_rush(bosses: int) -> void:
+	_begin(BossRush.of_size(bosses))
+	track("boss_rushes")
+
+
+# Nothing banked in another mode comes along.
+func _begin(new_run: ZoomiesRun) -> void:
+	run = new_run
 	endless_mode = false
 	tutorial_mode = false
 	start_level = run.planets[0]
@@ -522,7 +540,6 @@ func begin_run(run_seed: int) -> void:
 	_steady_ready_at = -1.0
 	_fever_rest = 0
 	run.hard = challenge == Challenge.HARD
-	track("zoomies_runs")
 
 
 # Leaving the run (the title screen): its overdrive and mech parts stay behind.
@@ -553,8 +570,7 @@ func take_treat(id: String) -> void:
 
 # Called when a planet of the run begins (after set_level).
 func start_run_planet() -> void:
-	# a gun floor of 1, 2, 3, 4: the mice of later planets are built for a gun that has grown (game-balance)
-	add_gun_level(maxi(run.stop + 1 - gun_level, 0))
+	add_gun_level(maxi(run.gun_floor() - gun_level, 0))
 	fill_run_charges()
 	if has_treat("stash"):
 		if overdrive == 1:
@@ -567,6 +583,8 @@ func start_run_planet() -> void:
 func fill_run_charges() -> void:
 	if has_treat("snack"):
 		add_charge(MAX_CHARGES)
+	elif run is BossRush:
+		add_charge(maxi(BossRush.CHARGES - charges, 0))
 
 
 # The end of a run: the bonus for the lives left (only for a finished one) and the best score. Once per
@@ -575,11 +593,51 @@ func bank_run() -> bool:
 	if run == null or run.banked:
 		return false
 	run.banked = true
+	if run is BossRush:
+		return run.finished and _record_rush()
 	if run.finished:
 		score += lives * ZoomiesRun.LIFE_BONUS
 		score_changed.emit(score)
 		track("zoomies_finished")
 	return record_score(run.score_key())
+
+
+# A finished BOSS RUSH: true for a new best time. As with scores (item 18), a time made with help is kept
+# on its own and is only a best if it beats the one without.
+func _record_rush() -> bool:
+	track("rushes_finished")
+	var key: String = run.score_key()
+	var old: float = rush_seconds(key, run_had_help())
+	if old > 0.0 and run.clock >= old:
+		return false
+	run.gained = maxf(old - run.clock, 0.0)
+	best_rushes[key + ("_help" if run_had_help() else "")] = Array(run.splits)
+	save_settings()
+	return true
+
+
+# The splits to race against: of the fastest rush, one with help only if asked for. [] = none yet.
+func best_rush(key: String, with_help: bool) -> Array:
+	var clean: Array = best_rushes.get(key, [])
+	var helped: Array = best_rushes.get(key + "_help", []) if with_help else []
+	return helped if clean.is_empty() or (not helped.is_empty() and helped[-1] < clean[-1]) else clean
+
+
+func rush_seconds(key: String, with_help: bool = true) -> float:
+	var best: Array = best_rush(key, with_help)
+	return best[-1] if not best.is_empty() else 0.0
+
+
+# "2:10.4", "1:58.0 with help", both when the one with help is faster, or "-".
+func rush_best_text(key: String, separator: String = " / ") -> String:
+	var clean: float = rush_seconds(key, false)
+	var fastest: float = rush_seconds(key)
+	var parts: Array = []
+	if clean > 0.0:
+		parts.append(BossRush.time_text(clean))
+	if fastest > 0.0 and fastest != clean:
+		parts.append(BossRush.time_text(fastest) + " with help")
+	return separator.join(parts) if not parts.is_empty() else "-"
 
 
 # STEADY PAWS: true when this miss is forgiven (one every PAWS_SECONDS of play; a nervous second tap in
@@ -1212,6 +1270,7 @@ func load_settings():
 	story_complete = c.get_value("progress", "story_complete", story_complete)
 	best_scores = c.get_value("progress", "best_scores", best_scores)
 	best_scores_help = c.get_value("progress", "best_scores_help", best_scores_help)
+	best_rushes = c.get_value("progress", "best_rushes", best_rushes)
 
 
 func save_settings():
@@ -1242,6 +1301,7 @@ func save_settings():
 	c.set_value("progress", "story_complete", story_complete)
 	c.set_value("progress", "best_scores", best_scores)
 	c.set_value("progress", "best_scores_help", best_scores_help)
+	c.set_value("progress", "best_rushes", best_rushes)
 	c.save(SETTINGS_PATH)
 
 
@@ -1322,7 +1382,7 @@ func record_level_clear(level_index: int):
 	var had_run: bool = run_unlocked()
 	unlocked_level = max(unlocked_level, min(level_index + 1, LEVEL_COUNT - 1))
 	if run_unlocked() and not had_run:
-		toast("NEW MODE!  ZOOMIES RUN", "%d planets, %d lives, a treat before each planet.\nPlay it from the title screen" % [ZoomiesRun.STOPS, ZoomiesRun.LIVES])
+		toast("2 NEW MODES!  On the title screen", "ZOOMIES RUN: %d planets, %d lives, a treat before each planet.\nBOSS RUSH: %d bosses in a row, against the clock" % [ZoomiesRun.STOPS, ZoomiesRun.LIVES, BossRush.SIZES[0]])
 	record_score("level%d" % (level_index + 1))
 	save_settings()
 
