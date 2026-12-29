@@ -2717,7 +2717,7 @@ On the first version the average bot finished 6 of 6 at both lengths; the review
 - The texts under the cat (FIZZLE, NO CHARGE too) are centred on it and stay on the screen at the right edge.
 - The pause menu starts 25 px higher: its last button's frame touched the bottom of the screen (seen in this run's screenshots).
 
-**Decisions:** dropping, not going on with the stroke: the hand has left the button and the mouse has moved. Focus loss doesn't pause the game yet; that is a change of its own, and four of the five reviewers asked for it: new item 40, the next fix.
+**Decisions:** dropping, not going on with the stroke: the hand has left the button and the mouse has moved. Focus loss doesn't pause the game yet; that is a change of its own, and three of the five reviewers asked for it: new item 40, the next fix.
 
 **Bot playthroughs** (`--runs 4`): all 12 result files byte-identical to main. The bots don't pause, so this only shows that nothing else moved.
 
