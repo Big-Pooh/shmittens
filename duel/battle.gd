@@ -955,7 +955,7 @@ func _call_the_tune() -> void:
 		ui.big("NOW YOU GO FIRST!", song.beat(), next_beat - 1.0 - song.beat(), GOLD, "Tap up to %d notes. The boss has to copy you!" % CALL_NOTES)
 	var b0 = next_beat
 	next_beat += 16.0
-	ui.big("YOUR CALL!", b0 - 0.6, 4.4, GOLD, "WHITE, then GOLD right after: that trips the boss!")
+	ui.big("YOUR CALL!", b0 - 0.6, 4.4, GOLD, "WHITE, then GOLD trips the boss!")
 	at(b0 - 0.2, _music.bind(true), true)
 	for k in 4:
 		at(b0 + k, func(): song.play("perfect", 0.0, false, true), true)
