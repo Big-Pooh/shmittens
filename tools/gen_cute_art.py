@@ -45,7 +45,7 @@ GLASS = (190, 240, 255, 255)
 
 def ANIMATED(name):
     """Every mouse, boss and companion gets a blink/bob frame (shots and pickups don't)."""
-    return not (name.startswith("shot") or name.startswith("hat_") or name in ("enemy_shot.png", "player_shot.png", "cheese.png", "battery.png", "yarn.png", "shield_plate.png", "mech_core.png"))
+    return not (name.startswith("shot") or name.startswith("hat_") or name.startswith("headband") or name in ("enemy_shot.png", "player_shot.png", "cheese.png", "battery.png", "yarn.png", "shield_plate.png", "mech_core.png"))
 
 
 class Canvas:
@@ -686,6 +686,21 @@ def hats():
         c.save(name + ".png")
 
 
+def headband():
+    """MICE THAT LEARN (backlog 2): the red headband of a trained mouse, on the 24x19 canvas of mouse() so
+    it sits on any of them. The second frame (off beats) is the bobbed one, with the tails flicked down."""
+    for name, drop, tails in (("headband.png", 0, (3, 1)), ("headband_b.png", 1, (6, 9))):
+        c = Canvas(24, 19)
+        c.rect(3, 4 + drop, 12, 5 + drop, RED)
+        c.rect(5, 4 + drop, 7, 4 + drop, (255, 170, 175, 255))   # shine
+        for i, end in enumerate(tails):   # two tails from the knot at the back of the head
+            c.line(13, 4 + drop + i, 19 - i, end, RED)
+            c.line(13, 5 + drop + i, 19 - i, end + 1, (205, 45, 75, 255))
+        c.rect(12, 3 + drop, 13, 6 + drop, (205, 45, 75, 255))   # knot
+        c.outline()
+        c.save(name)
+
+
 def big_cheese():
     # THE BIG CHEESE: a giant cheese-wheel robot with a tiny mouse pilot window (faces left)
     c = Canvas(32, 28)
@@ -849,6 +864,7 @@ def main():
     mech()
     mech_core()
     hats()
+    headband()
     print("wrote cute sprites to", os.path.normpath(OUT))
 
 

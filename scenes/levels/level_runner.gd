@@ -298,7 +298,9 @@ func _next_wave():
 		Game.track("halfway_1ups")
 		halfway_1up.emit()
 	for group in waves[wave_index]:
-		for enemy in Levels.create_group(group, level().get("volley_rate", 1.0) * Game.density()):
+		var enemies = Levels.create_group(group, level().get("volley_rate", 1.0) * Game.density())
+		MouseTricks.announce(enemies, group.enemy)
+		for enemy in enemies:
 			enemy.tree_exited.connect(_on_enemy_gone)
 			alive += 1
 			get_tree().current_scene.add_child.call_deferred(enemy)
@@ -367,7 +369,9 @@ func _next_endless_wave():
 		boss_spawned.emit(boss)
 		return
 	for group in Endless.wave_groups(wave_index):
-		for enemy in Levels.create_group(group):
+		var enemies = Levels.create_group(group)
+		MouseTricks.announce(enemies, group.enemy)
+		for enemy in enemies:
 			enemy.tree_exited.connect(_on_enemy_gone)
 			alive += 1
 			get_tree().current_scene.add_child.call_deferred(enemy)

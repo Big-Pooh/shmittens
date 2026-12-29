@@ -68,6 +68,15 @@ func _ready():
 	if Game.twist == "double_time" and not self is Boss:
 		Conductor.eighth.connect(_double_time_eighth)
 	_load_anim_frames()
+	if trained and sprite:
+		band = MouseTricks.make_band(sprite)
+		sprite.add_child(band)
+
+
+# MICE THAT LEARN (MouseTricks): this mouse knows its second trick and wears the red headband. Set before
+# it enters the tree; gunners and dashers act on it.
+var trained: bool = false
+var band: Sprite2D
 
 
 # SPRINT 2 animation: every character has a blink/bob frame (<sprite>_b.png); frames swap on
@@ -91,6 +100,8 @@ func _anim_beat(n: int):
 		return
 	if _frame_b != null:
 		sprite.texture = _frame_b if n % 2 == 1 else _frame_a
+	if band:
+		band.texture = MouseTricks.BAND_B if n % 2 == 1 else MouseTricks.BAND
 	# v0.12 playtest: "it didn't look like they're dancing" -> squash & stretch + a side-to-side
 	# sway on every beat (bosses get a gentler version)
 	if _base_scale == Vector2.ZERO:

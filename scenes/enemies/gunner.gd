@@ -5,17 +5,25 @@ class_name Gunner
 # Gunner mouse: hovers at its slot and fires an aimed 3-shot spread at the cat on every downbeat
 # (every 4 beats), flashing orange on the beat before as a warning. Drifts left each bar.
 # While assisted it fires every other bar (0.D5 step 2d), and only warns before a bar it fires on.
+# TRAINED (MouseTricks): the same 3 bullets one by one on the off-beats of that bar, each aimed anew.
+# In a DOUBLE TIME bar, where the others fire their fan twice, it fires 6, one on every 8th.
 
 const SHOT_SPEED = 340.0
 const DRIFT_PER_BAR = 10.0
 const BOB_AMPLITUDE = 6.0
 
+const BURST_STEPS = [1, 3, 5]          # 8ths of the bar: the off-beats after 1, 2 and 3
+const BURST_STEPS_DOUBLE = [2, 4, 6]   # and the beats between them, in a double-time bar
+
 var bob_time = 0.0
+var bursting = false   # trained: the downbeat opened a burst that is still running
 
 
 func _ready():
 	super()
 	bob_time = randf() * TAU
+	if trained:
+		Conductor.eighth.connect(_on_burst_eighth)
 
 
 func _behave(delta):
@@ -34,8 +42,28 @@ func on_beat(n: int):
 				create_tween().tween_property(self, "position:x", position.x - DRIFT_PER_BAR, 0.1)
 			if Game.assisted_rest_bar(bar, true):
 				return   # beginner care: a quiet bar after a game over / in Relaxed
-			var player = get_tree().get_first_node_in_group("player") as Node2D
-			var target = player.global_position if player else global_position + Vector2.LEFT
-			var aim = (target - global_position).angle()
+			if trained:
+				bursting = true
+				return
+			var aim = _aim()
 			for offset in [-0.18, 0.0, 0.18]:
 				fire_shot(Vector2.from_angle(aim + offset), SHOT_SPEED)
+
+
+func _aim() -> float:
+	var player = get_tree().get_first_node_in_group("player") as Node2D
+	return (player.global_position - global_position).angle() if player else PI
+
+
+func _on_burst_eighth(n: int) -> void:
+	if not bursting or is_dead or not is_inside_tree():
+		return
+	var step := n % (2 * Conductor.BEATS_PER_BAR)
+	if BURST_STEPS.has(step) or (Game.twist_double and BURST_STEPS_DOUBLE.has(step)):
+		fire_shot(Vector2.from_angle(_aim()), SHOT_SPEED)
+	if step >= BURST_STEPS_DOUBLE[-1]:
+		bursting = false
+
+
+func shot_source() -> String:
+	return "gunner.burst" if trained else super()
