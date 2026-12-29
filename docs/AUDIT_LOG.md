@@ -2545,3 +2545,30 @@ Card 0 deaths a minute are within the H2 rule's ±10% (average 1.0 → 1.0 and 1
 **Tests:** 1059 passing (84 new checks over phase 49's 975).
 
 **Not proven:** no human has played it; bots can't tell whether picking treats is fun. HARD had 2 bot runs on the first version, both lost. No gamepad or browser test.
+
+## Phase 51: the beat at full speed while drawing, backlog item 30 (auto-iteration loop, branch `auto/2026-12-29-0157-beat-marks-full-speed`)
+**Item:** a fix (the last run was new content). Audit finding 7. No new owner comments.
+
+**Step 0 of this run:** no open loop PRs, nothing to merge.
+
+**Why:** a spell released on the beat is stronger, but drawing slows the game to 30%, and the two marks that show the beat faded on slowed time.
+
+**Change:**
+- `Conductor.beat_age()`: real seconds since the last beat, from the same `song_time()` that `judge()` uses, offset included. The beat bar's ring and the crosshair are drawn from it instead of a countdown and a tween per beat.
+- The PERFECT/GOOD/MISS texts ignore slow motion (0.6 s, not 2 s).
+- The drawing guide's pen runs on real time (a shape in 1.7 s, not 5.6 s; a stroke may last 2 s) and starts at the start dot with every stroke. The texts and the pen go slightly beyond the item: same cause, same moment.
+
+**Measured** on the real clock while drawing, planet 1 (a beat is 0.77 s), before → after: ring lit 0.65 → 0.19 s, crosshair pulse 0.49 → 0.15 s. At normal speed both are as before. On planet 8's boss track (115 BPM; designer, one stroke) the ring was dark in the last fifth before a beat in 15 of 59 frames before, 60 of 60 after.
+
+**Unchanged:** the clock, judging windows, spell strength, gestures, slow motion, damage. **Bots** (`--runs 4`): all 12 result files byte-identical to main.
+
+**Reviewer panel** (5 independent agents; no game-balance, because no damage, health, bullets or rewards change): all say merge.
+- senior-game-designer: no code fixes. Next: item 2, mice that learn.
+- qa-bug-hunter: two cosmetic notes, left as they are. Pausing within 0.2 s of a beat freezes the ring lit, like the markers beside it; a hitch longer than the flash skips it instead of showing it late.
+- first-time-player: the beat is noticeable now, but nothing on screen says why it matters (older; backlog 30, first follow-up).
+- godot-code-reviewer: sturdier popup test, one wrong comment. Fixed.
+- rhythm-specialist: one clock, and the peaks show better at low frame rates than before (in a model, not a browser).
+
+**Tests:** 1079 passing (20 new checks over phase 50's 1059). With the old slowed-down behaviour put back, 5 of them fail.
+
+**Not proven:** not seen by a human, nor in a real browser.

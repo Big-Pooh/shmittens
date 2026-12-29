@@ -234,6 +234,16 @@ func beat_phase(t: float = song_time()) -> float:
 	return p - floor(p)
 
 
+# Real seconds since the last beat, for marks that flash on it (the beat bar's ring, the crosshair).
+# They are drawn from this instead of a timer or tween: those run on slowed-down time while a spell
+# is drawn (backlog 30). INF without music or before the first beat: nothing to flash for.
+func beat_age() -> float:
+	var t = song_time()
+	if t < 0.0 or (not playing and time_override < 0.0):
+		return INF
+	return beat_phase(t) * seconds_per_beat
+
+
 # Signed seconds from the nearest beat (negative = early).
 func beat_error(t: float = song_time()) -> float:
 	var p = beat_position(t)

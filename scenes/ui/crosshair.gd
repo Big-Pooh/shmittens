@@ -5,6 +5,9 @@ extends CanvasLayer
 
 const TEXTURE = preload("res://Art/Generated/crosshair.png")
 const BASE_SCALE = 3.0
+const BEAT_SCALE = 3.7
+const DOWNBEAT_SCALE = 4.2
+const PULSE_TIME = 0.15   # seconds, also in slow motion
 const JUDGEMENT_TEXT = {
 	Conductor.Judgement.PERFECT: ["PERFECT", Color(1, 0.82, 0.25)],
 	Conductor.Judgement.GOOD: ["GOOD", Color(0.6, 1, 0.7)],
@@ -24,20 +27,19 @@ func _ready():
 	sprite.scale = Vector2.ONE * BASE_SCALE
 	add_child(sprite)
 	set_captured(true)
-	Conductor.beat.connect(_on_beat)
 	Game.judged.connect(_show_judgement)
 
 
 func _process(_delta):
 	sprite.position = get_viewport().get_mouse_position()
+	sprite.scale = Vector2.ONE * pulse_scale()
 
 
-func _on_beat(n: int):
-	if not is_inside_tree():
-		return
-	var peak = 4.2 if n % Conductor.BEATS_PER_BAR == 0 else 3.7
-	sprite.scale = Vector2.ONE * peak
-	create_tween().tween_property(sprite, "scale", Vector2.ONE * BASE_SCALE, 0.15)
+# Biggest on the beat (more on the downbeat), back to BASE_SCALE after PULSE_TIME.
+func pulse_scale() -> float:
+	var left = maxf(1.0 - Conductor.beat_age() / PULSE_TIME, 0.0)
+	var downbeat = int(floor(Conductor.beat_position())) % Conductor.BEATS_PER_BAR == 0
+	return lerpf(BASE_SCALE, DOWNBEAT_SCALE if downbeat else BEAT_SCALE, left)
 
 
 const MAX_POPUPS = 2
@@ -72,7 +74,8 @@ func _show_judgement(judgement: int):
 	label.position = Vector2(640 - 50, 628 - 26 * popups.size())
 	popups.append(label)
 	add_child(label)
-	var tween = create_tween().set_parallel()
+	# real time, like the beat it talks about: in slow motion it would hang there for 2 seconds
+	var tween = create_tween().set_parallel().set_ignore_time_scale()
 	tween.tween_property(label, "position:y", label.position.y - 10, 0.45)
 	tween.tween_property(label, "modulate:a", 0.0, 0.45).set_delay(0.15)
 	tween.chain().tween_callback(label.queue_free)

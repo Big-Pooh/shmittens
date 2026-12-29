@@ -63,7 +63,9 @@ func show_panel(on: bool):
 	panel = on
 	compact = on and not get_tree().get_nodes_in_group("bosses").is_empty()
 	PANEL_Y = PANEL_Y_TOP
-	if not on:
+	if on:
+		time = 0.0   # the pen starts at the start dot, together with the stroke
+	else:
 		matched = ""
 	queue_redraw()
 
@@ -83,7 +85,8 @@ func show_focus(shape: String, at: Vector2 = Vector2(640, 380), size: float = 12
 
 func _process(delta):
 	if panel or focus_shape != "":
-		time += delta
+		# real time: a stroke may take 2 real seconds, and in slow motion the pen needed 5.6 for a shape
+		time += delta / max(Engine.time_scale, 0.01)
 		queue_redraw()
 
 

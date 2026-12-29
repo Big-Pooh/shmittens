@@ -9,7 +9,7 @@ class_name BeatBar
 const LOOKAHEAD_BEATS = 3.0
 const GOLD = Color(1, 0.82, 0.25)
 
-var flash = 0.0
+const FLASH_TIME = 0.2   # seconds the ring stays lit after a beat, also in slow motion
 # Backlog 0.G count-in ("3", "2", "1", "GO!"), shown in the centre ring for most of one beat.
 const COUNT_BEATS = 0.9
 var count_text = ""
@@ -20,14 +20,12 @@ func _ready():
 	custom_minimum_size = Vector2(440, 44)
 	size = custom_minimum_size
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	Conductor.beat.connect(func(_n): flash = 1.0)
 	Conductor.track_started.connect(func(_t): clear_count())
 
 
 func show_count(n: int):
 	count_text = "GO!" if n <= 0 else str(n)
 	count_at = Conductor.beat_position()
-	flash = 1.0
 
 
 func clear_count():
@@ -39,8 +37,12 @@ func _count_age() -> float:
 	return Conductor.beat_position() - count_at
 
 
-func _process(delta):
-	flash = max(flash - delta * 5.0, 0.0)
+# 1 on the beat, 0 once FLASH_TIME is over.
+func flash() -> float:
+	return maxf(1.0 - Conductor.beat_age() / FLASH_TIME, 0.0)
+
+
+func _process(_delta):
 	if count_text != "":
 		var age = _count_age()
 		if age < 0.0 or age >= COUNT_BEATS:
@@ -67,8 +69,9 @@ func _draw():
 		var color = Color(GOLD, alpha) if downbeat else Color(1, 1, 1, alpha)
 		for side in [-1, 1]:
 			draw_rect(Rect2(center.x + side * x - 3, center.y - height / 2, 6, height), color)
-	var ring_color = GOLD.lerp(Color.WHITE, flash)
-	draw_arc(center, 14.0 + flash * 6.0, 0, TAU, 32, ring_color, 3.0)
+	var lit = flash()
+	var ring_color = GOLD.lerp(Color.WHITE, lit)
+	draw_arc(center, 14.0 + lit * 6.0, 0, TAU, 32, ring_color, 3.0)
 
 
 # The count-in: a dark disc with the number (or GO!) that fades out over the beat.

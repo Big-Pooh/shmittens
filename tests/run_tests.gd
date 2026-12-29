@@ -250,6 +250,7 @@ func _run():
 	await _audit_2026_12_27_tests()
 	await _boss_contact_tests()
 	await _zoomies_tests()
+	await _beat_marks_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -6460,3 +6461,70 @@ func _zoomies_tests():
 	conductor.set_layers(1)
 	await _start_main()
 	check(game.run == null and not game.has_treat("stash") and game.lives <= game.START_LIVES + 2, "13: the story after a run is the story")
+
+
+# ---------------------------------------------------------------- Backlog 30: beat marks in slow motion
+
+# The clock is driven by hand: each step is only two frames, so a mark that counted (slowed) frame time
+# would still be lit where the song says it is over.
+func _beat_marks_tests():
+	var conductor = root.get_node("Conductor")
+	await _start_main()
+	await _clear_world()
+	var bar = main.hud.beat_bar
+	var crosshair = main.crosshair
+	var saved_offset = conductor.offset_ms
+	conductor.offset_ms = 0.0
+	var spb = conductor.seconds_per_beat
+	var at = func(beats: float, seconds: float):
+		conductor.time_override = beats * spb + seconds
+		await process_frame
+		await process_frame
+	for speed in [1.0, 0.3]:
+		var how = "30: at %d%% speed: " % int(speed * 100)
+		Engine.time_scale = speed
+		await at.call(9, 0.001)
+		check(bar.flash() > 0.98, how + "the beat bar's ring is brightest on the beat")
+		check(absf(crosshair.sprite.scale.x - crosshair.BEAT_SCALE) < 0.05, how + "the crosshair is biggest on the beat")
+		await at.call(9, 0.1)
+		check(absf(bar.flash() - 0.5) < 0.02, how + "the ring is half lit 0.1 s later")
+		await at.call(9, 0.16)
+		check(is_equal_approx(crosshair.sprite.scale.x, crosshair.BASE_SCALE), how + "the crosshair's pulse is over after 0.15 s")
+		await at.call(9, 0.21)
+		check(bar.flash() == 0.0, how + "the ring is dark after 0.2 s")
+		await at.call(10, -0.02)
+		check(bar.flash() == 0.0 and is_equal_approx(crosshair.sprite.scale.x, crosshair.BASE_SCALE), how + "...and stays dark until the next beat, so the beat stands out")
+		await at.call(12, 0.001)
+		check(absf(crosshair.sprite.scale.x - crosshair.DOWNBEAT_SCALE) < 0.05, how + "a bigger crosshair pulse on the downbeat")
+	# the marks follow the player's beat offset, like the judgement
+	conductor.offset_ms = 60.0
+	await at.call(9, 0.061)
+	check(bar.flash() > 0.98 and conductor.judge() == conductor.Judgement.PERFECT, "30: the ring lights up where a click is judged PERFECT, offset included")
+	await at.call(0, 0.03)
+	check(conductor.beat_age() == INF and bar.flash() == 0.0, "30: no flash before the first beat")
+	conductor.offset_ms = 0.0
+
+	# EARLY/LATE and friends don't hang around in slow motion
+	Engine.time_scale = 0.3
+	crosshair._show_judgement(conductor.Judgement.GOOD)
+	var popup = crosshair.popups[-1]
+	await create_timer(0.9, true, false, true).timeout
+	await process_frame   # (a very slow machine: the timer can end before the tween's last step)
+	await process_frame
+	check(not is_instance_valid(popup), "30: a judgement text is gone within a second, also while drawing")
+	# the pen that shows how to draw a shape finishes it well within the time a stroke may take
+	var guide = main.get_node("GestureInput").guide
+	guide.time = 0.7
+	guide.show_panel(true)
+	check(guide.time == 0.0, "30: the drawing guide's pen starts at the start dot")
+	guide._process(0.03)
+	check(is_equal_approx(guide.time, 0.1), "30: ...and moves in real time")
+	guide.show_panel(false)
+	Engine.time_scale = 1.0
+
+	conductor.time_override = -1.0
+	conductor.stop()
+	await process_frame
+	await process_frame
+	check(bar.flash() == 0.0 and is_equal_approx(crosshair.sprite.scale.x, crosshair.BASE_SCALE), "30: without music the marks rest")
+	conductor.offset_ms = saved_offset
