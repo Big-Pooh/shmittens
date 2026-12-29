@@ -1,5 +1,11 @@
 # Changelog
 ## Unreleased
+- **The mice have been training** (owner playtest: "the mice never get stronger"). From the second half of planet 5 on, some mice wear a **red headband** and know a second trick:
+  - gunners with a headband shoot their 3 bullets one by one, on the off-beats, each aimed at where you are right then: keep moving. The others still fire their fan on the "one", so the two take turns;
+  - dashers with a headband fake their first charge: two dashed lines, a lunge, "PSYCH!". Then they jump to your row, show a solid line and mean it. Dodge the solid line; you get as much warning as always;
+  - on Mount Flexmore, trained gunners aim into the wind, and all dashers are trained;
+  - as many bullets as before, just as fast, and the mice are no tougher. After two game overs on a planet the headbands stay at home. You meet them in ZOOMIES RUN, the DAILY RUN and Endless too.
+- **Neon Nibble:** mice that arrived in the middle of a DOUBLE TIME bar could shoot at once, without their orange flash. Now they always warn first.
 - **The game waits for you:** switching to another window or browser tab used to leave the mice, their bullets and the song running, so you came back to a lost life. Now the pause menu opens by itself, the music stops at once, and the song goes on from the same beat when you resume.
   - The click that brings the game's window back only does that: it never presses a button of the menu or of an end card by accident.
   - A click next to the pause menu no longer closes the planet map behind it, and the menu is in the middle of the screen.

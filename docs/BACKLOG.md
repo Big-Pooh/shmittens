@@ -180,7 +180,17 @@ E. `owner-only` decisions from PR #3: click-rate limit (input change), whether c
 
 ## 1. Variety and escalation (owner verdict)
 1. `done (PR #2, merged 2026-11-29, not yet released)` **Planet twists:** give each of the 8 planets one signature rule change that appears from wave 3 (for example a current that drifts the cat on Drainia, double-time bars on Neon Nibble, slower icy bullets on Frostwhisker). Introduce each with a one-line banner. No changes to the controls or the beat windows.
-2. `open` **Mice that learn:** each enemy type gets a tier-2 attack from world 2 (planets 5–8), for example gunners fire 3-shot bursts on the off-beat, dashers feint once. The difficulty curve must stay within the persona targets in `docs/KPI.md`.
+2. `open`, slice 1 done (AUDIT_LOG phase 58) **Mice that learn:** each enemy type gets a tier-2 attack from world 2 (planets 5–8), for example gunners fire 3-shot bursts on the off-beat, dashers feint once. The difficulty curve must stay within the persona targets in `docs/KPI.md`.
+   - Slice 1 done: trained **gunners** (3 aimed shots one by one on the off-beats) and **dashers** (a feint behind dashed lines, then a second, solid line and the real charge) with a red headband, from planet 5's second half on; `scripts/mouse_tricks.gd`.
+   - **Next slice** (designer): the **shield mouse** (a GOOD hit only cracks the plate, a PERFECT breaks it; spells and steep angles work as now), then the **splitter** (its minis wait one beat after the pop, then dash at the cat). The weaver after item 20: it never shoots while the player has help.
+   - Follow-ups of slice 1 (panel, not done):
+     - Trained dashers all end up on the cat's row: every second one could aim its solid line about 90 px off it, on the side she moves to (designer; measure). They also live 3 beats longer, so they are free targets for longer (game-balance: +57% on planet 8 wave 3).
+     - Bullets 2 and 3 of a burst have no cue: a small squash or headband flick with each (designer). The shots as a rising 1-3-5 in the song's key, about 3 dB louder for a lone gunner; a quiet cue on the feint and the charge, which are silent (rhythm).
+     - The headband is weak on dashers, whose scarf is red too: recolour the scarf (first-time player). The hint shows once ever: repeat it on the first retry (first-time player).
+     - The feint's 70 px lunge is a real ram for a cat right next to the mice (QA). In runs on RELAXED the headbands never go away, as runs have no game overs to retry (game-balance).
+     - Standing still far left on Mount Flexmore is still safe from plain gunners: the wind carries their bullets past (game-balance, older).
+     - Code: one `_spawn_group()` for the two spawn loops in `level_runner.gd`; `_say()` to `EnemyBase` when a second mouse talks (code reviewer).
+   - For the owner's playtest: do you see that the bullets follow you, and is "PSYCH!" seen before the dashers are popped? World 1, and so the demo, has no trained mice: should its last planet get some?
 3. `merged into 0.C` **Set-piece waves:** 4 Chicken-Invaders-style formation entries (swoop-in, spiral, marching line, split-and-converge) mixed into waves 4–10.
 4. `open` **Mid-planet surprise events:** a rare bonus event per planet (cheese UFO to chase, a mouse heist that steals your combo until you catch it), about once per planet.
 5. `open` **3 more interludes** (there are 3), so a full story run rarely repeats one.
@@ -250,7 +260,7 @@ Owner goal: grow replay value through systems, not by making levels longer. Each
 14. `open` **Cats as builds (MVP): one second playable cat.** First make cats data-driven (a cat = spell set + weapon + one passive), then add one cat that plays clearly differently, reusing existing sprites with a palette swap. More cats later become data, not code.
 15. `done, two slices (PR #44 phase 54, PR #47 phase 56); follow-ups below` **Mastery: daily seeded run + boss rush.** Daily run = run mode with a date seed and a local best score. Boss rush = the existing bosses back to back with a timer. Online leaderboards stay owner-only (they need Steam).
    - Slice 1 done: **BOSS RUSH** (`scripts/boss_rush.gd`): 4 bosses with 5 lives, all 8 with 9 once planet 8 is beaten; splits against your best, own best times for HARD and with help, restart from the pause menu.
-   - Slice 2 done: **DAILY RUN** (`scripts/daily_run.gd`): one trip a day from the date, 3 planets, 6 lives, a treat of the day, today's best score, seven days of paw prints, a trophy. The preparation listed under item 13 is done: planets per trip is a field (`stops`), `Game.begin_next_run()`, the pool of planets settled by the day's first try, scoring grazes capped in runs. **Next new content: item 2** (mice that learn) or item 14 (a second cat).
+   - Slice 2 done: **DAILY RUN** (`scripts/daily_run.gd`): one trip a day from the date, 3 planets, 6 lives, a treat of the day, today's best score, seven days of paw prints, a trophy. The preparation listed under item 13 is done: planets per trip is a field (`stops`), `Game.begin_next_run()`, the pool of planets settled by the day's first try, scoring grazes capped in runs. **Next new content: item 2, slice 2** (mice that learn) or item 14 (a second cat).
    - Follow-ups of slice 2 (panel, not done):
      - WARM MILK's 2 lives can be worth 10,000 points at the end, more visible now that a day is one score to beat: look at pick rates (designer).
      - The title has 12 buttons, TUTORIAL near the end: put the run modes behind one button before adding another (designer).
