@@ -10,32 +10,32 @@ class_name MouseTricks
 #     one and means it (a plain dasher beside it charges on the first beat, so the lines must differ).
 # Same bullets per bar, bullet speed and health as before, and the same warnings: only when and where
 # changes. Which mice: a wave group in Levels with "trained": "half" (every second mouse: the plain and
-# the new attack take turns) or "all" (planet 8). Being data, it holds in ZOOMIES RUNs and Endless too.
+# the new attack take turns, which is harder than either alone) or "all". Being data, it holds in ZOOMIES RUNs and Endless too.
 
-const KINDS = ["gunner", "dasher"]
 const ASSIST_OFF = 2   # beginner care: after two game overs (RELAXED: one) nobody wears a headband
 const BAND = preload("res://Art/Generated/headband.png")
 const BAND_B = preload("res://Art/Generated/headband_b.png")
 const BAND_COLOR = Color(1, 0.6, 0.6)
-const HINTS = {
-	"gunner": "RED HEADBAND = TRAINED!  These gunners shoot one bullet at a time: keep moving",
-	"dasher": "RED HEADBAND = TRAINED!  DASHED lines are a trick: dodge the SOLID one",
+const HINTS = {   # the kinds that have a second trick, and what the first one says
+	"gunner": "RED HEADBAND:  shoots one by one, right at you. Keep moving!",
+	"dasher": "RED HEADBAND:  DASHED lines are a bluff. Dodge the SOLID line!",
 }
 
 
 # Dresses the trained mice of a group that was just created (before they enter the tree).
 static func train_group(group: Dictionary, enemies: Array) -> void:
 	var share: String = group.get("trained", "")
-	if share == "" or not KINDS.has(group.enemy) or Game.assist >= ASSIST_OFF:
+	if share == "" or not HINTS.has(group.enemy) or Game.assist >= ASSIST_OFF:
 		return
 	for i in enemies.size():
 		if share == "all" or i % 2 == 1:
 			enemies[i].trained = true
 
 
-# The first wave with each kind of trained mouse says what the headband means, once ever.
-static func announce(enemies: Array, kind: String) -> void:
-	if HINTS.has(kind) and enemies.any(func(e): return e.trained) and Game.first_time("trained_" + kind):
+# The first trained mouse of each kind to land says what the headband means, once ever: on screen before
+# its first warning, and still there during it.
+static func announce(kind: String) -> void:
+	if HINTS.has(kind) and Game.first_time("trained_" + kind):
 		Game.hint.emit(HINTS[kind])
 
 

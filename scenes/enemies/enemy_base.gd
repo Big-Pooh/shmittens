@@ -140,6 +140,8 @@ func _on_conductor_beat(n: int):
 	if entering or is_dead or not is_inside_tree():
 		return
 	beats_alive += 1
+	if beats_alive == 1 and trained:
+		MouseTricks.announce(source_name())
 	if beats_alive == 1 and entry_kind != "":
 		telegraph()   # after a set-piece entry the first beat is always a warning, never a shot
 		return
@@ -183,7 +185,8 @@ var offbeat_repeat = false
 var is_spare = false   # Mousetronica's ASSEMBLY LINE spare mice (PlanetTwists.create_spare)
 
 func _double_time_eighth(n: int):
-	if n % 2 == 0 or not Game.twist_double or entering or is_dead or not is_inside_tree():
+	# (beats_alive: mice that just landed attack on no off-beat before their first warning)
+	if n % 2 == 0 or not Game.twist_double or entering or beats_alive < 2 or is_dead or not is_inside_tree():
 		return
 	offbeat_repeat = true
 	on_beat(n / 2)
