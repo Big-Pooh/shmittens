@@ -99,6 +99,8 @@ func toggle():
 		restart.visible = same_again and not Game.run.finished
 		restart.text = "Restart today's run" if Game.run is DailyRun else "Restart the rush"
 		quit.text = "Quit to title (ends this run)" if Game.run else "Quit to title"
+		if Game.run is DailyRun:
+			quit.text = "Quit to title (keeps your score)"
 		offset_slider.set_value_no_signal(Conductor.offset_ms)
 		_update_label()
 	var crosshair = get_tree().current_scene.get_node_or_null("Crosshair")

@@ -39,7 +39,7 @@ func _draw():
 		else:
 			_paw(at, HOME if paws[i] == "home" else PLAYED)
 		var number: int = DailyRun.day_number(DailyRun.days_before(day, DAYS - 1 - i))
-		var letter: String = "TODAY" if i == DAYS - 1 else DailyRun.WEEKDAYS[posmod(number + 4, 7)].left(3)   # (1970 began on a Thursday)
+		var letter: String = "TODAY" if i == DAYS - 1 and day == Game.today() else DailyRun.WEEKDAYS[posmod(number + 4, 7)].left(3)   # (1970 began on a Thursday)
 		draw_string(font, at + Vector2(-30, 36), letter, HORIZONTAL_ALIGNMENT_CENTER, 60, 12, Color(0.8, 0.78, 0.9))
 
 

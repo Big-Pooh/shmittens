@@ -24,6 +24,7 @@ var kept_gun: int = 0          # > 0: this scene is a retry that started above g
 const DANCE_SCORE = 50
 const DANCE_CHEESE = 4
 var dance_hits = 0
+var _dance_beat: int = -1000   # the last beat that scored in a run
 var transition_card: TransitionCard
 var companions: Companions
 var backdrop: PlanetBackdrop
@@ -262,6 +263,11 @@ func _on_grazed(at: Vector2, on_beat: bool):
 func _on_judged(judgement: int):
 	if not Game.dancing or judgement == Conductor.Judgement.MISS:
 		return
+	if Game.run:   # one tap a beat: mashing here was worth four lives' bonus in a best score (game-balance)
+		var beat: int = int(round(Conductor.beat_position()))
+		if beat == _dance_beat:
+			return
+		_dance_beat = beat
 	dance_hits += 1
 	Game.track("dance_taps")
 	Game.add_score(DANCE_SCORE)
@@ -303,7 +309,7 @@ func _best_note(is_best: bool) -> String:
 
 func _on_game_over():
 	if Game.run:
-		Game.track({"BOSS RUSH": "rush_game_overs", "DAILY RUN": "daily_game_overs"}.get(Game.run.title(), "zoomies_game_overs"))
+		Game.track(Game.run.stat_key() + "_game_overs")
 		_end_run()
 		Conductor.stop()
 		return

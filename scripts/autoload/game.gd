@@ -90,9 +90,11 @@ var player_alive = false
 const GRAZE_SCORE = 20
 const GRAZES_PER_CHEESE = 3
 var beat_grazes = 0
-# In a run only this many grazes per wave (and per boss) score: a turret never leaves, so a best score
+# In a run only this many grazes per wave or boss score: a turret never leaves, so a best score
 # would go to whoever dodges the last one the longest.
-const RUN_GRAZES_PER_WAVE = 60
+# (Bots graze 15 times at most.)
+const RUN_GRAZES_PER_WAVE = 20
+const RUN_GRAZES_PER_BOSS = 60
 var wave_grazes: int = 0
 # CATNIP OVERDRIVE (playtest 3 idea): every OVERDRIVE_COMBO on-beat hits in a row banks one
 # overdrive (max 1). Press F to unleash OVERDRIVE_SECONDS of a giant rainbow beam.
@@ -540,7 +542,7 @@ func today() -> String:
 
 # How many planets a day's trip is drawn from; the first try of the day settles it.
 func daily_planets(day: String) -> int:
-	return daily_log[day].planets if daily_log.has(day) else rush_sizes()[-1]
+	return mini(daily_log[day].planets if daily_log.has(day) else rush_sizes()[-1], Levels.playable_count())
 
 
 func begin_daily(day: String = today()) -> void:
@@ -563,23 +565,24 @@ func begin_next_run() -> void:
 
 # A DAILY RUN was played to its end, or left on the way.
 func _log_daily() -> void:
-	var day: Dictionary = daily_log.get_or_add(run.date, {"planets": daily_planets(run.date), "tries": 0, "home": false})
+	var day: Dictionary = daily_log[run.date]
 	day.tries += 1
 	if run.finished and not day.home:
 		day.home = true
 		track("daily_days_home")
-	forget_old_days(run.date)
+	forget_old_days()
 
 
-func forget_old_days(day: String) -> void:
-	var oldest: String = DailyRun.days_before(day, DailyRun.KEEP_DAYS)
-	for old in daily_log.keys():
-		if old < oldest:
-			daily_log.erase(old)
-	for scores in [best_scores, best_scores_help]:
-		for key in scores.keys():
-			if key.begins_with(DailyRun.KEY) and key.substr(DailyRun.KEY.length(), 10) < oldest:
-				scores.erase(key)
+# Keeps the last KEEP_DAYS days played and their scores. Counted in days played, not from today: a try
+# with the computer's clock set wrong must not wipe the others.
+func forget_old_days() -> void:
+	var days: Array = daily_log.keys()
+	days.sort()
+	for old in days.slice(0, maxi(days.size() - DailyRun.KEEP_DAYS, 0)):
+		daily_log.erase(old)
+		for scores in [best_scores, best_scores_help]:
+			scores.erase(DailyRun.key_for(old, false))
+			scores.erase(DailyRun.key_for(old, true))
 
 
 # A DAILY RUN left on the way still counts: its score is one of today's.
@@ -661,12 +664,13 @@ func bank_run() -> bool:
 	if run.finished:
 		score += lives * ZoomiesRun.LIFE_BONUS
 		score_changed.emit(score)
-		track("dailies_finished" if run is DailyRun else "zoomies_finished")
+		track(run.stat_key() + "_finished")
 	if not run is DailyRun:
 		return record_score(run.score_key())
 	_log_daily()
 	var is_best: bool = record_score(run.score_key())
-	save_settings()   # (the day counts without a best too)
+	if not is_best:
+		save_settings()   # (the day counts without a best too)
 	return is_best
 
 
@@ -879,7 +883,7 @@ func set_overdrive(state: int):
 func graze(at: Vector2):
 	var on_beat = Conductor.judge() != Conductor.Judgement.MISS
 	wave_grazes += 1
-	if run == null or wave_grazes <= RUN_GRAZES_PER_WAVE:
+	if run == null or wave_grazes <= (RUN_GRAZES_PER_BOSS if wave < 0 else RUN_GRAZES_PER_WAVE):
 		add_score(GRAZE_SCORE * (3 if is_touhou() else 1))
 	track("grazes")
 	if on_beat:
@@ -1470,6 +1474,8 @@ func planet_had_help() -> bool:
 
 
 func run_had_help() -> bool:
+	if run:   # RELAXED picked in the pause menu, just before leaving, changed nothing in the run yet
+		return score_had_help
 	return assist > 0 or score_had_help
 
 

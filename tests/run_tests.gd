@@ -6948,7 +6948,7 @@ func _boss_rush_tests():
 
 
 # ---------------------------------------------------------------- DAILY RUN (backlog 15, slice 2)
-const GOLDEN_DAY = "[1, 4, 7] [1, 2, 3, 4, 6, 7] whirl"
+const GOLDEN_DAY = "[0, 3, 5] [0, 1, 5, 6, 7, 8] whirl"
 
 func _start_daily(day: String):
 	game.begin_daily(day)
@@ -6992,7 +6992,7 @@ func _daily_run_tests():
 	var trips = {}
 	var gifts = {}
 	var small = {}
-	var last = ["", []]
+	var last = ["", [], []]
 	for i in 60:
 		var day = Daily.days_before("2027-02-15", i)
 		var t = Daily.of_day(day, 8)
@@ -7001,14 +7001,15 @@ func _daily_run_tests():
 		fine = fine and t.planets.size() == 3 and t.planets[0] < t.planets[1] and t.planets[1] < t.planets[2] and t.waves.all(func(w): return w.size() == 6)
 		fine = fine and t.has(t.gift) and t.TREATS[t.gift].has("play") and not t.gift in t.offer()
 		fine = fine and t.gift != last[0] and t.waves != last[1]
-		last = [t.gift, t.waves]
+		fine = fine and (last[1].is_empty() or (t.planets[0] != last[2][0] and t.planets[2] != last[2][2]))
+		last = [t.gift, t.waves, t.planets]
 		trips[str(t.planets)] = true
 		gifts[t.gift] = true
 		var w1 = Daily.of_day(day, 4)
 		fine = fine and w1.planets.size() == 3 and w1.planets.max() <= 3 and w1.planets[0] < w1.planets[1] and w1.planets[1] < w1.planets[2]
 		small[str(w1.planets)] = true
-	check(fine, "15: a day always gives the same trip: 3 planets in story order, 6 waves each, and a treat of the day that isn't offered again")
-	check(trips.size() >= 8 and gifts.size() == 5 and small.size() == 4, "15: the days differ (%d trips, %d gifts, %d in world 1)" % [trips.size(), gifts.size(), small.size()])
+	check(fine, "15: a day always gives the same trip: 3 planets in story order, 6 waves each, a treat of the day that isn't offered again, and other planets than the day before")
+	check(trips.size() == 18 and gifts.size() == 5 and small.size() == 4, "15: the days differ (%d trips, %d gifts, %d in world 1)" % [trips.size(), gifts.size(), small.size()])
 	var golden = Daily.of_day(DAY, 8)
 	check("%s %s %s" % [golden.planets, golden.waves[0], golden.gift] == GOLDEN_DAY, "15: 29 December 2026 is still the same trip (%s %s %s)" % [golden.planets, golden.waves[0], golden.gift])
 
@@ -7018,7 +7019,7 @@ func _daily_run_tests():
 	check(not buttons.has("DailyRun"), "15: no daily run before planet 4 is beaten")
 	game.unlocked_level = 7
 	buttons = await _open_title()
-	check("NEW" in buttons.DailyRun.text, "15: the button says that today's trip is waiting")
+	check("NEW" in buttons.DailyRun.text and "on HARD" in buttons.DailyRun.tooltip_text, "15: the button says that today's trip is waiting")
 	game.challenge = game.Challenge.TOUHOU
 	buttons.DailyRun.pressed.emit()
 	check(not current_scene.has_node("DailyPick"), "15: no daily run in BULLET HELL")
@@ -7049,6 +7050,8 @@ func _daily_run_tests():
 	check(texts.call(card).any(func(t): return "on HARD" in t and "77" in t and not "1234" in t), "15: ...on HARD, HARD's")
 	game.challenge = 0
 	game.best_scores = {}
+	card._process(0.0)
+	check(card.icons[0].scale.y >= 1.0, "15: the treat hops with the music")
 	_press("shoot")
 	check(not card.done, "15: a key pressed as the card opens starts nothing")
 	card.time = card.GUARD
@@ -7062,7 +7065,7 @@ func _daily_run_tests():
 	var gift = game.run.gift
 	check(game.has_treat(gift) and main.treat_pick.offers.size() == 3 and not gift in main.treat_pick.offers, "15: the treat of the day is yours before the first pick")
 	check(main.treat_pick.get_node("Owned").get_children().any(func(n): return n is Label and "today's treat" in n.text), "15: ...and the card says so")
-	check("DAILY RUN!" in texts.call(main.treat_pick), "15: ...under its own name")
+	check("DAILY RUN!" in texts.call(main.treat_pick) and game.run.describe(gift) in texts.call(main.treat_pick), "15: ...under its own name, and what it does")
 	var runner = main.level_runner
 	for stop in 3:
 		main.treat_pick.time = 2.0
@@ -7087,7 +7090,8 @@ func _daily_run_tests():
 	check(game.best_score("daily_" + DAY) == game.score and game.best_score("zoomies") == 0 and "NEW BEST!" in texts.call(main.run_summary), "15: it is today's best, and not a ZOOMIES RUN's")
 	check(game.daily_log == {DAY: {"planets": 8, "tries": 1, "home": true}} and game.lifetime.get("daily_days_home", 0.0) == keep.lifetime.get("daily_days_home", 0.0) + 1.0, "15: the day is marked as home")
 	var strip = main.run_summary.get_children().filter(func(n): return n.get_script() == Strip)[0]
-	check(strip.marks() == ["", "", "", "", "", "", "home"], "15: ...with a gold paw print")
+	check(strip.marks() == ["", "", "", "", "", "", "home"] and "Gold paw" in main.run_summary.tip.text, "15: ...with a gold paw print")
+	check(main.run_summary.get_children().filter(func(n): return n.get_script() == load("res://scenes/ui/run_route.gd"))[0].cleared == 3, "15: ...and the whole route behind you")
 	check(main.run_summary.find_child("NewRun", true, false).text.begins_with("SAME TRIP AGAIN"), "15: the button promises the same trip")
 	var planets = game.run.planets
 	var waves = game.run.waves
@@ -7137,11 +7141,12 @@ func _daily_run_tests():
 	check(game.is_game_over and "OUT OF LIVES!" in texts.call(main.run_summary) and texts.call(main.run_summary).any(func(t): return "planet 1 of 3" in t), "15: without lives the run is over")
 	check(game.daily_log[DAY].tries == 1 and not game.daily_log[DAY].home and game.session.get("daily_game_overs", 0) >= 1, "15: ...a day played, not home")
 	strip = main.run_summary.get_children().filter(func(n): return n.get_script() == Strip)[0]
-	check(strip.marks()[6] == "played", "15: ...with a pink paw print")
+	check(strip.marks()[6] == "played" and "Pink paw" in main.run_summary.tip.text, "15: ...with a pink paw print")
 
 	# --- midnight on the end card
 	game.today_override = "2026-12-30"
-	check(main.run_summary._again_text() == "TODAY'S NEW TRIP", "15: after midnight the button offers the new trip")
+	main.run_summary._process(0.01)
+	check(main.run_summary.again_button.text.begins_with("TODAY'S NEW TRIP") and "midnight" in main.run_summary.tip.text, "15: when midnight passes the button offers the new trip")
 	main.run_summary.time = 2.0
 	_press("restart")
 	for i in 4:
@@ -7158,21 +7163,44 @@ func _daily_run_tests():
 	game.planet_records = {"level8": {"rank": "C"}}
 	check(game.daily_planets(DAY) == 4 and game.daily_planets("2026-12-30") == 8, "15: beating planet 8 opens all planets from the next day on")
 
+	game.demo_override = true
+	game.daily_log[DAY].planets = 8
+	check(game.daily_planets(DAY) == 4, "15: the demo stays on its four planets, whatever the save says")
+	game.demo_override = false
+
+	# --- a difficulty picked in the pause menu, just before leaving
+	game.daily_log = {}
+	game.best_scores = {}
+	game.best_scores_help = {}
+	game.today_override = DAY
+	await _start_daily(DAY)
+	game.run.stop = 1
+	game.score = 5000
+	game.set_difficulty("relaxed")
+	game.begin_next_run()
+	check(game.best_scores == {"daily_2026-12-29": 5000} and game.best_scores_help.is_empty(), "15: RELAXED picked on the way out doesn't make it a score with help")
+	game.set_difficulty("normal")
+	game.clear_assist()
+
 	# --- HARD, help, and old days
 	game.run.hard = true
 	check(game.run.score_key() == "daily_2026-12-29_hard", "15: HARD has its own best of the day")
 	game.end_run()
-	game.daily_log = {"2026-11-20": {"planets": 4, "tries": 1, "home": true}, "2026-12-28": {"planets": 4, "tries": 1, "home": false}}
-	game.best_scores = {"daily_2026-11-20": 5, "daily_2026-11-20_hard": 6, "daily_2026-12-28": 7, "zoomies": 8, "level1": 9}
-	game.best_scores_help = {"daily_2026-11-20": 5}
+	game.daily_log = {"2036-01-01": {"planets": 4, "tries": 1, "home": false}}   # (the clock was wrong once)
+	game.best_scores = {"daily_2025-01-01": 5, "daily_2025-01-01_hard": 6, "daily_2026-12-28": 7, "zoomies": 8, "level1": 9}
+	game.best_scores_help = {"daily_2025-01-01": 5}
+	for day in ["2025-01-01"] + range(Daily.KEEP_DAYS - 2).map(func(i): return Daily.days_before(DAY, i + 1)):
+		game.daily_log[day] = {"planets": 4, "tries": 1, "home": false}
 	game.begin_daily(DAY)
 	game.run.stop = 0
 	game.score = 10
 	game.score_had_help = true
 	game.bank_run()
-	check(game.daily_log.keys() == ["2026-12-28", DAY], "15: days older than a month are forgotten")
-	check(game.best_scores == {"daily_2026-12-28": 7, "zoomies": 8, "level1": 9} and game.best_scores_help == {"daily_2026-12-29": 10}, "15: ...with their scores, and nothing else; help is kept apart")
+	check(game.daily_log.size() == Daily.KEEP_DAYS and not game.daily_log.has("2025-01-01") and game.daily_log.has("2026-12-02"), "15: only the last 30 days played are kept, also with one far in the future")
+	check(game.best_scores == {"daily_2026-12-28": 7, "zoomies": 8, "level1": 9} and game.best_scores_help == {"daily_2026-12-29": 10}, "15: ...with their scores, and nothing else is lost; help is kept apart")
 	game.score_had_help = false
+	for day in range(2, 8).map(func(i): return Daily.days_before(DAY, i)):
+		game.daily_log.erase(day)
 	check(Strip.create(DAY, Vector2.ZERO).marks() == ["", "", "", "", "", "played", "played"], "15: the week's paw prints")
 
 	# --- grazes in a run (a turret never leaves)
@@ -7182,7 +7210,26 @@ func _daily_run_tests():
 	game.score = 0
 	for i in game.RUN_GRAZES_PER_WAVE + 20:
 		game.graze(Vector2.ZERO)
-	check(game.score == game.RUN_GRAZES_PER_WAVE * game.GRAZE_SCORE, "15: in a run only the first 60 grazes of a wave score")
+	check(game.score == game.RUN_GRAZES_PER_WAVE * game.GRAZE_SCORE, "15: in a run only the first 20 grazes of a wave score")
+	var before_boss = game.score
+	game.set_wave(-1)
+	for i in game.RUN_GRAZES_PER_BOSS + 20:
+		game.graze(Vector2.ZERO)
+	check(game.score == before_boss + game.RUN_GRAZES_PER_BOSS * game.GRAZE_SCORE, "15: ...and the first 60 of a boss")
+	# dance breaks: one tap a beat scores
+	var clock = root.get_node("Conductor")
+	game.dancing = true
+	clock.time_override = 40.0 * clock.seconds_per_beat
+	var danced = game.score
+	for i in 3:
+		main._on_judged(2)
+	check(game.score == danced + main.DANCE_SCORE, "15: mashing in a dance break scores once a beat")
+	clock.time_override = 41.0 * clock.seconds_per_beat
+	main._on_judged(2)
+	check(game.score == danced + 2 * main.DANCE_SCORE, "15: ...and dancing scores on every beat")
+	clock.time_override = -1.0
+	game.dancing = false
+	game.score = before_boss
 	game.set_wave(2)
 	game.graze(Vector2.ZERO)
 	check(game.score == (game.RUN_GRAZES_PER_WAVE + 1) * game.GRAZE_SCORE, "15: ...and the next wave counts again")
@@ -7202,6 +7249,19 @@ func _daily_run_tests():
 	game.daily_log = {}
 	game.load_settings()
 	check(game.daily_log == {DAY: {"planets": 8, "tries": 2, "home": true}}, "15: the days played are saved")
+	game.best_scores = {"daily_2026-12-29": 900}
+	var finished = game.session.get("daily_finished", 0.0)
+	game.begin_daily(DAY)
+	game.run.stop = 2
+	game.run.finished = true
+	game.lives = 0
+	game.score = 10
+	game.score_had_help = false
+	check(not game.bank_run() and game.session.daily_finished == finished + 1.0, "15: a finished try that isn't a best")
+	game.daily_log = {}
+	game.load_settings()
+	check(game.daily_log.get(DAY, {}).get("tries", 0) == 3, "15: ...is saved as a try too")
+	game.end_run()
 	game.persist = persist
 	game.achievements.erase("cat_of_the_day")
 	game.lifetime["daily_days_home"] = 4.0

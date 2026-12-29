@@ -20,6 +20,7 @@ static func create(day: String) -> DailyPick:
 func _ready():
 	layer = 60   # over the title's menu
 	add_to_group("overlay_menus")
+	time = GUARD - 0.4   # nobody is tapping a beat here: only a double click must not fall through
 	add_background()
 	add_child(line("DAILY RUN", 44, UiTheme.GOLD, 40))
 	add_child(line(DailyRun.day_text(trip.date), 24, UiTheme.PINK_LIGHT, 100))
@@ -42,7 +43,7 @@ func _ready():
 	chosen = 0   # there is only one thing to take
 	add_child(line("%s goes back" % Game.btn("Esc", "START"), 16, Color(0.75, 0.75, 0.9), 540))
 	add_child(DayStrip.create(trip.date, Vector2(640, 612)))
-	add_child(line("gold paw: you made it home      pink paw: you played", 15, Color(0.75, 0.75, 0.9), 664))
+	add_child(line("gold paw: you finished the trip      pink paw: you played", 15, Color(0.75, 0.75, 0.9), 664))
 
 
 func _add_gift():
@@ -61,7 +62,7 @@ func _add_gift():
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icons.append(icon)
 	box.add_child(icon)
-	for t in [["TREAT OF THE DAY, yours from the start", 15, UiTheme.PINK_LIGHT, 12], [info.name, 24, UiTheme.GOLD, 32], [ZoomiesRun.describe(trip.gift), 17, UiTheme.CREAM, 66]]:
+	for t in [["TREAT OF THE DAY, on top of the ones you pick", 15, UiTheme.PINK_LIGHT, 12], [info.name, 24, UiTheme.GOLD, 32], [ZoomiesRun.describe(trip.gift), 17, UiTheme.CREAM, 66]]:
 		var label = line(t[0], t[1], t[2], t[3], 430)
 		label.position.x = 132
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -74,6 +75,11 @@ func _add_gift():
 		shape.position.x = 490
 		shape.add_theme_constant_override("outline_size", 10)
 		box.add_child(shape)
+
+
+func _process(delta: float):
+	super(delta)
+	icons[0].scale.y = 1.0 + 0.14 * (1.0 - Conductor.beat_phase())   # the only picture hops on every beat
 
 
 func _input(event: InputEvent):

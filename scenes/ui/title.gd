@@ -97,7 +97,7 @@ func _ready():
 		var daily = Button.new()
 		daily.name = "DailyRun"
 		daily.text = "DAILY RUN" + ("" if Game.daily_log.get(Game.today(), {}).get("tries", 0) > 0 else "  ★ NEW")
-		daily.tooltip_text = "One short trip a day, the same one all day.  Today's best: %s" % Game.best_score_text(DailyRun.key_for(Game.today(), false))
+		daily.tooltip_text = "One short trip a day, the same one all day.  Today's best: %s   on HARD: %s" % [Game.best_score_text(DailyRun.key_for(Game.today(), false)), Game.best_score_text(DailyRun.key_for(Game.today(), true))]
 		daily.pressed.connect(open_daily)
 		buttons.add_child(daily)
 		var rush = Button.new()

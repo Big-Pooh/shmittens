@@ -71,11 +71,11 @@ var _offered_at: int = -2           # the stop _last_offer was drawn for
 # open_planets: how many planets (from the first) the trip may visit; at least STOPS.
 static func create(new_seed: int, open_planets: int) -> ZoomiesRun:
 	var run = ZoomiesRun.new()
-	run._draw(new_seed, STOPS, open_planets)
+	run._draw_trip(new_seed, STOPS, open_planets)
 	return run
 
 
-func _draw(new_seed: int, how_many: int, open_planets: int) -> void:
+func _draw_trip(new_seed: int, how_many: int, open_planets: int) -> void:
 	run_seed = new_seed
 	stops = how_many
 	var rng = RandomNumberGenerator.new()
@@ -165,6 +165,11 @@ func offer() -> Array[String]:
 
 func title() -> String:
 	return "ZOOMIES RUN"
+
+
+# The start of its keys in the session stats.
+func stat_key() -> String:
+	return "zoomies"
 
 
 func score_key() -> String:

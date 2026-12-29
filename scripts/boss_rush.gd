@@ -42,6 +42,10 @@ func title() -> String:
 	return "BOSS RUSH"
 
 
+func stat_key() -> String:
+	return "rush"
+
+
 func boss_down() -> void:
 	splits.append(clock)
 

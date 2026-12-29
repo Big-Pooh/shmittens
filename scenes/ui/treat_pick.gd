@@ -29,6 +29,8 @@ func _ready():
 		_add_treat(treat)
 	add_key_help(566)
 	add_owned(self, 606)
+	if first and Game.run is DailyRun:   # (R comes here without the title's card)
+		add_child(line(ZoomiesRun.describe(Game.run.gift), 16, Color(0.9, 0.9, 1), 650))
 
 
 func _add_treat(treat: String):
