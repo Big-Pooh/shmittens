@@ -28,7 +28,7 @@ def play(job):
 jobs = [(w, p, s) for w in WHO for p in ([1] if a.jam else range(lo, hi + 1)) for s in range(a.runs)]
 with cf.ThreadPoolExecutor(os.cpu_count()) as pool:
     res = list(pool.map(play, jobs))
-print("player   planet  won  notes  hearts left  hurt  seconds  stars  score")
+print("player   planet  won  notes  hearts left  hurt  seconds  stars   score  calls  trips")
 for w in WHO:
     for p in sorted({j[1] for j, _ in res}):
         r = [x for j, x in res if j[0] == w and j[1] == p]
@@ -36,5 +36,5 @@ for w in WHO:
         if not r:
             print(w, p, "NO RESULT"); continue
         m = lambda f: st.mean(f(x) for x in r)
-        print("%-8s %-6s %3d%%  %3d%%  %6.1f  %9.1f  %6d  %6.1f %7d %s %s" % (w, p, 100 * m(lambda x: x["won"]), 100 * m(lambda x: x["accuracy"]), m(lambda x: x["hearts"]), m(lambda x: x["stats"]["hurt"]),
-              m(lambda x: x["seconds"]), m(lambda x: x["stars"] if x["won"] else 0), m(lambda x: x["score"]), ("waves %.1f" % m(lambda x: x["wave"])) if a.jam else "", ("%d LOST RUNS" % bad) if bad else ""))
+        print("%-8s %-6s %3d%%  %3d%%  %6.1f  %9.1f  %6d  %6.1f %7d  %5.1f  %5.1f %s %s" % (w, p, 100 * m(lambda x: x["won"]), 100 * m(lambda x: x["accuracy"]), m(lambda x: x["hearts"]), m(lambda x: x["stats"]["hurt"]),
+              m(lambda x: x["seconds"]), m(lambda x: x["stars"] if x["won"] else 0), m(lambda x: x["score"]), m(lambda x: x["stats"]["calls"]), m(lambda x: x["stats"]["trips"]), ("waves %.1f" % m(lambda x: x["wave"])) if a.jam else "", ("%d LOST RUNS" % bad) if bad else ""))

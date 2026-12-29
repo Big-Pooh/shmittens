@@ -90,7 +90,7 @@ var streak: int = 0            # perfect turns in a row
 var combo: int = 0
 var score: int = 0
 var kos: int = 0
-var stats: Dictionary = {"perfect": 0, "good": 0, "miss": 0, "turns": 0, "perfect_turns": 0, "hurt": 0, "best_combo": 0}
+var stats: Dictionary = {"perfect": 0, "good": 0, "miss": 0, "turns": 0, "perfect_turns": 0, "hurt": 0, "best_combo": 0, "calls": 0, "trips": 0}
 
 # the enemies
 var singers: Array = []
@@ -939,6 +939,7 @@ func _boss_fight() -> void:
 # are bullets, but he trips over every note between them.
 func _call_the_tune() -> void:
 	_soon(1.0)
+	stats.calls += 1
 	notes = []
 	mode = "call"
 	if not DuelSave.data.called:   # the first one ever is explained first
@@ -1004,7 +1005,7 @@ func _call_tap(b: float) -> void:
 	notes.append(note)
 	at(turn_start + note.b, _copy_sound.bind(note), true)
 	at(turn_start + note.b, _copy.bind(note))
-	score += 100 if absf(off) <= PERFECT else 60
+	score += int((100 if absf(off) <= PERFECT else 60) * (1.0 + minf(combo, 50.0) / 25.0))
 	_attack(note, absf(off) <= PERFECT, 0.6)
 
 
@@ -1028,11 +1029,12 @@ func _copy(note: Dictionary) -> void:
 		_sing(note)
 		return
 	note.state = "trip"
+	stats.trips += 1
 	note.at = song.beat()
 	boss.hurt = 1.0
 	boss.glow = 0.7
 	shake = maxf(shake, 9.0)
-	score += 150
+	score += 300
 	meter = minf(meter + 1.0, METER_FULL)
 	_burst(boss.position, GOLD, 18)
 	ui.pop(["OOPS!", "WHOA!", "OOF!", "EEK!"][int(note.b)], screen(boss.position + Vector2(-150, -130)), GOLD, 48, 0.6)
