@@ -7299,10 +7299,18 @@ func _interrupted_drawing_tests():
 	half_line.call()
 	check(gestures.drawing and Engine.time_scale < 0.5 and muffled.call(), "32: a line is being drawn, in slow motion")
 
+	cat.position = Vector2(1240, 360)
 	pause.toggle()
 	check(not gestures.drawing and not game.drawing and Engine.time_scale == 1.0, "32: the pause menu ends the drawing at once")
 	check(not gestures.tint.visible and not gestures.guide.panel and not muffled.call(), "32: ...with its tint, its guide and the muffled music")
-	gestures.started_msec -= 5000   # five seconds in the menu
+	await process_frame
+	check(pause.panel.get_global_rect().end.y <= 710, "32: the pause menu fits on the screen (%d)" % pause.panel.get_global_rect().end.y)
+	var grace = game.combo_grace_beats
+	await create_timer(1.5, true, false, true).timeout
+	check(grace > 0 and game.combo_grace_beats == grace, "32: the menu doesn't use up the combo's grace")
+	var text = main.get_children().filter(func(n): return n is Label and n.text == "SPELL CANCELLED")
+	check(text.size() == 1 and text[0].get_global_rect().end.x <= 1280, "32: the text fits on the screen when the cat is at the edge")
+	gestures.started_msec -= 5000   # (a longer stay)
 	_right_click(Vector2(600, 300), false)
 	pause.toggle()
 	for i in 3:
@@ -7362,3 +7370,11 @@ func _interrupted_drawing_tests():
 	gestures.cancel()
 	_trigger(0.0)
 	game.aim_override = null
+	half_line.call()
+	_trigger(0.02)
+	check(gestures.drawing, "32: a trigger that is barely touched doesn't end what the mouse draws")
+
+	# another scene in the same frame: the text has nowhere to go, and that is fine
+	root.propagate_notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	await _start_main()
+	check(not main.get_node("GestureInput").drawing and Engine.time_scale == 1.0, "32: a scene change right after it is harmless")

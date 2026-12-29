@@ -96,22 +96,23 @@ func _player() -> Shmitten:
 
 # The time a stroke may take runs on the real clock, and neither the pause menu nor another window
 # passes on the button's release: the spell used to be cast by itself on resume (backlog 32).
-func _notification(what):
+func _notification(what: int) -> void:
 	if what == NOTIFICATION_PAUSED or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		if drawing:
 			cancel()
 			# deferred: no nodes can be added while the tree is passing on the pause
-			_popup.call_deferred("SPELL CANCELLED", Color(0.7, 0.7, 0.7))
+			_popup.call_deferred("SPELL CANCELLED", Color(0.9, 0.9, 0.9), 0.9)
 	elif what == NOTIFICATION_UNPAUSED:
 		trigger_held = Input.is_action_pressed("draw")
 
 
 func _unhandled_input(event):
 	if event is InputEventJoypadMotion and event.is_action("draw"):
-		# a trigger sends an event for every small move: only the pull starts a stroke
+		# a trigger sends an event for every small move: only the pull starts a stroke, and only
+		# letting go ends one (a move of 0.02 used to cast what the mouse was drawing)
 		var was_held = trigger_held
 		trigger_held = event.is_action_pressed("draw")
-		if trigger_held and was_held:
+		if trigger_held == was_held:
 			return
 	if event.is_action_pressed("draw"):
 		pad_drawing = event is InputEventJoypadMotion or event is InputEventJoypadButton
@@ -393,7 +394,9 @@ func _banner(text: String, color: Color):
 	tween.tween_callback(layer.queue_free)
 
 
-func _popup(text: String, color: Color):
+func _popup(text: String, color: Color, hold := 0.3):
+	if not is_inside_tree():
+		return   # deferred, and the scene changed meanwhile
 	var player = _player()
 	var label = Label.new()
 	label.text = text
@@ -401,13 +404,14 @@ func _popup(text: String, color: Color):
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
 	label.add_theme_constant_override("outline_size", 6)
-	var at = (player.global_position if player else get_global_mouse_position()) + Vector2(-60, 44)
+	get_tree().current_scene.add_child(label)
+	var width = label.get_combined_minimum_size().x
+	var at = (player.global_position if player else get_global_mouse_position()) + Vector2(-width / 2.0, 44)
 	at.y = clamp(at.y, 344.0, 600.0)   # under the cat, below the HUD band and the banner lane
-	at.x = max(at.x, 8.0)
+	at.x = clamp(at.x, 8.0, Game.SCREEN.size.x - width - 8.0)
 	label.position = at
 	label.z_index = 60
-	get_tree().current_scene.add_child(label)
 	var tween = label.create_tween().set_parallel()
 	tween.tween_property(label, "position:y", label.position.y - 40, 0.8)
-	tween.tween_property(label, "modulate:a", 0.0, 0.5).set_delay(0.3)
+	tween.tween_property(label, "modulate:a", 0.0, 0.5).set_delay(hold)
 	tween.chain().tween_callback(label.queue_free)
