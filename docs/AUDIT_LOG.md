@@ -2572,3 +2572,57 @@ Card 0 deaths a minute are within the H2 rule's ±10% (average 1.0 → 1.0 and 1
 **Tests:** 1079 passing (20 new checks over phase 50's 1059). With the old slowed-down behaviour put back, 5 of them fail.
 
 **Not proven:** not seen by a human, nor in a real browser.
+
+## Phase 52: treats that change how you play, backlog item 13, second slice (auto-iteration loop, branch `auto/2026-12-29-0457-spell-treats`)
+**Item:** new content (the last run was a fix). ZOOMIES RUN was started, so its next slice came before item 2, which the last log line had suggested. No new owner comments.
+
+**Step 0 of this run:** no open loop PRs, nothing to merge.
+
+**Why:** the ten first treats are boosts: you play the same way with them. The owner's verdict was "the gameplay doesn't change".
+
+**Change:** five treats, one per spell and one for the beat (`scripts/zoomies_run.gd`):
+- **CROSS SLASH:** a second cut waits as a dashed line and cuts across the first on the next beat.
+- **CHEESE WHIRL:** a circle turns up to 5 of the bullets it catches into cheese.
+- **FISH BOWL:** a shield turns up to 12 blocked bullets into homing fish (2 damage, plates don't stop them).
+- **LIVE WIRE:** the drawn zigzag stays and zaps mice within 110 px on the next 8 beats (`live_wire.gd`).
+- **THE BIG ONE:** a PERFECT tap on the first beat of a bar throws a ball of yarn (5 damage to each mouse, erases bullets; `yarn_ball.gd`). The beat bar's first-beat marks are taller with it.
+- Every offer has at least one of these while there are fresh ones. A spell treat brings one charge; its card shows the shape to draw.
+- `Conductor.next_beat()`: the beat after what the player does now; a release just before a beat belongs to that beat, as in `judge()`. `Sfx.play_in_key()`: a sound on the song's root note.
+
+**Decisions:** nothing outside ZOOMIES RUN changes. The offers for a given seed changed (seed 77 pinned again); nothing compares seeds yet. CHEESE WHIRL stays at 5 (game-balance) although the designer asked for 7: the owner has said that spells paid for themselves.
+
+**Bot playthroughs:** story (`--runs 4`): all 12 result files byte-identical to main. ZOOMIES RUN on NORMAL, before (phase 50) and after, 8 seeds each:
+
+| Bot | Finished | Minutes | Hits a run |
+|---|---|---|---|
+| speedrunner | 8/8 → 8/8 | 5.0 → 5.0 | 0 → 0 |
+| average | 8/8 → 8/8 | 11.9 → 12.0 | 3.5 → 3.4 |
+| noob | 0/8 → 0/8 | 8.7 → 8.4 | 9.2 → 9.0 |
+
+The average bot starting with one treat on top of its four picks, 6 seeds each (small samples, one trip can move a row):
+
+| Extra treat | Finished | Minutes | Seconds a boss | Hits a run |
+|---|---|---|---|---|
+| none | 6/6 | 12.3 | 76 | 3.8 |
+| SHARP CLAWS (older) | 6/6 | 10.7 | 69 | 2.8 |
+| CROSS SLASH | 5/6 | 11.1 | 69 | 3.3 |
+| CHEESE WHIRL | 6/6 | 12.7 | 82 | 4.0 |
+| FISH BOWL | 6/6 | 12.5 | 79 | 3.8 |
+| LIVE WIRE | 6/6 | 12.1 | 79 | 3.2 |
+| THE BIG ONE | 6/6 | 11.0 | 68 | 2.2 |
+
+The bots draw a circle about once in two runs, so they say nothing about CHEESE WHIRL. The first table's runs and the SHARP CLAWS row were played just before the last fish fix, which only matters where FISH BOWL was picked.
+
+**Reviewer panel** (6 independent agents on the first version, qa-bug-hunter again on the fixes):
+- senior-game-designer, first-time-player, rhythm-specialist: fix first; game-balance: tune, then merge; qa-bug-hunter, godot-code-reviewer: merge.
+- Four of them: CROSS SLASH took 10% of a boss per charge, 20% on a card weak to it. Its second cut is now an on-beat hit of at least 2.5% of the boss, without the weakness bonus and without breaking 2 more armour pips.
+- game-balance and designer: fish did nothing to plates and armour. Fixed; QA's re-check then found that a full bowl broke a boss's whole armour, so on a boss fish count as unjudged hits with full damage, and they pay no extra cheese.
+- designer: a quarter of first offers had only boosts. Fixed with the offer rule.
+- rhythm-specialist: a release off the beat skipped a beat; the zap was louder than the player's own shot; the ball's sound was off key on planet 3. All fixed.
+- first-time-player: THE BIG ONE's text was jargon, the line's symbol looked like a dash, the free charge wasn't mentioned. All fixed.
+- godot-code-reviewer: exported a pack, no class cycles; 6 of 9 deliberate mistakes went unnoticed by the tests. Tests added for all six (one only in part: bullets off screen aren't tested).
+- Not done: the follow-ups under item 13.
+
+**Tests:** 1115 passing (36 new checks over phase 51's 1079).
+
+**Not proven:** no human has played it. Screenshots were checked frame by frame (bot casts, set up for the picture). No gamepad or browser test, no HARD runs.

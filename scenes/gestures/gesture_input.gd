@@ -240,11 +240,15 @@ func cast_skill(skill: String, empowered: bool, direction: Vector2 = Vector2.RIG
 		"laser":
 			if drawn:
 				scene.add_child(LaserBeam.slash(stroke[0], stroke[stroke.size() - 1], empowered))
+				if Game.has_treat("cross"):
+					scene.add_child(LaserBeam.cross(stroke[0], stroke[stroke.size() - 1], empowered))
 			else:
 				scene.add_child(LaserBeam.create(player, direction, empowered))
 		"lightning":
 			if drawn:
 				scene.add_child(ChainLightning.along(stroke, empowered))
+				if Game.has_treat("wire"):
+					scene.add_child(LiveWire.create(stroke, empowered))
 			else:
 				scene.add_child(ChainLightning.create(player.global_position, Game.aim_override if Game.aim_override != null else get_global_mouse_position(), empowered))
 		"shield":

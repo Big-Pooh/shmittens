@@ -78,7 +78,14 @@ func _add_card(i: int):
 	text.custom_minimum_size = Vector2(CARD.x - 36, 72)
 	text.set_deferred("size", text.custom_minimum_size)   # (until it wraps it is one long line)
 	text.add_theme_constant_override("outline_size", 0)
-	for part in [icon, title, text]:
+	var parts: Array = [icon, title, text]
+	if info.has("spell"):   # the shape to draw, and the charge that comes with it
+		var shape = line(Game.SPELL_ICONS[info.spell], 40, GestureInput.SKILL_COLORS[info.spell], 32, 100.0)
+		shape.add_theme_constant_override("outline_size", 10)
+		var charge = line("+1 spell\ncharge", 15, UiTheme.CREAM, 40, 100.0)
+		charge.position.x = CARD.x - 100.0
+		parts += [shape, charge]
+	for part in parts:
 		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(part)
 

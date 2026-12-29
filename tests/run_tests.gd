@@ -6133,7 +6133,7 @@ func _press(action: String):
 	root.push_input(event)
 
 
-const GOLDEN_RUN = "[1, 2, 4, 6] [0, 1, 2, 5, 7, 8] [\"snack\", \"bubble\", \"claws\"]"
+const GOLDEN_RUN = "[1, 2, 4, 6] [0, 1, 2, 5, 7, 8] [\"snack\", \"pip\", \"one\"]"
 
 func _zoomies_tests():
 	var keep = {}
@@ -6183,10 +6183,11 @@ func _zoomies_tests():
 			var o = r.offer()
 			ok = ok and o.size() == 3 and o.all(func(t): return not r.has(t) and o.count(t) == 1)
 			ok = ok and not o.any(func(t): return t in before)
+			ok = ok and o.any(func(t): return Run.TREATS[t].has("play"))
 			before = o
 			r.treats.append(o[i % 3])
 			r.stop += 1
-	check(ok, "13: 3 different treats each time, never one you have or just turned down")
+	check(ok, "13: 3 different treats each time, never one you have or just turned down, and one that changes how you play")
 	check(Run.TREATS.keys().all(func(t): return Run.icon(t) != null), "13: every treat has its icon")
 
 	# --- title: locked until planet 4 is cleared, not in BULLET HELL
@@ -6424,6 +6425,7 @@ func _zoomies_tests():
 	game.overdrive = 2
 	game.start_run_planet()
 	check(game.overdrive == 1, "13: ...also while the last one burns")
+	await _spell_treat_tests(with)
 	game.overdrive = 0
 	game.run.stop = 2
 	game.gun_level = 1
@@ -6461,6 +6463,263 @@ func _zoomies_tests():
 	conductor.set_layers(1)
 	await _start_main()
 	check(game.run == null and not game.has_treat("stash") and game.lives <= game.START_LIVES + 2, "13: the story after a run is the story")
+
+
+# The treats that change a spell or the beat (backlog 13, slice 2). The clock is driven by hand.
+func _spell_treat_tests(with: Callable):
+	var Run = load("res://scripts/zoomies_run.gd")
+	# loaded here: named classes would compile before the autoloads exist
+	var Slash = load("res://scenes/gestures/skills/laser_beam.gd")
+	var Wire = load("res://scenes/gestures/skills/live_wire.gd")
+	var Circle = load("res://scenes/gestures/skills/shockwave.gd")
+	var Bubble = load("res://scenes/gestures/skills/shield.gd")
+	var Ball = load("res://scenes/player/yarn_ball.gd")
+	var conductor = root.get_node("Conductor")
+	var gestures = main.get_node("GestureInput")
+	var gun = cat.get_node("Gun")
+	var made = func(script): return main.get_children().filter(func(n): return n.get_script() == script and not n.is_queued_for_deletion())
+	var to_beat = func(beats: float):
+		conductor.time_override = beats * conductor.seconds_per_beat
+		for i in 2:
+			await process_frame
+	var clear = func():
+		for group in ["enemies", "enemy_shots", "pickups"]:
+			for n in get_nodes_in_group(group):
+				n.queue_free()
+		for script in [Slash, Wire, Ball, PlayerShot, Circle]:
+			for n in made.call(script):
+				n.queue_free()
+		await process_frame
+	var bullet = func(at: Vector2):
+		var shot = EnemyShot.create(at, Vector2.LEFT, 1.0)
+		main.add_child(shot)
+		return shot
+	var line = PackedVector2Array([Vector2(500, 300), Vector2(700, 300)])
+	var saved_power = game.spell_power
+	cat.position = Vector2(200, 600)
+
+	game.charges = 0
+	with.call("cross")
+	check(game.charges == 1, "13: a spell treat brings a charge to try it with")
+	var pick = load("res://scenes/ui/treat_pick.gd").create(["cross", "one", "milk"] as Array[String])
+	main.add_child(pick)
+	var on_card = func(i): return pick.cards[i].get_children().filter(func(n): return n is Label).map(func(n): return n.text)
+	check(game.SPELL_ICONS.laser in on_card.call(0) and "+1 spell\ncharge" in on_card.call(0) and on_card.call(1).size() == 2, "13: ...and its card shows the spell's shape and the charge")
+	pick.queue_free()
+	check(str(Run.WHIRL_CHEESE) in Run.TREATS.whirl.text and "%d beats" % Wire.BEATS in Run.TREATS.wire.text, "13: the cards' numbers are the real ones")
+	game.charges = 0
+	with.call("one")
+	check(game.charges == 0, "13: ...the others don't")
+
+	# CROSS SLASH
+	await clear.call()
+	conductor.reset_beats()
+	await to_beat.call(40.05)
+	with.call("cross")
+	var mouse = _spawn_grunt(Vector2(600, 500), 100)   # below the line, only the second cut gets there
+	gestures.cast_skill("laser", false, Vector2.RIGHT, line)
+	var beams = made.call(Slash)
+	check(beams.size() == 2 and beams[1].on_beat == 41 and absf(beams[0].direction.dot(beams[1].direction)) < 0.01, "13: CROSS SLASH: a second cut across the first waits for the next beat")
+	await to_beat.call(40.9)
+	check(mouse.health == mouse.max_health, "13: ...it doesn't cut before the beat")
+	await to_beat.call(41.02)
+	check(mouse.health < mouse.max_health, "13: ...it cuts on the beat")
+	await clear.call()
+	var waits_for = func():
+		var cut = Slash.cross(line[0], line[1], true)
+		var beat = cut.on_beat
+		cut.free()
+		return beat
+	await to_beat.call(43.95)
+	check(waits_for.call() == 45, "13: ...released just before a beat, it waits for the one after")
+	await to_beat.call(43.6)
+	check(waits_for.call() == 44, "13: ...released off the beat, it takes the very next one")
+	var lost = Slash.cross(line[0], line[1], false)
+	main.add_child(lost)
+	await to_beat.call(0.1)   # another track began
+	check(not is_instance_valid(lost), "13: ...and it goes away if the music changes")
+	await to_beat.call(1.05)
+	lost = Slash.cross(line[0], line[1], false)
+	main.add_child(lost)
+	lost._process(Slash.WAIT_MAX + 0.1)
+	await process_frame
+	check(not is_instance_valid(lost), "13: ...or stops")
+	# on a boss (between cards, so its health can drop freely)
+	var tank = load("res://scenes/enemies/bosses/mecha_tank.gd").new()
+	main.add_child(tank)
+	tank.card = -1
+	tank.card_intro = 0
+	tank.entering = false
+	tank.position = Vector2(600, 300)
+	tank.phase = 1
+	tank.armor = 0.0
+	tank.max_health = 1000.0
+	tank.health = 1000.0
+	var first = Slash.slash(line[0], line[1], false)
+	first._cut(tank)
+	check(is_equal_approx(tank.health, 950.0), "13: ...the first cut takes 5% of a boss")
+	var second = Slash.cross(line[0], line[1], false)
+	second._cut(tank)
+	check(is_equal_approx(tank.health, 925.0), "13: ...the second half as much (%s)" % tank.health)
+	tank.phase = 2
+	tank.armor = 4.0
+	second._cut(tank)
+	check(tank.armor >= 3.0, "13: ...and it doesn't break 2 pips of armour again")
+	first.free()
+	second.free()
+	tank.phase = 1
+	tank.armor = 0.0
+	tank.health = 1000.0
+	conductor.reset_beats()
+	await to_beat.call(60.05)
+	var on_boss = Wire.create(line, false)
+	main.add_child(on_boss)
+	tank.card_intro = 0   # (the beats started its first card)
+	on_boss._on_beat(61)
+	check(tank.health < 1000.0 and tank.health >= 1000.0 - on_boss.damage, "13: LIVE WIRE doesn't take 5% of a boss on every beat")
+	tank.queue_free()
+	game.run.treats.clear()
+	await clear.call()
+	gestures.cast_skill("laser", false, Vector2.RIGHT, line)
+	check(made.call(Slash).size() == 1, "13: ...one cut without the treat")
+
+	# CHEESE WHIRL
+	for treat in ["whirl", ""]:
+		await clear.call()
+		game.run.treats.clear()
+		if treat != "":
+			with.call(treat)
+		var rim = bullet.call(Vector2(600, 300))
+		rim.set_process(false)
+		rim.set_physics_process(false)
+		rim.wheel_break = 1 << 30   # on a rolling cheese wheel: never cheese
+		for i in 8:
+			bullet.call(Vector2(600 + i * 4, 300))
+		var wave = Circle.create(Vector2(600, 300), false)
+		main.add_child(wave)
+		wave._process(0.4)
+		wave._process(0.01)
+		await process_frame
+		var cheese = get_nodes_in_group("pickups").size()
+		check(get_nodes_in_group("enemy_shots").is_empty() and cheese == (Run.WHIRL_CHEESE if treat != "" else 0), "13: %s: %d of 8 bullets became cheese" % ["CHEESE WHIRL" if treat != "" else "no treat", cheese])
+
+	# FISH BOWL
+	await clear.call()
+	with.call("bowl")
+	_spawn_grunt(Vector2(1000, 300), 100)
+	var shield = Bubble.create(false)
+	cat.add_child(shield)
+	for i in Run.BOWL_FISH + 4:
+		bullet.call(cat.global_position + Vector2(30, 0))
+	shield._process(0.01)
+	shield._process(0.01)
+	var fish = made.call(PlayerShot)
+	check(fish.size() == Run.BOWL_FISH and fish.all(func(f): return f.from_bowl) and fish.all(func(f): return f.kind == PlayerShot.Kind.FISH and f.velocity.x > 0.0), "13: FISH BOWL: 12 blocked bullets become 12 fish, a bullet counts once")
+	await process_frame
+	check(get_nodes_in_group("enemy_shots").is_empty(), "13: ...and the shield still blocks the rest")
+	# what a whole bowl does to a boss and to a mouse with a plate
+	var chef = await _make_boss("res://scenes/enemies/bosses/mecha_tank.gd")
+	chef.card = -1
+	chef.phase = 2
+	chef.armor = 5.0
+	for f in fish:
+		f.already_hit.clear()
+		f.spent = false
+		f._on_area_entered(chef)
+	check(chef.armor > 3.0, "13: ...a whole bowl doesn't break a boss's armour (%s of 5 left)" % chef.armor)
+	chef.phase = 1
+	chef.armor = 0.0
+	chef.stunned_beats = 0
+	chef.card_intro = 0
+	var boss_health = chef.health
+	var one_fish = PlayerShot.create(Vector2.ZERO, Vector2.RIGHT, Run.BOWL_DAMAGE, -1, PlayerShot.Kind.FISH)
+	one_fish._bowl_hit(chef)
+	check(is_equal_approx(chef.health, boss_health - Run.BOWL_DAMAGE), "13: ...and each fish does its full damage without armour")
+	chef.queue_free()
+	var plated = load("res://scenes/enemies/shield_mouse.tscn").instantiate()
+	plated.position = Vector2(900, 300)
+	main.add_child(plated)
+	var plated_health = plated.health
+	one_fish.velocity = Vector2.RIGHT
+	one_fish._bowl_hit(plated)
+	check(is_equal_approx(plated.health, plated_health - Run.BOWL_DAMAGE) and plated.last_hit_judgement == -1, "13: ...a plate doesn't stop it, and it doesn't count as an on-beat hit")
+	one_fish.free()
+	await clear.call()
+	shield.fish_left = 3
+	bullet.call(cat.global_position + Vector2(30, 0))
+	shield._process(0.01)
+	check(made.call(PlayerShot).is_empty() and shield.fish_left == 3, "13: ...no fish without a mouse to chase")
+	shield.queue_free()
+
+	# LIVE WIRE
+	await clear.call()
+	with.call("wire")
+	conductor.reset_beats()
+	await to_beat.call(80.05)
+	var near = _spawn_grunt(Vector2(600, 360), 100)
+	var far = _spawn_grunt(Vector2(600, 600), 100)
+	near.set_physics_process(false)
+	far.set_physics_process(false)
+	gestures.cast_skill("lightning", false, Vector2.RIGHT, line)
+	var after_bolt = near.health
+	var power = game.spell_power
+	for i in 3:
+		await to_beat.call(81.05 + i)
+	check(is_equal_approx(near.health, after_bolt - 3 * Wire.DAMAGE * power) and far.health == far.max_health, "13: LIVE WIRE: 3 beats later a mouse near it was zapped 3 times, one far away never")
+	for i in range(3, Wire.BEATS):
+		await to_beat.call(81.05 + i)
+	check(made.call(Wire).is_empty() and is_equal_approx(near.health, after_bolt - Wire.BEATS * Wire.DAMAGE * power), "13: ...it is gone after 8 beats")
+
+	await clear.call()
+	conductor.reset_beats()
+	await to_beat.call(89.95)   # just before beat 90, which is the bolt's own
+	var early = Wire.create(line, false)
+	main.add_child(early)
+	await to_beat.call(90.05)
+	check(early.beats_left == Wire.BEATS, "13: ...cast a moment early, its first zap waits for the next beat")
+	await to_beat.call(91.05)
+	check(early.beats_left == Wire.BEATS - 1, "13: ...which counts")
+	game.is_game_over = true
+	early._process(0.01)
+	game.is_game_over = false
+	await process_frame
+	check(not is_instance_valid(early), "13: ...and it is gone at a game over")
+
+	# THE BIG ONE
+	await clear.call()
+	with.call("one")
+	conductor.offset_ms = 0.0
+	gun._big_one_beat = -1
+	await to_beat.call(101)
+	gun.click()
+	check(made.call(Ball).is_empty(), "13: THE BIG ONE: nothing on the second beat of a bar")
+	await to_beat.call(104)
+	gun.click()
+	gun.click()
+	check(made.call(Ball).size() == 1, "13: ...one ball for a PERFECT shot on the first, also with a double tap")
+	await to_beat.call(108.4)
+	gun.click()
+	check(made.call(Ball).size() <= 1 and gun._big_one_beat == 104, "13: ...none for an off-beat shot")
+	conductor.track_started.emit(conductor.track)
+	check(gun._big_one_beat == -1, "13: ...a new song starts a new count")
+	await clear.call()
+	var hit = _spawn_grunt(Vector2(640, 300), 100)
+	bullet.call(Vector2(610, 310))
+	var ball = Ball.create(Vector2(600, 300), Vector2.RIGHT)
+	main.add_child(ball)
+	ball._physics_process(0.01)
+	ball._physics_process(0.01)
+	await process_frame
+	check(hit.last_hit_judgement == conductor.Judgement.GOOD, "13: ...it hits like a GOOD shot (plates don't stop it)")
+	ball.position.x = 1400.0
+	ball._physics_process(0.01)
+	await process_frame
+	check(not is_instance_valid(ball), "13: ...and is gone once it has left the screen")
+	check(is_equal_approx(hit.health, hit.max_health - Ball.DAMAGE) and get_nodes_in_group("enemy_shots").is_empty(), "13: ...it hits a mouse once and erases bullets")
+	await clear.call()
+	game.run.treats.clear()
+	game.spell_power = saved_power
+	conductor.time_override = -1.0
 
 
 # ---------------------------------------------------------------- Backlog 30: beat marks in slow motion

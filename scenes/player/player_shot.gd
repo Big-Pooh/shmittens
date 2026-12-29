@@ -30,6 +30,9 @@ var velocity: Vector2
 var damage = 1.0
 var judgement = -1   # Conductor.Judgement for clicked shots, -1 for auto-fire
 var spent = false
+# A fish thrown by FISH BOWL (a ZOOMIES RUN treat): plates don't stop it and a boss takes its full damage,
+# but it is no on-beat hit: a shield's worth of them must not break a boss's armour or pay in cheese (QA).
+var from_bowl: bool = false
 var pierce = false          # FEVER shots go through enemies (each enemy hit once)
 var already_hit = {}
 
@@ -124,10 +127,17 @@ func _on_area_entered(area):
 	if area is EnemyBase and not area.is_dead and pierce:
 		if not already_hit.has(area):
 			already_hit[area] = true
-			area.take_hit(damage_now(), velocity, judgement)
+			if from_bowl:
+				_bowl_hit(area)
+			else:
+				area.take_hit(damage_now(), velocity, judgement)
 		return
 	if area is EnemyBase and not area.is_dead:
 		spent = true
+		if from_bowl:
+			_bowl_hit(area)
+			queue_free()
+			return
 		var dmg = damage_now()
 		if kind == Kind.BOLT and (area is ShieldMouse or area is Turret):
 			dmg *= 1.5   # Spread's niche: armoured mice and turrets
@@ -137,6 +147,14 @@ func _on_area_entered(area):
 		if area is ShieldMouse:
 			area._hit_by_pellet = false
 		queue_free()
+
+
+func _bowl_hit(enemy: EnemyBase):
+	if enemy is ShieldMouse:
+		enemy._hit_by_pellet = true
+	enemy.take_hit(damage / Boss.OFFBEAT_ARMOR if enemy is Boss else damage, velocity)
+	if enemy is ShieldMouse:
+		enemy._hit_by_pellet = false
 
 
 # Fish turn toward the nearest living enemy in front of them.

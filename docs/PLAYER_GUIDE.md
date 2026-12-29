@@ -57,6 +57,13 @@ Losing the last life ends the run; R starts a new one. HARD has its own best sco
 | Yarn Knot | +2 gun levels now, and hits never cost you one |
 | Spell Snack | 3 spell charges at the start of every planet and boss |
 | Catnip Stash | an Overdrive ready at the start of every planet |
+| Cross Slash ― | Line Slash cuts a second time on the next beat, across the middle of the first cut (softer on bosses) |
+| Cheese Whirl ○ | Circle Burst turns up to 5 of the bullets it catches into cheese |
+| Fish Bowl △ | Triangle Shield turns the bullets it blocks into fish that chase mice (up to 12 a shield) |
+| Live Wire ϟ | Zigzag Bolt stays where you drew it and zaps mice near it on the next 8 beats |
+| The Big One | a PERFECT tap on the first beat of a bar (a tall gold mark on the beat bar) also throws a giant ball of yarn through mice and bullets. Holding SPACE doesn't count |
+
+The four treats with a shape also give a spell charge when you pick them. Every offer has one of the last five while there are any you haven't picked or just turned down.
 
 ## Difficulty
 RELAXED (fewer, slower shots, extra life, guardian) · NORMAL · HARD (denser, faster, no help) ·

@@ -149,7 +149,67 @@ def stash(c):
     c.rect(4, 6, 4, 9, WHITE)
 
 
-TREATS = [milk, claws, nose, pip, paws, fever, bubble, yarn, snack, stash]
+def cross(c):
+    """Two crossed cuts: the first bright, the second on its way."""
+    for d in (-1, 0, 1):
+        c.line(1, 8 + d, 14, 8 + d, MAGENTA)
+    c.line(2, 8, 13, 8, WHITE)
+    for y in (1, 2, 4, 5, 11, 12, 14):   # dashed: it comes a beat later
+        c.rect(6, y, 9, y, MAGENTA)
+        c.rect(7, y, 8, y, WHITE)
+    for x, y in ((4, 4), (12, 12), (12, 4), (4, 12)):
+        c.set(x, y, WHITE)
+
+
+def whirl(c):
+    """A ring that turns bullets into cheese."""
+    c.ellipse(8, 8, 7.2, 7.2, CYAN)
+    c.ellipse(8, 8, 5.7, 5.7, (60, 60, 110, 255))
+    c.poly([(3.6, 9), (11.6, 4.6), (11.6, 11.4), (3.6, 11.4)], GOLD)
+    c.rect(4, 11, 11, 11, GOLD_D)
+    c.ellipse(9.4, 8.6, 1.1, 1.1, ORANGE)
+    c.set(6, 9, ORANGE)
+    c.rect(4, 4, 5, 5, RED)
+
+
+def bowl(c):
+    """A goldfish in a bowl."""
+    c.ellipse(8, 9, 6.8, 6.0, GLASS)
+    c.ellipse(8, 10, 5.8, 4.8, SKY)
+    c.rect(4, 2, 11, 3, WHITE)
+    c.rect(3, 6, 12, 6, WHITE)
+    c.ellipse(7, 10, 3.0, 2.1, ORANGE)
+    c.poly([(9, 10), (12.6, 7.6), (12.6, 12.4)], ORANGE)
+    c.set(5, 9, EYE)
+    c.set(4, 7, WHITE)
+
+
+def wire(c):
+    """A zigzag wire with sparks."""
+    pts = [(1, 11), (5, 4), (8, 11), (12, 4), (14, 9)]
+    for d in (0, 1):
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            c.line(x0, y0 + d, x1, y1 + d, GOLD if d else CREAM)
+    for x, y in ((5, 1), (12, 1), (8, 14)):
+        c.set(x, y, CYAN)
+        c.set(x - 1, y, WHITE)
+        c.set(x + 1, y, WHITE)
+
+
+def one(c):
+    """A giant ball of yarn with a golden 1."""
+    c.ellipse(8, 8, 7.2, 7.2, MAGENTA)
+    c.line(2, 6, 9, 14, MAGENTA_D)
+    c.line(6, 2, 14, 10, MAGENTA_D)
+    c.line(3, 11, 6, 14, PINK)
+    c.line(10, 2, 13, 5, PINK)
+    c.rect(7, 3, 9, 12, CREAM)
+    c.rect(5, 4, 6, 6, CREAM)
+    c.rect(5, 11, 11, 12, CREAM)
+    c.rect(8, 4, 8, 11, GOLD)
+
+
+TREATS = [milk, claws, nose, pip, paws, fever, bubble, yarn, snack, stash, cross, whirl, bowl, wire, one]
 
 
 def main():

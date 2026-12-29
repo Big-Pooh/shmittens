@@ -66,6 +66,8 @@ func _draw():
 		var alpha = 1.0 - beats_away / LOOKAHEAD_BEATS
 		var downbeat = int(next + i) % Conductor.BEATS_PER_BAR == 0
 		var height = 26.0 if downbeat else 18.0
+		if downbeat and Game.has_treat("one"):
+			height = 36.0   # THE BIG ONE is thrown on these
 		var color = Color(GOLD, alpha) if downbeat else Color(1, 1, 1, alpha)
 		for side in [-1, 1]:
 			draw_rect(Rect2(center.x + side * x - 3, center.y - height / 2, 6, height), color)
