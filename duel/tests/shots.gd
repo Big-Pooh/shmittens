@@ -62,9 +62,11 @@ func _go():
 			await physics_frame
 			var b = g.battle
 			if b == null or b.encore: break
+			RenderingServer.render_loop_enabled = b.own_turn or b.over   # much faster; needs --fixed-fps
 			if b.over and f % 45 == 0: await snap("chorus_%05d_won" % f)
 			if b.own_turn and not b.over and f % 25 == 0: own += 1; await snap("chorus_%05d_%s" % [f, b.turn])
 			if own > 40: b.hp = minf(b.hp, 1.0)
+		RenderingServer.render_loop_enabled = true
 	if "breath" in what:   # mashing: the warning, out of breath, and the tips it leads to
 		for job in [[4, "planet"], [5, "planet"], [0, "lesson"]]:
 			g.planet = job[0]; g.bot = {"sd": 0.0, "miss": 0.0, "dodge": 1.0, "seed": 4, "mash": 7.0}

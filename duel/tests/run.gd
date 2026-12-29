@@ -672,6 +672,31 @@ func _chorus() -> void:
 	b.hp_floor = b._lowest()
 	b._hurt_boss(60.0)
 	check(b.hp == 0.0, "after it, everything counts")
+	# he falls when it is over, by a real hit only
+	for hits_ in [0, 1]:
+		b = _turn("03.57...")
+		b.planet = 4
+		b.boss = b.singers[0]
+		b.in_boss = true
+		b.hp_max = 50.0
+		b.hp = 0.6
+		b.hp_floor = 0.6
+		b.own_turn = true
+		b.forgive = 1 - hits_
+		b.clean = false
+		if hits_:
+			b.tap(100.0)
+		check(b.hp == 0.6, "he doesn't fall in the middle of the cat's tune")
+		for n in b.notes:
+			if n.state == "sung":
+				b._miss(n)
+		b._fall()
+		g.ui.clear()
+		b._judge_turn()
+		check((b.hp == 0.0) == (hits_ == 1), "one hit beats him in the end, a forgiven note doesn't (%d)" % hits_)
+		check(b.hearts == (5 if hits_ else 4) and g.ui.pops.any(func(p): return "-1 HEART" in p.t) == (hits_ == 0), "and a won fight costs no heart")
+	b = _turn("0.3.5.7.")
+	b.own = "03.5...."
 	# the first one ever leaves time to read; it is kept in the same list as the planets' stories
 	Save.data.told = [0, 3]
 	var waits = []

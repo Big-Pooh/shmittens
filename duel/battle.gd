@@ -389,11 +389,17 @@ func _phrase(tune: Array, length: float = 4.0, how: String = "") -> void:
 			_miss(note, laugh)   # they all end here: one buzz is enough
 			if note.state == "miss":   # not one SECOND CHANCE forgave
 				laugh = false
-	if own_turn and hp <= hp_floor and tune.any(func(x): return x.state in ["perfect", "good"]):
-		hp = 0.0   # beaten by it, but only when it is over
+	_fall()
 	_judge_turn()
 	_tune_in()
 	turn = ""
+
+
+# The cat's own tune is played to its end before it beats him; a note SECOND CHANCE forgave ("got" is
+# only there after a tap) is no hit.
+func _fall() -> void:
+	if own_turn and hp <= hp_floor and notes.any(func(x): return x.has("got") and x.state in ["perfect", "good"]):
+		hp = 0.0
 
 
 func _breathe() -> void:   # a new turn
@@ -430,7 +436,7 @@ func _judge_turn() -> void:
 			song.play("cheer", -13.0)
 	else:
 		streak = 0
-		if poor and kind == "planet" and planet > 3 and level > 0 and not encore:
+		if poor and not (in_boss and hp <= 0.0) and kind == "planet" and planet > 3 and level > 0 and not encore:
 			ui.unhint()
 			ui.pop("OUT OF BREATH  -1 HEART" if winded else "TOO MANY MISSES  -1 HEART", Vector2(640, 485), PINK, 38, 1.4)
 			_lose_heart()

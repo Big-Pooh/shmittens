@@ -1,6 +1,6 @@
 # Shmittens! Musical Duel
 A game of its own, next to the shooter: the mice play a rhythm while you dodge their bullets, a 3-2-1, then you play it back.
-8 planets, each with its own song, boss and twist; power-ups; CALL THE TUNE (once per boss, from planet 2 on, the cat goes first and the boss has to copy); a power solo; stars, hats, saves; Side B after the ending; an endless and a daily jam.
+8 planets, each with its own song, boss and twist; power-ups; CALL THE TUNE (once per boss, from planet 2 on, the cat goes first and the boss has to copy; in the last chorus he has learned that tune and it comes back); a power solo; stars, hats, saves; Side B after the ending; an endless and a daily jam.
 Built for phones first (one thumb: drag to fly, tap to play), also mouse + keyboard and gamepad.
 
 | File | What |
