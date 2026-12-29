@@ -125,7 +125,7 @@ const LIST: Array[Dictionary] = [
 		"boss": {"name": "CAPTAIN FROSTBITE", "sub": "Cold hands, colder beats", "art": "boss_frostbite", "px": 6.0, "skin": "ice", "big": "rain", "small": "pair",
 			"taunt": "Arrr. Ye can't play what ye can't SEE!", "reply": "Whiskers. Look them up.", "last": "Me heart... it be... thawing?",
 			"learned": "Arrr! I stole yer tune, fair and square.",
-			"trip": "ice", "brag": "On ice, never step just BEFORE the beat. Arrr!"},
+			"trip": "ice", "brag": "Careful on ice! One early step and down ye go. Arrr!"},
 		"phrases": ["7.5.3.5.", {"t": "0...5.5.", "mode": "blind"}, "5.32.0..", {"t": "5.3.0...", "mode": "blind"},
 			"0===5.3.", {"t": "0.2.32..", "mode": "blind"}, "3.x.5.35", {"t": "7.5.4.5.", "mode": "blind"}],
 	},
@@ -152,22 +152,22 @@ const LIST: Array[Dictionary] = [
 # are 0-7: even ones are WHITE on the bar, odd ones GOLD. trips() has the rule; here is how it is told.
 #   tip    under YOUR CALL!            short  on the bar while the cat plays
 #   phew   he copied it without a trip
-#   demo   shown in the count-in: the last of these trips him
+#   demo   what he shows in the bar before the count-in: the last of these trips him
 #   call   a call that floors him (for the bots)
 const TRIPS: Dictionary = {
-	"follow": {"tip": "WHITE, then GOLD right after: he trips!", "short": "TAP: WHITE, THEN GOLD!",
+	"follow": {"tip": "WHITE, then the GOLD next to it!", "short": "TAP: WHITE, THEN GOLD!",
 		"phew": "Phew! WHITE, then GOLD, and I'd have tripped.", "demo": [0, 1], "call": [0, 1, 4, 5]},
-	"claps": {"tip": "He trips on drum beats 2 and 4!", "short": "TRIP HIM ON 2 AND 4!",
-		"phew": "Ha! One and three, like a king. Never 2 and 4!", "demo": [0, 2], "call": [0, 2, 3, 6]},
-	"reps": {"tip": "The THIRD note in a row trips him!", "short": "TAP: THREE IN A ROW!",
-		"phew": "Light work, bro. Three in a row, THAT's heavy.", "demo": [0, 1, 2], "call": [0, 1, 2, 3, 4]},
-	"naps": {"tip": "Leave a GAP: the next note trips him!", "short": "TAP, WAIT, TAP!",
-		"phew": "Wide awake! Lucky you left no gap... yawn.", "demo": [0, 3], "call": [0, 3, 6]},
-	"loops": {"tip": "Make the second half DIFFERENT!", "short": "SECOND HALF: DIFFERENT!",
-		"phew": "Same thing twice? Easiest loop of my life!", "demo": [0, 1, 6], "call": [0, 1, 6, 7]},
-	"ice": {"tip": "A gap, then GOLD, WHITE: he slips!", "short": "GAP, GOLD, WHITE!",
-		"phew": "Steady as ice! A gap, GOLD, WHITE... brrr, no.", "demo": [1, 2], "call": [1, 2, 5, 6]},
-	"mirror": {"tip": "Play a MIRROR: the same from both ends!", "short": "TAP: A MIRROR!",
+	"claps": {"tip": "Tap 1 first. Then 2 and 4 trip him!", "short": "TAP 1, THEN 2 AND 4!",
+		"phew": "Ha! Tap ONE first, then 2 and 4... forget I said that!", "demo": [0, 2], "call": [0, 2, 3, 6]},
+	"reps": {"tip": "3 circles SIDE BY SIDE: he trips!", "short": "TAP: 3 SIDE BY SIDE!",
+		"phew": "Light work, bro. Three SIDE BY SIDE, THAT's heavy.", "demo": [0, 1, 2], "call": [0, 1, 2, 3, 4]},
+	"naps": {"tip": "Tap, skip TWO circles, tap!", "short": "TAP, SKIP TWO, TAP!",
+		"phew": "Wide awake! Skip TWO circles and I... yawn.", "demo": [0, 3], "call": [0, 3, 4, 7]},
+	"loops": {"tip": "After the line, tap NEW spots!", "short": "AFTER THE LINE: NEW SPOTS!",
+		"phew": "First a loop, then NEW spots? Glad you didn't!", "demo": [0, 1, 6], "call": [0, 1, 6, 7]},
+	"ice": {"tip": "Skip one, then GOLD, WHITE!", "short": "SKIP ONE, GOLD, WHITE!",
+		"phew": "Steady! Skip one, GOLD, WHITE... brrr, no.", "demo": [1, 2], "call": [1, 2, 5, 6]},
+	"mirror": {"tip": "Play a MIRROR: left = right!", "short": "TAP: A MIRROR!",
 		"phew": "No mirror, no problem. FLEX!", "demo": [0, 7], "call": [0, 2, 5, 7]},
 }
 
