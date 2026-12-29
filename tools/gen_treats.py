@@ -154,8 +154,9 @@ def cross(c):
     for d in (-1, 0, 1):
         c.line(1, 8 + d, 14, 8 + d, MAGENTA)
     c.line(2, 8, 13, 8, WHITE)
-    for y in (1, 2, 4, 5, 11, 12, 14):
-        c.rect(7, y, 8, y, PINK)
+    for y in (1, 2, 4, 5, 11, 12, 14):   # dashed: it comes a beat later
+        c.rect(6, y, 9, y, MAGENTA)
+        c.rect(7, y, 8, y, WHITE)
     for x, y in ((4, 4), (12, 12), (12, 4), (4, 12)):
         c.set(x, y, WHITE)
 

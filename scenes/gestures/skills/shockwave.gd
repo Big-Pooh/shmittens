@@ -22,7 +22,7 @@ var damage = DAMAGE
 var radius = 0.0
 var time = 0.0
 var already_hit = {}
-var cheese_left = 0   # CHEESE WHIRL (a ZOOMIES RUN treat): bullets it still turns into cheese
+var cheese_left: int = 0   # CHEESE WHIRL (a ZOOMIES RUN treat): bullets it still turns into cheese
 
 
 # drawn_radius < 0: full size (used when no stroke is available)

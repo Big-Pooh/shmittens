@@ -250,6 +250,14 @@ func beat_error(t: float = song_time()) -> float:
 	return (p - round(p)) * seconds_per_beat
 
 
+# The beat that comes after what the player does now. A release a moment before a beat still belongs to
+# that beat (as judge() sees it), so the one after it is next.
+func next_beat() -> int:
+	var upcoming: int = int(floor(beat_position())) + 1
+	var error: float = beat_error()
+	return upcoming + 1 if error < 0.0 and -error <= good_window() else upcoming
+
+
 # Browsers add audio jitter: the PERFECT window is WEB_EXTRA s wider in the web build.
 const WEB_EXTRA = 0.015
 

@@ -11,7 +11,7 @@ const COLOR = Color(0.4, 1.0, 0.6)
 
 var duration = DURATION
 var time = 0.0
-var fish_left = 0   # FISH BOWL (a ZOOMIES RUN treat): blocked bullets become homing fish
+var fish_left: int = 0   # FISH BOWL (a ZOOMIES RUN treat): blocked bullets become homing fish
 
 
 static func create(empowered: bool) -> Shield:
@@ -50,8 +50,10 @@ func _throw_fish(at: Vector2):
 	if get_tree().get_nodes_in_group("enemies").is_empty():
 		return
 	fish_left -= 1
-	# it leaves the way the bullet came in, then turns toward the nearest mouse
-	get_tree().current_scene.add_child(PlayerShot.create(at, at - global_position, ZoomiesRun.BOWL_DAMAGE, -1, PlayerShot.Kind.FISH))
+	# it leaves the way the bullet came in, then turns toward the nearest mouse; a GOOD hit, so plates and
+	# a boss's rhythm armour don't shrug it off
+	var away: Vector2 = at - global_position if at.distance_to(global_position) > 1.0 else Vector2.RIGHT
+	get_tree().current_scene.add_child(PlayerShot.create(at, away, ZoomiesRun.BOWL_DAMAGE, Conductor.Judgement.GOOD, PlayerShot.Kind.FISH))
 	Sfx.play("shoot_fish", -8.0)
 	Game.track("bowl_fish")
 

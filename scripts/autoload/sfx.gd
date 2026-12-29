@@ -88,9 +88,7 @@ func meow(kind: String) -> bool:
 	_last_meow = now
 	_last_event[kind] = now
 	var sound = {"hit": "mrrp", "mech": "meow_growl"}.get(kind, "meow_%d" % (randi() % 5 + 1))
-	var semis = (TRACK_ROOT.get(Conductor.track, 57) - 57)
-	semis = wrapi(semis + 6, 0, 12) - 6   # nearest octave of the song's root
-	var pitch = pow(2.0, semis / 12.0) * randf_range(0.92, 1.08)
+	var pitch = key_pitch() * randf_range(0.92, 1.08)
 	Game.track("meows")
 	# snap to the next 8th note if it's very close, so the meow lands in the groove
 	if Conductor.playing:
@@ -101,6 +99,18 @@ func meow(kind: String) -> bool:
 			return true
 	_play_pitched(sound, pitch)
 	return true
+
+
+# Pitch that moves an A to the song's root note, up or down to the nearest one.
+func key_pitch() -> float:
+	var semis: int = wrapi(TRACK_ROOT.get(Conductor.track, 57) - 57 + 6, 0, 12) - 6
+	return pow(2.0, semis / 12.0)
+
+
+# A sound that is an A (chain_1), played on the song's root note.
+func play_in_key(sound_name: String, volume_db: float = 0.0) -> void:
+	play(sound_name, volume_db)
+	_volleys[sound_name].voice.pitch_scale = key_pitch()
 
 
 func _play_pitched(sound_name: String, pitch: float):

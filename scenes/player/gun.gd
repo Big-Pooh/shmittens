@@ -53,6 +53,7 @@ const SABER_DAMAGE = 6.0
 func _ready():
 	Conductor.beat.connect(_on_beat)
 	Conductor.bar.connect(_on_bar)
+	Conductor.track_started.connect(func(_track): _big_one_beat = -1)   # beats count from 0 again
 
 
 func _on_bar(_n: int):

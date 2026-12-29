@@ -32,13 +32,13 @@ const TREATS = {
 	"yarn": {"name": "YARN KNOT", "text": "+2 gun levels now, and getting hit never costs you one"},
 	"snack": {"name": "SPELL SNACK", "text": "3 spell charges at the start of every planet and every boss"},
 	"stash": {"name": "CATNIP STASH", "text": "You start every planet with an OVERDRIVE ready: a giant rainbow beam (press %s)"},
-	# Slice 2: treats that change how you play. "spell": the spell it changes (its shape is on the card);
-	# picking one also gives a spell charge, so it can be tried at once.
-	"cross": {"name": "CROSS SLASH", "spell": "laser", "text": "LINE SLASH cuts a second time on the next beat, across the first cut"},
-	"whirl": {"name": "CHEESE WHIRL", "spell": "shockwave", "text": "CIRCLE BURST turns up to 5 of the bullets it catches into cheese"},
-	"bowl": {"name": "FISH BOWL", "spell": "shield", "text": "TRIANGLE SHIELD turns the bullets it blocks into fish that chase mice"},
-	"wire": {"name": "LIVE WIRE", "spell": "lightning", "text": "ZIGZAG BOLT stays where you drew it and zaps mice on the next 8 beats"},
-	"one": {"name": "THE BIG ONE", "text": "A PERFECT shot on the first beat of a bar (the gold one) also throws a giant ball of yarn"},
+	# Slice 2: treats that change how you play ("play": every offer has one). "spell": the spell it changes
+	# (its shape is on the card); picking one also gives a spell charge, so it can be tried at once.
+	"cross": {"name": "CROSS SLASH", "play": true, "spell": "laser", "text": "LINE SLASH cuts a second time on the next beat, across the first cut"},
+	"whirl": {"name": "CHEESE WHIRL", "play": true, "spell": "shockwave", "text": "CIRCLE BURST turns up to 5 of the bullets it catches into cheese"},
+	"bowl": {"name": "FISH BOWL", "play": true, "spell": "shield", "text": "TRIANGLE SHIELD turns the bullets it blocks into fish that chase mice"},
+	"wire": {"name": "LIVE WIRE", "play": true, "spell": "lightning", "text": "ZIGZAG BOLT stays where you drew it and zaps mice on the next 8 beats"},
+	"one": {"name": "THE BIG ONE", "play": true, "text": "Tap PERFECT on a tall gold mark of the beat bar to throw a giant ball of yarn too"},
 }
 const MILK_LIVES = 2
 const CLAWS_DAMAGE = 1.25
@@ -51,7 +51,7 @@ const YARN_LEVELS = 2
 const BUBBLE_SECONDS = 20.0
 const WHIRL_CHEESE = 5          # per circle: a third of the charge it cost (spells must not pay for themselves)
 const BOWL_FISH = 12            # per shield
-const BOWL_DAMAGE = 1.5         # per fish
+const BOWL_DAMAGE = 2.0         # per fish
 
 var run_seed: int = 0
 var planets: Array[int] = []        # level index of each stop
@@ -118,7 +118,7 @@ func is_last_stop() -> bool:
 
 
 # The treats to choose from before the next stop: none already picked, and none of the ones just
-# turned down while there are others.
+# turned down while there are others; one that changes how you play if any is left among those.
 func offer() -> Array[String]:
 	if _offered_at == stop:
 		return _last_offer   # asking again doesn't roll again
@@ -131,6 +131,9 @@ func offer() -> Array[String]:
 	while out.size() < OFFERS and not (fresh.is_empty() and again.is_empty()):
 		var pool: Array = again if fresh.is_empty() else fresh
 		out.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+	var playful: Array = fresh.filter(func(t): return TREATS[t].has("play"))
+	if not playful.is_empty() and not out.any(func(t): return TREATS[t].has("play")):
+		out[rng.randi_range(0, out.size() - 1)] = playful[rng.randi_range(0, playful.size() - 1)]
 	_last_offer = out
 	return out
 
@@ -142,8 +145,6 @@ func score_key() -> String:
 # What the treat's card says (with the key of the device in use).
 static func describe(treat: String) -> String:
 	var text: String = TREATS[treat].text
-	if TREATS[treat].has("spell"):
-		return "%s  %s" % [Game.SPELL_ICONS[TREATS[treat].spell], text]
 	return text % Game.btn("F", "Y") if "%s" in text else text
 
 

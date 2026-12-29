@@ -81,15 +81,15 @@ func _strike_along():
 		if fallback:
 			targets.append(fallback)
 	for enemy in targets:
-		var from = _closest_on_stroke(enemy.global_position)
+		var from = closest_on_stroke(enemy.global_position, stroke)
 		bolts.append([from, enemy.global_position])
 		enemy.take_skill_damage(damage, "lightning")
 
 
-func _closest_on_stroke(p: Vector2) -> Vector2:
-	var best = stroke[0]
-	for i in stroke.size() - 1:
-		var q = Geometry2D.get_closest_point_to_segment(p, stroke[i], stroke[i + 1])
+static func closest_on_stroke(p: Vector2, pts: PackedVector2Array) -> Vector2:
+	var best = pts[0]
+	for i in pts.size() - 1:
+		var q = Geometry2D.get_closest_point_to_segment(p, pts[i], pts[i + 1])
 		if q.distance_to(p) < best.distance_to(p):
 			best = q
 	return best

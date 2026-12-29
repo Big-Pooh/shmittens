@@ -12,9 +12,9 @@ const COLOR = ChainLightning.COLOR
 const POINT_GAP = 36.0   # px between the points it is drawn with
 
 var stroke = PackedVector2Array()
-var damage = DAMAGE
-var beats_left = BEATS
-var born_beat = 0
+var damage: float = DAMAGE
+var beats_left: int = BEATS
+var bolt_beat: int = -1   # the beat the bolt itself belongs to: no zap on it
 var zaps: Array = []     # [from, to] of the latest beat
 
 
@@ -31,42 +31,34 @@ static func create(points: PackedVector2Array, empowered: bool) -> LiveWire:
 
 func _ready():
 	z_index = 6
-	# cast a moment before a beat: that beat is the bolt's own
-	born_beat = int(round(Conductor.beat_position()))
+	bolt_beat = Conductor.next_beat() - 1
 	Conductor.beat.connect(_on_beat)
 
 
 func _on_beat(n: int):
-	if n == born_beat or not is_inside_tree() or is_queued_for_deletion():
+	if n == bolt_beat or not is_inside_tree() or is_queued_for_deletion():
 		return
-	born_beat = -1
+	bolt_beat = -1
 	zaps.clear()
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		if enemy.is_dead or ChainLightning.distance_to_stroke(enemy.global_position, stroke) > REACH:
 			continue
-		zaps.append([_closest(enemy.global_position), enemy.global_position])
+		zaps.append([ChainLightning.closest_on_stroke(enemy.global_position, stroke), enemy.global_position])
 		if enemy is Boss:
-			enemy.take_hit(damage, Vector2.DOWN)   # (a spell takes at least 5% of a boss: not on every beat)
+			enemy.take_hit(damage, Vector2.DOWN)   # as held fire: a spell hit would take 5% of a boss on every beat
 		else:
 			enemy.take_skill_damage(damage, "lightning")
 	if not zaps.is_empty():
-		Sfx.play("lightning", -12.0)
+		Sfx.play("lightning", -18.0)
 		Game.track("wire_zaps", zaps.size())
 	beats_left -= 1
 	if beats_left <= 0:
 		queue_free()
 
 
-func _closest(p: Vector2) -> Vector2:
-	var best = stroke[0]
-	for i in stroke.size() - 1:
-		var q = Geometry2D.get_closest_point_to_segment(p, stroke[i], stroke[i + 1])
-		if q.distance_to(p) < best.distance_to(p):
-			best = q
-	return best
-
-
 func _process(_delta):
+	if Game.is_game_over:
+		queue_free()   # the music stops, so its beats never run out
 	queue_redraw()
 
 
@@ -79,8 +71,8 @@ func _draw():
 		jag.append(p + Vector2(randf_range(-4, 4), randf_range(-4, 4)))
 	if jag.size() < 2:
 		return
-	draw_polyline(jag, Color(COLOR, 0.25 + 0.6 * lit), 2.0 + 5.0 * left)
-	draw_polyline(jag, Color(1, 1, 1, 0.2 + 0.7 * lit), 1.5)
+	draw_polyline(jag, Color(COLOR, 0.45 + 0.5 * lit), 3.0 + 4.0 * left)
+	draw_polyline(jag, Color(1, 1, 1, 0.3 + 0.65 * lit), 1.5)
 	if lit > 0.5:
 		for zap in zaps:
 			draw_line(zap[0], zap[1], Color(COLOR, lit), 4.0)
