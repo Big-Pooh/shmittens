@@ -295,10 +295,15 @@ func _on_game_over():
 	Game.save_session("game_over")
 	var relax = ""
 	if offers_relaxed():
-		relax = "\nT - switch to RELAXED and try again (fewer, slower enemy shots, +1 life, a guardian bubble)"
+		relax = "\nT - too hard? Try again on RELAXED: %s (rank C at best)" % ("more help now, and on every planet" if Game.assist == 0 else "help on every planet")
 	var retry_gun = Game.retry_gun(game_over_gun, Game.level)
-	var with_gun = (" with gun Lv %d" % retry_gun) if retry_gun > 1 else ""
-	hud.show_message("GAME OVER\n%s\nscore %d\nR - try again from here%s     Esc - title%s" % [Banter.pick(Banter.GAME_OVER), Game.score, with_gun, relax])
+	var with: Array = []
+	if retry_gun > 1:
+		with.append("gun Lv %d" % retry_gun)
+	if Game.challenge == Game.Challenge.NORMAL:   # (retry() adds a level of help)
+		with.append("a little help")
+	var bring = (" with " + " and ".join(with)) if not with.is_empty() else ""
+	hud.show_message("GAME OVER\n%s\nscore %d\nR - try again from here%s     Esc - title%s" % [Banter.pick(Banter.GAME_OVER), Game.score, bring, relax])
 
 
 # Beginner care (playtest 3): offer Relaxed in one key press, from the first game over on (backlog 31).

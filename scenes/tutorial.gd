@@ -182,6 +182,9 @@ func _spawn_practice_mice():
 
 func _process(delta):
 	if done:
+		if is_instance_valid(pick) and not pick.done and Game.difficulty_chosen:
+			pick.done = true   # answered in Settings, under the pause menu: the cards must not undo it
+			_start_story()
 		return
 	var cat = _cat()
 	if step == 0 and cat:
@@ -328,6 +331,8 @@ func _on_weapon(w: int):
 
 
 func advance():
+	if done:
+		return
 	step += 1
 	_show_step()
 	if step == STEP_READY:
@@ -372,6 +377,7 @@ func finish():
 # RELAXED was a secret until the first game overs.
 func _ask_difficulty():
 	_gestures().cancel()   # TAB in the middle of a stroke
+	Game.reset_combo()     # calm music under the cards
 	_cat().is_invulnerable = true
 	for group in ["enemies", "enemy_shots"]:   # TAB in the middle of the practice fight
 		for node in get_tree().get_nodes_in_group(group):

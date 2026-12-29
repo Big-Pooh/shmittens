@@ -1336,8 +1336,13 @@ func _difficulty_pick_tests():
 		var text = card.get_children().filter(func(n): return n is Label and n.autowrap_mode != TextServer.AUTOWRAP_OFF)[0]
 		check(text.position.y + text.get_minimum_size().y <= card.size.y, "31: the text of %s fits its card" % card.name)
 
+	tutorial.advance()
+	check(tutorial.step == tutorial.STEP_CARD, "31: ...and the tutorial goes no further behind them")
+
 	# --- a tap meant for the beat answers nothing
 	pick.time = 0.0
+	pick._process(0.0)
+	check(pick.cards[0].modulate.a < 1.0, "31: the cards are see-through until they can be taken")
 	_press("weapon_2")
 	check(not pick.done, "31: a key pressed as the cards open picks nothing")
 	pick.time = pick.GUARD
@@ -1353,7 +1358,10 @@ func _difficulty_pick_tests():
 	root.push_input(tab)
 	await settle.call()
 	check(current_scene == main and is_instance_valid(pick), "31: a second TAB doesn't skip the question")
-	pick.choose(0)
+	Input.action_press("move_right")
+	pick._process(0.0)
+	Input.action_release("move_right")
+	check(pick.chosen == 0 and pick.cards[0].modulate.a == 1.0, "31: D chooses the first card")
 	_press("shoot")
 	await settle.call()
 	main = current_scene
@@ -1377,7 +1385,54 @@ func _difficulty_pick_tests():
 	await settle.call()
 	check(not game.tutorial_mode and Pick.open_count == 0, "31: a tutorial played again doesn't ask again")
 
-	# --- Settings and T answer the question too
+	# --- each card answers for itself
+	game.difficulty_chosen = false
+	game.set_difficulty("relaxed")
+	await _load_main_with_tutorial()
+	main.get_node("Tutorial").finish()
+	pick = main.get_node("Tutorial").pick
+	pick.time = pick.GUARD
+	pick.cards[1].pressed.emit()
+	await settle.call()
+	check(not game.relaxed_mode and not game.tutorial_mode, "31: a click on the second card picks NORMAL")
+
+	# --- Esc, Settings, HARD: what the cards themselves suggest
+	game.difficulty_chosen = false
+	await _load_main_with_tutorial()
+	main.get_node("Tutorial").finish()
+	var pause = main.get_node("PauseMenu")
+	pause.toggle()
+	pause.settings._on_difficulty(2)
+	await settle.call()
+	check(current_scene == main and Pick.open_count == 1, "31: the cards wait while the game is paused")
+	pause.toggle()
+	await settle.call()
+	check(game.challenge == game.Challenge.HARD and not game.tutorial_mode and Pick.open_count == 0, "31: an answer in Settings starts planet 1, the cards don't undo it")
+
+	# --- T after a game over, Settings: answers too, and they are saved
+	main = current_scene
+	game.set_difficulty("normal")
+	game.clear_assist()
+	game.difficulty_chosen = false
+	main._on_game_over()
+	check("with a little help" in _hud_text() and "RELAXED: more help now" in _hud_text(), "31: the first game over says that R helps and T helps more")
+	game.assist = 1
+	main._on_game_over()
+	check("RELAXED: help on every planet" in _hud_text(), "31: ...later, T only promises that the help stays")
+	game.clear_assist()
+	game.is_game_over = true
+	var real_settings = FileAccess.get_file_as_bytes(TutorialScript.SETTINGS_PATH)   # the player's own, put back below
+	var was_persist = game.persist
+	game.persist = true
+	_press("relax")
+	await settle.call()
+	game.persist = was_persist
+	var config = ConfigFile.new()
+	config.load(TutorialScript.SETTINGS_PATH)
+	check(game.relaxed_mode and game.difficulty_chosen and config.get_value("access", "difficulty_chosen", false) and config.get_value("access", "relaxed_mode", false), "31: T is an answer, and it is saved")
+	var file = FileAccess.open(TutorialScript.SETTINGS_PATH, FileAccess.WRITE)
+	file.store_buffer(real_settings)
+	file.close()
 	game.difficulty_chosen = false
 	var settings = load("res://scenes/ui/settings_menu.gd").new()
 	root.add_child(settings)
@@ -1398,7 +1453,9 @@ func _difficulty_pick_tests():
 	pick = current_scene.get_node("DifficultyChoice")
 	check(Array(pick.offers) == ["relaxed", "normal", "hard", "touhou"] and Pick.open_count == 1, "31: the title asks with every difficulty the player has, once")
 	check(pick.cards[0].position.x >= 0.0 and pick.cards[3].position.x + pick.cards[3].size.x <= 1280.0, "31: four cards fit the screen")
-	check(root.gui_get_focus_owner() == null, "31: no menu button keeps the focus behind the cards")
+	for action in ["ui_focus_next", "ui_accept"]:
+		_press(action)
+	check(root.gui_get_focus_owner() == null and pick.chosen == -1 and not pick.done, "31: no menu button gets the focus behind the cards")
 	_press("pause")
 	await settle.call()
 	check(current_scene.name == "Title" and current_scene.get_node_or_null("DifficultyChoice") == null and not game.difficulty_chosen, "31: Esc goes back to the menu without an answer")

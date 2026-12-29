@@ -115,7 +115,7 @@ func _ready():
 	var box = VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
 	panel.add_child(box)
-	_title = _label(box, "ONE LAST THING (optional)" if first_time else "TUNE THE BEAT", 32)
+	_title = _label(box, "QUICK SOUND CHECK (optional)" if first_time else "TUNE THE BEAT", 32)
 	_info = _label(box, "", 18)
 	_count = _label(box, "", 28)
 	_detail = _label(box, "", 14)

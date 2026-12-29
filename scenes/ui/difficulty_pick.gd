@@ -7,8 +7,8 @@ class_name DifficultyPick
 # whoever has not answered yet. Picking emits the name Game.pick_difficulty() takes.
 
 const CARDS = {
-	"relaxed": ["RELAXED", "bubble", "Fewer, slower shots, one more life, and a bubble that blocks a hit."],
-	"normal": ["NORMAL", "claws", "The full challenge. A little help comes only if you run out of lives."],
+	"relaxed": ["RELAXED", "bubble", "Fewer, slower shots, +1 life and a bubble that blocks a hit. Planets rank C at best."],
+	"normal": ["NORMAL", "claws", "The way it's meant to be played. Some help if you keep losing lives."],
 	"hard": ["HARD", "fever", "Faster and denser patterns, tighter timing and no help."],
 	"touhou": ["BULLET HELL", "stash", "Twice the bullets, graze x3, a bomb per life."],
 }
@@ -31,8 +31,9 @@ func _ready():
 	add_to_group("overlay_menus")
 	add_background()
 	add_child(line("HOW DO YOU WANT TO PLAY?", 44, UiTheme.GOLD, 120))
-	var where: String = "in SETTINGS   ·   Esc goes back" if can_cancel else "press Esc, then Settings"
-	add_child(line("You can change it at any time: %s" % where, 20, Color(0.9, 0.9, 1), 190))
+	var pause: String = Game.btn("Esc", "START")
+	var note: String = "You can change it at any time in SETTINGS   ·   %s goes back" if can_cancel else "Planet 1 comes next. You can change this at any time (HARD is there too): %s, then Settings"
+	add_child(line(note % pause, 20, Color(0.9, 0.9, 1), 190))
 	var width: float = CARD.x if offers.size() <= 3 else 270.0
 	for id in offers:
 		var card = add_card(ZoomiesRun.icon(CARDS[id][1]), CARDS[id][0], CARDS[id][2], width)
@@ -48,4 +49,10 @@ func _input(event: InputEvent):
 		cancelled.emit()
 		queue_free()
 		return
+	for action in ["ui_focus_next", "ui_focus_prev", "ui_accept"]:   # they would reach the menu behind the cards
+		if event.is_action_pressed(action) and not event.is_action_pressed("shoot"):
+			get_viewport().set_input_as_handled()
+			if action == "ui_accept":
+				take(chosen)
+			return
 	super(event)

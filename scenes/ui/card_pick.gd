@@ -122,6 +122,8 @@ func _process(delta: float):
 	for i in icons.size():   # the pictures hop on the beat: 1, 2, 3, then all together
 		var hop: float = 0.14 * (1.0 - Conductor.beat_phase()) if beat == i or beat == 3 else 0.0
 		icons[i].scale = Vector2(1.0, 1.0 + hop)
+	for card in cards:   # see-through while nothing can be taken yet
+		card.modulate.a = 0.5 if time < GUARD else 1.0
 	if time < GUARD:
 		return
 	var step: int = int(Input.is_action_just_pressed("move_right")) - int(Input.is_action_just_pressed("move_left"))
@@ -137,7 +139,8 @@ func _input(event: InputEvent):
 			get_viewport().set_input_as_handled()
 			take(i)
 			return
-	if event is InputEventKey and event.pressed and event.physical_keycode == KEY_4:   # (no action has it)
+	if offers.size() > 3 and event is InputEventKey and event.pressed and event.physical_keycode == KEY_4:   # (no action has it)
+		get_viewport().set_input_as_handled()
 		take(3)
 	elif event.is_action_pressed("shoot"):
 		get_viewport().set_input_as_handled()
