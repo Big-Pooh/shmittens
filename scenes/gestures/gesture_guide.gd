@@ -63,7 +63,9 @@ func show_panel(on: bool):
 	panel = on
 	compact = on and not get_tree().get_nodes_in_group("bosses").is_empty()
 	PANEL_Y = PANEL_Y_TOP
-	if not on:
+	if on:
+		time = 0.0   # the pen starts at the start dot, together with the stroke
+	else:
 		matched = ""
 	queue_redraw()
 

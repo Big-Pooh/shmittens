@@ -6465,7 +6465,7 @@ func _zoomies_tests():
 
 # ---------------------------------------------------------------- Backlog 30: beat marks in slow motion
 
-# The clock is driven by hand: each step is ONE frame, so a mark that counted (slowed) frame time
+# The clock is driven by hand: each step is only two frames, so a mark that counted (slowed) frame time
 # would still be lit where the song says it is over.
 func _beat_marks_tests():
 	var conductor = root.get_node("Conductor")
@@ -6509,14 +6509,17 @@ func _beat_marks_tests():
 	crosshair._show_judgement(conductor.Judgement.GOOD)
 	var popup = crosshair.popups[-1]
 	await create_timer(0.9, true, false, true).timeout
+	await process_frame   # (a very slow machine: the timer can end before the tween's last step)
+	await process_frame
 	check(not is_instance_valid(popup), "30: a judgement text is gone within a second, also while drawing")
 	# the pen that shows how to draw a shape finishes it well within the time a stroke may take
 	var guide = main.get_node("GestureInput").guide
-	var before = guide.time
-	guide.panel = true
+	guide.time = 0.7
+	guide.show_panel(true)
+	check(guide.time == 0.0, "30: the drawing guide's pen starts at the start dot")
 	guide._process(0.03)
-	check(is_equal_approx(guide.time - before, 0.1), "30: the drawing guide's pen moves in real time")
-	guide.panel = false
+	check(is_equal_approx(guide.time, 0.1), "30: ...and moves in real time")
+	guide.show_panel(false)
 	Engine.time_scale = 1.0
 
 	conductor.time_override = -1.0
