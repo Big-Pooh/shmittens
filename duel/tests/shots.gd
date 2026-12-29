@@ -1,6 +1,6 @@
 extends SceneTree
 # Real screenshots (needs a display or xvfb): OUT=dir $GODOT --rendering-driver opengl3 --audio-driver Dummy
-#   --fixed-fps 60 --resolution 1560x720 --path . -s duel/tests/shots.gd -- menus | fights | call
+#   --fixed-fps 60 --resolution 1560x720 --path . -s duel/tests/shots.gd -- menus | fights | call | breath
 var g
 func _initialize(): _go.call_deferred()
 func snap(n):
@@ -54,4 +54,20 @@ func _go():
 			if b.mode == "call" and f % 30 == 0: await snap("call_%05d_%s" % [f, b.turn])
 			if b.called and b.mode == "" and f % 40 == 0: await snap("call_%05d_after" % f)
 			if b.called and b.turn == "theirs" and b.mode != "call": break
+	if "breath" in what:   # mashing: the warning, out of breath, and the tips it leads to
+		for job in [[4, "planet"], [5, "planet"], [0, "lesson"]]:
+			g.planet = job[0]; g.bot = {"sd": 0.0, "miss": 0.0, "dodge": 1.0, "seed": 4, "mash": 7.0}
+			g.fight(job[1], {"powers": []} if job[1] == "planet" else {})
+			var shot = 0
+			for f in 60 * 60:
+				await physics_frame
+				var b = g.battle
+				if b == null or shot > 5: break
+				b.hearts = 5
+				if shot > 1 and b.turn == "" and f % 14 == 0 and g.ui.pops.any(func(p): return "HEART" in p.t): shot = 9; await snap("breath_p%d_%s_end" % [job[0] + 1, job[1]])
+				if shot < 5 and b.turn == "mine" and (b.breath <= 1 or b.winded) and f % 14 == 0: shot += 1; await snap("breath_p%d_%s_%d" % [job[0] + 1, job[1], f])
+		var r = {"won": true, "planet": 3, "kind": "planet", "score": 5318, "accuracy": 0.46, "stats": {"perfect_turns": 0, "best_combo": 4, "winded": 9, "extra": 21}, "stars": 1, "kos": 1, "at_boss": true, "side_b": false, "encore": false, "powers": []}
+		g._end_fight(); g.ui.clear(); g.result = r; g.better = false
+		for s in ["results", "ko"]:
+			g.show_screen(s); await wait(200); await snap("breath_" + s)
 	quit()

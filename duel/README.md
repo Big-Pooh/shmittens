@@ -13,7 +13,7 @@ Built for phones first (one thumb: drag to fly, tap to play), also mouse + keybo
 | `save.gd` | progress, `user://musical_duel.cfg` |
 | `tools/gen_music.py` | makes the songs and the boss's stumble into `duel/audio/` (not in git: run it once) |
 | `tools/build_web.sh` | the web build |
-| `tools/bots.py` | three kinds of bots play every planet: the balance table |
+| `tools/bots.py` | bots (three players, one who never moves, two mashers) play every planet: the balance table |
 | `tests/run.gd` | tests; `tests/shots.gd` takes real screenshots |
 
 First time: `python3 duel/tools/gen_music.py` (numpy, scipy), then `$GODOT --headless --path . --import`.
