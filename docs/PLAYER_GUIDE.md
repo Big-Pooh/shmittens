@@ -8,7 +8,7 @@
 | Weapons | 1 Spread · 2 Laser · 3 Fish (or Q / E, mouse wheel) |
 | Draw a spell | hold right-click, draw over the enemies, release (on the beat = EMPOWERED) |
 | Bomb / Overdrive | X (one per planet, needs 2 charges) / F (after 50 on-beat hits in a row) |
-| Pause and settings | Esc (beat offset, volumes, meows, difficulty) |
+| Pause and settings | Esc (beat offset, volumes, meows, difficulty). Switching to another window or browser tab pauses by itself |
 
 ## Spells (cost 1 charge; 15 cheese = 1 charge, max 3)
 Spells only erase the bullets they touch. The bomb (X) clears every bullet on screen.

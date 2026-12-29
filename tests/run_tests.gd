@@ -254,6 +254,7 @@ func _run():
 	await _daily_run_tests()
 	await _beat_marks_tests()
 	await _interrupted_drawing_tests()
+	await _focus_pause_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -974,6 +975,186 @@ func _boss_tests():
 	check(cleared.is_empty() and runner.level_index == 4, "after world 1, the chase continues on planet 5 (full game)")
 	conductor.time_override = -1.0
 	cat.is_invulnerable = false
+
+
+# A press or release of the left button that goes the whole way in: _input, then the buttons.
+func _left_button(at: Vector2, pressed: bool) -> void:
+	var event = InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.position = at
+	event.global_position = at
+	event.pressed = pressed
+	root.push_input(event, true)
+
+
+# Backlog 40: another window or browser tab comes to the front, and the game waits.
+func _focus_pause_tests():
+	var leave = func(): root.propagate_notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	var come_back = func(): root.propagate_notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_IN)
+	var conductor = root.get_node("Conductor")
+	await _start_main()
+	await _clear_world()
+	conductor.time_override = -1.0
+	var pause = main.get_node("PauseMenu")
+	conductor.play("level1", 2)
+	await create_timer(0.9, true, false, true).timeout
+
+	# the music and the clock stop at once: a hidden browser tab gets no frame after this
+	leave.call()
+	var stopped_at: float = conductor.song_time()
+	check(paused and pause.is_open() and pause.away.visible, "40: the pause menu opens by itself when the window loses its focus, and says why")
+	check(conductor._player.stream_paused, "40: the music stops at once")
+	OS.delay_msec(400)   # (no frames at all, like a hidden tab)
+	check(is_equal_approx(conductor.song_time(), stopped_at), "40: the song's clock stands still from that moment")
+	var beats: Array = []
+	var on_beat = func(n): beats.append(n)
+	conductor.beat.connect(on_beat)
+	for i in 3:
+		await process_frame
+	check(beats.is_empty() and is_equal_approx(conductor.song_time(), stopped_at), "40: no beats while away")
+	var middle: Vector2 = pause.panel.get_global_rect().get_center()
+	check(pause.panel.get_global_rect().end.y <= 710 and middle.distance_to(Vector2(640, 360)) < 2.0, "40: the menu is in the middle of the screen (%s)" % middle)
+
+	# a second loss of the focus changes nothing, and coming back doesn't start the fight
+	leave.call()
+	check(paused and pause.is_open(), "40: losing the focus again doesn't close the menu")
+	come_back.call()
+	await process_frame
+	check(paused and pause.is_open(), "40: back in the window the menu waits for the player")
+
+	# the click that brings the window back presses nothing, the next one does
+	var on_resume: Vector2 = pause.panel.get_child(0).get_child(2).get_global_rect().get_center()
+	_left_button(on_resume, true)
+	_left_button(on_resume, false)
+	check(paused and pause.is_open(), "40: the click that brings the window back doesn't press a button")
+	_left_button(on_resume, true)
+	_left_button(on_resume, false)
+	check(not paused and not pause.is_open(), "40: the next click does")
+	await process_frame
+	check(not conductor._player.stream_paused and conductor.song_time() - stopped_at < 0.35, "40: the song goes on from where it stopped (%.2f s on)" % (conductor.song_time() - stopped_at))
+	check(beats.size() <= 1, "40: no burst of beats (%d)" % beats.size())
+	conductor.beat.disconnect(on_beat)
+
+	# the browser may report the click before the focus: then too
+	leave.call()
+	_left_button(on_resume, true)
+	_left_button(on_resume, false)
+	come_back.call()
+	check(paused, "40: a click that arrives before the focus presses nothing either")
+	pause.toggle()
+	leave.call()
+	come_back.call()
+	await create_timer(0.3, true, false, true).timeout
+	for i in 3:
+		await process_frame
+	_left_button(on_resume, true)
+	_left_button(on_resume, false)
+	check(not paused, "40: a moment later the first click counts (back with the keyboard)")
+	leave.call()
+	come_back.call()
+	OS.delay_msec(300)   # (a slow first frame: the click waited in the queue)
+	_left_button(on_resume, true)
+	_left_button(on_resume, false)
+	check(paused, "40: a slow first frame doesn't let that click through")
+	pause.toggle()
+	leave.call()
+	come_back.call()
+	var wheel = InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	root.push_input(wheel, true)
+	_left_button(on_resume, true)
+	_left_button(on_resume, false)
+	check(paused, "40: ...nor does a turn of the wheel before it")
+	pause.toggle()
+	leave.call()
+	pause.toggle()
+	pause.toggle()
+	check(paused and not pause.away.visible, "40: paused with Esc, the menu doesn't talk about another window")
+	pause.toggle()
+
+	# a drawing is dropped, and its text and the combo's grace wait for the player
+	var gestures = main.get_node("GestureInput")
+	game.charges = 2
+	game.combo = 12
+	gestures.begin(Vector2(300, 300))
+	for i in range(1, 12):
+		gestures.add_point(Vector2(300 + i * 25, 300))
+	leave.call()
+	check(paused and not gestures.drawing and Engine.time_scale == 1.0 and game.charges == 2, "40: leaving while drawing drops the spell and pauses")
+	await create_timer(1.2, true, false, true).timeout
+	check(main.get_children().any(func(n): return n is Label and n.text == "SPELL CANCELLED") and game.in_cast_grace(), "40: ...and the text and the combo's grace are still there afterwards")
+	pause.toggle()
+
+	# the planet map between two levels: a click next to the menu doesn't close the map under it
+	var card = load("res://scenes/ui/transition_card.gd").create(0, "A", 60, 50)
+	var dismissed: Array = []
+	card.dismissed.connect(func(): dismissed.append(true))
+	main.add_child(card)
+	pause.toggle()
+	pause._click_guard_until = 0   # (an ordinary click)
+	pause._click_guard_frame = 0
+	_left_button(Vector2(60, 600), true)
+	_left_button(Vector2(60, 600), false)
+	check(dismissed.is_empty(), "40: a click next to the pause menu doesn't close the planet map")
+	pause.toggle()
+	_left_button(Vector2(60, 600), true)
+	_left_button(Vector2(60, 600), false)
+	check(dismissed.size() == 1, "40: ...and does without the menu")
+	card.queue_free()
+
+	# where it stays closed: bots, a game over, an end card, the title
+	conductor.sim_clock = true
+	leave.call()
+	check(not paused, "40: bot runs go on in the background")
+	conductor.sim_clock = false
+	game.is_game_over = true
+	leave.call()
+	check(not paused and not pause.is_open(), "40: no pause menu over a game over")
+	game.is_game_over = false
+	game.begin_run(5)
+	main._end_run()
+	leave.call()
+	check(not paused and not pause.is_open(), "40: no pause menu over an end card")
+	main.run_summary.time = 10.0
+	await process_frame
+	var on_again: Vector2 = main.run_summary.again_button.get_global_rect().get_center()
+	_left_button(on_again, true)
+	_left_button(on_again, false)
+	check(not main.run_summary.done, "40: the click that brings the window back doesn't start a new run either")
+	main.run_summary.free()
+	game.end_run()
+
+	# the sound check after the tutorial covers the pause menu: it would open unseen and stop the music
+	conductor.play("level1", 2)
+	var calibration = load("res://scenes/ui/beat_calibration.gd")
+	calibration.open(self)
+	await process_frame
+	leave.call()
+	check(calibration.open_count == 1 and not paused and not conductor._player.stream_paused, "40: the sound check goes on")
+	for node in root.get_children():
+		if node.get_script() == calibration:
+			node.queue_free()
+	await process_frame
+	leave.call()
+	check(paused and calibration.open_count == 0, "40: ...and after it the menu opens again")
+
+	# a new track started under the menu waits too, and starts from its first beat
+	conductor.play("level2", 2)
+	await process_frame
+	check(conductor._player.stream_paused and conductor.song_time() < 0.2, "40: a track that starts under the menu waits")
+	pause.toggle()
+	await process_frame
+	await process_frame
+	check(not conductor._player.stream_paused and conductor.song_time() < 0.5, "40: ...and starts from its first beat")
+	come_back.call()
+	change_scene_to_file("res://scenes/ui/title.tscn")
+	for i in 3:
+		await process_frame
+	leave.call()
+	check(not paused, "40: the title screen doesn't pause")
+	come_back.call()
+	conductor.stop()
 
 
 func _screen_tests():
@@ -7678,6 +7859,7 @@ func _interrupted_drawing_tests():
 	root.propagate_notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
 	check(not gestures.drawing and Engine.time_scale == 1.0, "32: losing the window's focus ends the drawing too")
 	gestures.started_msec -= 5000
+	pause.toggle()   # (the pause menu opened by itself: backlog 40)
 	await process_frame
 	check(casts.size() == 1 and game.charges == 1, "32: ...for free")
 
@@ -7710,5 +7892,6 @@ func _interrupted_drawing_tests():
 
 	# another scene in the same frame: the text has nowhere to go, and that is fine
 	root.propagate_notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	pause.toggle()
 	await _start_main()
 	check(not main.get_node("GestureInput").drawing and Engine.time_scale == 1.0, "32: a scene change right after it is harmless")

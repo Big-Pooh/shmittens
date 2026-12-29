@@ -119,6 +119,8 @@ func play(track_name: String, layers: int = 2):
 	# release the previous track's stream + playback before building the new one (avoids a leak)
 	_player.stop()
 	_player.stream = null
+	_pause_started_usec = -1   # that pause was the last track's; if it still lasts, _process holds this one
+	_player.stream_paused = false
 	_stream = AudioStreamSynchronized.new()
 	_stream.stream_count = LAYERS.size()
 	for i in LAYERS.size():
@@ -180,6 +182,14 @@ func song_time() -> float:
 		_resume()   # unpaused this frame: physics and input may ask before _process runs
 	var now = _pause_started_usec if _pause_started_usec >= 0 else Time.get_ticks_usec()
 	return _clock.time(now) - offset_ms / 1000.0
+
+
+# The game was paused just now: the music and the clock stop at once, not on the next frame. A hidden
+# browser tab gets no next frame until the player is back (backlog 40).
+func hold():
+	if playing and _pause_started_usec < 0:
+		_pause_started_usec = Time.get_ticks_usec()
+		_player.stream_paused = true
 
 
 # After a pause: shift the clock by the paused time, so beats continue exactly where they left off.
@@ -314,9 +324,7 @@ func _process(_delta):
 	# While the game is paused: pause the music and freeze the clock; on resume, shift the
 	# start time by the paused duration so beats continue exactly where they left off.
 	if get_tree().paused:
-		if playing and _pause_started_usec < 0:
-			_pause_started_usec = Time.get_ticks_usec()
-			_player.stream_paused = true
+		hold()
 		frame_phase = beat_phase() if playing or time_override >= 0.0 else 0.0
 		return
 	if _pause_started_usec >= 0:

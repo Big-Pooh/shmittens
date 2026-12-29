@@ -182,7 +182,7 @@ func _process(delta):
 
 
 func _unhandled_input(event):
-	if closing:
+	if closing or get_tree().paused:   # (the pause menu is open on top of it)
 		return
 	if event.is_action_pressed("shoot") or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		get_viewport().set_input_as_handled()
