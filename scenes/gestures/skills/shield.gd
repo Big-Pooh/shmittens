@@ -50,10 +50,11 @@ func _throw_fish(at: Vector2):
 	if get_tree().get_nodes_in_group("enemies").is_empty():
 		return
 	fish_left -= 1
-	# it leaves the way the bullet came in, then turns toward the nearest mouse; a GOOD hit, so plates and
-	# a boss's rhythm armour don't shrug it off
+	# it leaves the way the bullet came in, then turns toward the nearest mouse
 	var away: Vector2 = at - global_position if at.distance_to(global_position) > 1.0 else Vector2.RIGHT
-	get_tree().current_scene.add_child(PlayerShot.create(at, away, ZoomiesRun.BOWL_DAMAGE, Conductor.Judgement.GOOD, PlayerShot.Kind.FISH))
+	var fish = PlayerShot.create(at, away, ZoomiesRun.BOWL_DAMAGE, -1, PlayerShot.Kind.FISH)
+	fish.from_bowl = true
+	get_tree().current_scene.add_child(fish)
 	Sfx.play("shoot_fish", -8.0)
 	Game.track("bowl_fish")
 

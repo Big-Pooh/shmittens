@@ -6614,9 +6614,36 @@ func _spell_treat_tests(with: Callable):
 	shield._process(0.01)
 	shield._process(0.01)
 	var fish = made.call(PlayerShot)
-	check(fish.size() == Run.BOWL_FISH and fish.all(func(f): return f.judgement == conductor.Judgement.GOOD) and fish.all(func(f): return f.kind == PlayerShot.Kind.FISH and f.velocity.x > 0.0), "13: FISH BOWL: 12 blocked bullets become 12 fish, a bullet counts once")
+	check(fish.size() == Run.BOWL_FISH and fish.all(func(f): return f.from_bowl) and fish.all(func(f): return f.kind == PlayerShot.Kind.FISH and f.velocity.x > 0.0), "13: FISH BOWL: 12 blocked bullets become 12 fish, a bullet counts once")
 	await process_frame
 	check(get_nodes_in_group("enemy_shots").is_empty(), "13: ...and the shield still blocks the rest")
+	# what a whole bowl does to a boss and to a mouse with a plate
+	var chef = await _make_boss("res://scenes/enemies/bosses/mecha_tank.gd")
+	chef.card = -1
+	chef.phase = 2
+	chef.armor = 5.0
+	for f in fish:
+		f.already_hit.clear()
+		f.spent = false
+		f._on_area_entered(chef)
+	check(chef.armor > 3.0, "13: ...a whole bowl doesn't break a boss's armour (%s of 5 left)" % chef.armor)
+	chef.phase = 1
+	chef.armor = 0.0
+	chef.stunned_beats = 0
+	chef.card_intro = 0
+	var boss_health = chef.health
+	var one_fish = PlayerShot.create(Vector2.ZERO, Vector2.RIGHT, Run.BOWL_DAMAGE, -1, PlayerShot.Kind.FISH)
+	one_fish._bowl_hit(chef)
+	check(is_equal_approx(chef.health, boss_health - Run.BOWL_DAMAGE), "13: ...and each fish does its full damage without armour")
+	chef.queue_free()
+	var plated = load("res://scenes/enemies/shield_mouse.tscn").instantiate()
+	plated.position = Vector2(900, 300)
+	main.add_child(plated)
+	var plated_health = plated.health
+	one_fish.velocity = Vector2.RIGHT
+	one_fish._bowl_hit(plated)
+	check(is_equal_approx(plated.health, plated_health - Run.BOWL_DAMAGE) and plated.last_hit_judgement == -1, "13: ...a plate doesn't stop it, and it doesn't count as an on-beat hit")
+	one_fish.free()
 	await clear.call()
 	shield.fish_left = 3
 	bullet.call(cat.global_position + Vector2(30, 0))
