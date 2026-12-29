@@ -618,7 +618,9 @@ func _call() -> void:
 			if b.mode == "call" and b.turn == "theirs":
 				trips = b.stats.trips
 			elif not calls.is_empty() and after < 0.0 and b.turn == "theirs":
-				after = b.turn_start
+				after = b.turn_start - (4.0 if b.own_turn else 0.0)   # a nearly beaten boss goes on with the cat's tune, after a bar's pause
+				if b.own_turn and after > calls[0] + 12.0:
+					after -= 4.0   # or two
 		if job[0] == 0:
 			check(calls.is_empty(), "planet 1 has no CALL THE TUNE yet")
 			continue
@@ -656,7 +658,7 @@ func _chorus() -> void:
 		var score = b.score
 		b._judge_turn()
 		hits.append([100.0 - b.hp, b.score - score])
-	check(absf(hits[1][0] - hits[0][0] * b.OWN_HIT) < 0.001 and hits[1][1] == hits[0][1] + 500, "the cat's own tune hits harder and pays more (%s)" % [hits])
+	check(absf(hits[1][0] - hits[0][0] * b.OWN_HIT) < 0.001 and hits[1][1] == hits[0][1] + 300, "the cat's own tune hits harder and pays more (%s)" % [hits])
 	b.own = "03.5...."
 	b.hp = 40.0
 	b.hp_floor = b._lowest()
@@ -675,18 +677,23 @@ func _chorus() -> void:
 	var waits = []
 	for k in 2:
 		b.next_beat = 0.0
+		b.queue.clear()
 		b._own_intro(true)
-		waits.append(b.next_beat)
-	check(waits[0] == waits[1] + 4.0 and Save.data.told == [0, 3, "chorus"] and 3 in Save.data.told and not 4 in Save.data.told, "the first last chorus is explained slowly, once")
+		waits.append(b.next_beat - g.song.beat())
+		check(b.queue.size() == 1 + 2 * 3 and b.queue.all(func(e): return e[0] > g.song.beat()), "the cat hums its tune in the bar before, and none of it is late")
+	check(waits[0] >= 6.0 and waits[0] <= 10.0 and waits[1] >= 4.0 and waits[1] <= 8.5 and Save.data.told == [0, 3, "chorus"] and 3 in Save.data.told and not 4 in Save.data.told, "the first last chorus is explained slowly, once")
 	# whole fights
-	for job in [[0, 4, ""], [1, 4, ""], [4, 1, "solo"], [7, 0, "delay"], [5, 4, "win"], [3, 4, "knocked out"], [2, 4, "leave"]]:   # planet, the bot's call
+	for job in [[0, 4, ""], [1, 4, ""], [4, 1, "solo"], [7, 0, "delay"], [5, 4, "win"], [1, 4, "retry"], [3, 4, "knocked out"], [2, 4, "leave"]]:   # planet, the bot's call
 		Save.data.called = true
 		g.song.set_offset(0.25 if job[2] == "delay" else 0.0)
 		g.planet = job[0]
 		g.bot = {"sd": 0.0, "miss": 0.0, "dodge": 1.0, "seed": 4, "call": job[1]}
-		g.fight("planet", {"powers": []})
+		g.fight("planet", {"powers": ["echo", "singers"] if job[2] == "retry" else []})   # with a "kept" it starts at the boss
 		b = g.battle
 		var wrote = []
+		var paid = false
+		var ended = 0   # notes hit when he fell
+		var lowest = 1.0   # share of his health before he has played it
 		var turns = []   # [start, was it the cat's tune, its notes]
 		var late = 0.0
 		var soloed = false
@@ -699,6 +706,11 @@ func _chorus() -> void:
 				break
 			if b.encore:
 				break
+			paid = paid or g.ui.pops.any(func(x): return x.t.begins_with("THAT'S MY TUNE"))
+			if b.own != "" and not b.learned:
+				lowest = minf(lowest, b.hp / b.hp_max)
+			if b.own_turn and b.hp > 0.0:
+				ended = b.notes.filter(func(x): return x.state in ["perfect", "good"]).size()
 			for x in g.ui.bigs:
 				line = x.sub if x.t == "DUEL WON!" else line
 			if b.over:
@@ -721,10 +733,10 @@ func _chorus() -> void:
 				turns.append([b.turn_start, b.own_turn, b.notes.map(func(x): return [x.b, x.p])])
 				if b.own_turn and turns.filter(func(x): return x[1]).size() == 1:
 					check(b.hp < b.hp_max * 0.3 and not soloed, "the cat's tune opens the last chorus, a solo has to wait")
-				if turns.filter(func(x): return x[1]).size() < 2 and job[2] != "win":
+				if turns.filter(func(x): return x[1]).size() < 2 and not job[2] in ["win", "retry"]:
 					b.hp = maxf(b.hp, b.hp_max * 0.28) if b.own_turn else b.hp   # he lives to play it twice
 			if b.own_turn and b.turn == "mine":
-				if job[2] == "win":
+				if job[2] in ["win", "retry"]:
 					b.hp = minf(b.hp, 1.0)
 				elif job[2] == "knocked out":
 					b.hearts = 1
@@ -739,11 +751,12 @@ func _chorus() -> void:
 			check(mine.is_empty() and turns.size() > 2, "planet 1 has no call, so no tune to learn")
 			continue
 		check(not mine.is_empty() and mine.all(func(x): return x[2] == wrote and fmod(x[0], 4.0) == 0.0), "planet %d %s: the boss plays exactly what the cat called, on the bar (%s)" % [job[0] + 1, job[2], wrote])
+		check(lowest >= 0.05, "he is not worn down before he has played it (%d%%)" % int(lowest * 100))
 		check(late < 0.04, "and every sound starts in time (worst %d ms late)" % int(late * 1000))
 		if job[2] in ["knocked out", "leave"]:
 			check(out, "%s in the middle of it: a clean end" % job[2])
-		elif job[2] == "win":
-			check("YOUR tune" in line, "a boss beaten by the cat's own tune: the finale says so")
+		elif job[2] in ["win", "retry"]:
+			check("YOUR tune" in line and paid and ended == wrote.size(), "%s: a boss beaten by the cat's own tune falls after its last note, it pays, and the finale says so" % job[2])
 		else:
 			check(range(1, turns.size()).all(func(k): return not (turns[k][1] and turns[k - 1][1])), "his tunes and the cat's take turns")
 	g.bot = {}

@@ -362,7 +362,7 @@ func _phrase(tune: Array, length: float = 4.0, how: String = "") -> void:
 		ui.big("LISTEN!", b0 - 0.5, 3.4, ICE, "You will play this one by ear")
 	elif how == "reverse":
 		ui.big("BACKWARDS!", b0 - 0.5, 3.4, GOLD, "You will play this one from the last note to the first")
-	await until(b0 + length - 0.02)
+	await until(b0 + length + (0.9 if own_turn else -0.02))   # the last notes of the cat's own tune arrive too
 	turn = "ready"
 	if clean:
 		meter = minf(meter + 2.0, METER_FULL)
@@ -389,6 +389,8 @@ func _phrase(tune: Array, length: float = 4.0, how: String = "") -> void:
 			_miss(note, laugh)   # they all end here: one buzz is enough
 			if note.state == "miss":   # not one SECOND CHANCE forgave
 				laugh = false
+	if own_turn and hp <= hp_floor and tune.any(func(x): return x.state in ["perfect", "good"]):
+		hp = 0.0   # beaten by it, but only when it is over
 	_judge_turn()
 	_tune_in()
 	turn = ""
@@ -418,8 +420,8 @@ func _judge_turn() -> void:
 		meter = minf(meter + 3.0, METER_FULL)
 		score += 250 * mini(streak, 8)
 		if own_turn:
-			score += 500
-			ui.pop("THAT'S MY TUNE!  +500", Vector2(640, 485), GOLD, 46, 1.3)
+			score += 100 * hits
+			ui.pop("THAT'S MY TUNE!  +%d" % (100 * hits), Vector2(640, 485), GOLD, 46, 1.3)
 			song.play("cheer", -10.0)
 			boss.hurt = 1.0
 			_burst(boss.position, GOLD, 24)
@@ -808,14 +810,14 @@ func _attack(note: Dictionary, strong: bool, force: float = 1.0) -> void:
 		at(song.beat() + 0.5, func():
 			song.play("cat_%d" % note.p, -12.0, true, true)
 			if _singer(note) != null:
-				_shot(cat_pos, to, Color(0.7, 0.8, 1.0), 6.0)
-				_hurt_boss(0.5 * force))
+				_shot(cat_pos, to, Color(0.7, 0.8, 1.0), 6.0))
+		_hurt_boss(0.5 * force)   # counted now: he could start one more tune before it lands
 	if is_instance_valid(a):
 		a.hurt = 1.0
 		a.glow = 0.7
 	_burst(to, tone, (16 if strong else 9) * (2 if long else 1))
 	shake = maxf(shake, 5.0 if note.w == "ba" else 9.0)
-	ui.pop(note.w + "!", screen(to + Vector2(rng.randf_range(-50, 10), -110 if in_boss else -60)), tone, 40 if note.w == "ba" else 58, 0.5)
+	ui.pop(note.w + "!", screen(to + Vector2(rng.randf_range(-50, 10), -110 if in_boss else -60)), tone, int((40 if note.w == "ba" else 58) * (1.3 if own_turn else 1.0)), 0.5)
 	meter = minf(meter + (2.0 if strong else 1.2) * (1.6 if has("mic") else 1.0), METER_FULL)
 	if in_boss:
 		var amount = (1.5 if strong else 1.1) + 0.5 * note.hold
@@ -990,8 +992,8 @@ func _boss_fight() -> void:
 		if not called and hp < hp_max * 0.65 and tunes >= 2:   # before a solo, which could end the fight
 			called = true
 			await _call_the_tune()
-			before = own
-		elif meter >= METER_FULL and (learned or own == "" or hp >= hp_max * 0.3):   # nor before the cat's own tune
+			before = own if hp > hp_max * 0.2 else ""   # nearly down: straight to the cat's tune
+		elif meter >= METER_FULL and (learned or own == "" or hp >= hp_max * 0.3 or hearts == 1):   # nor before the cat's own tune
 			await _solo()
 		while over:   # knocked out: game.gd frees this fight in a moment
 			await get_tree().process_frame
@@ -1007,11 +1009,12 @@ func _boss_fight() -> void:
 			p = {"t": own}
 			_own_intro(not learned)
 			learned = true
-		elif first:
+		elif first and own == "":
 			ui.big("LAST CHORUS!", next_beat, 1.8, GOLD)
 		elif p.t.length() == 4 and before.length() != 4:
 			ui.big("RAPID FIRE!", next_beat, 1.6, PINK)
-		hp_floor = _lowest() if stats.turns >= 4 else 1.0
+		# the cat's tune is always played to its end, see _phrase
+		hp_floor = minf(hp, maxf(_lowest(), 1.0 if own_turn or stats.turns < 4 else 0.0))
 		await _phrase(DuelWorlds.parse(p.t), DuelWorlds.beats(p.t), p.get("mode", ""))
 		while over:
 			await get_tree().process_frame
@@ -1034,18 +1037,26 @@ func _lowest() -> float:
 # own rhythm and plays it back, and those notes hit harder.
 func _own_intro(first: bool) -> void:
 	if not first:
-		ui.big("YOUR TUNE AGAIN!", next_beat - 0.4, 2.2, GOLD)
+		_soon(1.0 if planet <= 1 else 0.0)
+		ui.big("YOUR TUNE AGAIN!", next_beat - 1.0, 1.8, GOLD)
 		return
 	_soon()
 	next_beat += 4.0
 	if not "chorus" in DuelSave.data.told:   # time to read it, once
 		DuelSave.data.told.append("chorus")
 		DuelSave.write()
-		next_beat += 4.0
+		_soon(6.0)
 	# said before the bullets come, under his bubble
 	var b = song.beat()
-	ui.say("boss", world.boss.learned, b + 0.1, next_beat + 0.4 - b)
-	ui.big("LAST CHORUS: YOUR TUNE!", b + 0.9, next_beat - 0.7 - b, GOLD, "He learned it! Dodge it, then play it back: it hits harder", 34.0)
+	ui.say("boss", world.boss.learned, b + 0.1, next_beat - 0.3 - b)
+	ui.big("LAST CHORUS: YOUR TUNE!", b + 0.9, next_beat - 0.9 - b, GOLD, "Remember the tune YOU tapped? Dodge it, then play it back!", 34.0)
+	# the band drops out and the cat hums it, so it is known again
+	at(next_beat - 4.2, func(): song.mix({"drums_b": 0.6}), true)
+	for note in DuelWorlds.parse(own):
+		at(next_beat - 4.0 + note.b, func(): song.play("cat_%d" % note.p, -8.0, false, true), true)
+		at(next_beat - 4.0 + note.b, func():
+			cat_kick = 0.6
+			_burst(cat_pos + Vector2(50, -10), GOLD, 5))
 
 
 # CALL THE TUNE: once per boss the cat goes first. A count-in, one bar in which the player taps a tune
@@ -1194,6 +1205,8 @@ func _call_verdict() -> void:
 		var t = boss.create_tween()
 		t.tween_property(boss, "spin", TAU, 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		t.tween_callback(func(): boss.spin = 0.0)
+	elif not notes.is_empty() and notes.size() < OWN_NOTES:
+		line = "That's all? Too short to steal!"
 	elif trips > 0:
 		line = "I MEANT to do that."
 	elif not notes.is_empty():
