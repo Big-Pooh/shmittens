@@ -83,7 +83,8 @@ func show_focus(shape: String, at: Vector2 = Vector2(640, 380), size: float = 12
 
 func _process(delta):
 	if panel or focus_shape != "":
-		time += delta
+		# real time: a stroke may take 2 real seconds, and in slow motion the pen needed 5.6 for a shape
+		time += delta / max(Engine.time_scale, 0.01)
 		queue_redraw()
 
 
