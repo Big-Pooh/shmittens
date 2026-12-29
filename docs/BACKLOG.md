@@ -235,7 +235,7 @@ Owner goal: grow replay value through systems, not by making levels longer. Each
    - For the owner's playtest: is NORMAL tense enough (the average bot ends with about 6 of 9 lives), is HARD winnable (2 bot runs, both lost), which treats are never picked? The last planet cost the average bot 0-1 lives, so the finale may lack tension (designer).
    - Runs take 5-15 minutes, not the 30 above; the designer would keep it.
 14. `open` **Cats as builds (MVP): one second playable cat.** First make cats data-driven (a cat = spell set + weapon + one passive), then add one cat that plays clearly differently, reusing existing sprites with a palette swap. More cats later become data, not code.
-15. `in progress: slice 1 done (PR #PRNUM, phase 54), next slice: the daily run` **Mastery: daily seeded run + boss rush.** Daily run = run mode with a date seed and a local best score. Boss rush = the existing bosses back to back with a timer. Online leaderboards stay owner-only (they need Steam).
+15. `in progress: slice 1 done (PR #44, phase 54), next slice: the daily run` **Mastery: daily seeded run + boss rush.** Daily run = run mode with a date seed and a local best score. Boss rush = the existing bosses back to back with a timer. Online leaderboards stay owner-only (they need Steam).
    - Slice 1 done: **BOSS RUSH** (`scripts/boss_rush.gd`): 4 bosses with 5 lives, all 8 with 9 once planet 8 is beaten; splits against your best, own best times for HARD and with help, restart from the pause menu.
    - Slice 2, **the daily run**: see "Before the daily run and boss rush" under item 13 (`start_lives` is a field now; `STOPS` and `WAVES_PER_STOP` are still constants).
    - Follow-ups of slice 1 (panel, not done):

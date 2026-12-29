@@ -2673,7 +2673,7 @@ The bots draw a circle about once in two runs, so they say nothing about CHEESE 
 
 **Decisions:** in the rests a hit doesn't grow the combo (the rest is off the clock, so mashing there bought damage for free); misses there and in the first beats of the next song keep it. Lives and gun were kept as first guessed: the reviewers found them right.
 
-**Bot playthroughs:** story (`--runs 4`): see PR #PRNUM. BOSS RUSH, 6 seeds each, on the final code:
+**Bot playthroughs:** story (`--runs 4`): see PR #44. BOSS RUSH, 6 seeds each, on the final code:
 
 | Bot | Bosses | Finished | Clock, minutes | Lives left |
 |---|---|---|---|---|
@@ -2701,4 +2701,4 @@ On the first version the average bot finished 6 of 6 at both lengths; the review
 
 **Tests:** 1264 passing (113 more than phase 53's 1151).
 
-**Not proven:** no human has played it, no gamepad or browser test. Screens were checked in screenshots of the first version; the changed texts of the end card and the pause menu by tests only.
+**Not proven:** no human has played it, no gamepad or browser test. Screenshots of the title, the choice, the fight, both end cards and the pause menu were checked.
