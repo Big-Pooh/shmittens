@@ -41,6 +41,7 @@ func _go() -> void:
 	await _thumb()
 	await _dodging()
 	await _reviewed()
+	_weak_spots()
 	await _call()
 	await _chorus()
 	await _top()
@@ -520,7 +521,35 @@ func _top() -> void:
 	g.planet = 0
 
 
-# CALL THE TUNE: the cat goes first, the boss copies and trips between the beats.
+# Every boss trips on something else, and it is told in a way that fits and is true.
+func _weak_spots() -> void:
+	var Battle = load("res://duel/battle.gd")
+	var count = func(rule, tune): return tune.filter(func(k): return Worlds.trips(rule, tune.filter(func(x): return x < k), k)).size()
+	for job in [["follow", [0, 1, 3, 4], 1], ["claps", [2, 6], 1], ["claps", [0, 2, 6], 2], ["reps", [0, 2, 4], 0], ["naps", [0, 2, 4], 0], ["loops", [0, 1, 4], 0], ["claps", [0, 1, 2, 3, 6], 2], ["reps", [0, 1, 3, 4], 0], ["reps", [2, 3, 4], 1], ["naps", [0, 2, 4, 6], 0], ["naps", [0, 3, 6], 2],
+			["loops", [0, 1, 4, 5], 0], ["loops", [0, 1, 6, 7], 2], ["loops", [4, 5], 0], ["ice", [0, 1, 2], 0], ["ice", [1, 2, 5, 6], 2], ["mirror", [0, 1, 6, 7], 2], ["mirror", [0, 2, 4], 0]]:
+		check(count.call(job[0], job[1]) == job[2], "%s: %s trips him %d times" % job)
+	var all = []   # every call there is
+	for bits in range(1, 256):
+		var tune = range(8).filter(func(k): return bits & (1 << k))
+		if tune.size() <= Battle.CALL_NOTES:
+			all.append(tune)
+	for rule in Worlds.TRIPS:
+		var way = Worlds.TRIPS[rule]
+		check(count.call(rule, way.demo) == 1 and count.call(rule, way.demo.slice(0, -1)) == 0, "%s: the last note of the demo is the one that trips him" % rule)
+		var trips = count.call(rule, way.call)
+		check(trips >= 2 and way.call.size() - trips >= 1 and way.call.size() <= Battle.CALL_NOTES and way.call.size() >= Battle.OWN_NOTES, "%s: there is a call that floors him, with something to dodge" % rule)
+		check(all.all(func(t): return count.call(rule, t) <= 3 and count.call(rule, t) < t.size()), "%s: never more than three trips, never without a bullet" % rule)
+		var wide = func(t, size): return g.ui.bold.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		check(wide.call(way.short, 25) <= 430.0 and wide.call(way.tip, 30) <= 540.0 and wide.call(way.phew, 25) <= 760.0, "%s: its words fit" % rule)
+	var rules = Worlds.LIST.slice(1).map(func(w): return w.boss.trip)
+	for w in Worlds.LIST:
+		check(Worlds.TRIPS.has(w.boss.trip) and w.boss.brag != "" and g.ui.bold.get_string_size(w.boss.brag, HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x <= 760.0, "%s gives his weak spot away" % w.boss.name)
+	check(range(rules.size()).all(func(i): return rules.count(rules[i]) == 1), "from planet 2 on every boss has his own")
+	var most = all.map(func(t): return rules.filter(func(r): return count.call(r, t) >= 2).size()).max()
+	check(most <= 4, "no call floors them all (the best: %d of 7)" % most)
+
+
+# CALL THE TUNE: the cat goes first, the boss copies and trips where he is weak.
 func _call() -> void:
 	check(load("res://duel/audio/trip.wav") != null, "the sound of a boss tripping")
 	Save.data = Save.DEFAULTS.duplicate(true)
@@ -583,7 +612,7 @@ func _call() -> void:
 				check(b.notes.size() == 2 and b.notes[1].b == 2.0, "a delay the game is still tuning to is taken off")
 			"gold":
 				var best = {}
-				for tune in [[1, 3, 5, 7], [0, 2, 4, 6], [0, 1, 2, 3, 5]]:
+				for tune in [[0, 1], [1, 3, 5, 7], [0, 2, 4, 6], [0, 1, 2, 3, 5]]:
 					b.notes = []
 					b.call_left = 5
 					b.turn = "mine"
@@ -596,17 +625,66 @@ func _call() -> void:
 					for n in b.notes:
 						b._copy(n)
 					best[tune.size() * 10 + tune[0]] = 100.0 - b.hp
+					check(b.notes.all(func(n): return n.state in ["sung", "trip"]), "what he can copy is a bullet, off-beats too")
 					b._call_verdict()
-					check(b.hearts == (3 if tune[0] == 1 else 4), "a clean dodge of two copied notes wins a heart, a tune without bullets doesn't")
+					check(b.hearts == (3 if tune.size() == 2 else 4), "a clean dodge of two copied notes wins a heart, one doesn't (%s)" % [tune])
 				check(best[50] > best[41] * 1.5 and best[50] > best[40] * 1.5, "beats and half beats together hit hardest (%s)" % best)
+				b.notes = []   # five in a row for Sho: three trips, the third counts half
+				b.world = b.world.duplicate(true)
+				b.world.boss.trip = "reps"
+				b.call_left = 5
+				b.turn = "mine"
+				for slot in 5:
+					b.tap(100.0 + slot * 0.5)
+				b.boss.position = Vector2(1010, 300)
+				var costs = []
+				g.ui.pops.clear()
+				for n in b.notes:
+					var hp = b.hp
+					b._copy(n)
+					costs.append(snappedf(hp - b.hp, 0.01))
+				check(costs == [0.0, 0.0, 4.0, 4.0, 2.0], "a trip costs him a share of his health, the third one half (%s)" % [costs])
+				var said = g.ui.pops.filter(func(p): return p.t in ["OOPS!", "WHOA!", "OOF!", "EEK!"])
+				check(said.size() == 3 and said[0].t != said[1].t and said[0].p.distance_to(said[1].p) > 100.0, "two trips in a row don't write over each other")
+				# the last notes get time to arrive, but not for ever
+				for job2 in [[true, 1.7], [false, 0.9]]:
+					b.bullets.clear()
+					if job2[0]:
+						b._bullet(b.cat_pos + Vector2(300, -200), Vector2(-1, 0), "royal_orb", 3.0, 5.0)
+					var end = g.song.beat()
+					await b._last_bullets(end)
+					check(absf(g.song.beat() - end - job2[1]) < 0.1, "waits %.1f beats for the last bullets" % job2[1])
+				# they may fly into the count-in: tapping along counts all the same
+				b.mode = ""
+				b.own_turn = true
+				b.turn = "theirs"
+				b.meter = 0.0
+				b.counted = -1
+				b.turn_start = 100.0
+				b.mine_start = 108.0
+				b.tap(102.0)
+				check(b.meter == 0.0, "a tap while he plays counts for nothing")
+				b.tap(105.0)
+				check(b.meter == 1.0, "a tap on the 3 counts while his last bullet is in the air")
+				# and before the call nothing is lost by tapping
+				b.own_turn = false
+				b.turn = ""
+				b.mode = "call"
+				b.showing = true
+				b.notes = []
+				b.call_left = 5
+				b.tap(101.0)
+				check(b.meter == 1.0 and b.notes.is_empty() and b.call_left == 5, "tapping during his example costs nothing")
+				b.showing = false
 			"silent":
 				b.turn = "theirs"
 				b._call_verdict()
 				check(b.stats.hurt == 0 and b.hp == 100.0 and b.ui.says[-1].t.begins_with("Cat got"), "a cat that plays nothing is only teased")
 	# ways it can end in the middle: the boss lives until he copies, then may fall; a knock-out has no verdict;
 	# a knock-out by misses just before it doesn't use up the explanation; leaving and pausing are clean
-	for job in ["dies", "echo", "knocked out", "misses", "leave"]:
+	for job in ["dies", "echo", "knocked out", "misses", "leave", "explained"]:
 		Save.data.called = false
+		Save.data.told = []
 		g.planet = 4
 		g.bot = {"sd": 0.0, "miss": 0.0, "dodge": 1.0, "seed": 4, "call": 4}
 		g.fight("planet", {"powers": ["echo"] if job == "echo" else []})
@@ -628,6 +706,13 @@ func _call() -> void:
 				b.hp = b.hp_max * 0.5
 				b.hearts = 1
 				b.bot_plan.clear()
+			if job == "explained" and b.showing:   # pausing and leaving while he shows his weak spot
+				g.press("pause")
+				await frames(20)
+				g.press("quit")
+				await frames(30)
+				done = g.screen == "map" and g.battle == null and not Save.data.told.any(func(x): return str(x).begins_with("trip_"))
+				break
 			if job in ["dies", "echo"] and b.in_boss and b.stats.turns >= 1 and b.mode != "call" and not b.called and b.turn == "":
 				b.hp = minf(b.hp, 0.4)
 			if b.mode == "call" and b.turn == "theirs":
@@ -649,15 +734,18 @@ func _call() -> void:
 			"dies", "echo": check(copied and b.encore, "%s: a boss at his last bit of health still copies, falls, and the fight is won" % job)
 			"knocked out": check(done and copied and g.ui.says.is_empty(), "knocked out by the copy: no verdict afterwards")
 			"misses": check(done and not Save.data.called, "a knock-out just before the call keeps its explanation for later")
+			"explained": check(done, "leaving during the explanation is clean, and it comes again")
 			"leave": check(done, "leaving in the middle of the call leads to the map")
 	# whole fights: once per boss, from planet 2 on, and the music's grid is kept; also with a delay
-	for job in [[0, 0.0], [1, 0.0], [7, 0.25]]:
-		Save.data.called = false
+	for job in [[0, 0.0], [1, 0.0], [2, 0.0], [3, 0.0], [4, 0.0], [5, 0.0], [6, 0.0], [7, 0.25]]:
+		Save.data.called = job[0] > 1
+		Save.data.told = []
 		g.song.set_offset(job[1])
 		g.planet = job[0]
-		g.bot = {"sd": 0.0, "miss": 0.0, "dodge": 1.0, "seed": 4, "call": 4}
+		g.bot = {"sd": 0.0, "miss": 0.0, "dodge": 1.0, "seed": 4, "call": 5}
 		g.fight("planet", {"powers": []})
 		var b = g.battle
+		var brag = -1.0   # seconds his hint is up before the count-in
 		var calls = []
 		var trips = 0
 		var late = 0.0
@@ -670,6 +758,8 @@ func _call() -> void:
 				break
 			b.hearts = 5
 			b.meter = 0.0
+			if brag < 0.0 and b.called and g.ui.says.any(func(s): return s.t == b.world.boss.brag):
+				brag = (b.next_beat - 16.0 - g.song.beat()) * g.song.spb
 			for e in before:
 				if not e in b.queue:
 					late = maxf(late, (g.song.sound_beat() - e[0]) * g.song.spb)
@@ -690,6 +780,22 @@ func _call() -> void:
 			continue
 		check(calls.size() == 1 and trips >= 2 and Save.data.called, "planet %d: one call, and the boss trips (%d times)" % [job[0] + 1, trips])
 		check(not calls.is_empty() and fmod(calls[0], 4.0) == 0.0 and (after < 0.0 or after == calls[0] + 12.0), "the call and the tune after it start on their bars")
+		check((brag > 4.0) == (job[0] > 1) and "trip_" + b.world.boss.trip in Save.data.told, "his weak spot is told in time (%.1f s), once" % brag)
+		if job[0] in [1, 3]:   # the same boss again: he has tripped, so it goes quickly; if he hadn't, he would show it again
+			for tripped in [true, false]:
+				if not tripped:
+					Save.data.told = []
+				g.fight("planet", {"powers": []})
+				b = g.battle
+				var shown = false
+				for f in 60 * 100:
+					await process_frame
+					b.hearts = 5
+					b.meter = 0.0
+					shown = shown or b.showing
+					if b.turn == "mine" and b.mode == "call":
+						break
+				check(b.mode == "call" and shown != tripped and not b.showing, "planet %d: his example is shown until he has tripped once (%s)" % [job[0] + 1, tripped])
 		check(not leaked, "the cat has its breath back for CALL THE TUNE")
 		check(late < 0.04, "with %d ms of delay the copy starts in time (worst %d ms late)" % [int(job[1] * 1000), int(late * 1000)])
 	g.bot = {}

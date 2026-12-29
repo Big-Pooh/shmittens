@@ -465,7 +465,7 @@ func _battle() -> void:
 			_hud(f)
 		else:
 			_lesson(f)
-		if f.turn != "":
+		if f.turn != "" or f.showing:
 			_track(f)
 	if bars > 0.01:
 		draw_rect(Rect2(-side, 0, 1280 + side * 2.0, 84 * bars), Color.BLACK)
@@ -484,7 +484,7 @@ func _battle() -> void:
 			var k = (beat - g.b) / g.len
 			var grow = 1.0 + 0.9 * pow(1.0 - minf((beat - g.b) * 4.0, 1.0), 2.0)
 			var small = minf(1.0, 1180.0 / bold.get_string_size(g.t, HORIZONTAL_ALIGNMENT_LEFT, -1, 74).x)
-			var a = clampf((1.0 - k) * 6.0, 0.0, 1.0)
+			var a = clampf((1.0 - k) * maxf(6.0, g.len / 0.75), 0.0, 1.0)   # gone in 3/4 of a beat at most
 			var y = big_y(g, f)
 			words(g.t, Vector2(640, y), int(74 * grow * small), Color(g.color, a), 16)
 			if g.sub != "":
@@ -579,6 +579,8 @@ func _track(f) -> void:
 		var x = x0 + span * k / L
 		draw_line(Vector2(x, y - 30), Vector2(x, y + 30), Color(1, 1, 1, 0.55 if k == 4 else 0.3), 3.0)
 	var t = beat - (f.mine_start if mine else f.turn_start)
+	if f.showing:   # the bar before the count-in is his example
+		t += 8.0
 	if f.mode == "call":
 		_call_track(f, mine, x0, span, y)
 	for note in f.notes:
@@ -600,9 +602,7 @@ func _track(f) -> void:
 				if mine:
 					star(p, r * 1.35 * stamp, GOLD, 0.1)
 				else:
-					draw_arc(p, r, 0, TAU, 32, GOLD if f._trips(note) else (PINK if note.w != "ba" else Color(1, 1, 1, 0.5)), 5.0)
-			"slip":
-				draw_circle(p, r * 0.7, Color(0.7, 0.65, 0.8))
+					draw_arc(p, r, 0, TAU, 32, GOLD if f._trips(note) else PINK, 5.0)
 			"trip":
 				draw_circle(p, r * 1.7 * stamp, Color(GOLD, 0.3))
 				star(p, r * 1.5 * stamp, GOLD, (beat - note.at) * 3.0)
@@ -659,6 +659,8 @@ func _track(f) -> void:
 			var x = x0 + span * (0.9 - k * 0.2) - fmod(beat, 1.0) * 24.0
 			draw_polyline(PackedVector2Array([Vector2(x + 9, y - 40), Vector2(x, y - 32), Vector2(x + 9, y - 24)]), Color(GOLD, 0.7), 4.0)
 	var hx = x0 + span * clampf(t / L, -0.03, 1.0)
+	if f.showing:
+		mine = false   # his face
 	draw_line(Vector2(hx, y - 42), Vector2(hx, y + 42), Color(tone, 0.9), 4.0)
 	if mine:
 		cat_face(Vector2(hx - 2, y - 52), 0.95)
@@ -668,14 +670,16 @@ func _track(f) -> void:
 	else:
 		pic(mouse, Vector2(hx, y - 56), 2.0)
 	var text = "THEIR TURN - DODGE"
-	if f.turn == "ready":
+	if f.showing:
+		text = "WATCH HIM TRIP"
+	elif f.turn == "ready":
 		text = "YOUR TURN - GET READY"
 	elif mine:
 		text = "YOUR TURN - PLAY IT BACK"
 	if L < 4.0:
 		text = {"theirs": "DODGE!", "ready": "READY?", "mine": "YOU!"}[f.turn]
-	elif f.mode == "call":
-		text = {"theirs": "THE BOSS COPIES - DODGE", "ready": "YOU GO FIRST - GET READY", "mine": "TAP: WHITE, THEN GOLD!"}[f.turn]
+	elif f.mode == "call" and not f.showing:
+		text = {"theirs": "THE BOSS COPIES - DODGE", "ready": "YOU GO FIRST - GET READY", "mine": DuelWorlds.TRIPS[f.world.boss.trip].short}[f.turn]
 	elif f.own_turn:
 		text = {"theirs": "YOUR OWN TUNE - DODGE", "ready": "YOUR OWN TUNE - GET READY", "mine": "YOUR OWN TUNE - PLAY IT!"}[f.turn]
 	elif blind:
@@ -689,18 +693,40 @@ func _track(f) -> void:
 	plain(text, Vector2(640, 699), 25, DARK)
 
 
-# CALL THE TUNE: the empty spots (white on the beat, small and gold between) and the notes left. The gold
-# one after a note that was played lights up: that is where the boss trips.
+# CALL THE TUNE: the empty spots (white on the beat, small and gold between) and the notes left. The
+# circles where the boss would trip light up. Before that he shows one way to do it, and it stays as a ghost.
 func _call_track(f, mine: bool, x0: float, span: float, y: float) -> void:
 	if not mine:
 		return
+	var rule = f.world.boss.trip
+	var demo = DuelWorlds.TRIPS[rule].demo if f.turn != "mine" else []
+	var now = (beat - f.mine_start + 8.0) * 2.0   # his example, in half beats
+	var glow = 0.55 + 0.3 * pow(1.0 - (beat - floorf(beat)), 2.0)
+	if rule in ["loops", "mirror"]:   # two halves
+		var mid = x0 + span * 3.5 / 8.0
+		draw_line(Vector2(mid, y - 34), Vector2(mid, y + 34), Color(ICE, 0.9), 4.0)
 	for k in 8:
 		var p = Vector2(x0 + span * k / 8.0, y)
-		if not f.notes.any(func(x): return x.b == k * 0.5):
-			var trap = k % 2 == 1 and f.call_left > 0 and f.notes.any(func(x): return x.b == (k - 1) * 0.5)
-			if trap:
-				draw_circle(p, 20.0, Color(GOLD, 0.55))
-			draw_arc(p, 25.0 if k % 2 == 0 else (20.0 if trap else 16.0), 0, TAU, 32, Color(1, 1, 1, 0.85) if k % 2 == 0 else Color(GOLD, 0.75), 4.0)
+		if f.notes.any(func(x): return x.b == k * 0.5):
+			continue
+		var r = 25.0 if k % 2 == 0 else 16.0
+		var lit = f.call_left > 0 and f.trap(k)
+		if rule == "loops" and (beat - f.mine_start) * 2.0 < k - 3.5:   # not before that spot of the first half has gone by
+			lit = false
+		if not demo.is_empty():
+			lit = k == demo[-1] and now >= k
+		if lit:
+			r += 4.0
+			draw_circle(p, r, Color(MINT, glow))
+		draw_arc(p, r, 0, TAU, 32, Color(1, 1, 1, 0.85) if k % 2 == 0 else Color(GOLD, 0.75), 4.0)
+		if lit and not demo.is_empty():
+			words("TRIP!", Vector2(p.x, 568), 26, MINT, 7)
+		elif k in demo and now >= k:   # pink like all his notes, so it doesn't look like the cat's
+			draw_circle(p, r * 0.72, Color(PINK, 0.85))
+		if rule == "claps" and k % 2 == 0:
+			words(str(k / 2 + 1), p, 26, Color.WHITE, 6)
+	if f.showing:
+		return
 	for i in f.CALL_NOTES:
 		star(Vector2(660 + i * 38, 536), 17.0, GOLD if i < f.call_left else Color(1, 1, 1, 0.2))
 	words("NOTES LEFT" if f.call_left > 0 else "THAT'S ALL!", Vector2(555, 538), 26, Color.WHITE, 6)

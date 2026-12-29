@@ -44,16 +44,18 @@ func _go():
 				if key == "" or done.has(key): continue
 				if done.get("_" + key, 0) < (25 if key != "held" else 12): done["_" + key] = done.get("_" + key, 0) + 1; continue
 				done[key] = true; await snap("p%d_%s" % [job[0] + 1, key])
-	if "call" in what:   # CALL THE TUNE, from planet 5's boss
-		g.planet = 4; S.data.called = false; g.bot = {"sd": 0.02, "miss": 0.0, "dodge": 1.0, "seed": 4, "call": 4}
-		g.fight("planet", {"powers": []})
-		for f in 60 * 130:
-			await physics_frame
-			var b = g.battle
-			if b == null: break
-			if b.mode == "call" and f % 30 == 0: await snap("call_%05d_%s" % [f, b.turn])
-			if b.called and b.mode == "" and f % 40 == 0: await snap("call_%05d_after" % f)
-			if b.called and b.turn == "theirs" and b.mode != "call": break
+	if "call" in what:   # CALL THE TUNE, every boss's weak spot; PLANET=2-8 for one of them
+		for p in ([int(OS.get_environment("PLANET")) - 1] if OS.get_environment("PLANET") != "" else range(1, 8)):
+			g.planet = p; S.data.called = p != 1; g.bot = {"sd": 0.02, "miss": 0.0, "dodge": 1.0, "seed": 4, "call": 5}
+			g.fight("planet", {"powers": []})
+			for f in 60 * 130:
+				await physics_frame
+				var b = g.battle
+				if b == null: break
+				RenderingServer.render_loop_enabled = b.called and f % 30 > 26 or f % 30 == 0   # much faster; needs --fixed-fps
+				if b.called and f % 30 == 0: await snap("call_p%d_%05d_%s" % [p + 1, f, b.turn if b.mode == "call" else "around"])
+				if b.called and b.turn == "theirs" and b.mode != "call": break
+		RenderingServer.render_loop_enabled = true
 	if "chorus" in what:   # LAST CHORUS: the boss plays the called tune; PLANET=1-8
 		g.planet = maxi(int(OS.get_environment("PLANET")), 1) - 1; g.bot = {"sd": 0.02, "miss": 0.0, "dodge": 1.0, "seed": 4, "call": 4}
 		g.fight("planet", {"powers": []})

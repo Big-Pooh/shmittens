@@ -39,6 +39,8 @@ const CALL_GRID: Array[float] = [0.42, 0.38, 0.36]   # how far from a circle a t
 const CALL_TUNE: Array[int] = [0, 3, 2, 5, 3, 7, 5, 8]   # the pitch of every half beat: any rhythm sounds like a tune
 const OWN_NOTES: int = 3             # LAST CHORUS: a called tune this long is worth learning
 const OWN_HIT: float = 1.5           # ...and how much harder its notes hit
+const TRIP_HIT: float = 0.06         # a trip in CALL THE TUNE, as a share of his health...
+const TRIP_HITS: Array[float] = [1.6, 4.0]           # ...but never less or more than this
 const SOLO_TAPS: Array[float] = [8.0, 9.0, 10.0, 10.5, 11.0, 11.5]
 
 var game                       # game.gd: song, ui, touch
@@ -77,6 +79,7 @@ var strays: int = 0            # taps of this turn that hit nothing
 var drift_from: int = 0        # drift.size() when the turn began
 var held = null                # the note being held
 var queue: Array = []
+var showing: bool = false      # the bar is up before CALL THE TUNE: he shows what trips him
 var call_left: int = 0         # notes the cat may still play in CALL THE TUNE
 var called: bool = false       # once per boss
 var own: String = ""           # the tune the cat called: the boss plays it in the last chorus
@@ -364,7 +367,9 @@ func _phrase(tune: Array, length: float = 4.0, how: String = "") -> void:
 		ui.big("LISTEN!", b0 - 0.5, 3.4, ICE, "You will play this one by ear")
 	elif how == "reverse":
 		ui.big("BACKWARDS!", b0 - 0.5, 3.4, GOLD, "You will play this one from the last note to the first")
-	await until(b0 + length + (0.9 if own_turn else -0.02))   # the last notes of the cat's own tune arrive too
+	await until(b0 + length - 0.02)
+	if own_turn:
+		await _last_bullets(b0 + length)
 	turn = "ready"
 	if clean:
 		meter = minf(meter + 2.0, METER_FULL)
@@ -395,6 +400,15 @@ func _phrase(tune: Array, length: float = 4.0, how: String = "") -> void:
 	_judge_turn()
 	_tune_in()
 	turn = ""
+
+
+# The last notes of the cat's own tune arrive too: most of a beat, and longer while one is still on its way
+# to the cat. The count-in goes on meanwhile.
+func _last_bullets(end: float) -> void:
+	while song.beat() < end + 1.7 and not over and not (in_boss and hp <= 0.0):
+		if song.beat() >= end + 0.9 and not bullets.any(func(s): return s.v.x < 0.0 and s.p.x > cat_pos.x - 30.0):
+			return
+		await get_tree().process_frame
 
 
 # The cat's own tune is played to its end before it beats him; a note SECOND CHANCE forgave ("got" is
@@ -657,7 +671,7 @@ func tap(b: float = -INF) -> void:
 	if soloing:
 		_solo_tap(b)
 		return
-	if turn == "ready" and b < mine_start - 0.4:
+	if (turn == "ready" or (own_turn and turn == "theirs" and b >= turn_start + turn_len + 0.5)) and b < mine_start - 0.4:   # his last bullets may fly into the count-in
 		_count_along(b)
 	if not turn in ["ready", "mine"] or b < mine_start - 0.4:
 		return
@@ -1068,23 +1082,36 @@ func _own_intro(first: bool) -> void:
 
 
 # CALL THE TUNE: once per boss the cat goes first. A count-in, one bar in which the player taps a tune
-# of their own (at most CALL_NOTES notes), then the boss has to copy it. He can do the notes on the beat,
-# and those are bullets; a note right after one of them, between the beats, makes him trip. So the best
-# tune has both: set him up, dodge, and see him fall.
+# of their own (at most CALL_NOTES notes), then the boss has to copy it. What he can copy comes back as
+# bullets, and every boss trips on something else (DuelWorlds.TRIPS): set him up, dodge, and see him fall.
 func _call_the_tune() -> void:
 	_soon(1.0)
 	hp_floor = minf(hp, 1.0)   # he has to live to copy it
 	stats.calls += 1
 	notes = []
 	mode = "call"
-	if not DuelSave.data.called:   # the first one ever is explained first
+	var way = DuelWorlds.TRIPS[world.boss.trip]
+	var first = not DuelSave.data.called
+	var explain = first or not "trip_" + world.boss.trip in DuelSave.data.told
+	if explain:   # two bars to read and to watch him do it, until he has tripped once (_copy)
+		next_beat += 8.0
+	if first:   # the first one ever: what this is, then his weak spot
 		DuelSave.data.called = true
 		DuelSave.write()
-		next_beat += 8.0
-		ui.big("NOW YOU GO FIRST!", song.beat(), next_beat - 1.0 - song.beat(), GOLD, "Tap up to %d notes. The boss has to copy you!" % CALL_NOTES)
+		ui.big("NOW YOU GO FIRST!", song.beat(), next_beat - 4.2 - song.beat(), GOLD, "Tap up to %d notes. The boss has to copy you!" % CALL_NOTES)
+	elif explain:
+		showing = true
+		ui.say("boss", world.boss.brag, song.beat() + 0.1, next_beat - 0.8 - song.beat())
 	var b0 = next_beat
 	next_beat += 16.0
-	ui.big("YOUR CALL!", b0 - 0.6, 4.4, GOLD, "WHITE, then GOLD trips the boss!")
+	mine_start = b0 + 4.0
+	turn_len = 4.0
+	if explain:
+		at(b0 - 4.2, func(): showing = true)
+		var from = b0 - 4.1 if first else song.beat() + 0.1
+		ui.big("WEAK SPOT!", from, b0 - 0.7 - from, GOLD, way.tip, 0.0 if first else DuelUi.UNDER_BUBBLE)
+		_show_off(b0 - 4.0, way.demo)
+	ui.big("YOUR CALL!", b0 - 0.6, 4.4, GOLD, way.tip)
 	at(b0 - 0.2, _music.bind(true), true)
 	for k in 4:
 		at(b0 + k, func(): song.play("perfect", 0.0, false, true), true)
@@ -1092,8 +1119,7 @@ func _call_the_tune() -> void:
 			at(b0 + k, func(): ui.pop(str(4 - k), Vector2(640, 440), MINT, 90, 0.5))
 		at(b0 + 4.0 + k, func(): song.play("perfect", -12.0, false, true), true)   # a quiet click to play against
 	await until(b0 - 0.12)
-	turn_len = 4.0
-	mine_start = b0 + 4.0
+	showing = false
 	turn_start = b0 + 8.0
 	call_left = CALL_NOTES
 	winded = false
@@ -1109,8 +1135,9 @@ func _call_the_tune() -> void:
 	hp_floor = 0.0
 	clean = true
 	turn = "theirs"
-	while song.beat() < turn_start + turn_len + 0.9 and hp > 0.0 and not over:   # the bullets of the last beat arrive too
+	while song.beat() < turn_start + turn_len and hp > 0.0 and not over:
 		await get_tree().process_frame
+	await _last_bullets(turn_start + turn_len)
 	turn = ""
 	mode = ""
 	if hp > 0.0 and not over:   # he can fall over his own feet: then the fight is won
@@ -1118,6 +1145,27 @@ func _call_the_tune() -> void:
 		_bullets_to_sparks()
 		own = _written()
 	notes = []
+
+
+# He sings the example himself, one bar, no bullets, and trips over its last note.
+func _show_off(b0: float, demo: Array) -> void:
+	for k in demo:
+		var last = k == demo[-1]
+		at(b0 + k * 0.5, func(): song.play("mouse_%d" % CALL_TUNE[k], -5.0, false, true), true)
+		if last:
+			at(b0 + k * 0.5, func(): song.play("trip", -6.0, false, true), true)
+		at(b0 + k * 0.5, func():
+			if is_instance_valid(boss) and not over:
+				boss.hop = 1.0
+				boss.glow = 0.5
+				if last:
+					_stumble())
+
+
+func _stumble() -> void:
+	var t = boss.create_tween()
+	t.tween_property(boss, "spin", 1.1, 0.12).set_ease(Tween.EASE_OUT)
+	t.tween_property(boss, "spin", 0.0, 0.3)
 
 
 func _call_tap(b: float) -> void:
@@ -1160,9 +1208,13 @@ func _written() -> String:
 	return t if notes.size() >= OWN_NOTES else ""
 
 
-# He only falls over a note between the beats when he was already walking: the beat before it was played.
 func _trips(note: Dictionary) -> bool:
-	return note.w == "ba" and notes.any(func(x): return x.b == note.b - 0.5)
+	return trap(int(note.b * 2.0))
+
+
+# Would this boss trip over a note on eighth `k`, after what the cat has played before it?
+func trap(k: int) -> bool:
+	return DuelWorlds.trips(world.boss.trip, notes.map(func(x): return int(x.b * 2.0)).filter(func(x): return x < k), k)
 
 
 func _copy_sound(note: Dictionary) -> void:
@@ -1176,18 +1228,15 @@ func _copy_sound(note: Dictionary) -> void:
 func _copy(note: Dictionary) -> void:
 	if mode != "call" or over or hp <= 0.0 or not is_instance_valid(boss):   # not by turn: a long frame may skip its start
 		return
-	if note.w != "ba":
+	if not _trips(note):
 		_sing(note)
 		return
-	if not _trips(note):
-		note.state = "slip"
-		note.at = song.beat()
-		boss.hop = 1.0
-		ui.pop("huh?", screen(boss.position + Vector2(-150, -130)), Color(0.88, 0.83, 0.95), 34, 0.6)
-		_hurt_boss(0.3)
-		return
+	var before = notes.filter(func(x): return x.state == "trip").size()
 	note.state = "trip"
 	stats.trips += 1
+	if not "trip_" + world.boss.trip in DuelSave.data.told:
+		DuelSave.data.told.append("trip_" + world.boss.trip)
+		DuelSave.write()
 	note.at = song.beat()
 	boss.hurt = 1.0
 	boss.glow = 0.7
@@ -1195,11 +1244,10 @@ func _copy(note: Dictionary) -> void:
 	score += 300
 	meter = minf(meter + 1.0, METER_FULL)
 	_burst(boss.position, GOLD, 18)
-	ui.pop(["OOPS!", "WHOA!", "OOF!", "EEK!"][int(note.b)], screen(boss.position + Vector2(0, 150)), GOLD, 56, 0.7)
-	var t = boss.create_tween()
-	t.tween_property(boss, "spin", 1.1, 0.12).set_ease(Tween.EASE_OUT)
-	t.tween_property(boss, "spin", 0.0, 0.3)
-	_hurt_boss(2.4)
+	var k = int(note.b * 2.0)   # two in a row stand next to each other
+	ui.pop(["OOPS!", "WHOA!", "OOF!", "EEK!"][k % 4], screen(boss.position + Vector2(-95 if k % 2 else 95, 125 if k % 2 else 165)), GOLD, 52, 0.7)
+	_stumble()
+	_hurt_boss(clampf(hp_max * TRIP_HIT, TRIP_HITS[0], TRIP_HITS[1]) * (1.0 if before < 2 else 0.5))
 
 
 func _call_verdict() -> void:
@@ -1213,18 +1261,18 @@ func _call_verdict() -> void:
 		var t = boss.create_tween()
 		t.tween_property(boss, "spin", TAU, 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		t.tween_callback(func(): boss.spin = 0.0)
+	elif trips > 0:
+		line = "I MEANT to do that. Twice, and I'd have flopped!"
 	elif not notes.is_empty() and notes.size() < OWN_NOTES:
 		line = "That's all? Too short to steal!"
-	elif trips > 0:
-		line = "I MEANT to do that."
 	elif not notes.is_empty():
-		line = "Phew! WHITE, then GOLD, and I'd have tripped."
+		line = DuelWorlds.TRIPS[world.boss.trip].phew
 	var booms = notes.filter(func(x): return x.state == "sung").size()
 	if clean and booms > 0:
 		ui.pop("DODGED!", _over_cat(), MINT, 32, 0.8)
 		if booms >= 2:
 			_heal()
-	ui.say("boss", line, song.beat() + 0.1, 3.8)
+	ui.say("boss", line, song.beat() + 0.1, 3.4)
 
 
 func _finale() -> void:
@@ -1682,7 +1730,8 @@ func _bot_call() -> void:
 	if bot.get("mash", 0.0) > 0.0:
 		return
 	var tunes = [[0, 1, 4, 5], [0, 2, 3, 6, 7], [0, 3, 4, 7], [1, 3, 5, 7], [0, 1, 2, 3, 5]]
-	for slot in tunes[int(bot.get("call", rng.randi() % 5))]:
+	var pick = int(bot.get("call", [5, 5, 5, 3, 4][rng.randi() % 5]))   # 5: they read the tip
+	for slot in tunes[pick] if pick < 5 else DuelWorlds.TRIPS[world.boss.trip].call:
 		if rng.randf() > bot.miss:
 			bot_plan.append([mine_start + slot * 0.5 + rng.randfn(0.0, bot.sd) / song.spb, "tap"])
 
