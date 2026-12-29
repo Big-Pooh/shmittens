@@ -1,5 +1,6 @@
 # Changelog
 ## Unreleased
+- **You can see the beat while you draw a spell:** releasing a spell on the beat makes it stronger, but in the slow motion of drawing, the ring at the bottom of the screen stayed lit for almost the whole beat, and the crosshair's pulse was three times too long. Now both blink with the music, whatever the speed of the game. The pen that shows how to draw each shape starts when you do and finishes the shape in time (it used to need almost 6 seconds, and you have 2), and a PERFECT or MISS text no longer hangs around while you draw.
 - **New mode: ZOOMIES RUN.** A short trip that is different every time, on the title screen once you have beaten planet 4:
   - 4 planets drawn from the ones you have reached (easier ones first), with 6 of their 10 waves and the boss on each. In the demo the planets are always 1 to 4, but the waves and treats change;
   - 9 lives for the whole trip and no new ones on the way: when they are gone, the run is over;
