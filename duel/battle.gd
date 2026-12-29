@@ -358,6 +358,8 @@ func _phrase(tune: Array, length: float = 4.0, how: String = "") -> void:
 		at(b0 + length + k, func(): song.play("perfect", 0.0, false, true), true)
 		if k > 0 or count < 4:
 			at(b0 + length + k, func(): ui.pop(str(count - k), Vector2(640, 470), MINT, 90, 0.5))
+	if how != "":
+		ui.says.clear()   # how to play this one matters more than his last remark, and keeps its high place
 	if how == "blind":   # said before the tune, while there is still something to listen to
 		ui.big("LISTEN!", b0 - 0.5, 3.4, ICE, "You will play this one by ear")
 	elif how == "reverse":
@@ -1055,7 +1057,7 @@ func _own_intro(first: bool) -> void:
 	# said before the bullets come, under his bubble
 	var b = song.beat()
 	ui.say("boss", world.boss.learned, b + 0.1, next_beat - 0.3 - b)
-	ui.big("LAST CHORUS: YOUR TUNE!", b + 0.9, next_beat - 0.9 - b, GOLD, "Remember the tune YOU tapped? Dodge it, then play it back!", 34.0)
+	ui.big("LAST CHORUS: YOUR TUNE!", b + 0.9, next_beat - 0.9 - b, GOLD, "Remember the tune YOU tapped? Dodge it, then play it back!", DuelUi.UNDER_BUBBLE)
 	# the band drops out and the cat hums it, so it is known again
 	at(next_beat - 4.2, func(): song.mix({"drums_b": 0.6}), true)
 	for note in DuelWorlds.parse(own):
@@ -1244,7 +1246,7 @@ func _finale() -> void:
 			_burst(boss.position + Vector2(rng.randf_range(-90, 90), rng.randf_range(-90, 90)), [PINK, GOLD, MINT][k % 3], 30)
 			song.play("explode", -10.0))
 	song.mix({"drums_a": 1.0, "bass_a": 1.0, "lead_a": 1.0})
-	ui.big("DUEL WON!", b0 + 0.3, 3.4, GOLD, "Beaten by YOUR tune!" if own_turn else "")
+	ui.big("DUEL WON!", b0 + 0.3, 3.1, GOLD, "Beaten by YOUR tune!" if own_turn else "")
 	own_turn = false
 	await until(b0 + 3.5)
 	boss.sway = 4.0
