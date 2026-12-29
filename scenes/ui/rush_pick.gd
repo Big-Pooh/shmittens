@@ -26,7 +26,7 @@ func _ready():
 	add_child(line("The bosses back to back, against the clock   ·   %s goes back" % Game.btn("Esc", "START"), 20, Color(0.9, 0.9, 1), 190))
 	for bosses in offers:
 		var last: int = int(bosses) - 1   # its last boss is the picture
-		var card = add_card(BossRush.portrait(last), TITLES[bosses], "%s bosses in a row, %d lives for all of them" % [bosses, BossRush.RUSH_LIVES[int(bosses)]], WIDTH)
+		var card = add_card(BossRush.portrait(last), TITLES[bosses], "%s bosses in a row, %d lives for all of them" % [bosses, BossRush.lives_for(int(bosses))], WIDTH)
 		var key: String = BossRush.key_for(int(bosses), Game.challenge == Game.Challenge.HARD)
 		add_to_card(card, line("best " + Game.rush_best_text(key), 18, UiTheme.CREAM, 212, WIDTH))
 	icons.map(func(icon): icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED)

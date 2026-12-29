@@ -73,7 +73,7 @@ func _ready():
 	elif Game.run is BossRush:
 		level_runner.start_rush()
 		var best: String = Game.rush_best_text(Game.run.score_key())
-		hud.show_message("BOSS RUSH!\n%d bosses in a row, %d lives for all of them\nThe clock runs while a boss is here.  %s" % [Game.run.size(), Game.lives, "Your best: " + best if best != "-" else "Be quick!"])
+		hud.show_message("BOSS RUSH!\n%d bosses in a row, %d lives for all of them\nThe clock stops between bosses.  %s" % [Game.run.size(), Game.lives, "Your best: " + best if best != "-" else "Be quick!"])
 	elif Game.run:
 		level_runner.start_run()
 		_offer_treat()
@@ -134,6 +134,8 @@ func _on_level_started(index: int):
 
 func _on_boss_incoming(boss_name: String):
 	# one text at a time: the first bosses explain spell cards, later ones suggest the laser
+	if Game.run is BossRush:
+		hud.banner_queue.clear()   # what is still waiting is about the last boss
 	var explained = hud.show_card_tip()
 	if explained:
 		level_runner.hold_break()
@@ -160,8 +162,6 @@ var treat_pick: TreatPick
 var run_summary: RunSummary
 
 func _offer_treat():
-	if Game.drawing:
-		$GestureInput.cancel()   # a stroke begun in the fight must not spend a charge on the card
 	treat_pick = TreatPick.create(Game.run.offer())
 	treat_pick.picked.connect(func(treat):
 		Game.take_treat(treat)
@@ -199,6 +199,8 @@ func _on_level_cleared(index: int):
 	Game.track("levels_cleared")
 	Game.save_session("level_%d_cleared" % (index + 1))
 	if Game.run:
+		if Game.drawing:
+			$GestureInput.cancel()   # a stroke begun in the fight must not spend a charge on nothing
 		if Game.run.finished:
 			hud.show_message("THE LAST BOSS IS DOWN!" + ("\n" + _rush_split() if Game.run is BossRush else ""))
 		elif Game.run is BossRush:

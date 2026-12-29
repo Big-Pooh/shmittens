@@ -6,8 +6,9 @@ class_name BossRush
 # Two lengths, each with its own best time: world 1's four bosses, and all eight once planet 8 is beaten.
 # It is a run like the ZOOMIES RUN (Game.run holds it), so the same rules apply: lives for the whole
 # rush, nothing kept for the story, not in BULLET HELL.
-# The clock runs in game time and only while a boss is on screen: pauses, warnings and the walk
-# between two bosses are free, and drawing a spell slows the clock like everything else.
+# The clock runs only while a boss is on screen: pauses, warnings and the rest between two bosses are
+# free. It keeps its speed in the slow motion of drawing: the beat and its shots do too, so with a slowed
+# clock, holding a stroke between any two beats would halve every time (review panel).
 
 const SIZES = [4, 8]
 const RUSH_LIVES = {4: 5, 8: 9}
@@ -44,8 +45,17 @@ func gun_floor() -> int:
 	return GUN
 
 
+func charge_floor() -> int:
+	return CHARGES
+
+
 func score_key() -> String:
 	return key_for(size(), hard)
+
+
+# The lives a rush starts with now (RELAXED adds one, as everywhere).
+static func lives_for(bosses: int) -> int:
+	return RUSH_LIVES[bosses] + int(Game.relaxed_mode)
 
 
 # The key of a best time in Game.best_rushes; with help it gets "_help" on top.

@@ -124,6 +124,16 @@ func gun_floor() -> int:
 	return stop + 1
 
 
+# The spell charges a boss is met with at least.
+func charge_floor() -> int:
+	return Game.MAX_CHARGES if has("snack") else 0
+
+
+# The boss of this stop went down.
+func boss_down() -> void:
+	pass
+
+
 # The treats to choose from before the next stop: none already picked, and none of the ones just
 # turned down while there are others; one that changes how you play if any is left among those.
 func offer() -> Array[String]:

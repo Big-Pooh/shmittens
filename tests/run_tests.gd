@@ -6730,11 +6730,26 @@ func _boss_rush_tests():
 	buttons.BossRush.pressed.emit()
 	var picks = current_scene.get_children().filter(func(n): return n.get_script() == Pick)
 	check(picks.size() == 1 and picks[0].cards.size() == 2, "15: with both open it asks which one, once")
+	_press("ui_focus_next")
+	check(root.gui_get_focus_owner() == null, "15: Tab doesn't reach the menu behind the cards")
 	_press("pause")
 	for i in 2:
 		await process_frame
-	check(current_scene.name == "Title" and not current_scene.has_node("RushPick"), "15: Esc goes back to the menu")
+	check(current_scene.name == "Title" and not current_scene.has_node("RushPick") and buttons.BossRush.has_focus(), "15: Esc goes back to the button")
+	game.best_rushes = {"rush4": [10.0], "rush4_hard": [20.0]}
+	var on_card = func(): return current_scene.get_node("RushPick").cards[0].get_children().filter(func(n): return n is Label).map(func(n): return n.text)
+	game.relaxed_mode = true
 	buttons.BossRush.pressed.emit()
+	check("best 0:10.0" in on_card.call() and on_card.call().any(func(t): return "6 lives" in t), "15: the card tells the best time, and RELAXED's extra life")
+	_press("pause")
+	for i in 2:
+		await process_frame
+	game.relaxed_mode = false
+	game.challenge = game.Challenge.HARD
+	buttons.BossRush.pressed.emit()
+	check("best 0:20.0" in on_card.call(), "15: ...on HARD, HARD's")
+	game.challenge = 0
+	game.best_rushes = {}
 	var pick = current_scene.get_node("RushPick")
 	pick.time = pick.GUARD
 	_press("weapon_2")
@@ -6753,6 +6768,7 @@ func _boss_rush_tests():
 	check(game.run.clock == 0.0, "15: the clock waits for the first boss")
 	_bars(Runner.RUSH_INTRO_BARS)
 	for i in 4:
+		check(main.hud.banner_queue.is_empty() and game.in_cast_grace(), "15: the last boss's banners are gone, and finding the new tempo costs no combo")
 		check(runner.state == runner.State.BOSS_INTRO and runner.level_index == i and game.level == i and not game.safe_phase, "15: boss %d is announced, without waves" % (i + 1))
 		check("%d/4" % (i + 1) in main.hud.wave_label.text, "15: the HUD counts the bosses")
 		check(game.gun_level >= Rush.GUN and game.charges >= Rush.CHARGES, "15: a boss is met with a gun of at least Lv 3 and a spell charge")
@@ -6766,23 +6782,42 @@ func _boss_rush_tests():
 		check(runner.state == runner.State.BOSS and game.lives == 1 and main.queen_cage == null, "15: no free lives and no Princess")
 		runner._process(10.0 + i)
 		check(is_equal_approx(game.run.clock, before + 10.0 + i), "15: the clock runs while a boss is here")
+		before = game.run.clock
+		Engine.time_scale = 0.3
+		runner._process(0.3)
+		Engine.time_scale = 1.0
+		check(is_equal_approx(game.run.clock, before + 1.0), "15: ...at full speed while the cat draws")
+		game.run.clock = before
+		game.charges = 3
+		main.get_node("GestureInput").begin(Vector2(400, 300))
+		main.hud.banner_queue.append(["SPELL CARD CAPTURED!", Color.WHITE, 32, 0.0])
 		var mouse = load("res://scenes/enemies/grunt.tscn").instantiate()
 		main.add_child(mouse)
 		var boss = runner.boss
 		boss.die()
+		check(not game.drawing and game.charges == 3, "15: a spell half drawn as the boss dies is let go, for free")
+		game.combo = 5
+		game.register_judgement(2)
+		check(game.combo == 5, "15: the rest is no place to build a combo")
+		check(game.dancing == (i < 3), "15: ...but the cat dances there")
 		check(mouse.is_dead, "15: mice a boss called go down with it")
 		check(game.run.splits.size() == i + 1 and is_equal_approx(game.run.splits[i], game.run.clock) and game.safe_phase, "15: its split is kept, and the cat is safe")
 		check(Rush.time_text(game.run.clock) in main.hud.message_body.text, "15: ...and shown")
 		if i < 3:
 			_bars(Runner.RUSH_REST_BARS)
+			check(game.charges == 3, "15: ...and nobody loses charges to the floor of one")
+	_bars(Runner.RUSH_REST_BARS)
 	check(game.run.finished and main.run_summary == null, "15: the fourth boss is the last one")
 	var total = game.run.clock
-	_bars(Runner.CLEARED_BARS)
+	_bars(Runner.CLEARED_BARS - Runner.RUSH_REST_BARS)
 	var texts = func(): return main.run_summary.get_children().filter(func(n): return n is Label).map(func(n): return n.text)
 	check(main.run_summary.get_script() == Card and "NEW BEST TIME!" in texts.call() and "TIME  " + Rush.time_text(total) in texts.call(), "15: the end card shows the time, a new best")
 	check(game.best_rushes.keys() == ["rush4"] and is_equal_approx(game.rush_seconds("rush4"), 46.0), "15: the best time is kept")
 	check(game.planet_records == records and game.unlocked_level == 4 and game.ranks.is_empty() and game.story_complete == keep.story_complete, "15: the story's progress is untouched")
 	check(game.best_scores.get("zoomies", 0) == keep.best_scores.get("zoomies", 0), "15: ...and so is the ZOOMIES RUN's best")
+	check("0:12.0" in texts.call() and "total 0:33.0" in texts.call(), "15: ...and each boss's own time over the total")
+	var again = func(): return main.run_summary.find_child("NewRun", true, false).text
+	check(again.call().begins_with("AGAIN ("), "15: ...with AGAIN for a button")
 	main.run_summary.time = 2.0
 	_press("restart")
 	for i in 4:
@@ -6797,6 +6832,11 @@ func _boss_rush_tests():
 	check("0:12.0" in main._rush_split() and "2.0 s behind your best" in main._rush_split(), "15: a split says how far behind (%s)" % main._rush_split())
 	game.run.splits[0] = 8.5
 	check("1.5 s ahead of your best" in main._rush_split(), "15: ...or ahead")
+	game.score_had_help = true
+	game.best_rushes["rush4_help"] = [5.0]
+	check("3.5 s behind" in main._rush_split(), "15: with help, the best one with help counts too")
+	game.best_rushes.erase("rush4_help")
+	game.score_had_help = false
 	var finish = func(seconds: float, help: bool, hard: bool) -> bool:
 		game.begin_rush(4)
 		game.score_had_help = help
@@ -6823,10 +6863,40 @@ func _boss_rush_tests():
 	cat.is_invulnerable = false
 	cat._safe_left = 0.0
 	cat.hit()
-	check(game.is_game_over and main.run_summary.get_script() == Card and "OUT OF LIVES!" in texts.call() and "TANKY got you: boss 1 of 4" in texts.call(), "15: without lives the rush is over")
+	check(game.is_game_over and main.run_summary.get_script() == Card and "OUT OF LIVES!" in texts.call() and "TANKY got you: boss 1 of 4" in texts.call() and "FROM BOSS 1" in again.call(), "15: without lives the rush is over")
 	var clock = game.run.clock
 	main.level_runner._process(1.0)
 	check(game.run.clock == clock, "15: ...and the clock stops")
+	check(game.session.get("rush_game_overs", 0) >= 1, "15: a lost rush is counted as one")
+	main.run_summary.time = 0.0
+
+	# --- the pause menu, and HARD picked while the rules are up
+	await _start_rush(4)
+	game.set_difficulty("hard")
+	_bars(Runner.RUSH_INTRO_BARS)
+	check(game.run.score_key() == "rush4_hard", "15: HARD picked before the first boss is a HARD rush")
+	game.set_difficulty("normal")
+	game._process(0.01)
+	check(game.run.score_key() == "rush4", "15: ...until it is played on NORMAL")
+	var pause = main.get_node("PauseMenu")
+	pause.toggle()
+	check(pause.restart.visible, "15: the pause menu can restart a rush")
+	game.run.clock = 9.0
+	pause.restart.pressed.emit()
+	for i in 4:
+		await process_frame
+	main = current_scene
+	check(not paused and game.run.clock == 0.0 and game.run.stop == -1, "15: ...from the first boss")
+	# leaving between the last boss and the end card keeps the time
+	game.best_rushes = {}
+	game.run.stop = 3
+	game.run.clock = 50.0
+	game.run.splits.assign([10.0, 20.0, 30.0, 50.0])
+	game.run.finished = true
+	change_scene_to_file("res://scenes/ui/title.tscn")
+	for i in 3:
+		await process_frame
+	check(game.rush_seconds("rush4") == 50.0, "15: leaving before the end card keeps the time")
 	# eight bosses fit on the card
 	await _start_rush(8)
 	game.run.stop = 7

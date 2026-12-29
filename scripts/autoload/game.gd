@@ -570,6 +570,8 @@ func take_treat(id: String) -> void:
 
 # Called when a planet of the run begins (after set_level).
 func start_run_planet() -> void:
+	if run.stop == 0:
+		run.hard = challenge == Challenge.HARD   # still free to choose while the rules or the first card are up
 	add_gun_level(maxi(run.gun_floor() - gun_level, 0))
 	fill_run_charges()
 	if has_treat("stash"):
@@ -579,12 +581,10 @@ func start_run_planet() -> void:
 			set_overdrive(1)   # (also while the last one still burns: that one ends without touching it)
 
 
-# SPELL SNACK: at the start of every planet and every boss.
+# At the start of every planet and every boss: SPELL SNACK, or the one charge of a BOSS RUSH.
 func fill_run_charges() -> void:
-	if has_treat("snack"):
-		add_charge(MAX_CHARGES)
-	elif run is BossRush:
-		add_charge(maxi(BossRush.CHARGES - charges, 0))
+	if run:
+		add_charge(maxi(run.charge_floor() - charges, 0))
 
 
 # The end of a run: the bonus for the lives left (only for a finished one) and the best score. Once per
@@ -611,7 +611,7 @@ func _record_rush() -> bool:
 	if old > 0.0 and run.clock >= old:
 		return false
 	run.gained = maxf(old - run.clock, 0.0)
-	best_rushes[key + ("_help" if run_had_help() else "")] = Array(run.splits)
+	best_rushes[key + ("_help" if run_had_help() else "")] = run.splits.duplicate()
 	save_settings()
 	return true
 
@@ -709,7 +709,7 @@ func let_mouse_through(node: Node) -> void:
 
 
 # A small toast in the top-right (achievements, hat unlocks); works on any screen.
-func toast(title: String, body: String = "", jingle: bool = true):
+func toast(title: String, body: String = "", jingle: bool = true, seconds: float = 3.5):
 	if not is_inside_tree():
 		return
 	var layer = CanvasLayer.new()
@@ -735,7 +735,7 @@ func toast(title: String, body: String = "", jingle: bool = true):
 	if jingle:
 		Sfx.play("jingle", -6.0)
 	var tw = panel.create_tween()
-	tw.tween_interval(3.5)
+	tw.tween_interval(seconds)
 	tw.tween_property(panel, "modulate:a", 0.0, 0.5)
 	tw.tween_callback(func(): layer.queue_free(); _toasts = max(_toasts - 1, 0))
 
@@ -888,6 +888,9 @@ func register_judgement(judgement: int):
 			track("combo_break_miss")
 		combo = 0
 		_charge_yarn_miss()
+	elif safe_phase and run is BossRush:
+		judged.emit(judgement)   # the rest is off the clock: no combo to build there for the next boss
+		return
 	else:
 		_count_grace_hit()
 		_count_yarn_hit()
@@ -1366,6 +1369,8 @@ func record_planet(level_index: int, rank: String):
 	var now = challenge_results()
 	for c in PLANET_CHALLENGES:
 		rec[c] = rec[c] or now[c]
+	if level_index == Levels.count() - 1 and not planet_records.has(key):
+		toast("BOSS RUSH: ALL %d BOSSES!" % BossRush.SIZES[1], "The long one is open, on the title screen", true, 7.0)
 	planet_records[key] = rec
 	if now.no_hit:
 		track("no_hit_planets")
@@ -1382,7 +1387,7 @@ func record_level_clear(level_index: int):
 	var had_run: bool = run_unlocked()
 	unlocked_level = max(unlocked_level, min(level_index + 1, LEVEL_COUNT - 1))
 	if run_unlocked() and not had_run:
-		toast("2 NEW MODES!  On the title screen", "ZOOMIES RUN: %d planets, %d lives, a treat before each planet.\nBOSS RUSH: %d bosses in a row, against the clock" % [ZoomiesRun.STOPS, ZoomiesRun.LIVES, BossRush.SIZES[0]])
+		toast("2 NEW MODES!  On the title screen", "ZOOMIES RUN: %d planets, %d lives, pick treats\nBOSS RUSH: %d bosses in a row, beat the clock" % [ZoomiesRun.STOPS, ZoomiesRun.LIVES, BossRush.SIZES[0]], true, 7.0)
 	record_score("level%d" % (level_index + 1))
 	save_settings()
 

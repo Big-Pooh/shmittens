@@ -2,7 +2,7 @@ extends RunSummary
 
 class_name RushSummary
 
-# The end card of a BOSS RUSH: the time, the best one, and every boss with the clock as it went down.
+# The end card of a BOSS RUSH: the time, the best one, and every boss with its own time and the total.
 # Buttons and keys are RunSummary's.
 
 const WIDTH = 146.0     # of one boss; eight fit on the screen
@@ -21,9 +21,9 @@ func _fill():
 	add_child(TreatPick.line("BOSS RUSH CLEAR!" if rush.finished else "OUT OF LIVES!", 48, UiTheme.GOLD, 60))
 	var where: String = "All %d bosses, with %d %s left" % [rush.size(), Game.lives, "life" if Game.lives == 1 else "lives"] if rush.finished else "%s got you: boss %d of %d" % [BossRush.NAMES[maxi(rush.stop, 0)], maxi(rush.stop, 0) + 1, rush.size()]
 	add_child(TreatPick.line(where, 22, Color(0.9, 0.9, 1), 130))
-	add_child(TreatPick.line("TIME  " + BossRush.time_text(rush.clock), 44, UiTheme.GOLD if rush.finished else Color(0.75, 0.75, 0.9), 172))
+	add_child(TreatPick.line(("TIME  " if rush.finished else "YOU LASTED  ") + BossRush.time_text(rush.clock), 44, UiTheme.GOLD if rush.finished else Color(0.75, 0.75, 0.9), 172))
 	var record: String = Game.rush_best_text(rush.score_key())
-	var best: String = "best " + record if record != "-" else "No best time yet: beat all %d bosses to set one" % rush.size()
+	var best: String = ("best " if rush.finished else "Time to beat, for all %d bosses:  " % rush.size()) + record if record != "-" else "No best time yet: beat all %d bosses to set one" % rush.size()
 	if new_best:
 		best = "NEW BEST TIME WITH HELP!" if Game.run_had_help() else "NEW BEST TIME!"
 		if rush.gained > 0.0:
@@ -46,8 +46,8 @@ func _add_boss(i: int, x: float, down: int):
 	add_child(picture)
 	var texts: Array = [[BossRush.NAMES[rush.planets[i]], 15, UiTheme.CREAM if i < down else Color(0.6, 0.58, 0.7), 396.0]]
 	if i < down:
-		texts.append([BossRush.time_text(rush.splits[i]), 24, UiTheme.GOLD, 420.0])
-		texts.append(["this boss " + BossRush.time_text(rush.splits[i] - (rush.splits[i - 1] if i > 0 else 0.0)), 14, Color(0.8, 0.8, 0.92), 454.0])
+		texts.append([BossRush.time_text(rush.splits[i] - (rush.splits[i - 1] if i > 0 else 0.0)), 24, UiTheme.GOLD, 420.0])
+		texts.append(["total " + BossRush.time_text(rush.splits[i]), 15, Color(0.8, 0.8, 0.92), 454.0])
 	for t in texts:
 		var label = TreatPick.line(t[0], t[1], t[2], t[3], WIDTH)
 		label.position.x = x
@@ -55,8 +55,8 @@ func _add_boss(i: int, x: float, down: int):
 
 
 func _again_text() -> String:
-	return "AGAIN"
+	return "AGAIN" if Game.run.finished else "AGAIN FROM BOSS 1"
 
 
 func _hint() -> String:
-	return "The clock runs only while a boss is on screen"
+	return "The clock stops between bosses"

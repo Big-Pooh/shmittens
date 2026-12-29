@@ -345,9 +345,10 @@ func open_rush():
 	if get_node_or_null("RushPick"):
 		return
 	get_viewport().gui_release_focus()   # ENTER must not press the button again behind the cards
+	var button: Control = find_child("BossRush", true, false)
 	var pick = RushPick.create(sizes)
 	pick.picked.connect(func(bosses): start_rush(int(bosses)))
-	pick.cancelled.connect(start.grab_focus)
+	pick.cancelled.connect(button.grab_focus)
 	add_child(pick)
 
 

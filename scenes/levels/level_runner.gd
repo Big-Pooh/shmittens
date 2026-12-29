@@ -113,7 +113,7 @@ func _process(delta):
 	if state == State.WAVES or state == State.BOSS_INTRO or state == State.BOSS:
 		level_seconds += delta
 	if state == State.BOSS and Game.run is BossRush and not Game.is_game_over:
-		Game.run.clock += delta
+		Game.run.clock += delta / maxf(Engine.time_scale, 0.01)   # not slowed by drawing (see boss_rush.gd)
 
 
 # Endless mode: no level ends; bosses every Endless.BOSS_EVERY waves.
@@ -160,7 +160,7 @@ func _next_run_stop():
 
 
 # BOSS RUSH (backlog 15): the rules for RUSH_INTRO_BARS bars, then boss after boss, each with its usual
-# two-bar warning and RUSH_REST_BARS to breathe before it.
+# warning and a rest of RUSH_REST_BARS before it (the bar it starts in counts as one).
 const RUSH_INTRO_BARS = 3
 const RUSH_REST_BARS = 2
 
@@ -179,6 +179,7 @@ func _start_rush_boss(planet: int):
 	_set_safe(false)
 	level_started.emit(planet)
 	_start_boss_intro()
+	Game.start_cast_grace()   # the next song has its own tempo: a miss while finding it keeps the combo
 
 
 func stop():
@@ -377,13 +378,15 @@ func _on_boss_died(_boss):
 		Game.run.finished = Game.run.is_last_stop()
 		state = State.CLEARED
 		bars_to_wait = CLEARED_BARS if Game.run.finished else WAIT_FOR_PICK
-		if Game.run is BossRush:
-			Game.run.boss_down()
+		Game.run.boss_down()
+		var next_boss: bool = Game.run is BossRush and not Game.run.finished
+		if next_boss:
 			bars_to_wait = RUSH_REST_BARS
+		if Game.run is BossRush:
 			_pop_leftovers()   # (the Cheese Saucer's grunts)
 		_set_safe(true)
 		Conductor.set_layers(2)   # calm while the player reads and picks
-		Game.set_dancing(false)
+		Game.set_dancing(next_boss)   # (the drops fly to the cat, taps earn cheese)
 		level_cleared.emit(level_index)
 		return
 	var ratio = float(Game.level_perfects) / max(Game.level_judged, 1)
