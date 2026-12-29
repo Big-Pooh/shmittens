@@ -2732,3 +2732,46 @@ On the first version the average bot finished 6 of 6 at both lengths; the review
 **Tests:** 1287 passing (23 more than phase 54's 1264).
 
 **Not proven:** no real gamepad, browser or window switch was tried; the tests send the events themselves.
+
+## Phase 56: DAILY RUN, backlog item 15, second slice (auto-iteration loop, branch `auto/2026-12-29-1657-daily-run`)
+**Item:** new content (the last run was a fix): the second half of item 15. No new owner comments.
+
+**Step 0 of this run:** no open loop PRs, nothing to merge.
+
+**Change:**
+- `scripts/daily_run.gd`: `DailyRun` extends `ZoomiesRun` and lives in `Game.run`. Everything comes from the date: 3 planets, 6 of 10 waves and the boss on each, the treats on offer, and a treat of the day (one of the five that change how you play, in turns), owned from the start. 6 lives, gun at least Lv 2, 3, 4, at least 1 spell charge per planet and boss.
+- World 1's planets, or all eight once planet 8 is beaten; the day's first try settles which. Planets go in turns, so two days running never share the first or the last one (all eight), or leave out the same one (world 1).
+- Title card: date, route, treat of the day, today's best, the last seven days as paw prints. End card with the same strip; R or "Restart today's run" plays the same trip again.
+- A try left on the way keeps its score. HARD and scores with help are kept apart, as everywhere. The last 30 days played are kept in the save.
+- Trophy: Cat of the Day, 5 days finished.
+- Runs in general: planets per trip is a field; `Game.begin_next_run()` decides what R does.
+- Scores in runs can't be farmed as before: 20 grazes per wave and 60 per boss score (a turret never leaves), and one dance tap per beat (three taps a beat paid +19,000, nearly four lives' bonus).
+- Also in ZOOMIES RUN: a miss in the first beats of a new planet's song keeps the combo (as in BOSS RUSH), and RELAXED picked in the pause menu just before leaving no longer marks a clean score "with help".
+
+**Decisions:** no streak counter: missing a day should cost nothing. Local only; a shared board needs Steam (owner-only). The score rules are for runs only; the story keeps its own.
+
+**Bot playthroughs:** story (`--runs 4`): all 12 result files byte-identical to main (two noob baselines were missing after the first, overloaded pass and were run again). DAILY RUN, first version, 6 days each:
+
+| Bot | Planets | Home | Minutes | Lives left |
+|---|---|---|---|---|
+| speedrunner, NORMAL | 8 | 6/6 | 3.0-4.0 | 6-8 |
+| average, NORMAL | 8 | 6/6 | 7.1-12.3 | 2-7 |
+| average, NORMAL | world 1 | 6/6 | 6.1-9.6 | 2-5 |
+| noob, NORMAL | 8 | 1/6 | 4.6-12.4 | 0-2 |
+| noob, RELAXED | 8 | 5/6 | 9.2-10.3 | 0-6 |
+| average, HARD | 8 | 0/6 | 3.2-10.1 | 0 |
+
+Final code, 4 days each (the planets of a day changed): average 3/4, noob on RELAXED 4/4.
+
+**Reviewer panel** (6 independent agents on the first version, qa-bug-hunter again on the fixes): first-time-player, godot-code-reviewer, rhythm-specialist, game-balance: merge; senior-game-designer and qa-bug-hunter: fix first. Fixed:
+- senior-game-designer: with all eight planets, 24 days of 2027 had the same planets as the day before. Now in turns.
+- qa-bug-hunter: the wrong "with help" label; one try with the clock set years ahead wiped the history; the end card kept yesterday's texts after midnight; the demo could get a planet it doesn't have. Its re-check: merge, with one more clock case, fixed.
+- game-balance: the graze cap was too loose (60 everywhere) and dance taps paid without limit.
+- godot-code-reviewer: planted mistakes the tests missed; tests added. Stats keys no longer depend on the mode's title.
+- first-time-player: clearer texts (the gift comes on top of your picks, what a gold paw is, quitting keeps the score).
+- rhythm-specialist: the treat on the card hops on every beat; what it does is also shown when a restart skips the card.
+- Not done: the follow-ups under item 15.
+
+**Tests:** 1355 passing (68 more than phase 55's 1287). On an overloaded machine the suite crashed (signal 11) in `_playtest3_tests` for two reviewers, on main too: older, not from this branch.
+
+**Not proven:** no human has played it, no gamepad or browser test. Screenshots of the title, the card, the first pick, the pause menu and the end card were checked.

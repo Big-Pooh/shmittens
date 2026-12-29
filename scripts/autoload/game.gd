@@ -574,11 +574,11 @@ func _log_daily() -> void:
 
 
 # Keeps the last KEEP_DAYS days played and their scores. Counted in days played, not from today: a try
-# with the computer's clock set wrong must not wipe the others.
+# with the computer's clock set wrong must not wipe the others. The day just played always stays.
 func forget_old_days() -> void:
-	var days: Array = daily_log.keys()
+	var days: Array = daily_log.keys().filter(func(day): return day != run.date)
 	days.sort()
-	for old in days.slice(0, maxi(days.size() - DailyRun.KEEP_DAYS, 0)):
+	for old in days.slice(0, maxi(days.size() + 1 - DailyRun.KEEP_DAYS, 0)):
 		daily_log.erase(old)
 		for scores in [best_scores, best_scores_help]:
 			scores.erase(DailyRun.key_for(old, false))

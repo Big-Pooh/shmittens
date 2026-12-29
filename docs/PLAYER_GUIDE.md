@@ -65,6 +65,17 @@ Losing the last life ends the run; R starts a new one. HARD has its own best sco
 
 The four treats with a shape also give a spell charge when you pick them. Every offer has one of the last five while there are any you haven't picked or just turned down.
 
+## Daily Run
+Unlocked by beating planet 4. One short trip a day: 3 planets with 6 waves and the boss on each, **6 lives**, the same all day
+and a new one at midnight. Everybody with the same planets open gets the same one: world 1's planets, or all eight from the
+day after you beat planet 8. The **treat of the day** is one of the last five in the table above and yours from the start, on
+top of the ones you pick. Your gun is at least Lv 2, 3 and 4 on the three planets, and every planet and boss starts with at
+least 1 spell charge. Try it as often as you like: R, or "Restart today's run" in the pause menu, plays the same trip again, and
+your best score of the day counts, also when you leave on the way. HARD has its own. The title's card shows your last seven
+days: a gold paw for a trip you finished, a pink one for a day you played. Missing a day costs nothing. Not in BULLET HELL.
+
+In a Zoomies Run and a Daily Run only 20 grazes per wave (60 per boss) and one dance tap per beat give points.
+
 ## Boss Rush
 Unlocked by beating planet 4. World 1's **4 bosses in a row with 5 lives** for all of them, against the clock; once planet 8
 is beaten, also **all 8 bosses with 9 lives**. No waves and no treats. You meet every boss with a gun of at least Lv 3 and at

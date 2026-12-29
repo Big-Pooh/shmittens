@@ -7199,6 +7199,11 @@ func _daily_run_tests():
 	check(game.daily_log.size() == Daily.KEEP_DAYS and not game.daily_log.has("2025-01-01") and game.daily_log.has("2026-12-02"), "15: only the last 30 days played are kept, also with one far in the future")
 	check(game.best_scores == {"daily_2026-12-28": 7, "zoomies": 8, "level1": 9} and game.best_scores_help == {"daily_2026-12-29": 10}, "15: ...with their scores, and nothing else is lost; help is kept apart")
 	game.score_had_help = false
+	game.begin_daily("2020-01-01")   # the clock set back, with 30 later days kept
+	game.run.stop = 0
+	game.bank_run()
+	check(game.daily_log.has("2020-01-01") and game.daily_log.size() == Daily.KEEP_DAYS, "15: the day just played is always kept")
+	game.end_run()
 	for day in range(2, 8).map(func(i): return Daily.days_before(DAY, i)):
 		game.daily_log.erase(day)
 	check(Strip.create(DAY, Vector2.ZERO).marks() == ["", "", "", "", "", "played", "played"], "15: the week's paw prints")
