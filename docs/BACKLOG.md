@@ -18,7 +18,7 @@ From `docs/audits/2026-12-27.md` (evidence, files and lines there), in the order
      - The stroke ends by itself after 2 s with no warning: fade the trail in the last 0.5 s (first-time player). Brighten the trail on the beat, so the release beat shows at the pen (rhythm).
      - Mice and bosses dance on slowed time, so at 0.3 speed a sway lasts 3 beats and overlaps the next (rhythm, low; `enemy_base.gd` `_anim_beat`).
      - One `Conductor.real_delta(delta)` for the five copies of `delta / max(Engine.time_scale, 0.01)` (code reviewer; with item 38).
-31. `done (PR #NN, AUDIT_LOG phase 53)` **Ask first-time players for a difficulty** (audit 9). At the end of the tutorial (also after TAB) two cards ask "HOW DO YOU WANT TO PLAY?": RELAXED ("NEW TO THIS? START HERE!") or NORMAL. The title's first START shows the same cards with HARD. T (RELAXED) is offered from the first game over on NORMAL, and R says that it brings a little help too.
+31. `done (PR #42, AUDIT_LOG phase 53)` **Ask first-time players for a difficulty** (audit 9). At the end of the tutorial (also after TAB) two cards ask "HOW DO YOU WANT TO PLAY?": RELAXED ("NEW TO THIS? START HERE!") or NORMAL. The title's first START shows the same cards with HARD. T (RELAXED) is offered from the first game over on NORMAL, and R says that it brings a little help too.
    - Follow-ups from the panel (not done):
      - A gamepad has no button for R or T on the game over screen, only START, which goes to the title (game-balance and designer, older; `project.godot` `restart` / `relax`). Do it with item 28.
      - A or D for steering and SPACE on the next beat can pick a card once the 1.5 s guard is over: ignore SPACE for one beat after choosing (rhythm, low; also the treat cards).
