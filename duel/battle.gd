@@ -33,7 +33,7 @@ const CONSTELLATIONS: Array = [
 	[Vector2(330, 180), Vector2(960, 180), Vector2(330, 480), Vector2(960, 480)],
 ]
 const CALL_NOTES: int = 5            # CALL THE TUNE: how many notes the cat may play
-const CALL_GRID: Array[float] = [0.42, 0.38, 0.32]   # how far from a circle a tap may be, in half beats
+const CALL_GRID: Array[float] = [0.42, 0.38, 0.36]   # how far from a circle a tap may be, in half beats
 const CALL_TUNE: Array[int] = [0, 3, 2, 5, 3, 7, 5, 8]   # the pitch of every half beat: any rhythm sounds like a tune
 const SOLO_TAPS: Array[float] = [8.0, 9.0, 10.0, 10.5, 11.0, 11.5]
 
@@ -565,7 +565,7 @@ func _over_cat() -> Vector2:
 
 
 func _lose_heart() -> void:
-	if encore:
+	if encore or (in_boss and hp <= 0.0):
 		return
 	hearts -= 1
 	if hearts <= 0 and not over:
@@ -1035,7 +1035,7 @@ func _copy_sound(note: Dictionary) -> void:
 
 
 func _copy(note: Dictionary) -> void:
-	if turn != "theirs" or not is_instance_valid(boss):
+	if mode != "call" or over or hp <= 0.0 or not is_instance_valid(boss):   # not by turn: a long frame may skip its start
 		return
 	if note.w != "ba":
 		_sing(note)

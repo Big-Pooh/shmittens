@@ -379,9 +379,9 @@ func _call() -> void:
 				check(b.notes.map(func(x): return x.b) == [0.0, 0.5, 1.0, 2.5] and b.call_left == 1, "taps on the grid become the cat's tune, the same spot counts once")
 				check(b.hp < 100.0 and b.stats.perfect == 0 and b.combo == 0, "they hurt the boss, and leave the accuracy alone")
 				var hp = b.hp
-				b.turn = "theirs"
 				b.cat_pos = b.CAT_HOME
-				b._copy(b.notes[0])
+				b._copy(b.notes[0])   # still in "mine": a long frame must not swallow the first note
+				b.turn = "theirs"
 				check(b.notes[0].state == "sung" and not b.bullets.is_empty() and b.hp == hp, "the boss copies a note on the beat: bullets")
 				b.bullets.clear()
 				b._copy(b.notes[1])
@@ -391,6 +391,11 @@ func _call() -> void:
 				for k in 60:
 					b.tap(100.0 + k * 0.11 / s)
 				check(b.notes.size() < 5 and b.call_left == 0, "mashing runs out of notes (%d landed)" % b.notes.size())
+				b.hp = 0.0
+				b.hearts = 1
+				b._lose_heart()
+				check(b.hearts == 1 and not b.over, "a beaten boss can't knock the cat out any more")
+				b.hp = 50.0
 			"sloppy":
 				b.tap(100.25)
 				check(b.notes.is_empty() and b.call_left == 4 and b.hp == 100.0, "a tap off the grid wastes a note")
