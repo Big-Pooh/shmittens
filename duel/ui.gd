@@ -60,14 +60,15 @@ func pop(t: String, p: Vector2, color: Color, size: int, life: float) -> void:
 
 
 # What went wrong with a tap, just over the bar: only the newest one, they would pile up.
-func hint(t: String, color: Color, size: int, life: float) -> void:
+# stays: a hit doesn't clear it.
+func hint(t: String, color: Color, size: int, life: float, stays: bool = false) -> void:
 	unhint()
 	pop(t, Vector2(640, 540), color, size, life)
-	pops[-1].hint = true
+	pops[-1].stays = stays
 
 
-func unhint() -> void:
-	pops = pops.filter(func(p): return not p.has("hint"))
+func unhint(all: bool = true) -> void:
+	pops = pops.filter(func(p): return not p.has("stays") or (p.stays and not all))
 
 
 func big(t: String, b: float, length: float, color: Color, sub: String = "") -> void:

@@ -382,7 +382,8 @@ func _phrase(tune: Array, length: float = 4.0, how: String = "") -> void:
 	for note in tune:
 		if note.state == "sung" and not note.fake:
 			_miss(note, laugh)   # they all end here: one buzz is enough
-			laugh = false
+			if note.state == "miss":   # not one SECOND CHANCE forgave
+				laugh = false
 	_judge_turn()
 	_tune_in()
 	turn = ""
@@ -675,7 +676,7 @@ func tap(b: float = -INF) -> void:
 		song.play("buzz", -8.0)
 		if best != null and best.fake and gap <= good_window():
 			best.state = "miss"
-			ui.hint("FAKED OUT! Skip the red crosses", PINK, 38, 1.1)
+			ui.hint("FAKED OUT! Skip the red crosses", PINK, 38, 1.1, true)
 		else:
 			var word = "no note there"
 			if best != null and gap < 0.45:
@@ -685,7 +686,7 @@ func tap(b: float = -INF) -> void:
 				word = "Slow down! One tap for each note"
 			ui.hint(word, Color(0.88, 0.83, 0.95), 38, 0.8)
 		return
-	ui.unhint()
+	ui.unhint(false)
 	best.got = "perfect" if gap <= PERFECT else "good"
 	best.at = b
 	if best.hold > 0.0:

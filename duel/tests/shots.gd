@@ -64,8 +64,9 @@ func _go():
 				var b = g.battle
 				if b == null or shot > 5: break
 				b.hearts = 5
-				if b.turn == "mine" and (b.breath <= 1 or b.winded) and f % 14 == 0: shot += 1; await snap("breath_p%d_%s_%d" % [job[0] + 1, job[1], f])
-		var r = {"won": true, "planet": 3, "kind": "planet", "score": 5318, "accuracy": 0.46, "stats": {"perfect_turns": 0, "best_combo": 4, "winded": 9}, "stars": 1, "kos": 1, "at_boss": true, "side_b": false, "encore": false, "powers": []}
+				if shot > 1 and b.turn == "" and f % 14 == 0 and g.ui.pops.any(func(p): return "HEART" in p.t): shot = 9; await snap("breath_p%d_%s_end" % [job[0] + 1, job[1]])
+				if shot < 5 and b.turn == "mine" and (b.breath <= 1 or b.winded) and f % 14 == 0: shot += 1; await snap("breath_p%d_%s_%d" % [job[0] + 1, job[1], f])
+		var r = {"won": true, "planet": 3, "kind": "planet", "score": 5318, "accuracy": 0.46, "stats": {"perfect_turns": 0, "best_combo": 4, "winded": 9, "extra": 21}, "stars": 1, "kos": 1, "at_boss": true, "side_b": false, "encore": false, "powers": []}
 		g._end_fight(); g.ui.clear(); g.result = r; g.better = false
 		for s in ["results", "ko"]:
 			g.show_screen(s); await wait(200); await snap("breath_" + s)
