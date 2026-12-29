@@ -461,8 +461,16 @@ func _screens() -> void:
 func _top() -> void:
 	var U = load("res://duel/ui.gd")
 	var bar = U.BOSS_BAR.grow(3.0)
+	Save.data.level = 0
+	g.kos = 9
+	g.bot = {}
+	g.fight("planet", {"powers": ["lives"]})
+	var most: int = g.battle.hearts_max
+	g.kos = 0
+	Save.data.level = 1
+	check(most == 14, "CHILL, NINE LIVES and three knock-outs: 14 hearts, the most there can be")
 	var fine = true
-	for of in range(1, 15):   # CHILL 8, NINE LIVES 3, knock-outs 3
+	for of in range(1, most + 1):
 		var seen: Array = []
 		for i in of:
 			var h = U.heart_at(i, of)
@@ -472,6 +480,7 @@ func _top() -> void:
 			seen.append(box)
 	check(fine, "1 to 14 hearts: all to be seen, left of the boss's bar and over the POWER SOLO")
 	check(U.heart_at(4, 5)[0].y == U.heart_at(0, 5)[0].y and U.heart_at(0, 5)[1] == 1.0, "a normal fight has one row of big hearts")
+	fine = true
 	var friend = Rect2(105 - 40, 130, 80, 80)   # the first backup singer, with its sway
 	for job in [["planet", 2], ["jam", 4]]:   # the most power-ups you can have there
 		for i in job[1]:
@@ -499,6 +508,14 @@ func _top() -> void:
 	u.say("boss", "x".repeat(50), g.song.beat(), 4.0)
 	await frames(2)
 	check(y == 168.0 and u.big_y(u.bigs[-1], g.battle) == y, "a headline keeps its usual place without a bubble, and never jumps")
+	g._end_fight()
+	g.planet = 0
+	g.fight("planet", {"powers": []})
+	g.battle.next_beat = 4.0
+	g.battle._phrase(Worlds.parse("0.3.5..."), 4.0, "blind")
+	u.say("boss", "x".repeat(50), 0.0, 8.0)
+	await g.battle.until(4.2)
+	check(u.says.is_empty() and u.bigs.any(func(x): return x.t == "LISTEN!" and x.lower == 0.0), "how to play a tune comes before his last remark, in its usual place")
 	g._end_fight()
 	g.planet = 0
 

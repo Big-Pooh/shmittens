@@ -358,6 +358,8 @@ func _phrase(tune: Array, length: float = 4.0, how: String = "") -> void:
 		at(b0 + length + k, func(): song.play("perfect", 0.0, false, true), true)
 		if k > 0 or count < 4:
 			at(b0 + length + k, func(): ui.pop(str(count - k), Vector2(640, 470), MINT, 90, 0.5))
+	if how != "":
+		ui.says.clear()   # how to play this one matters more than his last remark, and keeps its high place
 	if how == "blind":   # said before the tune, while there is still something to listen to
 		ui.big("LISTEN!", b0 - 0.5, 3.4, ICE, "You will play this one by ear")
 	elif how == "reverse":
@@ -1244,7 +1246,7 @@ func _finale() -> void:
 			_burst(boss.position + Vector2(rng.randf_range(-90, 90), rng.randf_range(-90, 90)), [PINK, GOLD, MINT][k % 3], 30)
 			song.play("explode", -10.0))
 	song.mix({"drums_a": 1.0, "bass_a": 1.0, "lead_a": 1.0})
-	ui.big("DUEL WON!", b0 + 0.3, 3.4, GOLD, "Beaten by YOUR tune!" if own_turn else "")
+	ui.big("DUEL WON!", b0 + 0.3, 3.1, GOLD, "Beaten by YOUR tune!" if own_turn else "")
 	own_turn = false
 	await until(b0 + 3.5)
 	boss.sway = 4.0

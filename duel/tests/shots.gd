@@ -86,7 +86,7 @@ func _go():
 	if "hud" in what:   # the fullest top of the screen there can be, the fewest hearts, the jam, and the finale's words (PLANET=1-8)
 		g.bot = {"sd": 0.0, "miss": 0.0, "dodge": 1.0, "seed": 4}
 		for job in [["full", 0, 3, ["singers", "lives"]], ["ten", 0, 2, ["tiny"]], ["nine", 0, 1, []], ["low", 2, 3, []], ["jam", 0, 0, ["lives", "chance", "metronome", "tiny"]], ["finale", 1, 0, []]]:   # name, level, knock-outs, power-ups
-			S.data.level = job[1]; g.kos = job[2]; g.planet = maxi(int(OS.get_environment("PLANET")), 5) - 1 if job[0] != "finale" else maxi(int(OS.get_environment("PLANET")), 1) - 1
+			S.data.level = job[1]; g.kos = job[2]; g.planet = maxi(int(OS.get_environment("PLANET")), 5) - 1 if job[0] != "finale" else (int(OS.get_environment("PLANET")) if OS.get_environment("PLANET") != "" else 4) - 1   # 4: the longest words
 			g.fight("jam" if job[0] == "jam" else "planet", {"powers": job[3]})
 			var b = g.battle
 			if job[0] == "jam": b.powers.assign(job[3]); b.hearts_max = 11

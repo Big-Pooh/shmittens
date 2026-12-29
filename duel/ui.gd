@@ -519,7 +519,7 @@ static func heart_at(i: int, of: int) -> Array:
 
 # The power-ups you have: right of the POWER SOLO bar, over the backup singers. The jam has no such bar.
 static func power_at(i: int, kind: String) -> Vector2:
-	return Vector2((302 if kind == "planet" else 46) + i * 44, 86)
+	return Vector2(302 + i * 44, 86) if kind == "planet" else Vector2(46 + i * 44, 94)
 
 
 func _hud(f) -> void:
@@ -527,7 +527,7 @@ func _hud(f) -> void:
 		var place = heart_at(i, f.hearts_max)
 		var p: Vector2 = place[0]
 		var s: float = place[1]
-		var col = Color(1, 0.38, 0.5) if i < f.hearts else Color(1, 1, 1, 0.16)
+		var col = Color(1, 0.38, 0.5) if i < f.hearts else Color(0.33, 0.28, 0.42)   # solid: its three parts overlap
 		if f.hearts == 1 and i == 0:
 			p.y += sin(beat * TAU) * 3.0
 		draw_circle(p + Vector2(-7, -4) * s, 9 * s, col)
