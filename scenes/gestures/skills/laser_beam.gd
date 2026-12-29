@@ -25,6 +25,9 @@ var damage = DAMAGE
 var duration = DURATION
 var time = 0.0
 var already_hit = {}
+# CROSS SLASH (a ZOOMIES RUN treat): a slash that waits, as a thin line, for this beat. -1 = cuts at once.
+var on_beat: int = -1
+const WAIT_MAX = 2.0   # s: the music stopped or changed under it, so its beat never comes
 
 
 static func create(from: Node2D, dir: Vector2, empowered: bool) -> LaserBeam:
@@ -53,6 +56,34 @@ static func slash(start: Vector2, end: Vector2, empowered: bool) -> LaserBeam:
 	return beam
 
 
+# The second cut of CROSS SLASH: through the middle of the first, at a right angle, on the next beat.
+# (A release just before a beat belongs to that beat, as in Conductor.judge.)
+static func cross(start: Vector2, end: Vector2, empowered: bool) -> LaserBeam:
+	var middle = (start + end) / 2.0
+	var side = (end - start).orthogonal() / 2.0
+	var beam = slash(middle - side, middle + side, empowered)
+	beam.on_beat = int(round(Conductor.beat_position())) + 1
+	return beam
+
+
+# Still waiting for its beat.
+func _waits(delta: float) -> bool:
+	if on_beat < 0:
+		return false
+	time += delta
+	if time > WAIT_MAX or Conductor.beat_position() < on_beat - 2.0:
+		queue_free()
+	elif Conductor.beat_position() >= on_beat:
+		on_beat = -1
+		time = 0.0
+		Sfx.play("laser", -3.0)
+		Game.shake(5.0)
+		Game.track("cross_slashes")
+		return false
+	queue_redraw()
+	return true
+
+
 func _ready():
 	z_index = 20
 	rotation = direction.angle()
@@ -69,6 +100,8 @@ func distance_to_beam(p: Vector2) -> float:
 
 
 func _process(delta):
+	if _waits(delta):
+		return
 	time += delta
 	if is_instance_valid(source):
 		global_position = source.global_position
@@ -87,6 +120,9 @@ func _process(delta):
 
 
 func _draw():
+	if on_beat >= 0:
+		draw_dashed_line(Vector2(-SLASH_HALF_LENGTH, 0), Vector2(SLASH_HALF_LENGTH, 0), Color(COLOR, 0.8), 3.0, 14.0)
+		return
 	var fade = 1.0 - clamp(time / duration, 0.0, 1.0)
 	var flicker = 0.85 + 0.15 * sin(time * 80.0)
 	var start = -SLASH_HALF_LENGTH if both_ways else 0.0

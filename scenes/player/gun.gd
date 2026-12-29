@@ -165,6 +165,20 @@ func click():
 	fire(CLICK_DAMAGE * JUDGEMENT_DAMAGE[judgement], judgement)
 	if judgement == Conductor.Judgement.PERFECT:
 		Sfx.play("perfect", -10.0)
+		if Game.has_treat("one"):
+			_throw_big_one()
+
+
+# THE BIG ONE (a ZOOMIES RUN treat): once per bar, a PERFECT shot on its first beat.
+var _big_one_beat: int = -1
+
+func _throw_big_one():
+	var beat_index = int(round(Conductor.beat_position()))
+	if beat_index % Conductor.BEATS_PER_BAR != 0 or beat_index == _big_one_beat:
+		return
+	_big_one_beat = beat_index
+	var aim = Game.aim_override if Game.aim_override != null else get_global_mouse_position()
+	get_tree().current_scene.add_child(YarnBall.create(global_position, aim - global_position))
 
 
 func fire(damage: float = CLICK_DAMAGE, judgement: int = -1):

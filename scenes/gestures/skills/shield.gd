@@ -11,12 +11,14 @@ const COLOR = Color(0.4, 1.0, 0.6)
 
 var duration = DURATION
 var time = 0.0
+var fish_left = 0   # FISH BOWL (a ZOOMIES RUN treat): blocked bullets become homing fish
 
 
 static func create(empowered: bool) -> Shield:
 	var shield = Shield.new()
 	shield.duration = DURATION * (1.5 if empowered else 1.0) * Game.spell_power
 	shield.name = "Shield"
+	shield.fish_left = ZoomiesRun.BOWL_FISH if Game.has_treat("bowl") else 0
 	return shield
 
 
@@ -35,11 +37,23 @@ func is_active() -> bool:
 func _process(delta):
 	time += delta
 	for shot in get_tree().get_nodes_in_group("enemy_shots"):
-		if shot.global_position.distance_to(global_position) <= RADIUS:
+		if shot.global_position.distance_to(global_position) <= RADIUS and not shot.is_queued_for_deletion():
 			shot.queue_free()
+			if fish_left > 0:
+				_throw_fish(shot.global_position)
 	queue_redraw()
 	if time >= duration:
 		queue_free()
+
+
+func _throw_fish(at: Vector2):
+	if get_tree().get_nodes_in_group("enemies").is_empty():
+		return
+	fish_left -= 1
+	# it leaves the way the bullet came in, then turns toward the nearest mouse
+	get_tree().current_scene.add_child(PlayerShot.create(at, at - global_position, ZoomiesRun.BOWL_DAMAGE, -1, PlayerShot.Kind.FISH))
+	Sfx.play("shoot_fish", -8.0)
+	Game.track("bowl_fish")
 
 
 func _draw():

@@ -547,6 +547,8 @@ func take_treat(id: String) -> void:
 		add_cheese(0)   # the meter is shorter now: it may already be full
 	elif id == "yarn":
 		add_gun_level(ZoomiesRun.YARN_LEVELS)
+	elif ZoomiesRun.TREATS[id].has("spell"):
+		add_charge()   # to try it at once
 
 
 # Called when a planet of the run begins (after set_level).

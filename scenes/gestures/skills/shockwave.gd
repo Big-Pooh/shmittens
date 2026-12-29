@@ -22,6 +22,7 @@ var damage = DAMAGE
 var radius = 0.0
 var time = 0.0
 var already_hit = {}
+var cheese_left = 0   # CHEESE WHIRL (a ZOOMIES RUN treat): bullets it still turns into cheese
 
 
 # drawn_radius < 0: full size (used when no stroke is available)
@@ -32,6 +33,7 @@ static func create(at: Vector2, empowered: bool, drawn_radius: float = -1.0) -> 
 	var r = RADIUS if drawn_radius < 0.0 else clamp(drawn_radius * DRAWN_SCALE, MIN_RADIUS, RADIUS)
 	wave.max_radius = r * (EMPOWERED_RADIUS if empowered else 1.0)
 	wave.damage = DAMAGE * boost * Game.spell_power
+	wave.cheese_left = ZoomiesRun.WHIRL_CHEESE if Game.has_treat("whirl") else 0
 	return wave
 
 
@@ -50,8 +52,12 @@ func _process(delta):
 			already_hit[enemy] = true
 			enemy.take_skill_damage(damage, "shockwave")
 	for shot in get_tree().get_nodes_in_group("enemy_shots"):
-		if shot.global_position.distance_to(global_position) <= radius:
+		if shot.global_position.distance_to(global_position) <= radius and not shot.is_queued_for_deletion():
 			shot.queue_free()
+			if cheese_left > 0 and shot.edible() and Game.SCREEN.has_point(shot.global_position):
+				cheese_left -= 1
+				get_tree().current_scene.add_child(Pickup.create(Pickup.Type.CHEESE, shot.global_position))
+				Game.track("whirl_cheese")
 	queue_redraw()
 	if t >= 1.0:
 		queue_free()

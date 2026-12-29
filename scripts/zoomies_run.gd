@@ -32,6 +32,13 @@ const TREATS = {
 	"yarn": {"name": "YARN KNOT", "text": "+2 gun levels now, and getting hit never costs you one"},
 	"snack": {"name": "SPELL SNACK", "text": "3 spell charges at the start of every planet and every boss"},
 	"stash": {"name": "CATNIP STASH", "text": "You start every planet with an OVERDRIVE ready: a giant rainbow beam (press %s)"},
+	# Slice 2: treats that change how you play. "spell": the spell it changes (its shape is on the card);
+	# picking one also gives a spell charge, so it can be tried at once.
+	"cross": {"name": "CROSS SLASH", "spell": "laser", "text": "LINE SLASH cuts a second time on the next beat, across the first cut"},
+	"whirl": {"name": "CHEESE WHIRL", "spell": "shockwave", "text": "CIRCLE BURST turns up to 5 of the bullets it catches into cheese"},
+	"bowl": {"name": "FISH BOWL", "spell": "shield", "text": "TRIANGLE SHIELD turns the bullets it blocks into fish that chase mice"},
+	"wire": {"name": "LIVE WIRE", "spell": "lightning", "text": "ZIGZAG BOLT stays where you drew it and zaps mice on the next 8 beats"},
+	"one": {"name": "THE BIG ONE", "text": "A PERFECT shot on the first beat of a bar (the gold one) also throws a giant ball of yarn"},
 }
 const MILK_LIVES = 2
 const CLAWS_DAMAGE = 1.25
@@ -42,6 +49,9 @@ const FEVER_EVERY = 12
 const FEVER_REST_BEATS = 10     # ...but never again sooner than this: 8 beats on, 4 off at best, also with double taps
 const YARN_LEVELS = 2
 const BUBBLE_SECONDS = 20.0
+const WHIRL_CHEESE = 5          # per circle: a third of the charge it cost (spells must not pay for themselves)
+const BOWL_FISH = 12            # per shield
+const BOWL_DAMAGE = 1.5         # per fish
 
 var run_seed: int = 0
 var planets: Array[int] = []        # level index of each stop
@@ -132,6 +142,8 @@ func score_key() -> String:
 # What the treat's card says (with the key of the device in use).
 static func describe(treat: String) -> String:
 	var text: String = TREATS[treat].text
+	if TREATS[treat].has("spell"):
+		return "%s  %s" % [Game.SPELL_ICONS[TREATS[treat].spell], text]
 	return text % Game.btn("F", "Y") if "%s" in text else text
 
 
