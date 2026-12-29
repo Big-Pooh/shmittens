@@ -255,6 +255,7 @@ func _run():
 	await _beat_marks_tests()
 	await _interrupted_drawing_tests()
 	await _focus_pause_tests()
+	await _trained_mice_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -262,6 +263,8 @@ func _run():
 		var f = FileAccess.open("user://settings.cfg", FileAccess.WRITE)
 		f.store_string(settings_snapshot)
 		f.close()
+	else:   # a fresh machine: this run's half-made records would trip the next run
+		DirAccess.remove_absolute("user://settings.cfg")
 	print("%d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)
 
@@ -3774,6 +3777,7 @@ func _twist_tests():
 	for s in get_nodes_in_group("enemy_shots"):
 		s.queue_free()
 	await frames(1)
+	d.beats_alive = 4   # (a mouse that just landed doesn't: _trained_mice_tests)
 	PT.on_bar(7)
 	check(game.twist_double, "every 4th bar is a double-time bar")
 	var x = d.position.x
@@ -7895,3 +7899,307 @@ func _interrupted_drawing_tests():
 	pause.toggle()
 	await _start_main()
 	check(not main.get_node("GestureInput").drawing and Engine.time_scale == 1.0, "32: a scene change right after it is harmless")
+
+
+# ---------------------------------------------------------------- Backlog 2: mice that learn
+
+# One 8th of the song for the mice in the scene, in the order the Conductor sends it.
+func _eighth(n: int):
+	var conductor = root.get_node("Conductor")
+	if n % 2 == 0:
+		conductor.beat.emit(n / 2)
+	conductor.eighth.emit(n)
+
+
+# A lone gunner or dasher, landed, trained or not.
+func _mouse(kind: String, at: Vector2, trained: bool):
+	var mouse = load("res://scenes/enemies/%s.tscn" % kind).instantiate()
+	mouse.trained = trained
+	mouse.drops = false
+	mouse.position = at
+	main.add_child(mouse)
+	return mouse
+
+
+# The 8ths (counted from the first) on which the gunners fire, one entry per bullet.
+func _gunner_steps(first: int, count: int) -> Array:
+	var steps = []
+	for n in range(first, first + count):
+		var before = _shot_ids()
+		_eighth(n)
+		for shot in get_nodes_in_group("enemy_shots"):
+			if not before.has(shot.get_instance_id()) and shot.source.begins_with("gunner"):
+				steps.append(n - first)
+	return steps
+
+
+func _warning_lines() -> Array:
+	return main.get_children().filter(func(node): return node.get_script() == EnemyBeam and not node.is_queued_for_deletion())
+
+
+func _trained_mice_tests():
+	var Tricks = load("res://scripts/mouse_tricks.gd")
+	await _start_main()
+	await _clear_world()
+	var conductor = root.get_node("Conductor")
+	conductor.stop()   # only the beats sent here
+	main.level_runner.stop()
+	var keep = [game.assist, game.tips_seen.duplicate(), game.level]
+	game.assist = 0
+	game.set_twist("")
+	cat.position = Vector2(200, 360)
+	await frames(2)
+
+	# who is trained: nobody in world 1 or before planet 5's mid-boss, and planet 8 has only trained ones
+	var first_seen = {}
+	var kinds_ok = true
+	for i in Levels.LEVELS.size():
+		for w in Levels.LEVELS[i].waves.size():
+			for group in Levels.LEVELS[i].waves[w]:
+				if group.has("trained"):
+					first_seen.get_or_add(group.enemy, [i + 1, w + 1])
+					kinds_ok = kinds_ok and Tricks.HINTS.has(group.enemy) and group.trained in ["half", "all"]
+				elif i >= 5 and Tricks.HINTS.has(group.enemy):
+					kinds_ok = false
+	check(first_seen == {"dasher": [5, 6], "gunner": [5, 7]}, "2: dashers learn first, then gunners, one wave each after planet 5's mid-boss (%s)" % [first_seen])
+	check(kinds_ok, "2: only gunners and dashers are trained, and from planet 6 on every group of them has some")
+	var count = func(group):
+		var made = Levels.create_group(group)
+		var wearing = made.map(func(e): return e.trained)
+		for e in made:
+			e.free()
+		return wearing
+	var five = {"enemy": "gunner", "formation": "v", "count": 5, "health": 3}
+	check(count.call(five) == [false, false, false, false, false], "2: a group without the mark is as before")
+	check(count.call(five.merged({"trained": "half"})) == [false, true, false, true, false], "2: half = every second mouse")
+	check(count.call(five.merged({"trained": "all"})) == [true, true, true, true, true], "2: all = everyone")
+	game.assist = 1
+	check(count.call(five.merged({"trained": "all"})).all(func(t): return t), "2: one level of help keeps the tricks")
+	game.assist = 2
+	check(not count.call(five.merged({"trained": "all"})).any(func(t): return t), "2: none after two game overs on a planet")
+	game.assist = 0
+
+	# the headband: on trained mice only, both frames, flashing with the mouse
+	var plain = _mouse("gunner", Vector2(1000, 200), false)
+	var gunner = _mouse("gunner", Vector2(1000, 360), true)
+	check(plain.band == null and gunner.band.get_parent() == gunner.sprite and gunner.band.texture == Tricks.BAND, "2: a trained mouse wears a headband")
+	gunner._anim_beat(1)
+	check(gunner.band.texture == Tricks.BAND_B, "2: its tails flick on the beat")
+
+	# gunner: 3 bullets a bar either way, together on the downbeat or one by one on the off-beats
+	conductor.beat.disconnect(gunner._on_conductor_beat)   # (one mouse at a time hears the song)
+	var fan = _gunner_steps(64, 16)
+	conductor.beat.connect(gunner._on_conductor_beat)
+	conductor.beat.disconnect(plain._on_conductor_beat)
+	check(fan == [0, 0, 0, 8, 8, 8], "2: a plain gunner still fires its fan on the downbeat (%s)" % [fan])
+	var burst = _gunner_steps(64, 16)
+	check(burst == [1, 3, 5, 9, 11, 13], "2: a trained one fires the same 3 one by one on the off-beats (%s)" % [burst])
+	await _clear_shots()
+	# each bullet is aimed anew, at the same speed as the fan's
+	_eighth(80)
+	_eighth(81)
+	var high = get_nodes_in_group("enemy_shots").filter(func(s): return not s.is_queued_for_deletion())
+	cat.position = Vector2(200, 650)
+	_eighth(82)
+	_eighth(83)
+	var shots = get_nodes_in_group("enemy_shots").filter(func(s): return not s.is_queued_for_deletion())
+	check(high.size() == 1 and shots.size() == 2 and absf(shots[0].velocity.y) < 5.0 and shots[1].velocity.y > 50.0, "2: each bullet flies to where the cat is now")
+	check(is_equal_approx(shots[1].velocity.length(), gunner.SHOT_SPEED * game.shot_speed_factor()) and shots[1].source == "gunner.burst", "2: at the usual speed, under its own name")
+	cat.position = Vector2(200, 360)
+	await _clear_shots()
+	# a mouse that lands in the middle of a bar waits for the next downbeat
+	gunner.burst_bar = -1
+	check(_gunner_steps(91, 5) == [], "2: no burst without its downbeat")
+	# a hitch: the Conductor sends the new bar's downbeat before the old bar's last 8th
+	conductor.beat.emit(48)
+	conductor.eighth.emit(95)
+	conductor.eighth.emit(96)
+	check(_gunner_steps(97, 7) == [0, 2, 4], "2: a hitch over the bar line doesn't swallow the burst")
+	# ...or it skips the end of a bar, and the next one is a quiet one
+	game.assist = 1
+	check(_gunner_steps(96, 2) == [1] and _gunner_steps(104, 8) == [], "2: a burst that was cut short doesn't go on in a quiet bar")
+	game.assist = 0
+	gunner.sprite.modulate = Color.WHITE
+	_eighth(110)
+	check(gunner.sprite.modulate != Color.WHITE, "2: it flashes on the beat before, like the plain ones")
+	# help: every other bar, like the plain ones
+	game.assist = 1
+	check(_gunner_steps(96, 16) == [1, 3, 5], "2: with help it also rests every other bar")
+	game.assist = 0
+	# NEON NIBBLE's double-time bars: twice the bullets, as for the plain ones (6 in the bar)
+	game.twist = "double_time"
+	game.twist_double = true
+	conductor.eighth.connect(gunner._double_time_eighth)
+	var double = _gunner_steps(128, 8)
+	check(double == [1, 2, 3, 4, 5, 6], "2: in a double-time bar it fires on every 8th, 6 in all (%s)" % [double])
+	var x0 = gunner.position.x
+	game.twist_double = false
+	game.set_twist("")
+	check(_gunner_steps(136, 8) == [1, 3, 5] and gunner.position.x == x0, "2: the next bar is a normal one again")
+	var wind: float = load("res://scripts/planet_twists.gd").WIND
+	# into the wind (planet 8): a plain bullet drifts past a cat that stands still, a trained one hits her
+	game.twist = "winds"
+	for flow in [-1, 0, 1]:
+		game.twist_flow = flow
+		var to_cat: Vector2 = cat.global_position - gunner.global_position
+		var speed: float = gunner.SHOT_SPEED * game.shot_speed_factor()
+		var miss = func(mouse):
+			var t: float = absf(to_cat.x) / absf(cos(mouse._aim()) * speed)
+			return absf(mouse.global_position.y + sin(mouse._aim()) * speed * t + 0.5 * wind * flow * t * t - cat.global_position.y)
+		plain.position = gunner.position
+		check(miss.call(gunner) < 6.0 and (flow == 0 or miss.call(plain) > 60.0), "2: trained gunners aim into the wind (%d: %.0f, plain %.0f px off)" % [flow, miss.call(gunner), miss.call(plain)])
+	game.twist_flow = 0
+	game.set_twist("")
+	# popped in the middle of a burst: the rest doesn't come
+	_eighth(144)
+	gunner.die()
+	check(_gunner_steps(145, 7) == [], "2: a popped gunner's burst ends")
+	plain.queue_free()
+	await _clear_shots()
+	# DOUBLE TIME (older): mice that land on the downbeat of a double-time bar don't shoot before a warning
+	game.twist = "double_time"
+	game.twist_double = true
+	var fresh = _mouse("gunner", Vector2(1000, 360), false)
+	await frames(1)
+	conductor.eighth.emit(153)
+	check(_count("enemy_shots") == 0, "2: mice that just landed don't attack on the off-beat, unwarned")
+	fresh.beats_alive = 4
+	conductor.eighth.emit(153)
+	check(_count("enemy_shots") == 3, "2: ...later they do")
+	fresh.queue_free()
+	game.twist_double = false
+	game.set_twist("")
+	await _clear_shots()
+
+	# dasher: the first charge is a feint, the second line lasts as long as the first
+	for help in [0, 1]:
+		game.assist = help
+		var warn: int = game.warning_beats(2)
+		cat.position = Vector2(200, 300)
+		var dasher = _mouse("dasher", Vector2(1150, 300), true)
+		await frames(2)
+		dasher.beats_alive = 4
+		var beats = []   # what happens on each beat, from the first line on
+		for n in range(4 - warn, 12):
+			var lines = _warning_lines()
+			dasher.sprite.modulate = Color.WHITE
+			dasher.on_beat(n)
+			var new_lines = _warning_lines().filter(func(line): return not lines.has(line))
+			beats.append("dash" if dasher.dashing else ("line" if not new_lines.is_empty() else ("feint" if dasher.feint_beat == 0 else "")))
+			if n == 4:
+				check(_warning_lines().is_empty(), "2: the dashed lines are gone with the feint")
+				cat.position = Vector2(200, 480)   # she dodged the first line
+			if not new_lines.is_empty():
+				check(dasher.sprite.modulate != Color.WHITE, "2: every line comes with a flash")
+				check(is_equal_approx(new_lines[0].warn_time, warn * conductor.seconds_per_beat) and new_lines[0].active_time == 0.0, "2: every line warns for %d beats" % warn)
+				check(new_lines[0].bluff == (n < 4), "2: only the first line is dashed")
+				if n > 4:
+					check(is_equal_approx(new_lines[0].position.y, 480.0), "2: the second line is on the cat's new row")
+			if dasher.dashing:
+				break
+		var expected = ["line"]
+		for i in warn - 1:
+			expected.append("")
+		expected.append_array(["feint", "line"])
+		for i in warn - 1:
+			expected.append("")
+		expected.append("dash")
+		check(beats == expected, "2: line, feint, second line, charge (%s)" % [beats])
+		dasher.queue_free()
+		for line in _warning_lines():
+			line.queue_free()
+		await frames(2)
+	game.assist = 0
+	# on screen: it lunges, comes back to a stop, slides to the new row and flies along the second line
+	cat.position = Vector2(200, 300)
+	var real = _mouse("dasher", Vector2(1150, 300), true)
+	real.beats_alive = 4
+	real.on_beat(2)
+	var other = _mouse("dasher", Vector2(1150, 300), true)
+	other.locked = true
+	real.on_beat(4)
+	other.on_beat(4)
+	check(not other.get_children().any(func(c): return c is Label), "2: a group says it once")
+	other.queue_free()
+	check(real.get_children().any(func(c): return c is Label and c.text == "PSYCH!"), "2: the feint says so")
+	await wait(conductor.seconds_per_beat * 0.25)
+	check(real.position.x < 1120.0 and not real.dashing, "2: the feint lunges (%.0f)" % real.position.x)
+	await wait(conductor.seconds_per_beat * 0.75)
+	check(is_equal_approx(real.position.x, 1150.0), "2: ...and goes back")
+	cat.position = Vector2(200, 480)
+	real.on_beat(5)
+	# a double-time off-beat must not shorten the warning
+	real.offbeat_repeat = true
+	real.on_beat(5)
+	real.on_beat(6)
+	real.offbeat_repeat = false
+	real.on_beat(6)
+	check(not real.dashing, "2: double-time bars don't shorten the second warning")
+	await wait(0.2)
+	real.on_beat(7)
+	await wait(0.2)
+	check(real.dashing and real.position.x < 1100.0 and absf(real.position.y - 480.0) < 1.0, "2: then it charges along the second line")
+	real.queue_free()
+	for line in _warning_lines():
+		line.queue_free()
+	var old = _mouse("dasher", Vector2(1150, 300), false)
+	old.beats_alive = 4
+	old.on_beat(2)
+	old.on_beat(4)
+	check(old.dashing and not _warning_lines()[-1].bluff, "2: a plain dasher still means its first charge")
+	old.queue_free()
+
+	# the banner: once per kind, only when somebody wears a headband
+	var hints = []
+	var on_hint = func(text): hints.append(text)
+	game.hint.connect(on_hint)
+	game.tips_seen.erase("trained_gunner")
+	game.tips_seen.erase("trained_dasher")
+	var swoop = load("res://scenes/enemies/dasher.tscn").instantiate()
+	swoop.trained = true
+	swoop.entry_kind = "march"
+	main.add_child(swoop)
+	check(hints.is_empty(), "2: a set-piece entry flies in first")
+	swoop._on_conductor_beat(1)
+	check(hints == [Tricks.HINTS.dasher], "2: ...and is announced as it lands")
+	swoop.queue_free()
+	hints.clear()
+	game.tips_seen.erase("trained_dasher")
+	var land = func(kind, trained):
+		var mouse = _mouse(kind, Vector2(1100, 300), trained)
+		mouse._on_conductor_beat(1)
+		mouse._on_conductor_beat(2)
+		mouse.queue_free()
+	land.call("dasher", false)
+	check(hints.is_empty() and not game.tips_seen.has("trained_dasher"), "2: no banner without a headband")
+	land.call("dasher", true)
+	land.call("dasher", true)
+	land.call("gunner", true)
+	check(hints == [Tricks.HINTS.dasher, Tricks.HINTS.gunner], "2: the first trained mouse of each kind to land is announced, once (%s)" % [hints])
+	main.hud.banner_queue.clear()
+	main.hud.banner_busy = 5.0
+	game.hint.emit("ARMOURED MICE!")
+	game.hint.emit(Tricks.HINTS.gunner)
+	check(main.hud.banner_queue.map(func(b): return b[0]) == [Tricks.HINTS.gunner, "ARMOURED MICE!"], "2: ahead of the other hints of its wave")
+	main.hud.banner_queue.clear()
+	main.hud.banner_busy = 0.0
+	# the real waves, from the level runner
+	main.level_runner.start_level(4)
+	main.level_runner.wave_index = 4
+	main.level_runner._next_wave()
+	main.level_runner._next_wave()
+	await frames(2)
+	check(get_nodes_in_group("enemies").filter(func(e): return e.trained and e.band != null).size() == 5, "2: planet 5 brings them: 2 of 4 dashers, then 3 gunners")
+	game.hint.disconnect(on_hint)
+	main.level_runner.stop()
+	await _clear_world()
+	conductor.stop()
+	game.assist = keep[0]
+	game.tips_seen = keep[1]
+	game.level = keep[2]
+
+
+func _clear_shots():
+	for shot in get_nodes_in_group("enemy_shots"):
+		shot.queue_free()
+	await frames(2)

@@ -2808,3 +2808,47 @@ Final code, 4 days each (the planets of a day changed): average 3/4, noob on REL
 **Tried in a real window** (X11, virtual screen): another window takes the focus, the menu opens; a real click on "Quit to title" brings the window back and presses nothing; the next one quits. The dropdown in Settings still works.
 
 **Not proven:** no browser, no gamepad, no sound card. The loop may not export a web build.
+
+## Phase 58: the mice have been training, backlog item 2, first slice (auto-iteration loop, branch `auto/2026-12-29-2257-trained-mice`)
+**Item:** new content (the last run was a fix). No new owner comments.
+
+**Step 0 of this run:** no open loop PRs, nothing to merge.
+
+**Why:** the owner's v0.12 verdict, "the gameplay doesn't change and the mice never get stronger". Until now later planets gave the mice more health and crowns, never a new attack.
+
+**Change:**
+- `scripts/mouse_tricks.gd`: a wave group can say `"trained": "half"` (every second mouse) or `"all"`. Trained mice wear a red headband (two frames, `tools/gen_cute_art.py`) and know a second trick. Being data in `Levels`, it holds in ZOOMIES RUN, DAILY RUN and Endless.
+- **Gunner:** the same 3 bullets, one by one on the off-beats after beats 1, 2 and 3, each aimed anew. In a double-time bar 6, as many as the plain fan fired twice. On Mount Flexmore they aim into the wind.
+- **Dasher:** the first charge is a feint: two dashed lines, a 70 px lunge, "PSYCH!". On the next beat it jumps to the cat's row with a solid line, up as long as any other, and charges on beat 4 (with help, on the next downbeat).
+- From planet 5 wave 6 (dashers) and wave 7 (gunners); on planets 6-8 in every wave with gunners or dashers; on planet 8 all dashers. Nobody is trained from the second level of help on.
+- A one-time banner per kind, as the first one comes in, ahead of the wave's other banners.
+- Found on the way, older: mice that landed in a double-time bar shot half a beat later without a warning. Fixed (`EnemyBase._double_time_eighth`).
+- The test run no longer leaves its settings behind on a machine that had none.
+
+**Decisions:** bullets, bullet speed and health stay as they were: only when and where changes. World 1 stays as it is, so the web demo doesn't show this. Planet 8 has plain and trained gunners mixed: game-balance computed that a mix is harder for a moving cat than trained ones alone, whose bullets all trail behind her.
+
+**Bot playthroughs** (`--runs 4`): planets 1-4 are identical to main in all 12 runs.
+
+Planets 7 and 8 alone, 8 paired seeds each (mean ± standard error), main → branch:
+
+| Bot | Planet | Deaths a run | Game overs a run | Cleared |
+|---|---|---|---|---|
+| noob | 7 | 9.6 ± 1.1 → 10.6 ± 1.0 | 2.1 → 2.0 | 8/8 → 8/8 |
+| noob | 8 | 7.1 ± 0.7 → 8.0 ± 0.4 | 1.4 → 1.9 | 8/8 → 8/8 |
+| average | 7 | 3.5 ± 0.4 → 3.5 ± 0.6 | 0.6 → 0.5 | 8/8 → 8/8 |
+| average | 8 | 2.1 ± 0.4 → 2.4 ± 0.4 | 0.25 → 0.25 | 8/8 → 8/8 |
+
+All within about one standard error. In the 4 full games the average bot died more on planet 7 (1.5 → 4.5 a run), but no more often to gunners or dashers (1 death each side), and the 8 paired runs above don't repeat it. The speedrunner died on neither. Planets 5 and 6 were only measured in the 4 full games (average 1.0 → 1.8 and 1.5 → 1.3 deaths a run; noob 1.8 → 1.8 and 5.8 → 4.5): too few to tell small changes.
+
+**Reviewer panel** (6 independent agents on the first version, qa-bug-hunter again on the fixes):
+- senior-game-designer: merge after one change: the first trained gunner was 1 mouse of 11 and easy to miss. Now all 3 gunners of that wave.
+- game-balance: fix first: planet 8 with trained gunners only was easier than before, and the wind carried their bullets past a cat that stands still. Both fixed.
+- first-time-player: fix first: the dasher's banner was gone before the first dashed line, the texts were long and one was wrong, "PSYCH!" piled up. Fixed.
+- rhythm-specialist and godot-code-reviewer: fix first: a hitch over a bar line could swallow a burst, or let one run on into a quiet bar; the dashed lines outlived the feint while drawing. Fixed, with tests.
+- qa-bug-hunter: merge; the double-time bug above. Its re-check: merge, with the gunners' banner behind another one; fixed.
+- Before the panel, screenshots showed that a plain dasher's real line and a trained one's bluff looked the same on the same row: hence the dashed pair of lines.
+- Not done: the follow-ups under item 2.
+
+**Tests:** 1441 passing (57 more than phase 57's 1384).
+
+**Not proven:** no human has played it. The bots react to a bullet or a line, not to a headband, and roll their dodge once per bullet of a burst but once per fan, so their numbers for trained gunners are on the harsh side.

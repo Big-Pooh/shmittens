@@ -68,6 +68,17 @@ func _ready():
 	if Game.twist == "double_time" and not self is Boss:
 		Conductor.eighth.connect(_double_time_eighth)
 	_load_anim_frames()
+	if trained and sprite:
+		band = MouseTricks.make_band(sprite)
+		sprite.add_child(band)
+		if entry_kind == "":
+			MouseTricks.announce(source_name())   # set-piece entries take a bar or more: when they land
+
+
+# MICE THAT LEARN (MouseTricks): this mouse knows its second trick and wears the red headband. Set before
+# it enters the tree; gunners and dashers act on it.
+var trained: bool = false
+var band: Sprite2D
 
 
 # SPRINT 2 animation: every character has a blink/bob frame (<sprite>_b.png); frames swap on
@@ -91,6 +102,8 @@ func _anim_beat(n: int):
 		return
 	if _frame_b != null:
 		sprite.texture = _frame_b if n % 2 == 1 else _frame_a
+	if band:
+		band.texture = MouseTricks.BAND_B if n % 2 == 1 else MouseTricks.BAND
 	# v0.12 playtest: "it didn't look like they're dancing" -> squash & stretch + a side-to-side
 	# sway on every beat (bosses get a gentler version)
 	if _base_scale == Vector2.ZERO:
@@ -129,6 +142,8 @@ func _on_conductor_beat(n: int):
 	if entering or is_dead or not is_inside_tree():
 		return
 	beats_alive += 1
+	if beats_alive == 1 and trained and entry_kind != "":
+		MouseTricks.announce(source_name())
 	if beats_alive == 1 and entry_kind != "":
 		telegraph()   # after a set-piece entry the first beat is always a warning, never a shot
 		return
@@ -172,7 +187,8 @@ var offbeat_repeat = false
 var is_spare = false   # Mousetronica's ASSEMBLY LINE spare mice (PlanetTwists.create_spare)
 
 func _double_time_eighth(n: int):
-	if n % 2 == 0 or not Game.twist_double or entering or is_dead or not is_inside_tree():
+	# (beats_alive: mice that just landed attack on no off-beat before their first warning)
+	if n % 2 == 0 or not Game.twist_double or entering or beats_alive < 2 or is_dead or not is_inside_tree():
 		return
 	offbeat_repeat = true
 	on_beat(n / 2)

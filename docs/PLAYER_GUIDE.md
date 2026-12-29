@@ -19,6 +19,12 @@ Spells only erase the bullets they touch. The bomb (X) clears every bullet on sc
 - Cast spells on consecutive bars to **chain** them (up to ×1.75). Any spell **shatters a boss's beat armour**.
 - **Spells keep your combo.** Misses can't break it while you draw, or for about 4 beats after (until you're back on the beat: 2 on-beat hits). The combo shows **KEPT** meanwhile. A hit while drawing only halves it.
 
+## Trained mice
+From the second half of planet 5 on, some gunners and dashers wear a **red headband** and know a second trick (none after two
+game overs on a planet, or one on RELAXED):
+- **Gunner:** shoots one by one on the off-beats, each bullet right at you. Keep moving. (Without a headband: a fan on beat 1.)
+- **Dasher:** two **dashed** lines are a bluff. A moment later it jumps to your row and shows a **solid** line: dodge that one.
+
 ## Bosses and spell cards
 Bosses attack in named **spell cards**. Each card has a timer and a slice of the health bar. Empty the slice,
 or survive the timer, to move on. Do it without getting hit or bombing to **CAPTURE** the card for a bonus,
