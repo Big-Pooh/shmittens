@@ -45,7 +45,7 @@ func _go():
 				if done.get("_" + key, 0) < (25 if key != "held" else 12): done["_" + key] = done.get("_" + key, 0) + 1; continue
 				done[key] = true; await snap("p%d_%s" % [job[0] + 1, key])
 	if "call" in what:   # CALL THE TUNE, from planet 5's boss
-		g.planet = 4; S.data.called = false; g.bot = {"sd": 0.02, "miss": 0.0, "dodge": 1.0, "seed": 4}
+		g.planet = 4; S.data.called = false; g.bot = {"sd": 0.02, "miss": 0.0, "dodge": 1.0, "seed": 4, "call": 4}
 		g.fight("planet", {"powers": []})
 		for f in 60 * 130:
 			await physics_frame

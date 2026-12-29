@@ -333,12 +333,12 @@ LEVEL = {"drums_a": 0.108, "drums_b": 0.109, "bass_a": 0.135, "bass_b": 0.135, "
 
 def trip():   # a note that slides off its pitch with a wobble, and a bump at the end
     t = T(0.42)
-    f = hz(67) * 2 ** (-14 * t ** 1.3 / 12) * (1 + 0.05 * np.sin(2 * np.pi * 17 * t) * np.clip(t * 8, 0, 1))
+    f = hz(67) * 2 ** (-14 * (t / 0.42) ** 1.3 / 12) * (1 + 0.05 * np.sin(2 * np.pi * 17 * t) * np.clip(t * 8, 0, 1))
     phase = 2 * np.pi * np.cumsum(f) / SR
     x = np.tanh(1.8 * sum(np.sin(k * phase) / k for k in range(1, 8))) * env(t, 0.42, 0.003, 0.12) * np.exp(-t * 2.5)
     x = 0.8 * lp(x, 3000)
     bump = tom(43, 0.2)
-    at = int(0.2 * SR)
+    at = int(0.13 * SR)
     x[at:at + len(bump)] += 0.7 * bump[:len(x) - at]
     return x
 

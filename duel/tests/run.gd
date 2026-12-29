@@ -350,7 +350,7 @@ func _call() -> void:
 	Save.data = Save.DEFAULTS.duplicate(true)
 	Save.data.level = 1
 	var s = 0.0
-	for job in ["tune", "mash", "sloppy", "silent"]:
+	for job in ["tune", "mash", "sloppy", "gold", "silent"]:
 		g.planet = 1
 		g.bot = {}
 		g.fight("planet", {"powers": []})
@@ -390,20 +390,91 @@ func _call() -> void:
 			"mash":
 				for k in 60:
 					b.tap(100.0 + k * 0.11 / s)
-				check(b.notes.size() <= 5 and b.call_left == 0, "mashing runs out of notes (%d landed)" % b.notes.size())
+				check(b.notes.size() < 5 and b.call_left == 0, "mashing runs out of notes (%d landed)" % b.notes.size())
 			"sloppy":
 				b.tap(100.25)
 				check(b.notes.is_empty() and b.call_left == 4 and b.hp == 100.0, "a tap off the grid wastes a note")
+				b.tap(101.0 + 0.6 * b.CALL_GRID[1] * 0.5)
+				check(b.notes.size() == 1 and b.notes[0].b == 1.0, "a tap a little late still lands")
+				g.song.offset_goal = g.song.offset + 0.1
+				b.tap(102.0 + 0.1 / s)
+				g.song.offset_goal = g.song.offset
+				check(b.notes.size() == 2 and b.notes[1].b == 2.0, "a delay the game is still tuning to is taken off")
+			"gold":
+				var best = {}
+				for tune in [[1, 3, 5, 7], [0, 2, 4, 6], [0, 1, 2, 3, 5]]:
+					b.notes = []
+					b.call_left = 5
+					b.turn = "mine"
+					b.hp = 100.0
+					b.hearts = 3
+					b.clean = true
+					for slot in tune:
+						b.tap(100.0 + slot * 0.5)
+					b.turn = "theirs"
+					for n in b.notes:
+						b._copy(n)
+					best[tune.size() * 10 + tune[0]] = 100.0 - b.hp
+					b._call_verdict()
+					check(b.hearts == (3 if tune[0] == 1 else 4), "a clean dodge of two copied notes wins a heart, a tune without bullets doesn't")
+				check(best[50] > best[41] * 1.5 and best[50] > best[40] * 1.5, "beats and half beats together hit hardest (%s)" % best)
 			"silent":
 				b.turn = "theirs"
 				b._call_verdict()
 				check(b.stats.hurt == 0 and b.hp == 100.0 and b.ui.says[-1].t.begins_with("Cat got"), "a cat that plays nothing is only teased")
+	# ways it can end in the middle: the boss lives until he copies, then may fall; a knock-out has no verdict;
+	# a knock-out by misses just before it doesn't use up the explanation; leaving and pausing are clean
+	for job in ["dies", "echo", "knocked out", "misses", "leave"]:
+		Save.data.called = false
+		g.planet = 4
+		g.bot = {"sd": 0.0, "miss": 0.0, "dodge": 1.0, "seed": 4, "call": 4}
+		g.fight("planet", {"powers": ["echo"] if job == "echo" else []})
+		var b = g.battle
+		var copied = false
+		var done = false
+		for f in 60 * 200:
+			await process_frame
+			if g.battle != b or b.encore:
+				break
+			b.meter = 0.0
+			if b.over and g.result.get("won") == false and job in ["misses", "knocked out"]:
+				done = true
+				b.ui.says.clear()
+				await frames(60)
+				break
+			b.hearts = 5
+			if job == "misses" and b.in_boss and b.stats.turns >= 1 and b.turn == "mine":
+				b.hp = b.hp_max * 0.5
+				b.hearts = 1
+				b.bot_plan.clear()
+			if job in ["dies", "echo"] and b.in_boss and b.stats.turns >= 1 and b.mode != "call" and not b.called and b.turn == "":
+				b.hp = minf(b.hp, 0.4)
+			if b.mode == "call" and b.turn == "theirs":
+				copied = true
+				if job == "knocked out" and song_past(b, 3.0):
+					b.hearts = 1
+					b._lose_heart()
+			if job == "leave" and b.mode == "call" and b.turn == "mine":
+				g.press("pause")
+				var at = g.song.time
+				await frames(20)
+				check(g.song.time == at and b.turn == "mine", "pausing stops the call")
+				g.set_paused(false)
+				g.press("quit")
+				await frames(30)
+				done = g.screen == "map" and g.battle == null
+				break
+		match job:
+			"dies", "echo": check(copied and b.encore, "%s: a boss at his last bit of health still copies, falls, and the fight is won" % job)
+			"knocked out": check(done and copied and g.ui.says.is_empty(), "knocked out by the copy: no verdict afterwards")
+			"misses": check(done and not Save.data.called, "a knock-out just before the call keeps its explanation for later")
+			"leave": check(done, "leaving in the middle of the call leads to the map")
 	# whole fights: once per boss, from planet 2 on, and the music's grid is kept; also with a delay
 	for job in [[0, 0.0], [1, 0.0], [7, 0.25]]:
 		Save.data.called = false
 		g.song.set_offset(job[1])
 		g.planet = job[0]
-		g.bot = {"sd": 0.0, "miss": 0.0, "dodge": 1.0, "seed": 4}
+		g.bot = {"sd": 0.0, "miss": 0.0, "dodge": 1.0, "seed": 4, "call": 4}
 		g.fight("planet", {"powers": []})
 		var b = g.battle
 		var calls = []
@@ -423,7 +494,7 @@ func _call() -> void:
 			if b.mode == "call" and b.turn == "mine" and not b.mine_start in calls:
 				calls.append(b.mine_start)
 			if b.mode == "call" and b.turn == "theirs":
-				trips = maxi(trips, b.notes.filter(func(x): return x.state == "trip").size())
+				trips = b.stats.trips
 			elif not calls.is_empty() and after < 0.0 and b.turn == "theirs":
 				after = b.turn_start
 		if job[0] == 0:
@@ -432,9 +503,13 @@ func _call() -> void:
 		check(calls.size() == 1 and trips >= 2 and Save.data.called, "planet %d: one call, and the boss trips (%d times)" % [job[0] + 1, trips])
 		check(not calls.is_empty() and fmod(calls[0], 4.0) == 0.0 and (after < 0.0 or after == calls[0] + 12.0), "the call and the tune after it start on their bars")
 		check(late < 0.04, "with %d ms of delay the copy starts in time (worst %d ms late)" % [int(job[1] * 1000), int(late * 1000)])
-	g.song.set_offset(0.0)
 	g.bot = {}
+	g.song.set_offset(0.0)
 	g._end_fight()
+
+
+func song_past(b, beats: float) -> bool:
+	return g.song.beat() > b.turn_start + beats
 
 
 # Leaving in the middle of anything must not leave a fight running in the background.

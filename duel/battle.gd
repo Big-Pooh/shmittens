@@ -33,7 +33,7 @@ const CONSTELLATIONS: Array = [
 	[Vector2(330, 180), Vector2(960, 180), Vector2(330, 480), Vector2(960, 480)],
 ]
 const CALL_NOTES: int = 5            # CALL THE TUNE: how many notes the cat may play
-const CALL_GRID: Array[float] = [0.12, 0.1, 0.085]   # seconds either side of a beat or half beat
+const CALL_GRID: Array[float] = [0.42, 0.38, 0.32]   # how far from a circle a tap may be, in half beats
 const CALL_TUNE: Array[int] = [0, 3, 2, 5, 3, 7, 5, 8]   # the pitch of every half beat: any rhythm sounds like a tune
 const SOLO_TAPS: Array[float] = [8.0, 9.0, 10.0, 10.5, 11.0, 11.5]
 
@@ -529,7 +529,7 @@ func _step_bullets(delta: float) -> void:
 			for k in 6:
 				born.append([s.p, s.v.normalized().rotated(TAU * k / 6.0) * 520.0 * _bullet_speed(), s.skin.replace("_orb", "_candy")])
 			s.age = 99.0
-		elif clean and turn == "theirs" and s.p.distance_to(cat_pos) < s.r + core:
+		elif clean and turn == "theirs" and not (in_boss and hp <= 0.0) and s.p.distance_to(cat_pos) < s.r + core:
 			_ouch()
 			s.age = 99.0
 	for b in born:
@@ -908,17 +908,18 @@ func _boss_fight() -> void:
 	hp_floor = 1.0
 	called = planet == 0 and not side_b   # planet 1 has no notes between the beats yet
 	var i = 0
+	var tunes = 0
 	var last_chorus = false
 	while hp > 0.0:
-		if meter >= METER_FULL:
-			await _solo()
-			if hp <= 0.0:
-				break
-		elif not called and hp < hp_max * 0.65 and stats.turns >= 2:
+		if not called and hp < hp_max * 0.65 and tunes >= 2:   # before a solo, which could end the fight
 			called = true
 			await _call_the_tune()
-			if hp <= 0.0:
-				break
+		elif meter >= METER_FULL:
+			await _solo()
+		while over:   # knocked out: game.gd frees this fight in a moment
+			await get_tree().process_frame
+		if hp <= 0.0:
+			break
 		var p = DuelWorlds.phrase(world.phrases[i])
 		if i == 1 and planet == 2 and not side_b:
 			ui.say("boss", "Watch the SCRATCH, kitty. That one is NOT for you!", next_beat, 5.0)
@@ -929,16 +930,21 @@ func _boss_fight() -> void:
 			ui.big("LAST CHORUS!", next_beat, 1.8, GOLD)
 		hp_floor = 0.0 if stats.turns >= 4 else 1.0
 		await _phrase(DuelWorlds.parse(p.t), DuelWorlds.beats(p.t), p.get("mode", ""))
+		while over:
+			await get_tree().process_frame
+		tunes += 1
 		i += 1
 		if i >= world.phrases.size():
 			i = world.phrases.size() / 2   # the second half again, until one of you drops
 
 
 # CALL THE TUNE: once per boss the cat goes first. A count-in, one bar in which the player taps a tune
-# of their own (at most CALL_NOTES notes), then the boss has to copy it: he can do the beats, and those
-# are bullets, but he trips over every note between them.
+# of their own (at most CALL_NOTES notes), then the boss has to copy it. He can do the notes on the beat,
+# and those are bullets; a note right after one of them, between the beats, makes him trip. So the best
+# tune has both: set him up, dodge, and see him fall.
 func _call_the_tune() -> void:
 	_soon(1.0)
+	hp_floor = minf(hp, 1.0)   # he has to live to copy it
 	stats.calls += 1
 	notes = []
 	mode = "call"
@@ -946,15 +952,16 @@ func _call_the_tune() -> void:
 		DuelSave.data.called = true
 		DuelSave.write()
 		next_beat += 8.0
-		ui.big("NOW YOU GO FIRST!", song.beat(), next_beat - 1.0 - song.beat(), GOLD, "Tap any tune you like, up to %d notes. The boss has to copy it!" % CALL_NOTES)
+		ui.big("NOW YOU GO FIRST!", song.beat(), next_beat - 1.0 - song.beat(), GOLD, "Tap up to %d notes. The boss has to copy you!" % CALL_NOTES)
 	var b0 = next_beat
 	next_beat += 16.0
-	ui.big("YOUR CALL!", b0 - 0.5, 4.2, GOLD, "The boss trips on the small GOLD circles, BETWEEN the beats")
+	ui.big("YOUR CALL!", b0 - 0.6, 4.4, GOLD, "WHITE, then GOLD right after: that trips the boss!")
 	at(b0 - 0.2, _music.bind(true), true)
 	for k in 4:
 		at(b0 + k, func(): song.play("perfect", 0.0, false, true), true)
 		if k > 0:
-			at(b0 + k, func(): ui.pop(str(4 - k), Vector2(640, 470), MINT, 90, 0.5))
+			at(b0 + k, func(): ui.pop(str(4 - k), Vector2(640, 440), MINT, 90, 0.5))
+		at(b0 + 4.0 + k, func(): song.play("perfect", -12.0, false, true), true)   # a quiet click to play against
 	await until(b0 - 0.12)
 	turn_len = 4.0
 	mine_start = b0 + 4.0
@@ -968,15 +975,15 @@ func _call_the_tune() -> void:
 	await until(mine_start - 0.4)
 	turn = "mine"
 	at(turn_start - 0.2, _music.bind(false), true)
-	while song.beat() < turn_start - 0.12 and hp > 0.0:
-		await get_tree().process_frame
+	await until(turn_start - 0.12)
+	hp_floor = 0.0
 	clean = true
 	turn = "theirs"
-	while song.beat() < turn_start + turn_len - 0.02 and hp > 0.0:
+	while song.beat() < turn_start + turn_len + 0.9 and hp > 0.0 and not over:   # the bullets of the last beat arrive too
 		await get_tree().process_frame
 	turn = ""
 	mode = ""
-	if hp > 0.0:   # he can fall over his own feet: then the fight is won
+	if hp > 0.0 and not over:   # he can fall over his own feet: then the fight is won
 		_call_verdict()
 		_bullets_to_sparks()
 	notes = []
@@ -985,22 +992,27 @@ func _call_the_tune() -> void:
 func _call_tap(b: float) -> void:
 	if call_left == 0:
 		return
+	b -= (song.offset_goal - song.offset) / song.spb   # the game is still moving over to this player's delay
 	var slot = int(roundf((b - mine_start) * 2.0))
 	var off = (b - mine_start - slot * 0.5) * song.spb
-	if slot < 0 or slot > 7 or notes.any(func(x): return x.b == slot * 0.5):
-		return   # before the bar, after it, or the same spot twice
-	if absf(off) > CALL_GRID[level] + (0.02 if has("metronome") else 0.0):
+	if slot < 0 or slot > 7:
+		return
+	var same = notes.filter(func(x): return x.b == slot * 0.5)
+	if not same.is_empty() and (b - same[0].tapped) * song.spb < 0.08:
+		return   # a finger that bounced
+	if not same.is_empty() or absf(off) / song.spb * 2.0 > CALL_GRID[level] + (0.05 if has("metronome") else 0.0):
 		if forgive > 0:
 			forgive -= 1
 			ui.pop("FORGIVEN", screen(cat_pos + Vector2(0, -90)), MINT, 28, 0.6)
 			return
 		call_left -= 1
 		song.play("buzz", -8.0)
-		ui.pop("too early" if off < 0.0 else "too late", Vector2(640, 540), Color(0.88, 0.83, 0.95), 38, 0.8)
+		ui.pop("TAP ON A CIRCLE", Vector2(640, 470), Color(0.88, 0.83, 0.95), 38, 0.8)
 		return
 	call_left -= 1
 	var note = DuelWorlds.parse(".".repeat(slot) + str(CALL_TUNE[slot]) + ".".repeat(7 - slot))[0]
 	note.state = "called"
+	note.tapped = b
 	note.at = song.beat()
 	notes.append(note)
 	at(turn_start + note.b, _copy_sound.bind(note), true)
@@ -1009,24 +1021,31 @@ func _call_tap(b: float) -> void:
 	_attack(note, absf(off) <= PERFECT, 0.6)
 
 
+# He only falls over a note between the beats when he was already walking: the beat before it was played.
 func _trips(note: Dictionary) -> bool:
-	return note.w == "ba"
+	return note.w == "ba" and notes.any(func(x): return x.b == note.b - 0.5)
 
 
 func _copy_sound(note: Dictionary) -> void:
 	if hp <= 0.0:
 		return
+	_sing_sound(note, turn_start)
 	if _trips(note):
-		song.play("trip", -5.0, false, true)
-	else:
-		_sing_sound(note, turn_start)
+		song.play("trip", -6.0, false, true)
 
 
 func _copy(note: Dictionary) -> void:
 	if turn != "theirs" or not is_instance_valid(boss):
 		return
-	if not _trips(note):
+	if note.w != "ba":
 		_sing(note)
+		return
+	if not _trips(note):
+		note.state = "slip"
+		note.at = song.beat()
+		boss.hop = 1.0
+		ui.pop("huh?", screen(boss.position + Vector2(-150, -130)), Color(0.88, 0.83, 0.95), 34, 0.6)
+		_hurt_boss(0.3)
 		return
 	note.state = "trip"
 	stats.trips += 1
@@ -1037,17 +1056,20 @@ func _copy(note: Dictionary) -> void:
 	score += 300
 	meter = minf(meter + 1.0, METER_FULL)
 	_burst(boss.position, GOLD, 18)
-	ui.pop(["OOPS!", "WHOA!", "OOF!", "EEK!"][int(note.b)], screen(boss.position + Vector2(-150, -130)), GOLD, 48, 0.6)
-	_hurt_boss(1.5)
+	ui.pop(["OOPS!", "WHOA!", "OOF!", "EEK!"][int(note.b)], screen(boss.position + Vector2(0, 150)), GOLD, 56, 0.7)
+	var t = boss.create_tween()
+	t.tween_property(boss, "spin", 1.1, 0.12).set_ease(Tween.EASE_OUT)
+	t.tween_property(boss, "spin", 0.0, 0.3)
+	_hurt_boss(2.4)
 
 
 func _call_verdict() -> void:
 	var trips = notes.filter(func(x): return x.state == "trip").size()
 	var line = "Cat got your tongue?"
-	if trips >= 3:
+	if trips >= 2:
 		line = "My feet! Who writes music like THAT?"
 		score += 500
-		ui.pop("TOTAL FLOP!  +500", Vector2(640, 485), GOLD, 46, 1.3)
+		ui.pop("BOSS FLOPPED!  +500", Vector2(640, 485), GOLD, 46, 1.3)
 		song.play("cheer", -10.0)
 		var t = boss.create_tween()
 		t.tween_property(boss, "spin", TAU, 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -1055,14 +1077,18 @@ func _call_verdict() -> void:
 	elif trips > 0:
 		line = "I MEANT to do that."
 	elif not notes.is_empty():
-		line = "Right on the beat? Easy. I only trip in between!"
-	if clean and notes.any(func(x): return x.state == "sung"):
+		line = "Phew! WHITE, then GOLD, and I'd have tripped."
+	var booms = notes.filter(func(x): return x.state == "sung").size()
+	if clean and booms > 0:
 		ui.pop("DODGED!", _over_cat(), MINT, 32, 0.8)
-	ui.say("boss", line, song.beat() + 0.1, 3.6)
+		if booms >= 2:
+			_heal()
+	ui.say("boss", line, song.beat() + 0.1, 3.8)
 
 
 func _finale() -> void:
 	over = true   # nothing can hurt the cat any more
+	queue.clear()
 	_even_bar()
 	turn = ""
 	notes = []
@@ -1503,7 +1529,8 @@ func _bot_learn(tune: Array, mine: float) -> void:
 
 func _bot_call() -> void:
 	bot_dodges = rng.randf() < bot.get("dodge", 1.0)
-	for slot in [[0, 3, 4, 7], [0, 2, 3, 6, 7], [0, 1, 4, 5], [1, 2, 5, 7]][rng.randi() % 4]:
+	var tunes = [[0, 1, 4, 5], [0, 2, 3, 6, 7], [0, 3, 4, 7], [1, 3, 5, 7], [0, 1, 2, 3, 5]]
+	for slot in tunes[int(bot.get("call", rng.randi() % 5))]:
 		if rng.randf() > bot.miss:
 			bot_plan.append([mine_start + slot * 0.5 + rng.randfn(0.0, bot.sd) / song.spb, "tap"])
 
