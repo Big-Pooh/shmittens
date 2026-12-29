@@ -69,7 +69,7 @@ func _build():
 	box.add_child(bug)
 	restart = Button.new()
 	restart.text = "Restart the rush"
-	restart.pressed.connect(restart_rush)
+	restart.pressed.connect(restart_run)
 	box.add_child(restart)
 	quit = Button.new()
 	quit.text = "Quit to title"
@@ -94,8 +94,10 @@ func toggle():
 	if not paused:
 		settings.close()
 	if paused:
-		panel.position.y = 160.0 if Game.run is BossRush else 185.0   # (one more button; both fit on the screen)
-		restart.visible = Game.run is BossRush and not Game.run.finished
+		var same_again: bool = Game.run is BossRush or Game.run is DailyRun
+		panel.position.y = 160.0 if same_again else 185.0   # (one more button; both fit on the screen)
+		restart.visible = same_again and not Game.run.finished
+		restart.text = "Restart today's run" if Game.run is DailyRun else "Restart the rush"
 		quit.text = "Quit to title (ends this run)" if Game.run else "Quit to title"
 		offset_slider.set_value_no_signal(Conductor.offset_ms)
 		_update_label()
@@ -113,7 +115,7 @@ func _update_label():
 	offset_label.text = "Beat offset: %+d ms" % int(Conductor.offset_ms)
 
 
-func restart_rush():
+func restart_run():
 	get_tree().paused = false
 	get_tree().current_scene.retry()
 

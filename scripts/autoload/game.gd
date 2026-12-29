@@ -90,6 +90,10 @@ var player_alive = false
 const GRAZE_SCORE = 20
 const GRAZES_PER_CHEESE = 3
 var beat_grazes = 0
+# In a run only this many grazes per wave (and per boss) score: a turret never leaves, so a best score
+# would go to whoever dodges the last one the longest.
+const RUN_GRAZES_PER_WAVE = 60
+var wave_grazes: int = 0
 # CATNIP OVERDRIVE (playtest 3 idea): every OVERDRIVE_COMBO on-beat hits in a row banks one
 # overdrive (max 1). Press F to unleash OVERDRIVE_SECONDS of a giant rainbow beam.
 const OVERDRIVE_COMBO = 50
@@ -424,6 +428,9 @@ var story_complete = false   # unlocks Endless
 var best_scores = {}         # "level1".."level8", "endless" -> best score without help
 var best_scores_help = {}    # same keys: best score with help (assist), shown only while it beats best_scores
 var best_rushes = {}         # BOSS RUSH: BossRush.key_for() (+ "_help") -> the splits of the fastest one, in seconds
+# DAILY RUN: the days played, "2026-12-29" -> {"planets": 4 or 8 to draw from, "tries": n, "home": made it}
+var daily_log = {}
+var today_override: String = ""   # tests and screenshots: the date of the DAILY RUN
 var endless_mode = false
 # ZOOMIES RUN (backlog 13): the current run, or null in every other mode. The title screen ends it.
 var run: ZoomiesRun = null
@@ -526,8 +533,64 @@ func begin_rush(bosses: int) -> void:
 	track("boss_rushes")
 
 
+# The date on this computer: a DAILY RUN changes at the player's own midnight.
+func today() -> String:
+	return today_override if today_override != "" else Time.get_date_string_from_system()
+
+
+# How many planets a day's trip is drawn from; the first try of the day settles it.
+func daily_planets(day: String) -> int:
+	return daily_log[day].planets if daily_log.has(day) else rush_sizes()[-1]
+
+
+func begin_daily(day: String = today()) -> void:
+	_begin(DailyRun.of_day(day, daily_planets(day)))
+	if not daily_log.has(day):
+		daily_log[day] = {"planets": daily_planets(day), "tries": 0, "home": false}
+	track("daily_runs")
+
+
+# R after a run, or restarting from the pause menu: a ZOOMIES RUN goes somewhere else, a DAILY RUN is
+# today's trip again (after midnight: the new day's), a rush has as many bosses.
+func begin_next_run() -> void:
+	if run is BossRush:
+		begin_rush(run.size())
+	elif run is DailyRun:
+		begin_daily()
+	else:
+		begin_run(randi())
+
+
+# A DAILY RUN was played to its end, or left on the way.
+func _log_daily() -> void:
+	var day: Dictionary = daily_log.get_or_add(run.date, {"planets": daily_planets(run.date), "tries": 0, "home": false})
+	day.tries += 1
+	if run.finished and not day.home:
+		day.home = true
+		track("daily_days_home")
+	forget_old_days(run.date)
+
+
+func forget_old_days(day: String) -> void:
+	var oldest: String = DailyRun.days_before(day, DailyRun.KEEP_DAYS)
+	for old in daily_log.keys():
+		if old < oldest:
+			daily_log.erase(old)
+	for scores in [best_scores, best_scores_help]:
+		for key in scores.keys():
+			if key.begins_with(DailyRun.KEY) and key.substr(DailyRun.KEY.length(), 10) < oldest:
+				scores.erase(key)
+
+
+# A DAILY RUN left on the way still counts: its score is one of today's.
+func keep_left_daily() -> void:
+	if run is DailyRun and run.stop >= 0:
+		bank_run()
+
+
 # Nothing banked in another mode comes along.
 func _begin(new_run: ZoomiesRun) -> void:
+	keep_left_daily()
 	run = new_run
 	endless_mode = false
 	tutorial_mode = false
@@ -598,8 +661,13 @@ func bank_run() -> bool:
 	if run.finished:
 		score += lives * ZoomiesRun.LIFE_BONUS
 		score_changed.emit(score)
-		track("zoomies_finished")
-	return record_score(run.score_key())
+		track("dailies_finished" if run is DailyRun else "zoomies_finished")
+	if not run is DailyRun:
+		return record_score(run.score_key())
+	_log_daily()
+	var is_best: bool = record_score(run.score_key())
+	save_settings()   # (the day counts without a best too)
+	return is_best
 
 
 # A finished BOSS RUSH: true for a new best time. As with scores (item 18), a time made with help is kept
@@ -689,7 +757,7 @@ func track(key: String, amount: float = 1.0):
 
 var _last_check_msec = -100000
 # events that should unlock immediately (rare, milestone-like)
-const INSTANT_KEYS = ["levels_cleared", "story_completes", "hard_completes", "cards_collected_new", "mechs", "overdrives_used", "no_hit_planets", "spell_breaks", "pets"]
+const INSTANT_KEYS = ["levels_cleared", "story_completes", "hard_completes", "cards_collected_new", "mechs", "overdrives_used", "no_hit_planets", "spell_breaks", "pets", "daily_days_home"]
 
 
 var _checking = false
@@ -810,7 +878,9 @@ func set_overdrive(state: int):
 
 func graze(at: Vector2):
 	var on_beat = Conductor.judge() != Conductor.Judgement.MISS
-	add_score(GRAZE_SCORE * (3 if is_touhou() else 1))
+	wave_grazes += 1
+	if run == null or wave_grazes <= RUN_GRAZES_PER_WAVE:
+		add_score(GRAZE_SCORE * (3 if is_touhou() else 1))
 	track("grazes")
 	if on_beat:
 		beat_grazes += 1
@@ -1274,6 +1344,7 @@ func load_settings():
 	best_scores = c.get_value("progress", "best_scores", best_scores)
 	best_scores_help = c.get_value("progress", "best_scores_help", best_scores_help)
 	best_rushes = c.get_value("progress", "best_rushes", best_rushes)
+	daily_log = c.get_value("progress", "daily_log", daily_log)
 
 
 func save_settings():
@@ -1305,6 +1376,7 @@ func save_settings():
 	c.set_value("progress", "best_scores", best_scores)
 	c.set_value("progress", "best_scores_help", best_scores_help)
 	c.set_value("progress", "best_rushes", best_rushes)
+	c.set_value("progress", "daily_log", daily_log)
 	c.save(SETTINGS_PATH)
 
 
@@ -1387,7 +1459,7 @@ func record_level_clear(level_index: int):
 	var had_run: bool = run_unlocked()
 	unlocked_level = max(unlocked_level, min(level_index + 1, LEVEL_COUNT - 1))
 	if run_unlocked() and not had_run:
-		toast("2 NEW MODES!  On the title screen", "ZOOMIES RUN: %d planets, %d lives, pick treats\nBOSS RUSH: %d bosses in a row, beat the clock" % [ZoomiesRun.STOPS, ZoomiesRun.LIVES, BossRush.SIZES[0]], true, 7.0)
+		toast("3 NEW MODES!  On the title screen", "ZOOMIES RUN: %d planets, %d lives, pick treats\nDAILY RUN: a new short trip every day\nBOSS RUSH: %d bosses in a row, beat the clock" % [ZoomiesRun.STOPS, ZoomiesRun.LIVES, BossRush.SIZES[0]], true, 7.0)
 	record_score("level%d" % (level_index + 1))
 	save_settings()
 
@@ -1450,6 +1522,7 @@ func _on_beat(_n: int):
 
 func set_wave(value: int):
 	wave = value
+	wave_grazes = 0
 	wave_changed.emit(wave)
 
 

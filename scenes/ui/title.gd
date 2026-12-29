@@ -94,6 +94,12 @@ func _ready():
 		run.pressed.connect(start_run)
 		buttons.add_child(run)
 	if Game.run_unlocked():
+		var daily = Button.new()
+		daily.name = "DailyRun"
+		daily.text = "DAILY RUN" + ("" if Game.daily_log.get(Game.today(), {}).get("tries", 0) > 0 else "  ★ NEW")
+		daily.tooltip_text = "One short trip a day, the same one all day.  Today's best: %s" % Game.best_score_text(DailyRun.key_for(Game.today(), false))
+		daily.pressed.connect(open_daily)
+		buttons.add_child(daily)
 		var rush = Button.new()
 		rush.name = "BossRush"
 		rush.text = "BOSS RUSH"
@@ -331,6 +337,25 @@ func start_run():
 		Game.toast("NOT IN BULLET HELL", "Pick HARD or easier in SETTINGS first", false)
 		return
 	Game.begin_run(randi())
+	get_tree().change_scene_to_file(MAIN_SCENE)
+
+
+func open_daily():
+	if Game.is_touhou():
+		Game.toast("NOT IN BULLET HELL", "Pick HARD or easier in SETTINGS first", false)
+		return
+	if get_node_or_null("DailyPick"):
+		return
+	get_viewport().gui_release_focus()   # ENTER must not press the button again behind the card
+	var button: Control = find_child("DailyRun", true, false)
+	var pick = DailyPick.create(Game.today())
+	pick.picked.connect(start_daily)
+	pick.cancelled.connect(button.grab_focus)
+	add_child(pick)
+
+
+func start_daily(day: String):
+	Game.begin_daily(day)
 	get_tree().change_scene_to_file(MAIN_SCENE)
 
 

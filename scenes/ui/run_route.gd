@@ -2,27 +2,29 @@ extends Node2D
 
 class_name RunRoute
 
-# The trip of a ZOOMIES RUN: its four planets in a row, the ones behind you ticked, and the cat by the
-# next one. Drawn on the treat card and the end card. Position = the middle of the row.
+# The trip of a ZOOMIES RUN or a DAILY RUN: its planets in a row, the ones behind you ticked, and the cat by the
+# next one. Drawn on the treat card, the end card and the title's DAILY RUN card. Position = the middle of the row.
 
 const STEP = 210.0
 const RADIUS = 24.0
 const CAT_SHEET = preload("res://Art/Popo-AnimationSheet.png")
 
+var run: ZoomiesRun
 var cleared: int = 0   # stops behind you
 var cat: Sprite2D
 var time: float = 0.0
 
 
-static func create(run: ZoomiesRun, at: Vector2) -> RunRoute:
+static func create(trip: ZoomiesRun, at: Vector2) -> RunRoute:
 	var route = RunRoute.new()
+	route.run = trip
 	route.position = at
-	route.cleared = ZoomiesRun.STOPS if run.finished else maxi(run.stop, 0)
+	route.cleared = trip.stops if trip.finished else maxi(trip.stop, 0)
 	return route
 
 
 func _x(i: int) -> float:
-	return (i - (ZoomiesRun.STOPS - 1) / 2.0) * STEP
+	return (i - (run.stops - 1) / 2.0) * STEP
 
 
 func _ready():
@@ -30,8 +32,8 @@ func _ready():
 	cat.texture = CAT_SHEET
 	cat.hframes = 10
 	cat.vframes = 5
-	cat.position = Vector2(_x(mini(cleared, ZoomiesRun.STOPS - 1)) - 46.0, -14.0)
-	if cleared == ZoomiesRun.STOPS:
+	cat.position = Vector2(_x(mini(cleared, run.stops - 1)) - 46.0, -14.0)
+	if cleared == run.stops:
 		cat.position.x += 100.0   # past the last one: home
 	add_child(cat)
 
@@ -43,10 +45,10 @@ func _process(delta: float):
 
 func _draw():
 	var font = ThemeDB.fallback_font
-	for i in ZoomiesRun.STOPS - 1:
+	for i in run.stops - 1:
 		draw_dashed_line(Vector2(_x(i) + 36.0, 0), Vector2(_x(i + 1) - 36.0, 0), Color(1, 1, 1, 0.45), 3.0, 10.0)
-	for i in ZoomiesRun.STOPS:
-		var level: Dictionary = Levels.LEVELS[Game.run.planets[i]]
+	for i in run.stops:
+		var level: Dictionary = Levels.LEVELS[run.planets[i]]
 		var at = Vector2(_x(i), 0)
 		var color: Color = level.get("planet_color", Color(0.6, 0.6, 0.8))
 		if i > cleared:

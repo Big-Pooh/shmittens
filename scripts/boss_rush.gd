@@ -25,6 +25,7 @@ var gained: float = 0.0             # a new best: seconds faster than the old on
 static func of_size(bosses: int) -> BossRush:
 	var rush = BossRush.new()
 	rush.start_lives = RUSH_LIVES[bosses]
+	rush.stops = bosses
 	for i in bosses:
 		rush.planets.append(i)
 		var level: Dictionary = Levels.LEVELS[i].duplicate()
@@ -35,6 +36,10 @@ static func of_size(bosses: int) -> BossRush:
 
 func size() -> int:
 	return planets.size()
+
+
+func title() -> String:
+	return "BOSS RUSH"
 
 
 func boss_down() -> void:

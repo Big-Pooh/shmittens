@@ -39,16 +39,19 @@ func _fill():
 	var stop: int = maxi(run.stop, 0)
 	var won: bool = run.finished
 	add_child(TreatPick.line("YOU RAN THE WHOLE TRIP!" if won else "OUT OF LIVES!", 48, UiTheme.GOLD, 60))
-	var where: String = "%d lives left:  +%d" % [Game.lives, Game.lives * ZoomiesRun.LIFE_BONUS] if won else "You got to %s of planet %d of %d" % ["the boss" if Game.wave < 0 else "wave %d" % maxi(Game.wave, 1), stop + 1, ZoomiesRun.STOPS]
+	var where: String = "%d lives left:  +%d" % [Game.lives, Game.lives * ZoomiesRun.LIFE_BONUS] if won else "You got to %s of planet %d of %d" % ["the boss" if Game.wave < 0 else "wave %d" % maxi(Game.wave, 1), stop + 1, run.stops]
 	add_child(TreatPick.line(where, 22, Color(0.9, 0.9, 1), 130))
 	add_child(RunRoute.create(run, Vector2(640, 220)))
 	add_child(TreatPick.line("SCORE  %06d" % Game.score, 40, UiTheme.GOLD, 320))
-	var best: String = "best " + Game.best_score_text(run.score_key())
-	if new_best:
-		best = "NEW BEST WITH HELP!" if Game.run_had_help() else "NEW BEST!"
-	add_child(TreatPick.line(best, 22, UiTheme.PINK_LIGHT, 376))
+	add_child(TreatPick.line(_best_text(), 22, UiTheme.PINK_LIGHT, 376))
 	add_child(TreatPick.line("YOUR TREATS", 18, Color(0.75, 0.75, 0.9), 430))
 	TreatPick.add_owned(self, 458)
+
+
+func _best_text() -> String:
+	if new_best:
+		return "NEW BEST WITH HELP!" if Game.run_had_help() else "NEW BEST!"
+	return "best " + Game.best_score_text(Game.run.score_key())
 
 
 func _add_buttons():

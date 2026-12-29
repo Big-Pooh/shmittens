@@ -96,6 +96,7 @@ func _process(delta):
 func _exit_tree():
 	if Game.run and Game.run.finished:
 		Game.bank_run()   # left between the last boss and the end card
+	Game.keep_left_daily()
 	Game.save_session("left_game")
 	Engine.time_scale = 1.0
 	Game.drawing = false
@@ -113,7 +114,7 @@ func _on_level_started(index: int):
 	if Game.run is BossRush:
 		return   # the boss's warning comes at once
 	if Game.run:
-		hud.show_message("PLANET %d OF %d - %s\n%d waves and a boss\nYour gun: Lv %d" % [Game.run.stop + 1, ZoomiesRun.STOPS, Levels.LEVELS[index].title, ZoomiesRun.WAVES_PER_STOP, Game.gun_level])
+		hud.show_message("PLANET %d OF %d - %s\n%d waves and a boss\nYour gun: Lv %d" % [Game.run.stop + 1, Game.run.stops, Levels.LEVELS[index].title, ZoomiesRun.WAVES_PER_STOP, Game.gun_level])
 		return
 	var level = Levels.LEVELS[index]
 	# 0.D5 step 2: a retry gives back the gun level its checkpoint began with, minus one
@@ -177,7 +178,12 @@ func _end_run():
 	Game.safe_phase = true   # nothing left to fight, and taps on the end card don't count
 	crosshair.set_captured(false)
 	Game.save_session("run_finished" if Game.run.finished else "run_over")
-	run_summary = RushSummary.create(is_best) if Game.run is BossRush else RunSummary.create(is_best)
+	if Game.run is BossRush:
+		run_summary = RushSummary.create(is_best)
+	elif Game.run is DailyRun:
+		run_summary = DailySummary.create(is_best)
+	else:
+		run_summary = RunSummary.create(is_best)
 	run_summary.again.connect(retry)
 	run_summary.leave.connect(func(): get_tree().change_scene_to_file(TITLE_SCENE))
 	add_child(run_summary)
@@ -297,7 +303,7 @@ func _best_note(is_best: bool) -> String:
 
 func _on_game_over():
 	if Game.run:
-		Game.track("rush_game_overs" if Game.run is BossRush else "zoomies_game_overs")
+		Game.track({"BOSS RUSH": "rush_game_overs", "DAILY RUN": "daily_game_overs"}.get(Game.run.title(), "zoomies_game_overs"))
 		_end_run()
 		Conductor.stop()
 		return
@@ -353,12 +359,8 @@ func _unhandled_input(event):
 
 # Game over -> retry from the checkpoint with one more assist level (beginner care).
 func retry():
-	if Game.run is BossRush:
-		Game.begin_rush(Game.run.size())
-		get_tree().reload_current_scene()
-		return
-	if Game.run:   # a new trip, not the same one again
-		Game.begin_run(randi())
+	if Game.run:
+		Game.begin_next_run()
 		get_tree().reload_current_scene()
 		return
 	if Game.endless_mode:
