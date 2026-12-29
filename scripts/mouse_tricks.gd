@@ -32,8 +32,8 @@ static func train_group(group: Dictionary, enemies: Array) -> void:
 			enemies[i].trained = true
 
 
-# The first trained mouse of each kind to land says what the headband means, once ever: on screen before
-# its first warning, and still there during it.
+# The first trained mouse of each kind says what the headband means, once ever: as it comes in (after a
+# set-piece entry: as it lands), so that the text is up before its first attack and still there during it.
 static func announce(kind: String) -> void:
 	if HINTS.has(kind) and Game.first_time("trained_" + kind):
 		Game.hint.emit(HINTS[kind])

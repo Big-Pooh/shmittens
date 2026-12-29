@@ -263,6 +263,8 @@ func _run():
 		var f = FileAccess.open("user://settings.cfg", FileAccess.WRITE)
 		f.store_string(settings_snapshot)
 		f.close()
+	else:   # a fresh machine: this run's half-made records would trip the next run
+		DirAccess.remove_absolute("user://settings.cfg")
 	print("%d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)
 
@@ -8153,6 +8155,16 @@ func _trained_mice_tests():
 	game.hint.connect(on_hint)
 	game.tips_seen.erase("trained_gunner")
 	game.tips_seen.erase("trained_dasher")
+	var swoop = load("res://scenes/enemies/dasher.tscn").instantiate()
+	swoop.trained = true
+	swoop.entry_kind = "march"
+	main.add_child(swoop)
+	check(hints.is_empty(), "2: a set-piece entry flies in first")
+	swoop._on_conductor_beat(1)
+	check(hints == [Tricks.HINTS.dasher], "2: ...and is announced as it lands")
+	swoop.queue_free()
+	hints.clear()
+	game.tips_seen.erase("trained_dasher")
 	var land = func(kind, trained):
 		var mouse = _mouse(kind, Vector2(1100, 300), trained)
 		mouse._on_conductor_beat(1)
@@ -8164,6 +8176,13 @@ func _trained_mice_tests():
 	land.call("dasher", true)
 	land.call("gunner", true)
 	check(hints == [Tricks.HINTS.dasher, Tricks.HINTS.gunner], "2: the first trained mouse of each kind to land is announced, once (%s)" % [hints])
+	main.hud.banner_queue.clear()
+	main.hud.banner_busy = 5.0
+	game.hint.emit("ARMOURED MICE!")
+	game.hint.emit(Tricks.HINTS.gunner)
+	check(main.hud.banner_queue.map(func(b): return b[0]) == [Tricks.HINTS.gunner, "ARMOURED MICE!"], "2: ahead of the other hints of its wave")
+	main.hud.banner_queue.clear()
+	main.hud.banner_busy = 0.0
 	# the real waves, from the level runner
 	main.level_runner.start_level(4)
 	main.level_runner.wave_index = 4

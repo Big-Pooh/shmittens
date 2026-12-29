@@ -71,6 +71,8 @@ func _ready():
 	if trained and sprite:
 		band = MouseTricks.make_band(sprite)
 		sprite.add_child(band)
+		if entry_kind == "":
+			MouseTricks.announce(source_name())   # set-piece entries take a bar or more: when they land
 
 
 # MICE THAT LEARN (MouseTricks): this mouse knows its second trick and wears the red headband. Set before
@@ -140,7 +142,7 @@ func _on_conductor_beat(n: int):
 	if entering or is_dead or not is_inside_tree():
 		return
 	beats_alive += 1
-	if beats_alive == 1 and trained:
+	if beats_alive == 1 and trained and entry_kind != "":
 		MouseTricks.announce(source_name())
 	if beats_alive == 1 and entry_kind != "":
 		telegraph()   # after a set-piece entry the first beat is always a warning, never a shot
