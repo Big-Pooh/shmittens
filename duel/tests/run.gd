@@ -178,7 +178,7 @@ func _breath() -> void:
 	for job in [["0.3.5.7.", 0.05], ["0.3.5.7.", 0.09], ["0.3.5.7.", 0.12], ["0.3.5.7.", 0.2], ["0.35", 0.1], ["0.2.3.2. 5...3...", 0.12]]:
 		var b = _turn(job[0])
 		b.planet = 4
-		b.breath = b.notes.size() + b.SPARE[1]
+		b._breathe()
 		var t = -0.4 * s
 		while t < b.turn_len * s:
 			b.tap(100.0 + t / s)
@@ -192,27 +192,58 @@ func _breath() -> void:
 		b._judge_turn()
 		check(b.hearts == 3, "on the first planets it costs none, but wins none back")
 	var b = _turn("0.3.5.7.")
-	b.breath = 4 + b.SPARE[1]
+	b._breathe()
 	for i in 4:   # a finger that bounces on every note
 		b.tap(100.0 + i)
 		b.tap(100.0 + i + 0.05 / s)
 	check(b.stats.perfect == 4 and not b.wrong and not b.winded and b.combo == 4, "a bouncing finger costs nothing")
+	# what the reviews found (2026-12-29)
+	b = _turn("0.35....")
+	b._breathe()
+	b.tap(101.0 + 0.09 / s)
+	b.tap(101.0 + 0.14 / s)
+	check(b.notes[1].state == "good" and b.notes[2].state == "sung" and not b.wrong and b.breath == 4, "a bounce doesn't eat the next note either")
+	b = _turn("0.3.5.7.")   # a missed note stays open till the end of the turn
+	b.planet = 4
+	b.clean = false
+	b._breathe()
+	for t in [100.5, 101.0, 101.5, 102.0, 102.5, 103.0]:
+		b.tap(t)
+	b.tap(103.6)
+	check(b.breath == 0 and not b.winded, "a tap after the last note never leaves the cat out of breath")
+	b._judge_turn()
+	check(b.hearts == 5 and b.stats.extra == 2, "three of four notes cost no heart; strays after the first count as misses")
+	check(absf(b._result().accuracy - 3.0 / 5.0) < 0.001, "and lower the share of notes")
+	b = _turn("0.3.5.7.")
+	b.planet = 4
+	b.clean = false
+	b._breathe()
+	b.drift = [0.01, 0.02]
+	b.drift_from = 2
+	g.bot = {}
+	for t in [100.0, 100.5, 101.0, 101.5, 101.75, 102.0, 102.5, 103.0]:
+		b.tap(t)
+	b._judge_turn()
+	check(b.winded and b.hearts == 5 and b.drift.size() == 2, "winded with three of four notes: no heart lost, and the delay isn't measured")
+	b = _turn("0.2.3.2. 5...3...")
+	b._breathe()
+	check(b.breath == 6 + 2 * b.SPARE[1], "two bars have twice the spare taps")
 	b = _turn("0.35....")
 	b.tap(101.0 + 0.13 / s)
 	b.tap(101.0 + 0.17 / s)
 	check(b.notes[2].state != "sung" and b.notes[1].state != "sung", "two hasty taps on two close notes both count")
 	b = _turn("0.3.5.7.")
-	b.breath = 4 + b.SPARE[1]
+	b._breathe()
 	for t in [100.0, 100.5, 101.0, 101.5, 102.0, 103.0, 103.5]:
 		b.tap(t)
 	check(b.stats.perfect == 4 and b.wrong and not b.winded, "two spare taps don't stop the tune, and a tap after its end is harmless")
 	b = _turn("0.3.5.7.")
-	b.breath = 4 + b.SPARE[1]
+	b._breathe()
 	b.forgive = 1
 	b.tap(100.5)
 	check(b.breath == 6 and not b.wrong, "SECOND CHANCE gives the tap back")
 	b = _turn("0==.3...")
-	b.breath = 2 + b.SPARE[1]
+	b._breathe()
 	b.tap(100.0)
 	b.release(101.0)
 	b.tap(102.0)
@@ -556,6 +587,7 @@ func _call() -> void:
 		var trips = 0
 		var late = 0.0
 		var after = -1.0
+		var leaked = false
 		for f in 60 * 200:
 			var before = b.queue.filter(func(e): return e[2])
 			await process_frame
@@ -566,6 +598,10 @@ func _call() -> void:
 			for e in before:
 				if not e in b.queue:
 					late = maxf(late, (g.song.sound_beat() - e[0]) * g.song.spb)
+			if b.turn == "" and b.mode == "" and b.in_boss:
+				b.winded = true   # the turn before it was a mess
+			if b.mode == "call" and b.turn == "mine" and b.winded:
+				leaked = true
 			if b.mode == "call" and b.turn == "mine" and not b.mine_start in calls:
 				calls.append(b.mine_start)
 			if b.mode == "call" and b.turn == "theirs":
@@ -577,6 +613,7 @@ func _call() -> void:
 			continue
 		check(calls.size() == 1 and trips >= 2 and Save.data.called, "planet %d: one call, and the boss trips (%d times)" % [job[0] + 1, trips])
 		check(not calls.is_empty() and fmod(calls[0], 4.0) == 0.0 and (after < 0.0 or after == calls[0] + 12.0), "the call and the tune after it start on their bars")
+		check(not leaked, "the cat has its breath back for CALL THE TUNE")
 		check(late < 0.04, "with %d ms of delay the copy starts in time (worst %d ms late)" % [int(job[1] * 1000), int(late * 1000)])
 	g.bot = {}
 	g.song.set_offset(0.0)

@@ -61,9 +61,13 @@ func pop(t: String, p: Vector2, color: Color, size: int, life: float) -> void:
 
 # What went wrong with a tap, just over the bar: only the newest one, they would pile up.
 func hint(t: String, color: Color, size: int, life: float) -> void:
-	pops = pops.filter(func(p): return not p.has("hint"))
+	unhint()
 	pop(t, Vector2(640, 540), color, size, life)
 	pops[-1].hint = true
+
+
+func unhint() -> void:
+	pops = pops.filter(func(p): return not p.has("hint"))
 
 
 func big(t: String, b: float, length: float, color: Color, sub: String = "") -> void:
@@ -376,7 +380,8 @@ func _results() -> void:
 		star(p, 58.0, Color(1, 1, 1, 0.16))
 		if i < r.stars and t > 0.0:
 			star(p, 58.0 * (1.0 + 0.8 * pow(1.0 - t, 2.0)), GOLD, (1.0 - t) * 2.0)
-	words("%d%% of the notes" % int(r.accuracy * 100.0), Vector2(640, 318), 32, Color.WHITE)
+	var extra = r.stats.get("extra", 0)
+	words("%d%% of the notes" % int(r.accuracy * 100.0) + ("  (%d extra taps count as misses)" % extra if extra > 1 else ""), Vector2(640, 318), 32, Color.WHITE)
 	words("%d perfect turns   -   best streak %d notes" % [r.stats.perfect_turns, r.stats.best_combo], Vector2(640, 364), 26, Color(1, 1, 1, 0.9))
 	words("SCORE  %d" % int(r.score * clampf(k * 0.8, 0.0, 1.0)), Vector2(640, 420), 42, MINT)
 	if game.better:
@@ -384,7 +389,7 @@ func _results() -> void:
 	if r.encore:
 		words("ENCORE!  +1000", Vector2(320, 420), 26, GOLD)
 	var tip = ""
-	if r.stars < 3 and r.stats.get("winded", 0) > 2:
+	if r.stars < 3 and r.accuracy < 0.9 and r.stats.get("winded", 0) > 2:
 		tip = "More stars: tap ONCE for each note. Too many taps, and the cat is out of breath"
 	elif r.stars < 2:
 		tip = "2 stars: play back 75% of the notes"
@@ -576,7 +581,7 @@ func _track(f) -> void:
 						if beat - f.mine_start < note.m:
 							words("HOLD", p + tail / 2.0, 26, Color.WHITE, 7)
 					draw_circle(p, r, Color(0.24, 0.18, 0.3))
-					draw_arc(p, r, 0, TAU, 32, Color.WHITE, 4.0)
+					draw_arc(p, r, 0, TAU, 32, Color(1, 1, 1, 0.3 if tired else 1.0), 4.0)
 					if d > -0.1 and d < 1.0 and not tired:
 						draw_arc(p, r + 30.0 * maxf(d, 0.0), 0, TAU, 32, Color(tone, 1.0 - d), 4.0)
 				else:

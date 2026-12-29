@@ -332,6 +332,7 @@ func press(id: String) -> void:
 				d.level = maxi(d.level - 1, 0)
 				DuelSave.write()
 			if result.at_boss:
+				result.stats.winded = 0   # the tips speak about the last try
 				fight("planet", {"powers": result.powers, "score": result.score / 2, "stats": result.stats})
 			else:
 				fight("planet")

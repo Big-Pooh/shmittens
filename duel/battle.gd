@@ -19,8 +19,8 @@ const PERFECT: float = 0.07          # seconds either side of a note
 const GOOD: Array[float] = [0.21, 0.17, 0.12]      # chill, normal, expert
 const HEARTS: Array[int] = [8, 5, 3]
 const BULLET_SPEED: Array[float] = [0.8, 1.0, 1.12]
-const SPARE: Array[int] = [3, 2, 2]  # taps a turn has beyond its notes: then the cat is out of breath
-const BOUNCE: float = 0.07           # two taps this close (s) are one finger that bounced
+const SPARE: Array[int] = [3, 2, 2]  # taps a bar has beyond its notes: then the cat is out of breath
+const BOUNCE: float = 0.08           # two taps this close (s) are one finger that bounced
 const LET_GO: float = 0.22           # a hold may end this early (s)
 const CAT_HOME: Vector2 = Vector2(310, 330)
 const CAT_SPEED: float = 560.0
@@ -70,6 +70,9 @@ var forgive: int = 0
 var breath: int = 99           # taps the cat still has this turn
 var winded: bool = false       # ...and ran out of them
 var last_tap: float = -INF
+var last_hit = null            # the note it hit
+var strays: int = 0            # taps of this turn that hit nothing
+var drift_from: int = 0        # drift.size() when the turn began
 var held = null                # the note being held
 var queue: Array = []
 var call_left: int = 0         # notes the cat may still play in CALL THE TUNE
@@ -96,7 +99,7 @@ var streak: int = 0            # perfect turns in a row
 var combo: int = 0
 var score: int = 0
 var kos: int = 0
-var stats: Dictionary = {"perfect": 0, "good": 0, "miss": 0, "turns": 0, "perfect_turns": 0, "hurt": 0, "best_combo": 0, "calls": 0, "trips": 0, "winded": 0}
+var stats: Dictionary = {"perfect": 0, "good": 0, "miss": 0, "turns": 0, "perfect_turns": 0, "hurt": 0, "best_combo": 0, "calls": 0, "trips": 0, "winded": 0, "extra": 0}
 
 # the enemies
 var singers: Array = []
@@ -340,8 +343,7 @@ func _phrase(tune: Array, length: float = 4.0, how: String = "") -> void:
 	wrong = false
 	held = null
 	forgive = 1 if has("chance") else 0
-	breath = tune.filter(func(x): return not x.fake).size() + SPARE[level]
-	winded = false
+	_breathe()
 	for note in tune:
 		at(b0 + note.b, _sing.bind(note))
 	if not bot.is_empty():
@@ -376,19 +378,32 @@ func _phrase(tune: Array, length: float = 4.0, how: String = "") -> void:
 		await get_tree().process_frame
 	if held != null:
 		release(mine + held.m + held.hold)
+	var laugh = true
 	for note in tune:
 		if note.state == "sung" and not note.fake:
-			_miss(note)
+			_miss(note, laugh)   # they all end here: one buzz is enough
+			laugh = false
 	_judge_turn()
 	_tune_in()
 	turn = ""
+
+
+func _breathe() -> void:   # a new turn
+	breath = notes.filter(func(x): return not x.fake).size() + SPARE[level] * maxi(1, int(turn_len / 4.0))
+	winded = false
+	strays = 0
+	last_hit = null
+	drift_from = drift.size()
 
 
 func _judge_turn() -> void:
 	stats.turns += 1
 	var real = notes.filter(func(x): return not x.fake)
 	var hits = real.filter(func(x): return x.state in ["perfect", "good"]).size()
-	var poor = hits * 2 < real.size() or (winded and hits < real.size())
+	var poor = hits * 2 < real.size() or (winded and hits * 4 < real.size() * 3)
+	stats.extra += maxi(strays - 1, 0)   # taps next to the beat are mistakes too; one a turn is free
+	if winded:
+		drift.resize(mini(drift_from, drift.size()))   # mashing says nothing about the player's delay
 	if clean and not poor and turn_len >= 4.0:   # both halves of the duel: dodge it, then play it
 		_heal()
 	if hits == real.size() and not wrong:
@@ -402,6 +417,7 @@ func _judge_turn() -> void:
 	else:
 		streak = 0
 		if poor and kind == "planet" and planet > 3 and level > 0 and not encore:
+			ui.unhint()
 			ui.pop("OUT OF BREATH  -1 HEART" if winded else "TOO MANY MISSES  -1 HEART", Vector2(640, 485), PINK, 38, 1.4)
 			_lose_heart()
 
@@ -599,7 +615,7 @@ func _knocked_out() -> void:
 
 
 func _result() -> Dictionary:
-	var played = maxi(stats.perfect + stats.good + stats.miss, 1)
+	var played = maxi(stats.perfect + stats.good + stats.miss + stats.extra, 1)
 	var accuracy = float(stats.perfect + stats.good) / played
 	return {"won": true, "planet": planet, "kind": kind, "score": score, "accuracy": accuracy, "stats": stats.duplicate(), "kos": kos, "side_b": side_b,
 		"wave": jam_wave, "encore": false, "seconds": int(fought + song.time), "hearts": hearts, "powers": powers, "at_boss": false,
@@ -635,11 +651,13 @@ func tap(b: float = -INF) -> void:
 			gap = d
 			best = note
 	var nothing = best == null or gap > good_window() or best.fake
-	if nothing and absf(b - last_tap) * song.spb < BOUNCE:   # (two real notes can be this close for a hasty thumb)
-		return
+	if absf(b - last_tap) * song.spb < BOUNCE:   # a finger that bounced; a hasty thumb on two close notes isn't one
+		if nothing or (last_hit != null and absf(b - mine_start - last_hit.m) * song.spb <= gap):
+			return
 	last_tap = b
+	last_hit = null if nothing else best
 	if breath <= 0:
-		_out_of_breath()
+		_out_of_breath(b)
 		return
 	breath -= 1
 	cat_kick = 1.0
@@ -652,6 +670,7 @@ func tap(b: float = -INF) -> void:
 			ui.pop("FORGIVEN", screen(cat_pos + Vector2(0, -90)), MINT, 28, 0.6)
 			return
 		wrong = true
+		strays += 1
 		combo = 0
 		song.play("buzz", -8.0)
 		if best != null and best.fake and gap <= good_window():
@@ -663,9 +682,10 @@ func tap(b: float = -INF) -> void:
 				word = "too early" if b < mine_start + best.m else "too late"
 			var ahead = notes.filter(func(x): return x.state == "sung" and not x.fake and mine_start + x.m > b).size()
 			if ahead > 0 and breath <= ahead:
-				word += " - no spare taps left!"
+				word = "Slow down! One tap for each note"
 			ui.hint(word, Color(0.88, 0.83, 0.95), 38, 0.8)
 		return
+	ui.unhint()
 	best.got = "perfect" if gap <= PERFECT else "good"
 	best.at = b
 	if best.hold > 0.0:
@@ -684,8 +704,8 @@ func tap(b: float = -INF) -> void:
 
 # Tapping as fast as you can used to hit every note (3 stars on every planet, 2026-12-29). Now a turn has
 # a tap for each note and a few to spare; when they are gone, the rest of the tune goes by.
-func _out_of_breath() -> void:
-	if winded or not notes.any(func(x): return x.state == "sung" and not x.fake):
+func _out_of_breath(b: float) -> void:
+	if winded or not notes.any(func(x): return x.state == "sung" and not x.fake and (mine_start + x.m - b) * song.spb > -good_window()):
 		return   # said already, or the tune is over
 	winded = true
 	wrong = true
@@ -813,7 +833,7 @@ func _hurt_boss(amount: float) -> void:
 		ui.hp_shock = 1.0
 
 
-func _miss(note: Dictionary) -> void:
+func _miss(note: Dictionary, aloud: bool = true) -> void:
 	if forgive > 0:
 		forgive -= 1
 		note.state = "good"
@@ -824,6 +844,8 @@ func _miss(note: Dictionary) -> void:
 	note.at = song.beat()
 	stats.miss += 1
 	combo = 0
+	if not aloud:
+		return
 	var a = _singer(note)
 	if is_instance_valid(a):
 		a.hop = 1.0
@@ -1004,6 +1026,7 @@ func _call_the_tune() -> void:
 	mine_start = b0 + 4.0
 	turn_start = b0 + 8.0
 	call_left = CALL_NOTES
+	winded = false
 	forgive = 1 if has("chance") else 0
 	held = null
 	turn = "ready"
@@ -1323,6 +1346,7 @@ func run_jam(seed_: int) -> void:
 
 
 func _jam_song() -> void:
+	bot.erase("next")
 	ui.title_ = []
 	queue.clear()
 	turn = ""
@@ -1466,9 +1490,9 @@ func _learn_to_dodge() -> void:
 func _learn_to_answer() -> void:
 	for round_ in 2:
 		if round_ == 0:
-			_teach(4, "YOUR TURN: PLAY IT BACK", "After 3-2-1, tap when the little cat reaches a circle")
+			_teach(4, "YOUR TURN: PLAY IT BACK", "After 3-2-1, tap ONCE when the little cat reaches a circle")
 		else:
-			_teach(4, "NOW THREE NOTES", "Three this time. Every hit is an attack!")
+			_teach(4, "NOW THREE NOTES", "Three circles, three taps. Every hit is an attack!")
 		for attempt in 4:
 			if singers.is_empty() or singers.any(func(s): return not is_instance_valid(s) or not s.alive):
 				_enter([["grunt", "weaver"][round_]])
