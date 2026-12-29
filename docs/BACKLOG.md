@@ -18,7 +18,15 @@ From `docs/audits/2026-12-27.md` (evidence, files and lines there), in the order
      - The stroke ends by itself after 2 s with no warning: fade the trail in the last 0.5 s (first-time player). Brighten the trail on the beat, so the release beat shows at the pen (rhythm).
      - Mice and bosses dance on slowed time, so at 0.3 speed a sway lasts 3 beats and overlaps the next (rhythm, low; `enemy_base.gd` `_anim_beat`).
      - One `Conductor.real_delta(delta)` for the five copies of `delta / max(Engine.time_scale, 0.01)` (code reviewer; with item 38).
-31. `open` **Ask first-time players for a difficulty** (audit 9; first-time player: medium-high): they go title → tutorial → planet 1 and never see RELAXED before the second game over. Ask at the end of the tutorial (also after TAB): "RELAXED (new to this? start here)" / "NORMAL"; offer T on the first game over.
+31. `done (PR #42, AUDIT_LOG phase 53)` **Ask first-time players for a difficulty** (audit 9). At the end of the tutorial (also after TAB) two cards ask "HOW DO YOU WANT TO PLAY?": RELAXED ("NEW TO THIS? START HERE!") or NORMAL. The title's first START shows the same cards with HARD. T (RELAXED) is offered from the first game over on NORMAL, and R says that it brings a little help too.
+   - Follow-ups from the panel (not done):
+     - A gamepad has no button for R or T on the game over screen, only START, which goes to the title (game-balance and designer, older; `project.godot` `restart` / `relax`). Do it with item 28.
+     - A or D for steering and SPACE on the next beat can pick a card once the 1.5 s guard is over: ignore SPACE for one beat after choosing (rhythm, low; also the treat cards).
+     - After a pick, bump the card on each beat and start planet 1 on the next bar line, so its intro always has three whole bars (rhythm, polish).
+     - T, then RELAXED off in the pause menu, keeps 5 lives where R gives 4, and planet 2 can start with the spare life (game-balance, low; the untrimmed lives of item 18).
+     - The game over joke "She only had three" is wrong on RELAXED, which starts with 4 (first-time player, `banter.gd`).
+     - First-time players still never see the opening story, which only NEW GAME plays (audit 9).
+   - For a human playtest: do beginners press T or R, and is planet 1 too easy with both levels of help?
 32. `open` **Pausing while drawing casts the spell on resume** (audit 8): cancel the drawing for free when the pause menu opens.
 33. `open` **Leaks between runs** (audit 6): a banked OVERDRIVE and mech parts in a NEW GAME; `Game.aim_override` from a gamepad after a retry (the mouse no longer aims); the tutorial keeps the last planet's `Game.level`; Endless gives one bomb and one mech for the whole run and never changes its backdrop.
 34. `open` **Interludes pay out free combo** (audit 4): in a safe phase misses are free but hits count, so mashing gives about 100 combo, 4 batteries and an overdrive. Freeze the combo and its rewards both ways, stop FEVER running out meanwhile, and show that the combo is safe. A balance change: bots before and after.

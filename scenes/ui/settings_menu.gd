@@ -93,7 +93,7 @@ func _check(box: VBoxContainer, text: String, value: bool, on_toggle: Callable) 
 
 
 func _set_relaxed(on: bool):
-	Game.set_relaxed(on)
+	Game.pick_difficulty("relaxed" if on else "normal")
 	_sync_difficulty()
 	_changed()
 
@@ -103,7 +103,7 @@ var difficulty: OptionButton
 
 
 func _on_difficulty(index: int):
-	Game.set_difficulty(DIFFICULTIES[index])
+	Game.pick_difficulty(DIFFICULTIES[index])
 	_sync_difficulty()
 	_changed()
 

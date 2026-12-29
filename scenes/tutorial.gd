@@ -4,7 +4,7 @@ class_name Tutorial
 
 # Guided intro before Level 1. Each step shows one instruction and completes when the player
 # does it. Practice mice are harmless (they don't march or shoot). Tab skips.
-# On finish or skip: remembers it in user://settings.cfg and starts Level 1.
+# On finish or skip: remembers it in user://settings.cfg, asks for a difficulty (once) and starts Level 1.
 
 signal step_changed(index: int)
 signal finished
@@ -37,6 +37,7 @@ var gesture_index = 0
 var weapons_tried = {}
 var done = false
 var guide: GestureGuide
+var pick: DifficultyPick   # after the last step, once per player
 # steps: 0 move, 1 beat clicks, 2 held fire, 3 weapons, 4 practice mice, 5 gestures,
 #        6 spell card (practice boss), 7 ready
 const STEP_WEAPONS = 3
@@ -181,6 +182,9 @@ func _spawn_practice_mice():
 
 func _process(delta):
 	if done:
+		if is_instance_valid(pick) and not pick.done and Game.difficulty_chosen:
+			pick.done = true   # answered in Settings, under the pause menu: the cards must not undo it
+			_start_story()
 		return
 	var cat = _cat()
 	if step == 0 and cat:
@@ -327,6 +331,8 @@ func _on_weapon(w: int):
 
 
 func advance():
+	if done:
+		return
 	step += 1
 	_show_step()
 	if step == STEP_READY:
@@ -354,13 +360,38 @@ func _unhandled_input(event):
 		finish()
 
 
-# Marks the tutorial as done and starts Level 1.
+# Marks the tutorial as done, asks a first-time player how they want to play, and starts Level 1.
 func finish():
 	if done:
 		return
 	done = true
 	set_done(true)
 	finished.emit()
+	if Game.difficulty_chosen:
+		_start_story()
+	else:
+		_ask_difficulty()
+
+
+# Backlog 31: whoever comes straight from the first launch has never seen the title's question, so
+# RELAXED was a secret until the first game overs.
+func _ask_difficulty():
+	_gestures().cancel()   # TAB in the middle of a stroke
+	Game.reset_combo()     # calm music under the cards
+	_cat().is_invulnerable = true
+	for group in ["enemies", "enemy_shots"]:   # TAB in the middle of the practice fight
+		for node in get_tree().get_nodes_in_group(group):
+			node.queue_free()
+	for text in [panel_label, hint_label, guide]:
+		text.hide()
+	pick = DifficultyPick.create(["relaxed", "normal"] as Array[String])
+	pick.picked.connect(func(difficulty):
+		Game.pick_difficulty(difficulty)
+		_start_story())
+	add_child(pick)
+
+
+func _start_story():
 	Game.tutorial_mode = false
 	Game.start_level = 0
 	Game.start_wave = 0
