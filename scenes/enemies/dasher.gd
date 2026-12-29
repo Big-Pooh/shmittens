@@ -4,8 +4,8 @@ class_name Dasher
 
 # Dasher mouse: waits at the right, sliding on each beat to line up with the cat's height.
 # After about a bar it flashes on beat 3, shows its line for 2 beats, then charges on the downbeat.
-# TRAINED (MouseTricks): that charge is a feint. It lunges and skids to a stop on the downbeat, jumps to
-# the cat's row on the next beat with a second line, as long as the first, and then really charges.
+# TRAINED (MouseTricks): that charge is a feint, and its line is dashed. It lunges and skids to a stop on the downbeat, jumps to
+# the cat's row on the next beat with a solid line, up as long as the first, and then really charges.
 
 const DASH_SPEED = 900.0
 const MAX_ALIGN_PER_BEAT = 90.0
@@ -44,7 +44,7 @@ func on_beat(n: int):
 	var warn = Game.warning_beats(2)
 	if beats_alive >= Conductor.BEATS_PER_BAR - 2 and phase == Conductor.BEATS_PER_BAR - warn:
 		locked = true
-		_show_line(target_y, warn)
+		_show_line(target_y, warn, trained)
 
 
 func _slide_to_cat(reach: float) -> float:
@@ -56,10 +56,11 @@ func _slide_to_cat(reach: float) -> float:
 	return target_y
 
 
-func _show_line(y: float, warn: int) -> void:
+func _show_line(y: float, warn: int, bluff: bool = false) -> void:
 	telegraph()
 	var beam = EnemyBeam.create(position.x - 40, y, Conductor.seconds_per_beat * warn, 0.0)
 	beam.source = source_name() + ".beam"
+	beam.bluff = bluff
 	get_tree().current_scene.add_child(beam)
 
 

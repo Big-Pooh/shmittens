@@ -8044,6 +8044,7 @@ func _trained_mice_tests():
 				cat.position = Vector2(200, 480)   # she dodged the first line
 			if not new_lines.is_empty():
 				check(is_equal_approx(new_lines[0].warn_time, warn * conductor.seconds_per_beat) and new_lines[0].active_time == 0.0, "2: every line warns for %d beats" % warn)
+				check(new_lines[0].bluff == (n < 4), "2: only the first line is dashed")
 				if n > 4:
 					check(is_equal_approx(new_lines[0].position.y, 480.0), "2: the second line is on the cat's new row")
 			if dasher.dashing:
@@ -8092,7 +8093,7 @@ func _trained_mice_tests():
 	old.beats_alive = 4
 	old.on_beat(2)
 	old.on_beat(4)
-	check(old.dashing, "2: a plain dasher still means its first charge")
+	check(old.dashing and not _warning_lines()[-1].bluff, "2: a plain dasher still means its first charge")
 	old.queue_free()
 
 	# the banner: once per kind, only when somebody wears a headband

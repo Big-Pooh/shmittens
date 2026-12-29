@@ -13,6 +13,7 @@ var right_x = 1280.0
 var warn_time = 0.5
 var active_time = 0.4
 var time = 0.0
+var bluff: bool = false       # a trained dasher's first line (MouseTricks): dashed, nothing follows it
 var source: String = "beam"   # backlog 0.D5: who fired it ("dasher.beam"), for the bot death causes
 
 
@@ -52,6 +53,9 @@ func _draw():
 	if time < warn_time:
 		# blinking warning line
 		var alpha = 0.7 if int(time * 12.0) % 2 == 0 else 0.25
+		if bluff:
+			draw_dashed_line(Vector2(0, 0), Vector2(right_x, 0), Color(MouseTricks.BAND_COLOR, alpha), 3.0, 22.0)
+			return
 		draw_line(Vector2(0, 0), Vector2(right_x, 0), Color(COLOR, alpha), 3.0)
 	else:
 		var fade = 1.0 - (time - warn_time) / active_time
