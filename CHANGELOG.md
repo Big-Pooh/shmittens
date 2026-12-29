@@ -1,5 +1,9 @@
 # Changelog
 ## Unreleased
+- **Pausing while you draw a spell is safe:** if you opened the pause menu in the middle of a drawing, the spell went off by itself when you came back, and a charge was gone. Now the drawing is dropped, it costs nothing, your combo is kept for a few beats, and the game says "SPELL CANCELLED". The same happens when another window comes to the front.
+  - A spell you start drawing right after the last one no longer fades from view while you draw it.
+  - Gamepad: a trigger that moves a little while you hold it no longer throws the pen back to the start, and a light touch on it no longer ends what you draw with the mouse.
+  - The pause menu no longer touches the bottom of the screen.
 - **New mode: BOSS RUSH.** The planet bosses back to back, against the clock, on the title screen once you have beaten planet 4:
   - 4 bosses with 5 lives for all of them. Beat planet 8 and you can also take on all 8 bosses, with 9 lives;
   - no mice and no treats: you meet every boss with a gun of at least Lv 3 and at least one spell charge, and what a boss drops helps you with the next one;
