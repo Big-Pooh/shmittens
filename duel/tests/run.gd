@@ -197,6 +197,10 @@ func _breath() -> void:
 		b.tap(100.0 + i)
 		b.tap(100.0 + i + 0.05 / s)
 	check(b.stats.perfect == 4 and not b.wrong and not b.winded and b.combo == 4, "a bouncing finger costs nothing")
+	b = _turn("0.35....")
+	b.tap(101.0 + 0.13 / s)
+	b.tap(101.0 + 0.17 / s)
+	check(b.notes[2].state != "sung" and b.notes[1].state != "sung", "two hasty taps on two close notes both count")
 	b = _turn("0.3.5.7.")
 	b.breath = 4 + b.SPARE[1]
 	for t in [100.0, 100.5, 101.0, 101.5, 102.0, 103.0, 103.5]:

@@ -627,14 +627,6 @@ func tap(b: float = -INF) -> void:
 		cat_kick = 1.0
 		_call_tap(b)
 		return
-	if absf(b - last_tap) * song.spb < BOUNCE:
-		return
-	last_tap = b
-	if breath <= 0:
-		_out_of_breath()
-		return
-	breath -= 1
-	cat_kick = 1.0
 	var best = null
 	var gap = INF
 	for note in notes:
@@ -642,9 +634,18 @@ func tap(b: float = -INF) -> void:
 		if note.state == "sung" and d < gap:
 			gap = d
 			best = note
+	var nothing = best == null or gap > good_window() or best.fake
+	if nothing and absf(b - last_tap) * song.spb < BOUNCE:   # (two real notes can be this close for a hasty thumb)
+		return
+	last_tap = b
+	if breath <= 0:
+		_out_of_breath()
+		return
+	breath -= 1
+	cat_kick = 1.0
 	if best != null and not best.fake and gap < 0.32 and bot.is_empty():
 		drift.append((b - mine_start - best.m) * song.spb)
-	if best == null or gap > good_window() or best.fake:
+	if nothing:
 		if forgive > 0:
 			forgive -= 1
 			breath += 1
