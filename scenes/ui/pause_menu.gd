@@ -4,6 +4,7 @@ class_name PauseMenu
 
 # Esc pauses the game: Resume, a beat-offset slider (latency calibration, saved by the
 # Conductor) and Quit to title. Runs while the tree is paused.
+# It opens by itself when another window or browser tab comes to the front (backlog 40).
 
 const TITLE_SCENE = "res://scenes/ui/title.tscn"
 
@@ -12,7 +13,12 @@ var offset_label: Label
 var offset_slider: HSlider
 var settings: SettingsMenu
 var quit: Button
-var restart: Button   # BOSS RUSH only
+var restart: Button   # BOSS RUSH and DAILY RUN only
+var away: Label       # says why the game paused by itself
+# The click that brings the window back must not press what happens to be under it ("Quit to title"):
+# the first press before this time (msec) is ignored.
+const CLICK_GUARD_MSEC = 250
+var _click_guard_until: int = 0
 
 
 func _ready():
@@ -26,7 +32,7 @@ func _ready():
 
 func _build():
 	panel = PanelContainer.new()
-	panel.position = Vector2(440, 210)
+	panel.position = Vector2(440, 100)   # (_center() sets the height)
 	panel.custom_minimum_size = Vector2(400, 0)
 	add_child(panel)
 	var box = VBoxContainer.new()
@@ -37,6 +43,11 @@ func _build():
 	title.add_theme_font_size_override("font_size", 40)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
+	away = Label.new()
+	away.text = "The game waited while you were in another window."
+	away.add_theme_font_size_override("font_size", 14)
+	away.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(away)
 	var resume = Button.new()
 	resume.text = "Resume (Esc)"
 	resume.pressed.connect(toggle)
@@ -77,6 +88,34 @@ func _build():
 	box.add_child(quit)
 
 
+# The mice, their bullets and the song used to go on without the player (backlog 40).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_click_guard_until = Time.get_ticks_msec() + 1_000_000_000   # until the window is back
+		if can_open_itself():
+			toggle()
+			away.show()
+			_center()
+	elif what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
+		_click_guard_until = Time.get_ticks_msec() + CLICK_GUARD_MSEC
+
+
+# Not over a game over or an end card (nothing runs there), nor for bots and the movie writer.
+func can_open_itself() -> bool:
+	if not is_node_ready() or get_tree().paused or Game.is_game_over or Conductor.sim_clock or OS.has_feature("movie"):
+		return false
+	var scene: Node = get_tree().current_scene
+	return scene != null and scene.is_ancestor_of(self) and not is_instance_valid(scene.get("run_summary"))
+
+
+# Before the buttons see it.
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and Time.get_ticks_msec() < _click_guard_until:
+		_click_guard_until = 0   # one click only, in case no FOCUS_IN ever comes
+		if is_open():
+			get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event):
 	if event.is_action_pressed("pause") and not Game.is_game_over:
 		toggle()
@@ -91,11 +130,13 @@ func toggle():
 	var paused = not get_tree().paused
 	get_tree().paused = paused
 	panel.visible = paused
+	away.hide()
+	if paused:
+		Conductor.hold()
 	if not paused:
 		settings.close()
 	if paused:
 		var same_again: bool = Game.run is BossRush or Game.run is DailyRun
-		panel.position.y = 160.0 if same_again else 185.0   # (one more button; both fit on the screen)
 		restart.visible = same_again and not Game.run.finished
 		restart.text = "Restart today's run" if Game.run is DailyRun else "Restart the rush"
 		quit.text = "Quit to title (ends this run)" if Game.run else "Quit to title"
@@ -103,9 +144,16 @@ func toggle():
 			quit.text = "Quit to title (keeps your score)"
 		offset_slider.set_value_no_signal(Conductor.offset_ms)
 		_update_label()
+		_center()
 	var crosshair = get_tree().current_scene.get_node_or_null("Crosshair")
 	if crosshair:
 		crosshair.set_captured(not paused)
+
+
+# Its height depends on what it shows.
+func _center():
+	panel.reset_size()
+	panel.position.y = roundf((Game.SCREEN.size.y - panel.size.y) / 2.0)
 
 
 func set_beat_offset(value: float):
