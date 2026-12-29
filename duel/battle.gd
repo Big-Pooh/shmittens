@@ -81,6 +81,7 @@ var call_left: int = 0         # notes the cat may still play in CALL THE TUNE
 var called: bool = false       # once per boss
 var own: String = ""           # the tune the cat called: the boss plays it in the last chorus
 var own_turn: bool = false     # ...now
+var learned: bool = false      # ...and has played it at least once
 
 # the player
 var cat = Sprite2D.new()
@@ -980,11 +981,11 @@ func _boss_fight() -> void:
 	hp_floor = 1.0
 	called = planet == 0 and not side_b   # planet 1 has no notes between the beats yet
 	own = ""
+	learned = false
 	var i = 0
 	var tunes = 0
 	var last_chorus = false
 	var before = ""   # the tune that was played last
-	var learned = false   # he has played the cat's tune
 	while hp > 0.0:
 		if not called and hp < hp_max * 0.65 and tunes >= 2:   # before a solo, which could end the fight
 			called = true
@@ -1010,7 +1011,7 @@ func _boss_fight() -> void:
 			ui.big("LAST CHORUS!", next_beat, 1.8, GOLD)
 		elif p.t.length() == 4 and before.length() != 4:
 			ui.big("RAPID FIRE!", next_beat, 1.6, PINK)
-		hp_floor = 0.0 if stats.turns >= 4 else 1.0
+		hp_floor = _lowest() if stats.turns >= 4 else 1.0
 		await _phrase(DuelWorlds.parse(p.t), DuelWorlds.beats(p.t), p.get("mode", ""))
 		while over:
 			await get_tree().process_frame
@@ -1022,6 +1023,11 @@ func _boss_fight() -> void:
 		i += 1
 		if i >= world.phrases.size():
 			i = world.phrases.size() / 2   # the second half again, until one of you drops
+
+
+# How low his health can go now: he stays up until he has played the cat's tune once.
+func _lowest() -> float:
+	return minf(hp, hp_max * 0.15) if own != "" and not learned else 0.0
 
 
 # LAST CHORUS: he has learned the tune the cat called, the notes between the beats too. The cat dodges its
@@ -1306,7 +1312,7 @@ func _solo() -> void:
 		flash = Color(1, 1, 0.9, 0.45)
 		shake = 34.0
 		var force = stars_hit.size() + solo_done.size()
-		hp_floor = 0.0
+		hp_floor = _lowest()
 		_hurt_boss(hp_max * (0.08 + 0.016 * force))
 		score += 300 * force
 		boss.hurt = 1.0

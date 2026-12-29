@@ -657,6 +657,19 @@ func _chorus() -> void:
 		b._judge_turn()
 		hits.append([100.0 - b.hp, b.score - score])
 	check(absf(hits[1][0] - hits[0][0] * b.OWN_HIT) < 0.001 and hits[1][1] == hits[0][1] + 500, "the cat's own tune hits harder and pays more (%s)" % [hits])
+	b.own = "03.5...."
+	b.hp = 40.0
+	b.hp_floor = b._lowest()
+	b._hurt_boss(60.0)
+	check(b.hp == 15.0, "nothing beats him before he has played it")
+	b.hp = 4.0
+	b.hp_floor = b._lowest()
+	b._hurt_boss(1.0)
+	check(b.hp == 4.0, "and he never wins health back by it")
+	b.learned = true
+	b.hp_floor = b._lowest()
+	b._hurt_boss(60.0)
+	check(b.hp == 0.0, "after it, everything counts")
 	# the first one ever leaves time to read; it is kept in the same list as the planets' stories
 	Save.data.told = [0, 3]
 	var waits = []
