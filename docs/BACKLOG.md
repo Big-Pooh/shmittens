@@ -180,7 +180,7 @@ E. `owner-only` decisions from PR #3: click-rate limit (input change), whether c
 
 ## 1. Variety and escalation (owner verdict)
 1. `done (PR #2, merged 2026-11-29, not yet released)` **Planet twists:** give each of the 8 planets one signature rule change that appears from wave 3 (for example a current that drifts the cat on Drainia, double-time bars on Neon Nibble, slower icy bullets on Frostwhisker). Introduce each with a one-line banner. No changes to the controls or the beat windows.
-2. `open`, slice 1 done (AUDIT_LOG phase 58) **Mice that learn:** each enemy type gets a tier-2 attack from world 2 (planets 5–8), for example gunners fire 3-shot bursts on the off-beat, dashers feint once. The difficulty curve must stay within the persona targets in `docs/KPI.md`.
+2. `open`, slice 1 done (PR #51, AUDIT_LOG phase 58) **Mice that learn:** each enemy type gets a tier-2 attack from world 2 (planets 5–8), for example gunners fire 3-shot bursts on the off-beat, dashers feint once. The difficulty curve must stay within the persona targets in `docs/KPI.md`.
    - Slice 1 done: trained **gunners** (3 aimed shots one by one on the off-beats) and **dashers** (a feint behind dashed lines, then a second, solid line and the real charge) with a red headband, from planet 5's second half on; `scripts/mouse_tricks.gd`.
    - **Next slice** (designer): the **shield mouse** (a GOOD hit only cracks the plate, a PERFECT breaks it; spells and steep angles work as now), then the **splitter** (its minis wait one beat after the pop, then dash at the cat). The weaver after item 20: it never shoots while the player has help.
    - Follow-ups of slice 1 (panel, not done):
