@@ -1,6 +1,6 @@
 extends SceneTree
 # Real screenshots (needs a display or xvfb): OUT=dir $GODOT --rendering-driver opengl3 --audio-driver Dummy
-#   --fixed-fps 60 --resolution 1560x720 --path . -s duel/tests/shots.gd -- menus | fights | call | chorus | breath
+#   --fixed-fps 60 --resolution 1560x720 --path . -s duel/tests/shots.gd -- menus | fights | call | chorus | breath | hud
 var g
 func _initialize(): _go.call_deferred()
 func snap(n):
@@ -83,4 +83,27 @@ func _go():
 		g._end_fight(); g.ui.clear(); g.result = r; g.better = false
 		for s in ["results", "ko"]:
 			g.show_screen(s); await wait(200); await snap("breath_" + s)
+	if "hud" in what:   # the fullest top of the screen there can be, the fewest hearts, the jam, and the finale's words (PLANET=1-8)
+		g.bot = {"sd": 0.0, "miss": 0.0, "dodge": 1.0, "seed": 4}
+		for job in [["full", 0, 3, ["singers", "lives"]], ["ten", 0, 2, ["tiny"]], ["nine", 0, 1, []], ["low", 2, 3, []], ["jam", 0, 0, ["lives", "chance", "metronome", "tiny"]], ["finale", 1, 0, []]]:   # name, level, knock-outs, power-ups
+			S.data.level = job[1]; g.kos = job[2]; g.planet = maxi(int(OS.get_environment("PLANET")), 5) - 1 if job[0] != "finale" else maxi(int(OS.get_environment("PLANET")), 1) - 1
+			g.fight("jam" if job[0] == "jam" else "planet", {"powers": job[3]})
+			var b = g.battle
+			if job[0] == "jam": b.powers.assign(job[3]); b.hearts_max = 11
+			var ends = -1
+			RenderingServer.render_loop_enabled = false   # much faster; needs --fixed-fps
+			for f in 60 * 60:
+				await physics_frame
+				if not is_instance_valid(b): break
+				if job[0] == "finale" and b.in_boss and b.turn == "mine": b.hp = 0.0
+				if job[0] == "finale" and b.hp <= 0.0 and b.hp_max > 1.0 and not b.in_boss:
+					ends += 1
+					RenderingServer.render_loop_enabled = ends % 20 > 14 or ends % 20 == 0
+					if ends % 20 == 0 and ends > 60: await snap("hud_finale_p%d_%03d" % [b.planet + 1, ends])
+					if ends > 420: break
+				elif job[0] != "finale" and b.turn == "mine" and (b.in_boss or b.kind == "jam"):
+					b.score = 123456; b.combo = 24; b.hearts = 1 if job[0] == "low" else b.hearts_max - 2; b.meter = b.METER_FULL * 0.6
+					RenderingServer.render_loop_enabled = true
+					await wait(20); await snap("hud_" + job[0]); break
+		RenderingServer.render_loop_enabled = true
 	quit()

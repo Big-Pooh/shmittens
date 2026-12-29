@@ -13,6 +13,9 @@ const MINT: Color = DuelBattle.MINT
 const GOLD: Color = DuelBattle.GOLD
 const ICE: Color = DuelBattle.ICE
 const TRACK_AT: Rect2 = Rect2(290, 588, 700, 96)
+const BOSS_BAR: Rect2 = Rect2(390, 26, 500, 26)
+const UNDER_BUBBLE: float = 34.0
+const ROW: int = 9             # hearts that fit left of it
 
 var game
 var bold = FontVariation.new()
@@ -75,6 +78,21 @@ func big(t: String, b: float, length: float, color: Color, sub: String = "", low
 	bigs.append({"t": t, "b": b, "len": length, "color": color, "sub": sub, "lower": lower})
 
 
+func big_y(g: Dictionary, f) -> float:
+	return g.lower + (168 if f.lesson.is_empty() else 245)
+
+
+# A headline that starts while somebody is speaking there goes under the bubble. Decided once: no jumps.
+func _make_room() -> void:
+	for g in bigs:
+		if beat < g.b or g.has("placed"):
+			continue
+		g.placed = true
+		var w = minf(bold.get_string_size(g.t, HORIZONTAL_ALIGNMENT_LEFT, -1, 74).x, 1180.0) + 32.0   # with its outline
+		if g.lower == 0.0 and says.any(func(s): return beat >= s.b and bubble_at(s).end.x > 640.0 - w / 2.0 and bubble_at(s).position.x < 640.0 + w / 2.0):
+			g.lower = UNDER_BUBBLE
+
+
 func say(who: String, t: String, b: float, length: float) -> void:
 	says = says.filter(func(s): return s.who != who)
 	says.append({"who": who, "t": t, "b": b, "len": length})
@@ -109,6 +127,7 @@ func step(delta: float) -> void:
 		pops = pops.filter(func(p): return p.life > 0.0)
 		bigs = bigs.filter(func(g): return beat < g.b + g.len)
 		says = says.filter(func(s): return beat < s.b + s.len)
+		_make_room()
 		hp_shock = move_toward(hp_shock, 0.0, delta * 4.0)
 		hp_seen = lerpf(hp_seen, f.hp / f.hp_max, 1.0 - pow(0.01, delta))
 		bars = lerpf(bars, f.bars_goal, 1.0 - pow(0.002, delta))
@@ -466,7 +485,7 @@ func _battle() -> void:
 			var grow = 1.0 + 0.9 * pow(1.0 - minf((beat - g.b) * 4.0, 1.0), 2.0)
 			var small = minf(1.0, 1180.0 / bold.get_string_size(g.t, HORIZONTAL_ALIGNMENT_LEFT, -1, 74).x)
 			var a = clampf((1.0 - k) * 6.0, 0.0, 1.0)
-			var y = g.lower + (168 if f.lesson.is_empty() else 245)
+			var y = big_y(g, f)
 			words(g.t, Vector2(640, y), int(74 * grow * small), Color(g.color, a), 16)
 			if g.sub != "":
 				fit(g.sub, Vector2(640, y + 66), 30, 1160.0, Color(1, 1, 1, a), 10)
@@ -489,15 +508,31 @@ func _battle() -> void:
 			draw_rect(Rect2(1227 + k * 13, 29, 7, 24), Color(1, 1, 1, 0.9))
 
 
+# Where heart `i` of `of` is, and how big. One row up to 9, then two: 14 (CHILL, NINE LIVES, 3 knock-outs)
+# used to run under the boss's bar, and the first hits seemed to cost nothing.
+static func heart_at(i: int, of: int) -> Array:
+	if of <= ROW:
+		return [Vector2(44 + i * 38, 42), 1.0]
+	var row = ceili(of / 2.0)
+	return [Vector2(42 + (i % row) * 35, 22 + (i / row) * 29), 0.85]
+
+
+# The power-ups you have: right of the POWER SOLO bar, over the backup singers. The jam has no such bar.
+static func power_at(i: int, kind: String) -> Vector2:
+	return Vector2((302 if kind == "planet" else 46) + i * 44, 86)
+
+
 func _hud(f) -> void:
 	for i in f.hearts_max:
-		var p = Vector2(44 + i * 38, 42)
+		var place = heart_at(i, f.hearts_max)
+		var p: Vector2 = place[0]
+		var s: float = place[1]
 		var col = Color(1, 0.38, 0.5) if i < f.hearts else Color(1, 1, 1, 0.16)
 		if f.hearts == 1 and i == 0:
 			p.y += sin(beat * TAU) * 3.0
-		draw_circle(p + Vector2(-7, -4), 9, col)
-		draw_circle(p + Vector2(7, -4), 9, col)
-		draw_colored_polygon(PackedVector2Array([p + Vector2(-15.5, -1), p + Vector2(15.5, -1), p + Vector2(0, 17)]), col)
+		draw_circle(p + Vector2(-7, -4) * s, 9 * s, col)
+		draw_circle(p + Vector2(7, -4) * s, 9 * s, col)
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-15.5, -1) * s, p + Vector2(15.5, -1) * s, p + Vector2(0, 17) * s]), col)
 	if f.kind == "planet":
 		var full = f.meter >= f.METER_FULL
 		var r = Rect2(26, 74, 250, 24)
@@ -510,14 +545,14 @@ func _hud(f) -> void:
 		for p in DuelWorlds.POWERS:
 			if p.id == f.powers[i]:
 				var t = art(p.icon)
-				pic(t, Vector2(46 + i * 44, 126), 34.0 / maxf(t.get_width(), t.get_height()))
+				pic(t, power_at(i, f.kind), 34.0 / maxf(t.get_width(), t.get_height()))
 	words(str(f.score), Vector2(1100, 40), 28, Color.WHITE)
 	if f.combo > 2:
 		words("%d in a row" % f.combo, Vector2(1100, 74), 24, GOLD, 6)
 	if f.kind == "jam":
 		words("GROUP %d" % f.jam_wave, Vector2(640, 40), 28, GOLD)
 	if f.in_boss:
-		var b = Rect2(390, 26, 500, 26)
+		var b = BOSS_BAR
 		panel(b.grow(3), INK, PINK, 3, 14)
 		panel(Rect2(b.position, Vector2(maxf(b.size.x * hp_seen, 14), b.size.y)), Color(1, 0.9, 0.7), Color.TRANSPARENT, 0, 11)
 		panel(Rect2(b.position, Vector2(maxf(b.size.x * f.hp / f.hp_max, 14), b.size.y)), PINK.lerp(Color.WHITE, hp_shock), Color.TRANSPARENT, 0, 11)
@@ -741,20 +776,23 @@ func _banner() -> void:
 	fit(banner_.sub, Vector2(x + 340, 574), 26, 620.0, Color(1, 0.9, 0.6))
 
 
+func bubble_at(s: Dictionary) -> Rect2:
+	var w = bold.get_string_size(s.t, HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x + 118.0
+	return Rect2(60.0 if s.who == "cat" else 1220.0 - w, 92.0 if bars < 0.5 else 112.0, w, 62)
+
+
 func _bubble(f, s: Dictionary) -> void:
 	var is_cat = s.who == "cat"
 	var k = clampf((beat - s.b) * 4.0, 0.0, 1.0)
-	var size = 25
-	var w = bold.get_string_size(s.t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 118.0
-	var y = 92.0 if bars < 0.5 else 112.0
-	var r = Rect2(60.0 if is_cat else minf(1220.0 - w, 1220.0), y - 16.0 * (1.0 - k), w, 62)
+	var r = bubble_at(s)
+	r.position.y -= 16.0 * (1.0 - k)
 	panel(r, Color(GOLD, k) if is_cat else Color(1, 0.74, 0.88, k), Color(DARK, k), 4, 20)
 	if is_cat:
 		cat_face(Vector2(r.position.x + 48, r.get_center().y), 1.25)
 	else:
 		var a = art(f.world.boss.art)
 		pic(a, Vector2(r.position.x + 48, r.get_center().y), 64.0 / maxf(a.get_width(), a.get_height()))
-	draw_string(bold, Vector2(r.position.x + 96, r.get_center().y + 9), s.t, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(DARK, k))
+	draw_string(bold, Vector2(r.position.x + 96, r.get_center().y + 9), s.t, HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Color(DARK, k))
 
 
 func _lesson(f) -> void:

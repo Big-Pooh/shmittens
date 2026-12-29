@@ -1055,7 +1055,7 @@ func _own_intro(first: bool) -> void:
 	# said before the bullets come, under his bubble
 	var b = song.beat()
 	ui.say("boss", world.boss.learned, b + 0.1, next_beat - 0.3 - b)
-	ui.big("LAST CHORUS: YOUR TUNE!", b + 0.9, next_beat - 0.9 - b, GOLD, "Remember the tune YOU tapped? Dodge it, then play it back!", 34.0)
+	ui.big("LAST CHORUS: YOUR TUNE!", b + 0.9, next_beat - 0.9 - b, GOLD, "Remember the tune YOU tapped? Dodge it, then play it back!", DuelUi.UNDER_BUBBLE)
 	# the band drops out and the cat hums it, so it is known again
 	at(next_beat - 4.2, func(): song.mix({"drums_b": 0.6}), true)
 	for note in DuelWorlds.parse(own):

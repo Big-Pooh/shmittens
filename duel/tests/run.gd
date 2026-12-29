@@ -43,6 +43,7 @@ func _go() -> void:
 	await _reviewed()
 	await _call()
 	await _chorus()
+	await _top()
 	await _screens()
 	await _stopping()
 	print("%d passed, %d failed" % [passed, failed])
@@ -454,6 +455,52 @@ func _screens() -> void:
 	check(g.screen == "battle" and g.battle.world.twist == "SIDE B", "side B after the ending")
 	g.press("quit")
 	g.press("side")
+
+
+# The top of the screen: nothing covers anything else.
+func _top() -> void:
+	var U = load("res://duel/ui.gd")
+	var bar = U.BOSS_BAR.grow(3.0)
+	var fine = true
+	for of in range(1, 15):   # CHILL 8, NINE LIVES 3, knock-outs 3
+		var seen: Array = []
+		for i in of:
+			var h = U.heart_at(i, of)
+			var box = Rect2(h[0] + Vector2(-15.5, -13) * h[1], Vector2(31, 30) * h[1])
+			fine = fine and not box.intersects(bar) and box.position.x >= 20.0 and box.position.y >= 8.0 and box.end.y <= 72.0
+			fine = fine and seen.all(func(x): return not x.intersects(box)) and h[1] >= 0.8
+			seen.append(box)
+	check(fine, "1 to 14 hearts: all to be seen, left of the boss's bar and over the POWER SOLO")
+	check(U.heart_at(4, 5)[0].y == U.heart_at(0, 5)[0].y and U.heart_at(0, 5)[1] == 1.0, "a normal fight has one row of big hearts")
+	var friend = Rect2(105 - 40, 130, 80, 80)   # the first backup singer, with its sway
+	for job in [["planet", 2], ["jam", 4]]:   # the most power-ups you can have there
+		for i in job[1]:
+			var box = Rect2(U.power_at(i, job[0]) - Vector2(17, 17), Vector2(34, 34))
+			fine = fine and not box.intersects(bar) and not box.intersects(friend) and box.position.y >= 68.0 and (job[0] == "jam" or not box.intersects(Rect2(26, 74, 250, 24)))
+	check(fine, "power-up icons are clear of the bars and the backup singers")
+	var u = g.ui
+	for i in 8:
+		g._end_fight()
+		g.bot = {}
+		g.planet = i
+		g.fight("planet", {"powers": []})
+		var b = g.battle
+		await b.until(1.0)
+		var now = g.song.beat()
+		u.say("boss", b.world.boss.last, now, 4.0)
+		u.big("ENCORE!", now, 3.0, Color.WHITE)
+		await frames(2)
+		var head = Rect2(640 - 160, u.big_y(u.bigs[-1], b) - 30, 320, 60)
+		check(not head.intersects(u.bubble_at(u.says[-1])), "planet %d: his last words leave room for ENCORE!" % (i + 1))
+	u.says.clear()
+	u.big("DUEL!", g.song.beat(), 3.0, Color.WHITE)
+	await frames(2)
+	var y = u.big_y(u.bigs[-1], g.battle)
+	u.say("boss", "x".repeat(50), g.song.beat(), 4.0)
+	await frames(2)
+	check(y == 168.0 and u.big_y(u.bigs[-1], g.battle) == y, "a headline keeps its usual place without a bubble, and never jumps")
+	g._end_fight()
+	g.planet = 0
 
 
 # CALL THE TUNE: the cat goes first, the boss copies and trips between the beats.
