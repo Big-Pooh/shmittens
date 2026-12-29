@@ -301,14 +301,14 @@ func _on_game_over():
 	hud.show_message("GAME OVER\n%s\nscore %d\nR - try again from here%s     Esc - title%s" % [Banter.pick(Banter.GAME_OVER), Game.score, with_gun, relax])
 
 
-# Beginner care (playtest 3): from the 2nd game over on, offer Relaxed in one key press.
+# Beginner care (playtest 3): offer Relaxed in one key press, from the first game over on (backlog 31).
+# Not on HARD and BULLET HELL: whoever picked those knows what they asked for.
 func offers_relaxed() -> bool:
-	return Game.assist >= 1 and not Game.relaxed_mode and not Game.endless_mode and Game.run == null
+	return Game.challenge == Game.Challenge.NORMAL and not Game.relaxed_mode and not Game.endless_mode and Game.run == null
 
 
 func switch_to_relaxed():
-	Game.set_relaxed(true)
-	Game.save_settings()
+	Game.pick_difficulty("relaxed")
 	Game.track("switched_to_relaxed")
 	retry()
 

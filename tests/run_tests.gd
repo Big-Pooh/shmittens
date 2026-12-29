@@ -1137,6 +1137,8 @@ func _load_main_with_tutorial():
 func _tutorial_tests():
 	var TutorialScript = load("res://scenes/tutorial.gd")
 	var was_done = TutorialScript.is_done()   # restore the player's real setting afterwards
+	var saved_choice = game.difficulty_chosen
+	game.difficulty_chosen = true   # the question at the end has its own checks (_difficulty_pick_tests)
 	var conductor = root.get_node("Conductor")
 
 	await _load_main_with_tutorial()
@@ -1238,8 +1240,6 @@ func _tutorial_tests():
 	check(not game.tutorial_mode and current_scene.get_node_or_null("Tutorial") == null, "Tab skips the tutorial")
 
 	# Start offers the tutorial only the first time
-	var saved_choice = game.difficulty_chosen
-	game.difficulty_chosen = true
 	TutorialScript.set_done(false)
 	change_scene_to_file("res://scenes/ui/title.tscn")
 	for i in 3:
@@ -1286,7 +1286,7 @@ func _tutorial_tests():
 		await process_frame
 	current_scene.start_game()
 	check(current_scene.get_node_or_null("DifficultyChoice") != null, "first START asks Relaxed / Normal")
-	current_scene.choose_difficulty(true)
+	current_scene.choose_difficulty("relaxed")
 	for i in 4:
 		await process_frame
 	check(game.relaxed_mode and game.difficulty_chosen and current_scene.name == "Main", "choosing RELAXED saves it and starts the game")
@@ -1296,6 +1296,133 @@ func _tutorial_tests():
 	game.tutorial_mode = false
 	game.save_settings()
 	game.tutorial_mode = false
+	await _difficulty_pick_tests()
+
+
+# Backlog 31: first-time players go title -> tutorial -> planet 1, so the question about the
+# difficulty waits for them at the end of the tutorial.
+func _difficulty_pick_tests():
+	var TutorialScript = load("res://scenes/tutorial.gd")
+	var Pick = load("res://scenes/ui/card_pick.gd")
+	var shot_script = load("res://scenes/player/player_shot.gd")
+	var saved = {"done": TutorialScript.is_done(), "chosen": game.difficulty_chosen, "relaxed": game.relaxed_mode, "challenge": game.challenge, "hard": game.hard_cleared}
+	var settle = func():
+		for i in 4:
+			await process_frame
+	game.set_difficulty("normal")
+	game.difficulty_chosen = false
+
+	# --- TAB in the middle of the practice boss
+	TutorialScript.set_done(false)
+	await _load_main_with_tutorial()
+	var tutorial = main.get_node("Tutorial")
+	tutorial.step = tutorial.STEP_CARD
+	tutorial._show_step()
+	tutorial.practice_boss.staff_note(3, 190.0)
+	main.get_node("GestureInput").begin(Vector2(300, 300))
+	check(game.drawing and not get_nodes_in_group("enemy_shots").is_empty() and not cat.is_invulnerable, "31: (a stroke, a boss and a note are there when TAB comes)")
+	var tab = InputEventKey.new()
+	tab.physical_keycode = KEY_TAB
+	tab.pressed = true
+	root.push_input(tab)
+	await settle.call()
+	var pick = tutorial.pick
+	check(current_scene == main and is_instance_valid(pick) and Array(pick.offers) == ["relaxed", "normal"], "31: skipping the tutorial asks for a difficulty before planet 1")
+	check(TutorialScript.is_done(), "31: ...and the tutorial counts as done, also if the player leaves here")
+	check(not game.drawing and is_equal_approx(Engine.time_scale, 1.0) and cat.is_invulnerable, "31: ...with no slow motion left, and a safe cat")
+	check(get_nodes_in_group("enemies").is_empty() and get_nodes_in_group("enemy_shots").is_empty(), "31: ...and nothing left flying behind the cards")
+	check(not tutorial.panel_label.visible and not tutorial.guide.visible, "31: ...and no tutorial text over them")
+	for card in pick.cards:
+		var text = card.get_children().filter(func(n): return n is Label and n.autowrap_mode != TextServer.AUTOWRAP_OFF)[0]
+		check(text.position.y + text.get_minimum_size().y <= card.size.y, "31: the text of %s fits its card" % card.name)
+
+	# --- a tap meant for the beat answers nothing
+	pick.time = 0.0
+	_press("weapon_2")
+	check(not pick.done, "31: a key pressed as the cards open picks nothing")
+	pick.time = pick.GUARD
+	_press("shoot")
+	check(not pick.done and not game.difficulty_chosen, "31: SPACE picks nothing until a card is chosen")
+	var shots = func(): return main.get_children().filter(func(n): return n.get_script() == shot_script).size()
+	var before: int = shots.call()
+	Input.action_press("shoot")
+	cat.get_node("Gun").last_click_msec = -100000
+	cat.get_node("Gun").pulse()
+	Input.action_release("shoot")
+	check(shots.call() == before and Pick.open_count == 1, "31: held fire waits while the cards are up")
+	root.push_input(tab)
+	await settle.call()
+	check(current_scene == main and is_instance_valid(pick), "31: a second TAB doesn't skip the question")
+	pick.choose(0)
+	_press("shoot")
+	await settle.call()
+	main = current_scene
+	cat = main.get_node("Shmitten")
+	check(game.relaxed_mode and game.difficulty_chosen and not game.tutorial_mode and main.get_node_or_null("Tutorial") == null, "31: RELAXED is taken, remembered, and planet 1 begins")
+	check(game.assist == 1 and game.lives == game.START_LIVES + 1 and main.level_runner.state == main.level_runner.State.INTRO, "31: ...with RELAXED's help on from the first wave")
+	check(Pick.open_count == 0, "31: ...and the gun is free again")
+
+	# --- NORMAL, and never asked twice
+	game.set_difficulty("normal")
+	game.difficulty_chosen = false
+	await _load_main_with_tutorial()
+	main.get_node("Tutorial").finish()
+	pick = main.get_node("Tutorial").pick
+	pick.time = pick.GUARD
+	_press("weapon_2")
+	await settle.call()
+	check(not game.relaxed_mode and game.assist == 0 and game.difficulty_chosen and game.lives == game.START_LIVES and not game.tutorial_mode, "31: 2 picks NORMAL")
+	await _load_main_with_tutorial()
+	main.get_node("Tutorial").finish()
+	await settle.call()
+	check(not game.tutorial_mode and Pick.open_count == 0, "31: a tutorial played again doesn't ask again")
+
+	# --- Settings and T answer the question too
+	game.difficulty_chosen = false
+	var settings = load("res://scenes/ui/settings_menu.gd").new()
+	root.add_child(settings)
+	settings._on_difficulty(2)
+	check(game.challenge == game.Challenge.HARD and game.difficulty_chosen, "31: a difficulty set in Settings is an answer")
+	game.difficulty_chosen = false
+	settings._set_relaxed(true)
+	check(game.relaxed_mode and game.challenge == game.Challenge.NORMAL and game.difficulty_chosen, "31: ...so is the RELAXED switch")
+	settings.queue_free()
+
+	# --- the title: the same cards with HARD, and Esc goes back
+	game.difficulty_chosen = false
+	game.hard_cleared = true
+	change_scene_to_file("res://scenes/ui/title.tscn")
+	await settle.call()
+	current_scene.start_game()
+	current_scene.start_game()
+	pick = current_scene.get_node("DifficultyChoice")
+	check(Array(pick.offers) == ["relaxed", "normal", "hard", "touhou"] and Pick.open_count == 1, "31: the title asks with every difficulty the player has, once")
+	check(pick.cards[0].position.x >= 0.0 and pick.cards[3].position.x + pick.cards[3].size.x <= 1280.0, "31: four cards fit the screen")
+	check(root.gui_get_focus_owner() == null, "31: no menu button keeps the focus behind the cards")
+	_press("pause")
+	await settle.call()
+	check(current_scene.name == "Title" and current_scene.get_node_or_null("DifficultyChoice") == null and not game.difficulty_chosen, "31: Esc goes back to the menu without an answer")
+	check(root.gui_get_focus_owner() == current_scene.start, "31: ...with START selected again")
+	game.skip_intro = true
+	current_scene.start_game()
+	pick = current_scene.get_node("DifficultyChoice")
+	pick.time = pick.GUARD
+	var four = InputEventKey.new()
+	four.physical_keycode = KEY_4
+	four.pressed = true
+	root.push_input(four)
+	await settle.call()
+	check(current_scene.name == "Main" and game.challenge == game.Challenge.TOUHOU and game.difficulty_chosen, "31: 4 picks BULLET HELL")
+
+	TutorialScript.set_done(saved.done)
+	game.set_difficulty("normal")
+	game.relaxed_mode = saved.relaxed
+	game.challenge = saved.challenge
+	game.hard_cleared = saved.hard
+	game.difficulty_chosen = saved.chosen
+	game.clear_assist()
+	game.tutorial_mode = false
+	game.save_settings()
 
 
 # ---------------------------------------------------------------- tuning: checkpoints + assist
@@ -2442,13 +2569,19 @@ func _playtest3_tests():
 	check(frozen.velocity.normalized().dot(to_cat) > 0.95, "...then re-aim at the cat")
 	await _clear_world()
 
-	# beginner care: from the 2nd game over, Relaxed is offered in one key press
+	# beginner care: Relaxed is offered in one key press, from the first game over on (backlog 31)
 	game.assist = 1
 	var was_relaxed = game.relaxed_mode
 	game.relaxed_mode = false
 	check(main.offers_relaxed(), "after a game over, Relaxed is offered")
 	game.assist = 0
-	check(not main.offers_relaxed(), "not offered on the first game over")
+	check(main.offers_relaxed(), "31: ...also after the first one")
+	var was_challenge = game.challenge
+	game.challenge = game.Challenge.HARD
+	check(not main.offers_relaxed(), "31: ...but not on HARD")
+	game.challenge = was_challenge
+	game.relaxed_mode = true
+	check(not main.offers_relaxed(), "31: ...nor on RELAXED")
 	game.relaxed_mode = was_relaxed
 	cat.is_invulnerable = false
 

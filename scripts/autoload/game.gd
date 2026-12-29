@@ -418,7 +418,7 @@ func first_time(tip: String) -> bool:
 	tips_seen[tip] = true
 	save_settings()
 	return true
-var difficulty_chosen = false   # first START asks Relaxed / Normal once
+var difficulty_chosen = false   # false: the end of the tutorial, or the first START, asks (DifficultyPick)
 var unlocked_level = 0       # highest story level the player may start
 var story_complete = false   # unlocks Endless
 var best_scores = {}         # "level1".."level8", "endless" -> best score without help
@@ -1072,6 +1072,13 @@ func set_difficulty(name: String):
 		challenge = Challenge.HARD
 	if challenge != Challenge.NORMAL:
 		clear_assist()
+
+
+# The player's own answer (the cards, Settings, or T after a game over): remembered, never asked again.
+func pick_difficulty(name: String):
+	set_difficulty(name)
+	difficulty_chosen = true
+	save_settings()
 
 
 # Switches RELAXED on or off, also in the middle of a planet. On: at least one level of help, and

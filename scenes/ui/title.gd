@@ -9,6 +9,7 @@ const GOLD = Color(1, 0.82, 0.25)
 
 var cat: Sprite2D
 var settings: SettingsMenu
+var start: Button
 var time = 0.0
 
 
@@ -61,7 +62,7 @@ func _ready():
 	buttons.add_theme_constant_override("h_separation", 20)
 	buttons.add_theme_constant_override("v_separation", 10)
 	add_child(buttons)
-	var start = Button.new()
+	start = Button.new()
 	start.name = "Start"
 	start.text = "NEW GAME" if Game.unlocked_level > 0 else "START"
 	start.custom_minimum_size = Vector2(200, 50)
@@ -268,42 +269,23 @@ func start_game():
 	_begin_new_game()
 
 
-# First START: let new players pick their challenge (changeable later in Settings).
+# First START without an answer yet: let new players pick their challenge (changeable later in Settings).
 func _ask_difficulty():
-	var panel = PanelContainer.new()
-	panel.name = "DifficultyChoice"
-	panel.position = Vector2(390, 250)
-	panel.custom_minimum_size = Vector2(500, 0)
-	add_child(panel)
-	var box = VBoxContainer.new()
-	box.add_theme_constant_override("separation", 12)
-	panel.add_child(box)
-	var q = Label.new()
-	q.text = "How do you like your challenge?\n(you can change this any time in Settings)"
-	q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(q)
-	var options = [
-		["RELAXED  -  fewer, slower shots, extra life, a guardian bubble", "relaxed"],
-		["NORMAL  -  the intended challenge", "normal"],
-		["HARD  -  faster, denser patterns, no help", "hard"],
-	]
+	if get_node_or_null("DifficultyChoice"):
+		return
+	get_viewport().gui_release_focus()   # ENTER must not press START again behind the cards
+	var names: Array[String] = ["relaxed", "normal", "hard"]
 	if Game.hard_cleared:
-		options.append(["BULLET HELL  -  twice the bullets, graze x3, a bomb per life", "touhou"])
-	for option in options:
-		var b = Button.new()
-		b.text = option[0]
-		b.custom_minimum_size = Vector2(0, 48)
-		b.pressed.connect(choose_difficulty.bind(option[1]))
-		box.add_child(b)
+		names.append("touhou")
+	var pick = DifficultyPick.create(names, true)
+	pick.picked.connect(choose_difficulty)
+	pick.cancelled.connect(start.grab_focus)
+	add_child(pick)
 
 
-# difficulty: "relaxed" | "normal" | "hard" | "touhou" (old callers may pass a bool: true = relaxed)
-func choose_difficulty(difficulty):
-	if typeof(difficulty) == TYPE_BOOL:
-		difficulty = "relaxed" if difficulty else "normal"
-	Game.set_difficulty(difficulty)
-	Game.difficulty_chosen = true
-	Game.save_settings()
+# difficulty: "relaxed" | "normal" | "hard" | "touhou"
+func choose_difficulty(difficulty: String):
+	Game.pick_difficulty(difficulty)
 	_begin_new_game()
 
 
