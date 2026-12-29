@@ -61,7 +61,7 @@ Resume a session by reading this file and `docs/PLAN.md` only. The full history 
 - **Design rules:** see "Revision 1" in `docs/PLAN.md`. Drops and enemy attacks are deterministic and rhythm-driven.
 - **Formations and set-piece entries:** shapes in `Levels.formation_slots` (grid, stagger, column, v, line, ring, diamond, sine, arc, pincer); fly-in paths in `scripts/formation_entries.gd` (swoop, spiral, split, march), driven from `EnemyBase._physics_process`. After landing, `scripts/formation_moves.gd` keeps rings turning, snakes travelling and pincers closing (off-beat moves, one beat clock per group). `Levels.wave_shape` + tests keep each planet from repeating a shape two waves running.
 - **Planet twists:** `scripts/planet_twists.gd` (one rule per planet from wave 3; constants, texts, helpers). State is in `Game.twist*`; `LevelRunner` switches it on and off; `scenes/levels/twist_fx.gd` draws the current/wind streaks.
-- **ZOOMIES RUN** (run mode): `scripts/zoomies_run.gd` (draw, treats, constants), `Game.run` (null in other modes), `scenes/ui/treat_pick.gd`, `run_summary.gd`, `run_route.gd`; the level runner waits in CLEARED for the pick.
+- **ZOOMIES RUN** (run mode): `scripts/zoomies_run.gd` (draw, treats, constants), `Game.run` (null in other modes), `scenes/ui/treat_pick.gd`, `run_summary.gd`, `run_route.gd`; the level runner waits in CLEARED for the pick. Treats marked `play` change a spell (in `scenes/gestures/skills/`, `live_wire.gd` is the new one) or the beat (`gun.gd` throws a `yarn_ball.gd`).
 - **`scenes/ui/`:**
   - `hud.gd`: built in code;
   - `crosshair.gd`: the sprite cursor, confined to the window.
