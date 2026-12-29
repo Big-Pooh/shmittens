@@ -94,7 +94,7 @@ func toggle():
 	if not paused:
 		settings.close()
 	if paused:
-		panel.position.y = 160.0 if Game.run is BossRush else 210.0   # (one more button)
+		panel.position.y = 160.0 if Game.run is BossRush else 185.0   # (one more button; both fit on the screen)
 		restart.visible = Game.run is BossRush and not Game.run.finished
 		quit.text = "Quit to title (ends this run)" if Game.run else "Quit to title"
 		offset_slider.set_value_no_signal(Conductor.offset_ms)

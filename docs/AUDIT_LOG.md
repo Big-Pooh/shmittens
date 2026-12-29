@@ -2702,3 +2702,33 @@ On the first version the average bot finished 6 of 6 at both lengths; the review
 **Tests:** 1264 passing (113 more than phase 53's 1151).
 
 **Not proven:** no human has played it, no gamepad or browser test. Screenshots of the title, the choice, the fight, both end cards and the pause menu were checked.
+
+## Phase 55: pausing while drawing, backlog item 32 (auto-iteration loop, branch `auto/2026-12-29-1357-pause-while-drawing`)
+**Item:** a fix (the last run was new content), the top open one from the weekly audit of 2026-12-27 (finding 8). No new owner comments.
+
+**Step 0 of this run:** no open loop PRs, nothing to merge.
+
+**Why:** the 2 seconds a stroke may take run on the real clock, also in the pause menu, and the menu keeps the button's release to itself. On resume the half-drawn spell was cast and a charge was gone. Reproduced with a test on main first.
+
+**Change:**
+- `GestureInput._notification()`: when the tree pauses, or the window loses its focus, the drawing is dropped for free: no charge, no fizzle counted, the usual few beats of combo grace. "SPELL CANCELLED" under the cat says so. It waits frozen under the menu and fades about a second after resume.
+- A new stroke stops the last one's fade. Before, a stroke begun within 0.25 s faded from view while it was drawn.
+- Gamepad: a trigger sends an event for every small move. Each one threw the pen back to the start, and a move below the dead zone ended (and cast) what the mouse was drawing. Now only the pull starts a stroke and only letting go ends one.
+- The texts under the cat (FIZZLE, NO CHARGE too) are centred on it and stay on the screen at the right edge.
+- The pause menu starts 25 px higher: its last button's frame touched the bottom of the screen (seen in this run's screenshots).
+
+**Decisions:** dropping, not going on with the stroke: the hand has left the button and the mouse has moved. Focus loss doesn't pause the game yet; that is a change of its own, and three of the five reviewers asked for it: new item 40, the next fix.
+
+**Bot playthroughs** (`--runs 4`): all 12 result files byte-identical to main. The bots don't pause, so this only shows that nothing else moved.
+
+**Reviewer panel** (5 independent agents on the first version; no game-balance, as no damage, health, bullets or rewards changed):
+- All five: merge. godot-code-reviewer asked for one small fix first (the text is added a moment later, and the scene can be gone by then). Fixed; all 12 of its deliberate mistakes were caught by the tests.
+- senior-game-designer and code reviewer: the barely touched trigger that ended a mouse stroke (older). Fixed. Designer: the text was cut off at the right edge. Fixed.
+- first-time-player: the text faded too fast, in grey. It now stays longer and is lighter.
+- rhythm-specialist: beat, music and grace stand still in the menu and go on from there; a test now checks the grace.
+- qa-bug-hunter: quitting, restarting a rush, the rush clock, the tutorial and hit-pauses all behave.
+- Not done: the follow-ups under item 32.
+
+**Tests:** 1287 passing (23 more than phase 54's 1264).
+
+**Not proven:** no real gamepad, browser or window switch was tried; the tests send the events themselves.
