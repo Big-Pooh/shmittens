@@ -54,6 +54,7 @@ const BOWL_FISH = 12            # per shield
 const BOWL_DAMAGE = 2.0         # per fish
 
 var run_seed: int = 0
+var start_lives: int = LIVES        # (a BOSS RUSH, boss_rush.gd, has its own)
 var planets: Array[int] = []        # level index of each stop
 var waves: Array[Array] = []        # each stop's drawn waves, as indices into its planet's wave list
 var stop: int = -1                  # current stop, -1 before the first pick
@@ -106,15 +107,31 @@ func has(treat: String) -> bool:
 
 
 func level() -> Dictionary:
-	return _levels[clampi(stop, 0, STOPS - 1)]
+	return _levels[clampi(stop, 0, _levels.size() - 1)]
 
 
 func next_planet() -> int:
-	return planets[mini(stop + 1, STOPS - 1)]
+	return planets[mini(stop + 1, planets.size() - 1)]
 
 
 func is_last_stop() -> bool:
-	return stop >= STOPS - 1
+	return stop >= planets.size() - 1
+
+
+# The gun level a stop begins with at least: 1, 2, 3, 4, as the mice of later planets are built for a
+# gun that has grown (game-balance).
+func gun_floor() -> int:
+	return stop + 1
+
+
+# The spell charges a boss is met with at least.
+func charge_floor() -> int:
+	return Game.MAX_CHARGES if has("snack") else 0
+
+
+# The boss of this stop went down.
+func boss_down() -> void:
+	pass
 
 
 # The treats to choose from before the next stop: none already picked, and none of the ones just

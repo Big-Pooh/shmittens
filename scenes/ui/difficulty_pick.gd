@@ -13,11 +13,6 @@ const CARDS = {
 	"touhou": ["BULLET HELL", "stash", "Twice the bullets, graze x3, a bomb per life."],
 }
 
-signal cancelled
-
-var can_cancel: bool = false   # on the title, Esc goes back to the menu
-
-
 static func create(names: Array[String], cancel := false) -> DifficultyPick:
 	var pick = DifficultyPick.new()
 	pick.name = "DifficultyChoice"
@@ -43,16 +38,5 @@ func _ready():
 
 
 func _input(event: InputEvent):
-	if can_cancel and not done and event.is_action_pressed("pause"):
-		get_viewport().set_input_as_handled()
-		done = true
-		cancelled.emit()
-		queue_free()
-		return
-	for action in ["ui_focus_next", "ui_focus_prev", "ui_accept"]:   # they would reach the menu behind the cards
-		if event.is_action_pressed(action) and not event.is_action_pressed("shoot"):
-			get_viewport().set_input_as_handled()
-			if action == "ui_accept":
-				take(chosen)
-			return
-	super(event)
+	if not menu_key(event):
+		super(event)

@@ -112,6 +112,10 @@ func _process(delta):
 		return   # reading a tip doesn't cost the time rank (hold_break)
 	if state == State.WAVES or state == State.BOSS_INTRO or state == State.BOSS:
 		level_seconds += delta
+	if state == State.BOSS and Game.run is BossRush and not Game.is_game_over:
+		# not slowed by drawing (see boss_rush.gd). Never divided by Engine.time_scale: a hit-pause can set
+		# that to 0.05 in the middle of a frame whose delta is still whole
+		Game.run.clock += delta / (GestureInput.SLOW_MO_SCALE if Game.drawing else 1.0)
 
 
 # Endless mode: no level ends; bosses every Endless.BOSS_EVERY waves.
@@ -151,7 +155,33 @@ func _next_run_stop():
 		return
 	var planet: int = Game.run.next_planet()
 	Game.run.stop += 1
-	start_level(planet)
+	if Game.run is BossRush:
+		_start_rush_boss(planet)
+	else:
+		start_level(planet)
+
+
+# BOSS RUSH (backlog 15): the rules for RUSH_INTRO_BARS bars, then boss after boss, each with its usual
+# warning and a rest of RUSH_REST_BARS before it (the bar it starts in counts as one).
+const RUSH_INTRO_BARS = 3
+const RUSH_REST_BARS = 2
+
+func start_rush():
+	start_run()
+	bars_to_wait = RUSH_INTRO_BARS
+
+
+func _start_rush_boss(planet: int):
+	level_index = planet
+	alive = 0
+	level_seconds = 0.0
+	Game.set_level(planet, 0)
+	Game.start_run_planet()
+	Game.set_dancing(true)
+	_set_safe(false)
+	level_started.emit(planet)
+	_start_boss_intro()
+	Game.start_cast_grace()   # the next song has its own tempo: a miss while finding it keeps the combo
 
 
 func stop():
@@ -350,9 +380,15 @@ func _on_boss_died(_boss):
 		Game.run.finished = Game.run.is_last_stop()
 		state = State.CLEARED
 		bars_to_wait = CLEARED_BARS if Game.run.finished else WAIT_FOR_PICK
+		Game.run.boss_down()
+		var next_boss: bool = Game.run is BossRush and not Game.run.finished
+		if next_boss:
+			bars_to_wait = RUSH_REST_BARS
+		if Game.run is BossRush:
+			_pop_leftovers()   # (the Cheese Saucer's grunts)
 		_set_safe(true)
 		Conductor.set_layers(2)   # calm while the player reads and picks
-		Game.set_dancing(false)
+		Game.set_dancing(next_boss)   # (the drops fly to the cat, taps earn cheese)
 		level_cleared.emit(level_index)
 		return
 	var ratio = float(Game.level_perfects) / max(Game.level_judged, 1)

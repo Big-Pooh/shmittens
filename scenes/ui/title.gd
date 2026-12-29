@@ -93,6 +93,14 @@ func _ready():
 		run.disabled = not Game.run_unlocked()
 		run.pressed.connect(start_run)
 		buttons.add_child(run)
+	if Game.run_unlocked():
+		var rush = Button.new()
+		rush.name = "BossRush"
+		rush.text = "BOSS RUSH"
+		var bests: Array = Game.rush_sizes().map(func(n): return "%d bosses: %s   on HARD: %s" % [n, Game.rush_best_text(BossRush.key_for(n, false)), Game.rush_best_text(BossRush.key_for(n, true))])
+		rush.tooltip_text = "The bosses back to back, against the clock.  Best times:\n" + "\n".join(bests)
+		rush.pressed.connect(open_rush)
+		buttons.add_child(rush)
 	if Game.story_complete:
 		var endless = Button.new()
 		endless.text = "ENDLESS (best %d%s)" % [Game.best_score("endless"), " with help" if Game.best_is_with_help("endless") else ""]
@@ -323,6 +331,29 @@ func start_run():
 		Game.toast("NOT IN BULLET HELL", "Pick HARD or easier in SETTINGS first", false)
 		return
 	Game.begin_run(randi())
+	get_tree().change_scene_to_file(MAIN_SCENE)
+
+
+func open_rush():
+	if Game.is_touhou():
+		Game.toast("NOT IN BULLET HELL", "Pick HARD or easier in SETTINGS first", false)
+		return
+	var sizes: Array = Game.rush_sizes()
+	if sizes.size() == 1:
+		start_rush(sizes[0])
+		return
+	if get_node_or_null("RushPick"):
+		return
+	get_viewport().gui_release_focus()   # ENTER must not press the button again behind the cards
+	var button: Control = find_child("BossRush", true, false)
+	var pick = RushPick.create(sizes)
+	pick.picked.connect(func(bosses): start_rush(int(bosses)))
+	pick.cancelled.connect(button.grab_focus)
+	add_child(pick)
+
+
+func start_rush(bosses: int):
+	Game.begin_rush(bosses)
 	get_tree().change_scene_to_file(MAIN_SCENE)
 
 

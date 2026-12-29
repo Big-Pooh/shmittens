@@ -70,6 +70,10 @@ func _ready():
 		var tutorial = Tutorial.new()
 		tutorial.name = "Tutorial"
 		add_child(tutorial)
+	elif Game.run is BossRush:
+		level_runner.start_rush()
+		var best: String = Game.rush_best_text(Game.run.score_key())
+		hud.show_message("BOSS RUSH!\n%d bosses in a row, %d lives for all of them\nThe clock stops between bosses.  %s" % [Game.run.size(), Game.lives, "Your best: " + best if best != "-" else "Be quick!"])
 	elif Game.run:
 		level_runner.start_run()
 		_offer_treat()
@@ -106,6 +110,8 @@ func _on_level_started(index: int):
 	if Game.endless_mode:
 		hud.show_message("ENDLESS\nbest %s" % Game.best_score_text("endless"))
 		return
+	if Game.run is BossRush:
+		return   # the boss's warning comes at once
 	if Game.run:
 		hud.show_message("PLANET %d OF %d - %s\n%d waves and a boss\nYour gun: Lv %d" % [Game.run.stop + 1, ZoomiesRun.STOPS, Levels.LEVELS[index].title, ZoomiesRun.WAVES_PER_STOP, Game.gun_level])
 		return
@@ -128,6 +134,8 @@ func _on_level_started(index: int):
 
 func _on_boss_incoming(boss_name: String):
 	# one text at a time: the first bosses explain spell cards, later ones suggest the laser
+	if Game.run is BossRush:
+		hud.banner_queue.clear()   # what is still waiting is about the last boss
 	var explained = hud.show_card_tip()
 	if explained:
 		level_runner.hold_break()
@@ -154,8 +162,6 @@ var treat_pick: TreatPick
 var run_summary: RunSummary
 
 func _offer_treat():
-	if Game.drawing:
-		$GestureInput.cancel()   # a stroke begun in the fight must not spend a charge on the card
 	treat_pick = TreatPick.create(Game.run.offer())
 	treat_pick.picked.connect(func(treat):
 		Game.take_treat(treat)
@@ -171,18 +177,34 @@ func _end_run():
 	Game.safe_phase = true   # nothing left to fight, and taps on the end card don't count
 	crosshair.set_captured(false)
 	Game.save_session("run_finished" if Game.run.finished else "run_over")
-	run_summary = RunSummary.create(is_best)
+	run_summary = RushSummary.create(is_best) if Game.run is BossRush else RunSummary.create(is_best)
 	run_summary.again.connect(retry)
 	run_summary.leave.connect(func(): get_tree().change_scene_to_file(TITLE_SCENE))
 	add_child(run_summary)
+
+
+# "0:41.2" and how that compares with the best rush at the same boss.
+func _rush_split() -> String:
+	var rush: BossRush = Game.run
+	var best: Array = Game.best_rush(rush.score_key(), Game.run_had_help())
+	var i: int = rush.splits.size() - 1
+	var text: String = BossRush.time_text(rush.splits[i])
+	if i < best.size():
+		var gap: float = rush.splits[i] - best[i]
+		text += "   %.1f s %s your best" % [absf(gap), "ahead of" if gap < 0.0 else "behind"]
+	return text
 
 
 func _on_level_cleared(index: int):
 	Game.track("levels_cleared")
 	Game.save_session("level_%d_cleared" % (index + 1))
 	if Game.run:
+		if Game.drawing:
+			$GestureInput.cancel()   # a stroke begun in the fight must not spend a charge on nothing
 		if Game.run.finished:
-			hud.show_message("THE LAST BOSS IS DOWN!")
+			hud.show_message("THE LAST BOSS IS DOWN!" + ("\n" + _rush_split() if Game.run is BossRush else ""))
+		elif Game.run is BossRush:
+			hud.show_message("BOSS %d OF %d DOWN!\n%s" % [Game.run.stop + 1, Game.run.size(), _rush_split()])
 		else:
 			_offer_treat()
 		return
@@ -275,7 +297,7 @@ func _best_note(is_best: bool) -> String:
 
 func _on_game_over():
 	if Game.run:
-		Game.track("zoomies_game_overs")
+		Game.track("rush_game_overs" if Game.run is BossRush else "zoomies_game_overs")
 		_end_run()
 		Conductor.stop()
 		return
@@ -331,6 +353,10 @@ func _unhandled_input(event):
 
 # Game over -> retry from the checkpoint with one more assist level (beginner care).
 func retry():
+	if Game.run is BossRush:
+		Game.begin_rush(Game.run.size())
+		get_tree().reload_current_scene()
+		return
 	if Game.run:   # a new trip, not the same one again
 		Game.begin_run(randi())
 		get_tree().reload_current_scene()

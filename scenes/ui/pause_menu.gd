@@ -12,6 +12,7 @@ var offset_label: Label
 var offset_slider: HSlider
 var settings: SettingsMenu
 var quit: Button
+var restart: Button   # BOSS RUSH only
 
 
 func _ready():
@@ -66,6 +67,10 @@ func _build():
 	bug.text = "Report a bug"
 	bug.pressed.connect(func(): Game.open_bug_report())
 	box.add_child(bug)
+	restart = Button.new()
+	restart.text = "Restart the rush"
+	restart.pressed.connect(restart_rush)
+	box.add_child(restart)
 	quit = Button.new()
 	quit.text = "Quit to title"
 	quit.pressed.connect(quit_to_title)
@@ -89,6 +94,8 @@ func toggle():
 	if not paused:
 		settings.close()
 	if paused:
+		panel.position.y = 160.0 if Game.run is BossRush else 210.0   # (one more button)
+		restart.visible = Game.run is BossRush and not Game.run.finished
 		quit.text = "Quit to title (ends this run)" if Game.run else "Quit to title"
 		offset_slider.set_value_no_signal(Conductor.offset_ms)
 		_update_label()
@@ -104,6 +111,11 @@ func set_beat_offset(value: float):
 
 func _update_label():
 	offset_label.text = "Beat offset: %+d ms" % int(Conductor.offset_ms)
+
+
+func restart_rush():
+	get_tree().paused = false
+	get_tree().current_scene.retry()
 
 
 func quit_to_title():
