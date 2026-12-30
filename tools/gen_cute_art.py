@@ -45,7 +45,7 @@ GLASS = (190, 240, 255, 255)
 
 def ANIMATED(name):
     """Every mouse, boss and companion gets a blink/bob frame (shots and pickups don't)."""
-    return not (name.startswith("shot") or name.startswith("hat_") or name.startswith("headband") or name.startswith("shield_plate") or name in ("enemy_shot.png", "player_shot.png", "cheese.png", "battery.png", "yarn.png", "mech_core.png"))
+    return not (name.startswith("shot") or name.startswith("hat_") or name.startswith("headband") or name.startswith("shield_plate") or name in ("enemy_shot.png", "player_shot.png", "cheese.png", "battery.png", "yarn.png", "mech_core.png", "popcorn.png", "cardboard_box.png"))
 
 
 class Canvas:
@@ -867,6 +867,45 @@ def cheese_courier():
     c.save("cheese_courier.png")
 
 
+def interlude_props_2():
+    # three more interludes (backlog 5): a corn kernel and what it pops into, a soap bubble, a moving box
+    c = Canvas(12, 14)
+    c.ellipse(6, 8.5, 4.6, 4.6, GOLD)
+    c.poly([(2, 7), (6, 0.5), (10, 7)], GOLD)
+    c.ellipse(6, 11, 2.6, 2, CREAM)
+    c.line(4, 5, 4, 8, CREAM)
+    c.outline()
+    c.save("corn_kernel.png")
+    c = Canvas(20, 18)
+    for x, y, r in ((6, 7, 4.6), (13, 6, 4.8), (5.5, 12, 4), (14, 12, 4.4), (10, 10, 5)):
+        c.ellipse(x, y, r, r, WHITE)
+    for x, y in ((7, 8), (13, 7), (12, 13)):
+        c.ellipse(x, y, 1.6, 1.3, CREAM)
+    c.ellipse(10, 11, 1.5, 1.2, GOLD)
+    c.outline()
+    c.save("popcorn.png")
+    c = Canvas(24, 24)
+    c.ellipse(12, 12, 11, 11, (225, 245, 255, 235))
+    c.ellipse(12, 12, 9.8, 9.8, (170, 215, 255, 70))
+    c.ellipse(14, 14.5, 7, 6.5, (190, 225, 255, 45))
+    c.line(5, 10, 8, 5, WHITE)
+    c.line(6, 10, 9, 5, WHITE)
+    c.rect(17, 17, 18, 18, (255, 200, 230, 220))
+    c.save("bubble.png")
+    c = Canvas(30, 20)
+    CARD, CARD_L, CARD_D = (222, 176, 122, 255), (240, 204, 154, 255), (180, 132, 88, 255)
+    c.poly([(5, 6), (1, 1), (8, 1), (12, 6)], CARD_L)            # the open flaps
+    c.poly([(25, 6), (29, 1), (22, 1), (18, 6)], CARD_L)
+    c.rect(4, 6, 25, 18, CARD)
+    c.rect(4, 6, 25, 7, CARD_D)
+    c.rect(13, 8, 16, 18, CARD_L)                                # tape
+    c.ellipse(8, 14, 1.8, 1.5, CARD_D)                           # a paw print
+    for x in (6, 8, 10):
+        c.set(x, 11, CARD_D)
+    c.outline()
+    c.save("cardboard_box.png")
+
+
 def main():
     mouse("grunt.png", LILAC, LILAC_L, accessory=grunt_bits)
     mouse("gunner.png", PEACH, PEACH_L, accessory=gunner_bits)
@@ -906,6 +945,7 @@ def main():
     hats()
     headband()
     cheese_courier()
+    interlude_props_2()
     print("wrote cute sprites to", os.path.normpath(OUT))
 
 

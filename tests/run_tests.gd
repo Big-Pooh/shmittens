@@ -262,6 +262,7 @@ func _run():
 	await _cheese_courier_tests()
 	await _cat_tests()
 	_demo_music_tests()
+	await _interlude_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -3696,7 +3697,7 @@ func _v012_tests():
 	await frames(2)
 	check(runner.level_index == 1 and runner.state == runner.State.INTRO and not game.safe_phase and get_nodes_in_group("interlude").is_empty(), "after the interlude the next planet starts")
 	var il = load("res://scenes/levels/interlude.gd")
-	check(il.KINDS.size() == 3 and il.KINDS[0] != il.KINDS[1] and il.KINDS[1] != il.KINDS[2], "interludes rotate between three scenes")
+	check(range(6).map(func(i): return il.create(i).kind).reduce(func(seen, k): return seen if k in seen else seen + [k], []).size() == 6, "six trips in a row are six different interludes")
 	runner.stop()
 	# elites: none on planet 1, every Nth mouse from planet 2 on
 	game.level = 0
@@ -9408,3 +9409,124 @@ func _demo_music_tests():
 	game.end_run()
 	game.demo_override = keep[0]
 	game.unlocked_level = keep[1]
+
+
+# Backlog 5: every interlude played through on simulated time, once without a shot and once with
+# everything popped. shoot: how long a target is on the screen before it is hit (-1 = never).
+func _play_interlude(index: int, shoot: float) -> Dictionary:
+	var conductor = root.get_node("Conductor")
+	var il = load("res://scenes/levels/interlude.gd").create(index)
+	main.add_child(il)
+	conductor.beat.disconnect(il._on_beat)   # only the beats sent here
+	var spb: float = conductor.seconds_per_beat
+	var seen: Dictionary = {}   # id -> [seconds on the screen, highest y, y at each beat]
+	const STEPS = 12
+	for b in il.BARS * 4:
+		il._on_beat(b)
+		await process_frame   # (targets are added at the end of the frame)
+		for step in STEPS:
+			for t in get_nodes_in_group("interlude"):
+				if t.is_dead or t.is_queued_for_deletion():
+					continue
+				t.set_physics_process(false)
+				t._behave(spb / STEPS)
+				var id = t.get_instance_id()
+				if not seen.has(id):
+					seen[id] = {"seconds": 0.0, "top": INF, "top_beat": 0.0, "from": b, "tex": t.sprite.texture.resource_path.get_file()}
+				if game.SCREEN.has_point(t.position):
+					seen[id].seconds += spb / STEPS
+				if t.position.y < seen[id].top:
+					seen[id].top = t.position.y
+					seen[id].top_beat = b + (step + 1.0) / STEPS
+				if shoot >= 0.0 and seen[id].seconds >= shoot:
+					t.take_damage(5.0)
+	await process_frame
+	var left = get_nodes_in_group("interlude").filter(func(t): return not t.is_dead and not t.is_queued_for_deletion() and game.SCREEN.has_point(t.position)).size()
+	var out = {"kind": il.kind, "seen": seen.values(), "total": il.total, "popped": il.popped, "left": left, "perfect": il.finish()}
+	await frames(2)
+	return out
+
+
+func _interlude_tests():
+	var Il = load("res://scenes/levels/interlude.gd")
+	var conductor = root.get_node("Conductor")
+	await _start_main()
+	conductor.stop()
+	conductor.seconds_per_beat = 0.6
+	game.safe_phase = true
+	var spb: float = conductor.seconds_per_beat
+	check(Il.KINDS.size() == 6 and Il.KINDS.all(func(k): return Il.TITLES.has(k) and Il.SUBTITLES.has(k)), "5: six interludes, each with a title and a text")
+	check(Il.create(3).kind == "popcorn" and Il.CORN_CHEESE.reduce(func(a, b): return a + b) * Il.SPAWN_BEATS / 2 == Il.SPAWN_BEATS * 2, "5: the trip to planet 5 brings as much cheese as it did")
+
+	# (the last two socks of the older laundry scene are still at the left edge, and vanish there)
+	for i in Il.KINDS.size():
+		var idle = await _play_interlude(i, -1.0)
+		var kind: String = idle.kind
+		check(idle.total >= 8 and idle.popped == 0 and not idle.perfect, "5: %s: nothing shot, no bonus (%d targets)" % [kind, idle.total])
+		check(idle.left == 0 or kind == "laundry", "5: %s: the screen is empty when the next planet begins (%d left)" % [kind, idle.left])
+		var shortest: float = idle.seen.map(func(s): return s.seconds).min()
+		check(shortest >= spb * 2.9, "5: %s: every target stays long enough to be shot (%.1f beats)" % [kind, shortest / spb])
+		check(_count("enemy_shots") == 0, "5: %s: nothing shoots" % kind)
+		if kind == "popcorn":
+			var on_beat = idle.seen.all(func(s): return absf(s.top_beat - s.from - Il.CORN_RISE_BEATS) < 0.35)
+			check(on_beat and idle.seen.all(func(s): return s.top > 100.0 and s.top < 460.0), "5: popcorn: every kernel is highest two beats after it jumped, in the middle of the screen")
+		var all = await _play_interlude(i, spb * 1.0)
+		check(all.popped == all.total and all.perfect, "5: %s: popping everything is a PERFECT INTERLUDE (%d of %d)" % [kind, all.popped, all.total])
+		if kind == "bubbles":
+			check(all.total == idle.total * 3, "5: bubbles: each big one leaves two small ones, and they count (%d, %d)" % [idle.total, all.total])
+		check(get_nodes_in_group("interlude").is_empty() and main.get_node_or_null("Interlude") == null, "5: %s: nothing is left behind" % kind)
+
+	# hide and squeak: a box wiggles a beat before, is never asked twice at once, and its mouse is out of it
+	var busy: Dictionary = {}
+	var clash: Array = []
+	for b in Il.PEEKS:
+		for box in Il.PEEKS[b]:
+			if busy.get(box, 0) >= b:
+				clash.append([b, box])
+			busy[box] = b + (Il.FINALE_BEATS if b == Il.FINALE_BEAT else Il.PEEK_BEATS)
+	check(clash.is_empty() and busy.size() == 6 and busy.values().max() < Il.BOXES_LEAVE_BEAT, "5: peekaboo: one mouse to a box, and all are home before the boxes leave (%s)" % [clash])
+	var il = Il.create(1)
+	main.add_child(il)
+	conductor.beat.disconnect(il._on_beat)
+	for b in 4:
+		il._on_beat(b)
+	check(il.boxes.size() == 6 and il.total == 0, "5: peekaboo: first the boxes")
+	await process_frame
+	await create_timer(0.05).timeout
+	check(absf(il.boxes[1].rotation) > 0.0 and il.boxes[0].rotation == 0.0, "5: ...the one that will open wiggles a beat before")
+	il._on_beat(4)
+	await frames(2)
+	var mouse = get_nodes_in_group("interlude")[0]
+	mouse.set_physics_process(false)
+	mouse._behave(0.4)
+	check(mouse.position.y < il.BOX_SPOTS[1].y - 50.0 and mouse.position.x == il.BOX_SPOTS[1].x, "5: ...then its mouse looks out over the edge")
+	il.finish()
+	await frames(2)
+
+	# popcorn: one shot is enough for a jump of three; the next jump is too far away
+	il = Il.create(3)
+	main.add_child(il)
+	conductor.beat.disconnect(il._on_beat)
+	il._on_beat(0)
+	await frames(2)
+	var corn = get_nodes_in_group("interlude")
+	for c in corn:
+		c.set_physics_process(false)
+		c._behave(0.9)
+	var far = il._spawn(Il.KERNEL, corn[0].position + Vector2(0, -Il.CHAIN_RADIUS * 2.0), Vector2.ZERO, 3.0)
+	await frames(1)
+	corn[0].take_damage(5.0)
+	check(il.popped == 1, "5: popcorn: the one that was hit pops first")
+	await wait(Il.CHAIN_SECONDS * 2.0 + 0.1)
+	check(il.popped == 3 and not far.is_dead, "5: ...then its neighbours, one after the other, and no others (%d)" % il.popped)
+	# a chain still running when the interlude ends pops nothing
+	far.position = Vector2(900, 300)
+	var last = il._spawn(Il.KERNEL, Vector2(940, 300), Vector2.ZERO, 3.0)
+	last.died.connect(il._chain_pop)
+	await frames(1)
+	last.take_damage(5.0)
+	il.finish()
+	await wait(Il.CHAIN_SECONDS + 0.1)
+	check(get_nodes_in_group("interlude").is_empty(), "5: a chain that outlives its interlude is harmless")
+	game.safe_phase = false
+	await _start_main()

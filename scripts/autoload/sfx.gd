@@ -28,6 +28,7 @@ const SOUNDS = {
 	"armor_crack": preload("res://Audio/armor_crack.wav"),
 	"armor_break": preload("res://Audio/armor_break.wav"),
 	"courier": preload("res://Audio/courier.wav"),
+	"pop": preload("res://Audio/pop.wav"),
 	"dance": preload("res://Audio/dance.wav"),
 	"meow_1": preload("res://Audio/meow_1.wav"),
 	"meow_2": preload("res://Audio/meow_2.wav"),

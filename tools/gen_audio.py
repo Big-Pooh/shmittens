@@ -109,6 +109,7 @@ def main():
     write("armor_break.wav", mix(sweep(0.5, 900, 120, 0.25, square, 1.0), noise(0.5, 0.3, 4)))
     write("dance.wav", sweep(0.07, 1319, 1319, 0.16, tri, 2.0))
     write("courier.wav", courier())
+    write("pop.wav", mix(sweep(0.08, 280, 900, 0.3, sine, 1.2), noise(0.02, 0.12, 1)))   # popcorn, bubbles
     write_meows()
     print("wrote sounds to %s" % os.path.normpath(OUT))
     write_music()
