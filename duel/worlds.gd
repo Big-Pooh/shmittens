@@ -29,7 +29,8 @@ const LIST: Array[Dictionary] = [
 		"boss": {"name": "TANKY", "sub": "Mecha-Mouse of Mousetronica", "art": "boss_tank", "px": 6.0, "skin": "gear", "big": "fan", "small": "pair",
 			"taunt": "BEEP. INTRUDER CAT. PREPARE TO BE OUT-DRUMMED.", "reply": "I only play purr-fect notes.", "last": "BEEP... boop...",
 			"learned": "BEEP. YOUR TUNE: DOWNLOADED.",
-			"trip": "follow", "brag": "BEEP. I MARCH ON THE BEAT. ONLY ON THE BEAT."},
+			"trip": "follow", "brag": "BEEP. I MARCH ON THE BEAT. ONLY ON THE BEAT.",
+			"dark": "BEEP. TRICK KNOWN. SWITCHING OFF THE LIGHTS."},
 		"phrases": ["0...1.2.", "3.2...0.", "5.4.3...", "0.1...3.", "5.4.3.0."],
 	},
 	{
@@ -45,7 +46,8 @@ const LIST: Array[Dictionary] = [
 		"boss": {"name": "THE CHEESE SAUCER", "sub": "Pride of the sewer fleet", "art": "boss_mothership", "px": 6.0, "skin": "cheese", "big": "ring", "small": "wave",
 			"taunt": "WE COME IN CHEESE. SURRENDER YOUR GROOVE.", "reply": "Your groove leaks.", "last": "ABANDON CHEESE!",
 			"learned": "WE COPIED YOUR TUNE. RESISTANCE IS CHEESY.",
-			"trip": "follow", "brag": "WE LAND ON THE BEAT. WHAT IS... BETWEEN?"},
+			"trip": "follow", "brag": "WE LAND ON THE BEAT. WHAT IS... BETWEEN?",
+			"dark": "OUR SECRET LEAKED. LIGHTS OUT!"},
 		"phrases": ["0..1..3.", "3.34..5.", "5..43.1.", "0..13..4", "3.45.43.", "0..1.34."],
 	},
 	{
@@ -61,7 +63,8 @@ const LIST: Array[Dictionary] = [
 		"boss": {"name": "KING RATBERT", "sub": "His Royal Cheesiness", "art": "boss_rat_king", "px": 6.5, "skin": "royal", "big": "wall", "small": "pair",
 			"taunt": "Kneel, kitty! And clap only when I SAY so.", "reply": "Cats don't kneel. We loaf.", "last": "My crown! My beautiful crown!",
 			"learned": "Your tune? MY tune now. Royal decree!",
-			"trip": "claps", "brag": "A king claps on ONE and THREE. Never two or four!"},
+			"trip": "claps", "brag": "A king claps on ONE and THREE. Never two or four!",
+			"dark": "You know my secret? Candles OUT! Royal decree!"},
 		"phrases": ["0.3.x.2.", "5.4.3.x.", "0.x.3.54", "x.3.4.x.", "7.6.x.35", "0.0x3.5.", "5.x.x.3."],
 	},
 	{
@@ -77,7 +80,8 @@ const LIST: Array[Dictionary] = [
 		"boss": {"name": "SHO", "sub": "Strongest Mouse Alive (he says)", "art": "boss_sho", "px": 6.5, "skin": "gym", "big": "split", "small": "pair",
 			"taunt": "Bro. Do you even HOLD?", "reply": "I once held a grudge for nine lives.", "last": "The STAR is mine! Catch me on Mount Flexmore!",
 			"learned": "Bro. I practised your tune. With WEIGHTS.",
-			"trip": "reps", "brag": "Easy, bro. As long as I REST between reps."},
+			"trip": "reps", "brag": "Easy, bro. As long as I REST between reps.",
+			"dark": "You know my weak spot, bro. But not in the DARK!"},
 		"phrases": ["0===3===", "0.0.4==.", "3==.4.3.", "5===3.0.", "0.2.3===", "3==.1==.", "0==.3.44"],
 	},
 	{
@@ -93,7 +97,8 @@ const LIST: Array[Dictionary] = [
 		"boss": {"name": "THE BIG CHEESE", "sub": "Aged 400 years. Still not mature.", "art": "boss_big_cheese", "px": 6.0, "skin": "cheese", "big": "roll", "small": "fan",
 			"taunt": "I never forget a tune. Can YOU remember two bars?", "reply": "I remember every dinner I ever had.", "last": "I'm... melting... deliciously...",
 			"learned": "I never forget a tune. Not even YOURS.",
-			"trip": "naps", "brag": "Keep it moving, kitty. When it's quiet, I... zzz..."},
+			"trip": "naps", "brag": "Keep it moving, kitty. When it's quiet, I... zzz...",
+			"dark": "You remembered my secret. Good night, kitty..."},
 		"phrases": ["0.2.3.2.", "0.0.3... 5.4.3...", "3.23.2.. 0.02....", "5.3.0.1. 3.2.0...", "0..2..3. 7.5.3...", "0==.3==. 5.4.2..."],
 	},
 	{
@@ -109,7 +114,8 @@ const LIST: Array[Dictionary] = [
 		"boss": {"name": "DJ SQUEAK", "sub": "Party Mouse of Neon Nibble", "art": "boss_dj_squeak", "px": 9.0, "skin": "disco", "big": "wall", "small": "fan",
 			"taunt": "My planet. My beat. Copy THIS, kitty!", "reply": "Is this the remix or the mistake?", "last": "Okay... that was a BANGER.",
 			"learned": "Your tune, kitty. MY remix!",
-			"trip": "loops", "brag": "I loop your first half. Same again, right?"},
+			"trip": "loops", "brag": "I loop your first half. Same again, right?",
+			"dark": "You know my trick? Then we go full BLACKOUT!"},
 		"phrases": ["5.45..3.", "01.3.431", "0.3.x.5.", "0.3.", "34.5", "5.67", "55.x6x7.", "0.34.5.4 34..56.5", "7654", "0.35", "55651.3."],
 	},
 	{
@@ -125,7 +131,8 @@ const LIST: Array[Dictionary] = [
 		"boss": {"name": "CAPTAIN FROSTBITE", "sub": "Cold hands, colder beats", "art": "boss_frostbite", "px": 6.0, "skin": "ice", "big": "rain", "small": "pair",
 			"taunt": "Arrr. Ye can't play what ye can't SEE!", "reply": "Whiskers. Look them up.", "last": "Me heart... it be... thawing?",
 			"learned": "Arrr! I stole yer tune, fair and square.",
-			"trip": "ice", "brag": "Careful on ice! One early step and down ye go. Arrr!"},
+			"trip": "ice", "brag": "Careful on ice! One early step and down ye go. Arrr!",
+			"dark": "Arrr, ye know me trick! Blow out the lanterns!"},
 		"phrases": ["7.5.3.5.", {"t": "0...5.5.", "mode": "blind"}, "5.32.0..", {"t": "5.3.0...", "mode": "blind"},
 			"0===5.3.", {"t": "0.2.32..", "mode": "blind"}, "3.x.5.35", {"t": "7.5.4.5.", "mode": "blind"}],
 	},
@@ -142,7 +149,8 @@ const LIST: Array[Dictionary] = [
 		"boss": {"name": "SHO, MAXIMUM FLEX", "sub": "All muscle. All rhythm.", "art": "boss_sho_max", "px": 6.5, "skin": "gym", "big": "mix", "small": "fan",
 			"taunt": "I trained for this. Backwards. UPHILL.", "reply": "Then you'll love losing in reverse.", "last": "You... out-flexed me. Take the Star. Respect.",
 			"learned": "I learned your tune. ONE-HANDED.",
-			"trip": "mirror", "brag": "I play it from both ends! Just don't make them MATCH."},
+			"trip": "mirror", "brag": "I play it from both ends! Just don't make them MATCH.",
+			"dark": "You know my weak spot? I flex in the DARK now."},
 		"phrases": ["0.3.5.7.", {"t": "0...3.4.", "mode": "reverse"}, "0===5.43", "5.x.3.x.", {"t": "5.431...", "mode": "reverse"},
 			"0.35", "7.54", {"t": "0.2.3...", "mode": "blind"}, "0.3.5.3. 5.4.7...", {"t": "0..35.6.", "mode": "reverse"}, "0.23.5.7"],
 	},
@@ -167,7 +175,7 @@ const TRIPS: Dictionary = {
 		"phew": "First a loop, then NEW spots? Glad you didn't!", "demo": [0, 1, 6], "call": [0, 1, 6, 7]},
 	"ice": {"tip": "Skip the first. GOLD, then WHITE!", "short": "SKIP ONE, GOLD, WHITE!",
 		"phew": "Steady! Skip one, GOLD, WHITE... brrr, no.", "demo": [1, 2], "call": [1, 2, 5, 6]},
-	"mirror": {"tip": "Play a MIRROR: left = right!", "short": "TAP: A MIRROR!",
+	"mirror": {"tip": "Play a MIRROR: left = right!", "short": "SAME LEFT AND RIGHT!",
 		"phew": "No mirror, no problem. FLEX!", "demo": [0, 7], "call": [0, 2, 5, 7]},
 }
 

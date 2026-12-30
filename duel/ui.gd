@@ -37,6 +37,7 @@ var hp_shock: float = 0.0
 var hp_seen: float = 1.0
 var bars: float = 0.0
 var star_t: Dictionary = {}
+var medal_at: float = -100.0   # the beat a LIGHTS OUT medal was won
 
 var sheet: Texture2D = preload("res://Art/Popo-AnimationSheet.png")
 var mouse: Texture2D = preload("res://Art/Generated/grunt.png")
@@ -57,6 +58,7 @@ func clear() -> void:
 	bars = 0.0
 	hp_seen = 1.0
 	star_t = {}
+	medal_at = -100.0
 
 
 func pop(t: String, p: Vector2, color: Color, size: int, life: float) -> void:
@@ -210,6 +212,22 @@ func stars(p: Vector2, count: int, r: float, gap: float) -> void:
 		star(p + Vector2((i - 1) * gap, 0), r, GOLD if i < count else Color(1, 1, 1, 0.2))
 
 
+# The LIGHTS OUT medal: a moon on a ribbon. Hollow while it can still be won.
+func medal(p: Vector2, r: float, won: bool = true) -> void:
+	var tone = GOLD if won else Color(0.6, 0.53, 0.72)
+	for s in [-1.0, 1.0]:
+		draw_colored_polygon(PackedVector2Array([p + Vector2(s * 0.1, -0.7) * r, p + Vector2(s * 0.75, -0.4) * r, p + Vector2(s * 1.0, -1.75) * r, p + Vector2(s * 0.3, -1.75) * r]), LILAC if won else tone)
+	draw_circle(p, r * 1.14, DARK)
+	draw_circle(p, r, tone)
+	draw_circle(p, r * 0.8, DARK if not won else Color(0.93, 0.66, 0.2))
+	var moon = PackedVector2Array()   # a crescent: the outer edge, then the inner one back
+	for k in 13:
+		moon.append(p + Vector2(-0.02, 0.0) * r + Vector2.from_angle(PI * 0.35 + PI * 1.3 * k / 12.0) * r * 0.58)
+	for k in range(1, 12):
+		moon.append(p + Vector2(0.24, 0.0) * r + Vector2.from_angle(PI * 1.6 - PI * 1.2 * k / 12.0) * r * 0.5)
+	draw_colored_polygon(moon, Color(1, 0.98, 0.85) if won else tone)
+
+
 func padlock(p: Vector2, s: float) -> void:
 	draw_arc(p + Vector2(0, -8) * s, 9.0 * s, PI, TAU, 16, Color(1, 1, 1, 0.8), 4.0 * s)
 	draw_rect(Rect2(p + Vector2(-13, -8) * s, Vector2(26, 20) * s), Color(1, 1, 1, 0.8))
@@ -274,6 +292,9 @@ func _map() -> void:
 	var best = (DuelSave.data.b_best if game.side_b else DuelSave.data.best)[game.planet]
 	if DuelSave.data.ended:
 		button("side", Rect2(170, 20, 170, 56), "SIDE B" if game.side_b else "SIDE A", GOLD if game.side_b else MINT, 24)
+	if DuelSave.data.flops.max() > 0:
+		medal(Vector2(868, 50), 15.0, DuelSave.medals() > 0)
+		words("%d / %d" % [DuelSave.medals(), 8 if DuelSave.data.ended else 7], Vector2(924, 48), 24, Color.WHITE)   # planet 1 only has a call on SIDE B
 	for i in 7:
 		var on = i < DuelSave.data.unlocked
 		draw_dashed_line(node_at(i), node_at(i + 1), Color(GOLD if on else Color.WHITE, 0.8 if on else 0.25), 5.0, 14.0)
@@ -290,6 +311,8 @@ func _map() -> void:
 			var boss_art = art(w.boss.art)
 			pic(boss_art, p + Vector2(0, sin(clock * 3.0 + i) * 3.0 if chosen else 0.0), r * 1.5 / maxf(boss_art.get_width(), boss_art.get_height()))
 			stars(p + Vector2(0, r + 20.0), got[i], 11.0, 24.0)
+			if DuelSave.data.flops[i] > (0 if i > 0 or game.side_b else 1):
+				medal(p + Vector2(0.8, -0.62) * r, 17.0, DuelSave.data.flops[i] > 1)
 			buttons.append(["planet%d" % i, Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0)])
 		else:
 			padlock(p, 1.0)
@@ -297,7 +320,11 @@ func _map() -> void:
 	panel(Rect2(130, 548, 1020, 146), INK, GOLD, 4, 24)
 	fit("%d. %s" % [game.planet + 1, w.name], Vector2(400, 586), 36, 480.0, GOLD)
 	fit("%s   vs. %s" % ["NEW TUNES" if game.side_b else w.twist, w.boss.name], Vector2(400, 626), 23, 500.0, Color.WHITE, 6)
-	words("Best: %d" % best if best > 0 else "%d beats a minute" % int(w.bpm), Vector2(400, 664), 23, Color(1, 1, 1, 0.8), 5)
+	if DuelSave.data.flops[game.planet] == 1 and (game.planet > 0 or game.side_b) and (best == 0 or fmod(clock, 6.0) < 3.5):   # takes turns with the best score
+		medal(Vector2(176, 668), 14.0, false)
+		fit("Trip him TWICE in the dark: win a medal!", Vector2(420, 664), 23, 456.0, LILAC, 5)
+	else:
+		words("Best: %d" % best if best > 0 else "%d beats a minute" % int(w.bpm), Vector2(400, 664), 23, Color(1, 1, 1, 0.8), 5)
 	button("level", Rect2(670, 584, 200, 74), ["CHILL", "NORMAL", "EXPERT"][DuelSave.data.level], [ICE, Color(0.8, 0.72, 1.0), PINK][DuelSave.data.level], 26)
 	button("go", Rect2(890, 572, 236, 98), "PLAY!", MINT, 42)
 
@@ -407,6 +434,14 @@ func _results() -> void:
 	words("SCORE  %d" % int(r.score * clampf(k * 0.8, 0.0, 1.0)), Vector2(640, 420), 42, MINT)
 	if game.better:
 		words("NEW BEST!", Vector2(960, 420), 28, PINK)
+	var rematch = r.stats.get("medal", 0) == 0 and r.stats.get("lit", 0) > 0 and DuelSave.data.flops[r.planet] == 1
+	if r.stats.get("medal", 0) > 0 and k > 1.8:   # after the stars
+		medal(Vector2(1045, 184), 38.0 * (1.0 + 0.25 * pow(1.0 - minf((k - 1.8) * 4.0, 1.0), 2.0)))
+		words("LIGHTS OUT MEDAL!", Vector2(1045, 250), 27, GOLD)
+	elif rematch:
+		medal(Vector2(1045, 176), 30.0, false)
+		words("NEXT TIME: LIGHTS OUT!", Vector2(1045, 232), 25, LILAC)
+		words("Trip him twice, win a medal", Vector2(1045, 264), 24, Color.WHITE, 6)
 	if r.encore:
 		words("ENCORE!  +1000", Vector2(320, 420), 26, GOLD)
 	var tip = ""
@@ -421,6 +456,8 @@ func _results() -> void:
 	words(tip, Vector2(640, 474), 23, GOLD, 6)
 	button("next", Rect2(660, 540, 300, 96), "NEXT", MINT, 40)
 	button("retry_all", Rect2(320, 540, 300, 96), "PLAY AGAIN", Color(0.8, 0.72, 1.0), 30)
+	if rematch:
+		medal(Vector2(334, 552), 22.0, false)
 
 
 func _jam_over() -> void:
@@ -490,6 +527,9 @@ func _battle() -> void:
 			words(g.t, Vector2(640, y), int(74 * grow * small), Color(g.color, a), 16)
 			if g.sub != "":
 				fit(g.sub, Vector2(640, y + 66), 30, 1160.0, Color(1, 1, 1, a), 10)
+	if beat < medal_at + 3.0:   # gone before his next tune
+		var grow = 1.0 + 0.8 * pow(1.0 - minf((beat - medal_at) * 3.0, 1.0), 2.0)
+		medal(Vector2(640, 385), 48.0 * grow * minf((medal_at + 3.0 - beat) * 4.0, 1.0))
 	if not banner_.is_empty() and beat >= banner_.b and beat < banner_.b + banner_.len:
 		_banner()
 	for s in says:
@@ -693,7 +733,9 @@ func _track(f) -> void:
 	if L < 4.0:
 		text = {"theirs": "LISTEN!" if memory else "DODGE!", "ready": "READY?", "mine": "YOU!"}[f.turn]
 	elif f.mode == "call" and not f.showing:
-		text = {"theirs": "THE BOSS COPIES - DODGE", "ready": "YOU GO FIRST - GET READY", "mine": DuelWorlds.TRIPS[f.world.boss.trip].short}[f.turn]
+		text = {"theirs": "THE BOSS COPIES - DODGE", "ready": "YOU GO FIRST - GET READY", "mine": "TRIP HIM IN THE DARK!" if f.dark and f.level > 0 else DuelWorlds.TRIPS[f.world.boss.trip].short}[f.turn]
+		if f.dark and f.hinted and f.turn == "ready":   # a last reminder, then it is up to you (not on CHILL)
+			text = DuelWorlds.TRIPS[f.world.boss.trip].short
 	elif f.own_turn:
 		text = {"theirs": "YOUR OWN TUNE - DODGE", "ready": "YOUR OWN TUNE - GET READY", "mine": "YOUR OWN TUNE - PLAY IT!"}[f.turn]
 	elif blind:
@@ -715,7 +757,7 @@ func _call_track(f, mine: bool, x0: float, span: float, y: float) -> void:
 	if not mine:
 		return
 	var rule = f.world.boss.trip
-	var demo = DuelWorlds.TRIPS[rule].demo if f.turn != "mine" else []
+	var demo = DuelWorlds.TRIPS[rule].demo if f.turn != "mine" and not f.dark else []
 	var now = (beat - f.mine_start + 8.0) * 2.0   # his example, in half beats
 	var glow = 0.55 + 0.3 * pow(1.0 - (beat - floorf(beat)), 2.0)
 	if rule in ["loops", "mirror"]:   # two halves
@@ -726,7 +768,7 @@ func _call_track(f, mine: bool, x0: float, span: float, y: float) -> void:
 		if f.notes.any(func(x): return x.b == k * 0.5):
 			continue
 		var r = 25.0 if k % 2 == 0 else 16.0
-		var lit = f.call_left > 0 and f.trap(k)
+		var lit = not f.dark and f.call_left > 0 and f.trap(k)
 		if rule == "loops" and (beat - f.mine_start) * 2.0 < k - 3.5:   # not before that spot of the first half has gone by
 			lit = false
 		if not demo.is_empty():
