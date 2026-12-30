@@ -12,6 +12,7 @@ const PINK: Color = DuelBattle.PINK
 const MINT: Color = DuelBattle.MINT
 const GOLD: Color = DuelBattle.GOLD
 const ICE: Color = DuelBattle.ICE
+const LILAC: Color = DuelBattle.LILAC
 const TRACK_AT: Rect2 = Rect2(290, 588, 700, 96)
 const BOSS_BAR: Rect2 = Rect2(390, 26, 500, 26)
 const UNDER_BUBBLE: float = 34.0
@@ -402,7 +403,7 @@ func _results() -> void:
 			star(p, 58.0 * (1.0 + 0.8 * pow(1.0 - t, 2.0)), GOLD, (1.0 - t) * 2.0)
 	var extra = r.stats.get("extra", 0)
 	words("%d%% of the notes" % int(r.accuracy * 100.0) + ("  (%d extra taps count as misses)" % extra if extra > 1 else ""), Vector2(640, 318), 32, Color.WHITE)
-	words("%d perfect turns   -   best streak %d notes" % [r.stats.perfect_turns, r.stats.best_combo], Vector2(640, 364), 26, Color(1, 1, 1, 0.9))
+	words("%d perfect turns   -   best streak %d notes" % [r.stats.perfect_turns, r.stats.best_combo] + ("   -   %d from memory" % r.stats.memory if r.stats.get("memory", 0) > 0 else ""), Vector2(640, 364), 26, Color(1, 1, 1, 0.9))
 	words("SCORE  %d" % int(r.score * clampf(k * 0.8, 0.0, 1.0)), Vector2(640, 420), 42, MINT)
 	if game.better:
 		words("NEW BEST!", Vector2(960, 420), 28, PINK)
@@ -564,7 +565,8 @@ func _track(f) -> void:
 	var mine = f.turn != "theirs"   # also in the count-in: the notes to play are already up
 	var blind = mine and f.mode == "blind"
 	var back = mine and f.mode == "reverse"
-	var tone = PINK if not mine else (ICE if blind else (GOLD if back else MINT))
+	var memory = f.melt > 0.0 and f.mode == ""
+	var tone = PINK if not mine else (ICE if blind else (GOLD if back else (LILAC if memory else MINT)))
 	var tired = f.winded and f.turn == "mine"
 	if tired:
 		tone = Color(0.72, 0.74, 0.9)
@@ -590,12 +592,18 @@ func _track(f) -> void:
 		var r = 16.0 if note.w == "ba" else 25.0
 		var tail = Vector2(span * note.hold / L, 0)
 		var stamp = 1.0 + 0.9 * pow(1.0 - clampf((beat - note.at) * 4.0, 0.0, 1.0), 2.0)
+		var here = f.seen(note, t) if mine and note.state == "sung" else 1.0   # FROM MEMORY: it melts
+		if here <= 0.0:
+			continue
+		if here < 1.0 and t < note.m:
+			p.y += 22.0 * (1.0 - here)
+			r *= 0.6 + 0.4 * here
 		if note.fake:
 			if blind and note.state == "sung":
 				continue
-			draw_circle(p, 19.0, Color(0.42, 0.38, 0.5))
+			draw_circle(p, 19.0, Color(0.42, 0.38, 0.5, here))
 			for s in [-1.0, 1.0]:
-				draw_line(p + Vector2(-17, -17 * s), p + Vector2(17, 17 * s), Color(1, 0.3, 0.4), 7.0)
+				draw_line(p + Vector2(-17, -17 * s), p + Vector2(17, 17 * s), Color(1, 0.3, 0.4, here), 7.0)
 			continue
 		match note.state:
 			"called":   # the cat's own tune: a star while it is played, then what the boss still has to copy
@@ -612,16 +620,16 @@ func _track(f) -> void:
 				if mine:
 					var d = note.m - t
 					if note.hold > 0.0:
-						draw_line(p, p + tail, Color(1, 1, 1, 0.3), r * 1.3)
-						draw_circle(p + tail, r * 0.65, Color(1, 1, 1, 0.3))
+						draw_line(p, p + tail, Color(1, 1, 1, 0.3 * here), r * 1.3)
+						draw_circle(p + tail, r * 0.65, Color(1, 1, 1, 0.3 * here))
 						if beat - f.mine_start < note.m:
-							words("HOLD", p + tail / 2.0, 26, Color.WHITE, 7)
-					draw_circle(p, r, Color(0.24, 0.18, 0.3))
+							words("HOLD", p + tail / 2.0, 26, Color(1, 1, 1, here), 7)
+					draw_circle(p, r, Color(0.24, 0.18, 0.3, here))
 					if f.own_turn:
 						star(p, r * 0.6, Color(GOLD, 0.25 if tired else 0.8), 0.1)
-					draw_arc(p, r, 0, TAU, 32, Color(1, 1, 1, 0.3 if tired else 1.0), 4.0)
+					draw_arc(p, r, 0, TAU, 32, Color(1, 1, 1, 0.3 if tired else here), 4.0)
 					if d > -0.1 and d < 1.0 and not tired:
-						draw_arc(p, r + 30.0 * maxf(d, 0.0), 0, TAU, 32, Color(tone, 1.0 - d), 4.0)
+						draw_arc(p, r + 30.0 * maxf(d, 0.0), 0, TAU, 32, Color(tone, (1.0 - d) * here), 4.0)
 				else:
 					if note.hold > 0.0:
 						var sung = clampf((beat - f.turn_start - note.b) / note.hold, 0.0, 1.0)
@@ -677,7 +685,7 @@ func _track(f) -> void:
 	elif mine:
 		text = "YOUR TURN - PLAY IT BACK"
 	if L < 4.0:
-		text = {"theirs": "DODGE!", "ready": "READY?", "mine": "YOU!"}[f.turn]
+		text = {"theirs": "LISTEN!" if memory else "DODGE!", "ready": "READY?", "mine": "YOU!"}[f.turn]
 	elif f.mode == "call" and not f.showing:
 		text = {"theirs": "THE BOSS COPIES - DODGE", "ready": "YOU GO FIRST - GET READY", "mine": DuelWorlds.TRIPS[f.world.boss.trip].short}[f.turn]
 	elif f.own_turn:
@@ -686,6 +694,8 @@ func _track(f) -> void:
 		text = "YOUR TURN - PLAY BY EAR"
 	elif back:
 		text = "YOUR TURN - BACK TO FRONT"
+	elif memory:
+		text = "YOUR TURN - FROM MEMORY" if mine else "DODGE, LISTEN, REMEMBER!"
 	if tired:
 		text = "PHEW!" if L < 4.0 else "OUT OF BREATH"
 	var tw = 200.0 if L < 4.0 else 460.0
