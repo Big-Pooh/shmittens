@@ -41,6 +41,7 @@ func _go() -> void:
 	await _memory()
 	await _thumb()
 	await _dodging()
+	await _third_star()
 	await _ammo()
 	await _reviewed()
 	_weak_spots()
@@ -505,6 +506,12 @@ func _dodging() -> void:
 	b2._fire(Vector2(940, 290), Worlds.parse("0.......")[0])
 	b2._fire(Vector2(940, 290), Worlds.parse(".0......")[0])
 	check(not b2.bullets.any(func(s): return absf(s.v.angle_to(b2.cat_pos - Vector2(940, 290))) < 0.1), "a boss of the first worlds spares the last heart as well")
+	b2.hearts = 5
+	for level in 3:
+		b2.level = level
+		b2.bullets.clear()
+		b2._fire(Vector2(940, 290), Worlds.parse("0.......")[0])
+		check(b2.bullets.size() > 10 and b2.bullets.any(func(s): return absf(s.v.angle_to(b2.cat_pos - Vector2(940, 290))) < 0.001), "the Saucer's ring has a bullet for a cat that stands still, on level %d" % level)
 	for hits in [0, 1, 2]:   # of two notes, after a clean dodge
 		b2 = _turn("0...3...")
 		b2.hearts = 3
@@ -550,6 +557,76 @@ func _dodging() -> void:
 		check(spoiled == 0, "and only then")
 	g.bot = {}
 	g._end_fight()
+
+
+# Playing well while standing still used to be worth three stars: now half of the tunes have to be dodged.
+func _third_star() -> void:
+	var b = _turn("0...3...")
+	for job in [[0.97, 7, 14, 0, 3], [0.97, 6, 14, 0, 2], [0.97, 7, 13, 0, 3], [0.97, 14, 14, 1, 2], [0.8, 14, 14, 0, 2], [0.8, 0, 14, 0, 2], [0.5, 14, 14, 0, 1], [0.97, 0, 0, 0, 3]]:   # played, dodged, tunes, knock-outs, stars
+		b.stats.perfect = int(round(job[0] * 100.0))
+		b.stats.miss = 100 - b.stats.perfect
+		b.stats.dodged = job[1]
+		b.stats.tunes = job[2]
+		b.kos = job[3]
+		var r = b._result()
+		check(r.stars == job[4], "%d%% played, %d of %d dodged, %d knock-outs: %d stars" % [int(job[0] * 100), job[1], job[2], job[3], r.stars])
+	check(b.dodged_enough({}), "numbers from before this rule are fine")
+	b = _turn("0.3.")
+	b._count_dodge()
+	check(b.stats.tunes == 0, "RAPID FIRE is over before its bullets arrive: it doesn't count")
+	for turn in ["theirs", "mine"]:
+		b = _turn("0...3...")
+		b.turn = turn
+		b.clean = false
+		b.hearts = 1
+		b._lose_heart()
+		b._count_dodge()
+		check(b.over and b.stats.tunes == (1 if turn == "theirs" else 0) and b.stats.dodged == 0, "the tune that knocks the cat out counts once (%s)" % turn)
+	# stars from before it stay
+	Save.data.stars[0] = 3
+	Save.finish(0, 2, 1)
+	check(Save.data.stars[0] == 3, "a star once won is kept")
+	Save.data = Save.DEFAULTS.duplicate(true)
+	# every tune he shoots counts once, the boss's copy too, the lesson and the encore don't
+	for job in [["planet", 1.0], ["planet", 0.0], ["lesson", 1.0]]:
+		Save.data.level = 0
+		g.kos = 0
+		g.planet = 2   # with a call; the bot gets through nearly all of its boss's bullets
+		g.bot = {"sd": 0.0, "miss": 0.0, "dodge": job[1], "seed": 5, "call": 1}
+		g.fight(job[0], {"powers": ["lives"]} if job[0] == "planet" else {})
+		b = g.battle
+		g.bot = {}   # the fight has its own copy; the game closes after a bot's last screen
+		var shot = 0
+		var hit = 0
+		var old = ""
+		var before = 0
+		var copied = 0
+		var won = false
+		var stats = {}
+		for f in 60 * 240:
+			await process_frame
+			if not is_instance_valid(b) or g.battle != b:
+				break
+			stats = b.stats.duplicate()
+			if b.encore:   # to its end
+				won = true
+				continue
+			b.hearts = b.hearts_max
+			if b.turn == "theirs" and old != "theirs":
+				before = b.stats.hurt
+				copied += 1 if b.mode == "call" else 0
+			if old == "theirs" and b.turn != "theirs":
+				shot += 1
+				hit += 1 if b.stats.hurt > before else 0
+			old = b.turn
+		if job[0] == "lesson":
+			check(shot > 0 and stats.tunes == 0, "the lesson counts nothing")
+			continue
+		check(won and copied == 1 and stats.tunes == shot and stats.dodged == shot - hit, "dodge %.0f: %d tunes shot, %d hit: %s" % [job[1], shot, hit, stats])
+		check(g.screen == "results" and g.result.accuracy > 0.99 and g.result.stars == (3 if job[1] == 1.0 else 2), "...%d of %d dodged: %d stars, %.2f played, on screen %s" % [stats.dodged, stats.tunes, g.result.stars, g.result.accuracy, g.screen])
+	g._end_fight()
+	g.bot = {}
+	Save.data = Save.DEFAULTS.duplicate(true)
 
 
 # YOUR BULLETS NOW: one bullet for every note the cat got past, thrown back by that note.
@@ -1230,6 +1307,8 @@ func _lights() -> void:
 		check(Save.data.flops[job[0]] == job[5], "%s: %d after" % [what, Save.data.flops[job[0]]])
 		check(("trip_" + b.world.boss.trip in Save.data.told) == (job[3] != -1), "%s: forgotten how? Next time the hints are back" % what)
 		var won = job[2] == 1 and job[5] == 2
+		if falls:
+			check(b.stats.tunes == b.stats.turns + 1, "%s: the copy that beats him counts as a tune too (%d of %d)" % [what, b.stats.tunes, b.stats.turns + 1])
 		check(b.stats.medal == (1 if won else 0) and (shone > 0.0) == (won and not falls), "%s: a medal is won once, and shown" % what)
 		check((said != "") == (not dark), "%s: he says what comes next" % what)
 	# knocked out by the copy, then BACK TO THE BOSS: forgotten, or flopped with the lights on: they are on; else out again

@@ -2,7 +2,8 @@
 """Bots play Musical Duel: GODOT=... python3 duel/tools/bots.py [--runs 4] [--planets 1-8] [--jam] [--level 1]
 
 Three players: skilled, average, clumsy (timing spread, share of notes they skip, share of turns they
-dodge at all), and "still", who plays well but never moves: it must get hurt on every planet. The two mashers tap 8 and
+dodge at all), and "still", who plays well but never moves: it must get hurt on every planet and never win
+three stars (dodged: the share of tunes without a hit, half of them for the third star). The two mashers tap 8 and
 5 times a second whatever the tune: that must never pay. --who picks some of them. They model hands, not ears or eyes: they always know which notes to play, so blind and
 backwards turns are easier for them than for a person. Only FROM MEMORY (the circles melt) has a guess: the last
 number of WHO is the share of notes forgotten when they are gone 4 beats early (3 is the most there is)."""
@@ -31,7 +32,7 @@ def play(job):
 jobs = [(w, p, s) for w in a.who.split(",") for p in ([1] if a.jam else range(lo, hi + 1)) for s in range(a.runs)]
 with cf.ThreadPoolExecutor(os.cpu_count()) as pool:
     res = list(pool.map(play, jobs))
-print("player      planet  won  notes  hearts left  hurt  seconds  stars   score  calls  trips  from memory")
+print("player      planet  won  notes  hearts left  hurt  dodged  seconds  stars   score  calls  trips  from memory")
 for w in a.who.split(","):
     for p in sorted({j[1] for j, _ in res}):
         r = [x for j, x in res if j[0] == w and j[1] == p]
@@ -39,5 +40,5 @@ for w in a.who.split(","):
         if not r:
             print(w, p, "NO RESULT"); continue
         m = lambda f: st.mean(f(x) for x in r)
-        print("%-11s %-6s %3d%%  %3d%%  %6.1f  %9.1f  %6d  %6.1f %7d  %5.1f  %5.1f  %5.1f %s %s" % (w, p, 100 * m(lambda x: x["won"]), 100 * m(lambda x: x["accuracy"]), m(lambda x: x["hearts"]), m(lambda x: x["stats"]["hurt"]),
+        print("%-11s %-6s %3d%%  %3d%%  %6.1f  %9.1f    %3d%%  %6d  %6.1f %7d  %5.1f  %5.1f  %5.1f %s %s" % (w, p, 100 * m(lambda x: x["won"]), 100 * m(lambda x: x["accuracy"]), m(lambda x: x["hearts"]), m(lambda x: x["stats"]["hurt"]), 100 * m(lambda x: x["stats"]["dodged"] / max(x["stats"]["tunes"], 1)),
               m(lambda x: x["seconds"]), m(lambda x: x["stars"] if x["won"] else 0), m(lambda x: x["score"]), m(lambda x: x["stats"]["calls"]), m(lambda x: x["stats"]["trips"]), m(lambda x: x["stats"]["memory"]), ("waves %.1f" % m(lambda x: x["wave"])) if a.jam else "", ("%d LOST RUNS" % bad) if bad else ""))

@@ -20,12 +20,17 @@ func _go():
 		g.planet = 0; g.show_screen("story"); await wait(200); await snap("story1")
 		g.show_screen("settings"); await wait(5); await snap("settings")
 		g.show_screen("hats"); await wait(5); await snap("hats")
-		var r = {"won": true, "planet": 3, "kind": "planet", "score": 15318, "accuracy": 0.86, "stats": {"perfect_turns": 7, "best_combo": 23, "medal": 1}, "stars": 2, "kos": 0, "wave": 17, "at_boss": true, "side_b": false, "encore": true, "powers": []}
+		var r = {"won": true, "planet": 3, "kind": "planet", "score": 15318, "accuracy": 0.86, "stats": {"perfect_turns": 7, "best_combo": 23, "medal": 1, "tunes": 14, "dodged": 10}, "stars": 2, "kos": 0, "wave": 17, "at_boss": true, "side_b": false, "encore": true, "powers": []}
 		g.result = r; g.better = true
 		g.show_screen("results"); await wait(60); await snap("results_early")
 		for s in ["results", "ko", "jam_over", "ending"]:
 			g.show_screen(s); await wait(200); await snap(s)
 		r.stats.medal = 0; r.stats.lit = 1; r.planet = 2; g.show_screen("results"); await wait(200); await snap("results_lights")
+		# the third star, one thing missing at a time, and the longest words there can be
+		for job in [["dodge", 0.97, 2, 14, 0, 2], ["all", 0.8, 3, 21, 1, 2], ["three", 0.97, 11, 14, 0, 3], ["ko", 0.97, 11, 14, 1, 2]]:   # name, played, dodged, tunes, knock-outs, stars
+			g.better = job[5] == 3
+			g.result = {"won": true, "planet": 7, "kind": "planet", "score": 28498, "accuracy": job[1], "stats": {"perfect_turns": 11, "best_combo": 48, "memory": 16, "extra": 12 if job[1] < 0.9 else 0, "tunes": job[3], "dodged": job[2]}, "stars": job[5], "kos": job[4], "at_boss": true, "side_b": false, "encore": true, "powers": []}
+			g.show_screen("results"); await wait(200); await snap("results_star_" + job[0])
 		g.planet = 2; g._to_map(); await wait(10); await snap("map_lights")
 	if "fights" in what:
 		for job in [[0, 0, 0], [4, 1, 0]]:   # planet, boss?
@@ -123,7 +128,7 @@ func _go():
 				b.hearts = 5
 				if shot > 1 and b.turn == "" and f % 14 == 0 and g.ui.pops.any(func(p): return "HEART" in p.t): shot = 9; await snap("breath_p%d_%s_end" % [job[0] + 1, job[1]])
 				if shot < 5 and b.turn == "mine" and (b.breath <= 1 or b.winded) and f % 14 == 0: shot += 1; await snap("breath_p%d_%s_%d" % [job[0] + 1, job[1], f])
-		var r = {"won": true, "planet": 3, "kind": "planet", "score": 5318, "accuracy": 0.46, "stats": {"perfect_turns": 0, "best_combo": 4, "winded": 9, "extra": 21}, "stars": 1, "kos": 1, "at_boss": true, "side_b": false, "encore": false, "powers": []}
+		var r = {"won": true, "planet": 3, "kind": "planet", "score": 5318, "accuracy": 0.46, "stats": {"perfect_turns": 0, "best_combo": 4, "winded": 9, "extra": 21, "tunes": 17, "dodged": 13}, "stars": 1, "kos": 1, "at_boss": true, "side_b": false, "encore": false, "powers": []}
 		g._end_fight(); g.ui.clear(); g.result = r; g.better = false
 		for s in ["results", "ko"]:
 			g.show_screen(s); await wait(200); await snap("breath_" + s)
