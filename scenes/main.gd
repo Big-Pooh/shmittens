@@ -66,6 +66,9 @@ func _ready():
 	level_runner.all_levels_cleared.connect(_on_all_levels_cleared)
 	level_runner.interlude_started.connect(_on_interlude_started)
 	level_runner.interlude_ended.connect(func(perfect): if perfect: hud.flash_text("PERFECT INTERLUDE!  +%d" % Interlude.ALL_BONUS, Color(1, 0.85, 0.4)))
+	level_runner.stage_started.connect(func(index, bomb_back):
+		backdrop.set_level(index)
+		hud.queue_banner("NEXT STOP: %s!%s" % [Levels.LEVELS[index].title, "  YOU CAN BOMB AGAIN" if bomb_back else ""], Color(0.6, 1, 0.75), 26, 2.0))
 	level_runner.halfway_1up.connect(func(): hud.flash_text("HALFWAY THERE!  +1 LIFE", Color(0.6, 1, 0.7)); Sfx.play("power_up"))
 	if Game.tutorial_mode:
 		var tutorial = Tutorial.new()
@@ -370,6 +373,7 @@ func retry():
 		get_tree().reload_current_scene()
 		return
 	if Game.endless_mode:
+		Game.forget_banked()   # a new game, not a checkpoint
 		get_tree().reload_current_scene()
 		return
 	Game.start_level = Game.level

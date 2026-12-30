@@ -109,6 +109,8 @@ func _wear(id: String):
 func _ready():
 	add_to_group("player")
 	Game.player_ref = self
+	if Game.pad_aim:   # a new cat (retry, next game) aims ahead until the stick moves
+		Game.aim_override = global_position + Vector2(PAD_AIM_DISTANCE, 0)
 	sprite_base = sprite.position
 	focus_marker = Node2D.new()
 	focus_marker.name = "FocusMarker"
@@ -167,7 +169,6 @@ func _process(delta):
 # Dance break: hop on every beat, sway left/right on alternate beats, spin on the bar.
 # GAMEPAD AIM (right stick): when a pad is connected and the stick is pushed, aim that way.
 const PAD_AIM_DISTANCE = 450.0
-var using_pad = false
 
 
 func _pad_aim():
@@ -175,17 +176,11 @@ func _pad_aim():
 		return
 	var v = Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down")
 	if v.length() > 0.3:
-		using_pad = true
+		Game.pad_aim = true
 		if not Game.drawing:
 			Game.aim_override = global_position + v.normalized() * PAD_AIM_DISTANCE
-	elif using_pad and not Game.drawing and Game.aim_override != null:
+	elif Game.pad_aim and not Game.drawing and Game.aim_override != null:
 		Game.aim_override = global_position + (Game.aim_override - global_position).normalized() * PAD_AIM_DISTANCE
-
-
-func _input(event):
-	if using_pad and event is InputEventMouseMotion:
-		using_pad = false
-		Game.aim_override = null   # the mouse takes over again
 
 
 func _dance():

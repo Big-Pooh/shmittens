@@ -284,8 +284,9 @@ var second_wind_until = -1.0
 var ranks = []   # rank letter per cleared level this run
 # true while the tutorial runs (main.gd starts the Tutorial instead of a level)
 var tutorial_mode = false
-# Automated playthroughs aim with this instead of the mouse (null = use the mouse)
+# Where the gamepad's right stick (pad_aim) or an automated playthrough aims (null = use the mouse)
 var aim_override = null
+var pad_aim: bool = false   # the stick has the aim, until the mouse moves; also from one cat to the next
 
 # ---- settings + saved progress (user://settings.cfg, shared with the Conductor's beat offset)
 const SETTINGS_PATH = "user://settings.cfg"
@@ -402,6 +403,9 @@ var using_pad = false
 
 
 func _input(event):
+	if pad_aim and event is InputEventMouseMotion:
+		pad_aim = false
+		aim_override = null   # the mouse takes over again
 	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5):
 		using_pad = true
 	elif event is InputEventKey or event is InputEventMouseButton:
@@ -601,21 +605,26 @@ func _begin(new_run: ZoomiesRun) -> void:
 	start_wave = 0
 	ranks.clear()
 	clear_assist()
+	forget_banked()
+	run.hard = challenge == Challenge.HARD
+
+
+# The title screen: whatever was being played is over.
+func end_run() -> void:
+	forget_banked()
+	if run == null:
+		return
+	run = null
+	start_level = 0
+
+
+# Every new game starts with nothing banked (backlog 33). Not on a retry after a game over in the
+# story: that keeps the overdrive.
+func forget_banked() -> void:
 	overdrive = 0
 	mech_parts = 0
 	_steady_ready_at = -1.0
 	_fever_rest = 0
-	run.hard = challenge == Challenge.HARD
-
-
-# Leaving the run (the title screen): its overdrive and mech parts stay behind.
-func end_run() -> void:
-	if run == null:
-		return
-	run = null
-	overdrive = 0
-	mech_parts = 0
-	start_level = 0
 
 
 func take_treat(id: String) -> void:
@@ -1156,6 +1165,15 @@ func set_level(value: int, total_waves: int, from_checkpoint: bool = false):
 	other_weapon_this_level = weapon != Weapon.FISH
 	level_changed.emit(level)
 	wave_changed.emit(wave)
+
+
+# Endless: its next stage is the next planet, with one bomb and one mech like in the story. The rest
+# of set_level() stays out: the wave count and the early guardian last for the whole game.
+func set_stage(value: int) -> void:
+	level = value
+	bomb_used_this_level = false
+	mech_used_this_level = false
+	level_changed.emit(level)
 
 
 # Enemy shot speed multiplier: gentler early levels, slower with assist.
