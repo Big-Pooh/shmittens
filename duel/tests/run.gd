@@ -688,13 +688,16 @@ func _cards() -> void:
 				while not b.choosing:
 					await process_frame
 				var early = 0
-				while g.song.beat() < b.cards_open - 0.02:
+				var dead = b.queue.any(func(e): return e[0] == b.cards_open and e[2])   # the sound they open with
+				while g.song.beat() < b.cards_open + 0.1:   # a tap on the beat they open on, too
 					ways[way].call(i)
 					early += 1
 					await process_frame
+					dead = dead and not g.ui.buttons.any(func(x): return x[0].begins_with("card"))
+				check(dead, "dark cards are no buttons, so they don't click either")
 				check(early >= 55 and b.picked == -1 and b.powers.is_empty() and b.choosing, "%s that is still tapping takes no power-up (planet %d, %d frames)" % [way, planet + 1, early])
 				check(b.cards_open - g.ui.cards_at <= 2.2 and is_zero_approx(fmod(b.cards_open, 2.0)), "the cards open on the beat, a moment later")
-				await b.until(b.cards_open + 0.05)
+				await b.until(b.cards_open + b.CARDS_LIT)
 				await frames(2)
 				ways[way].call(i)
 				check(b.picked == i and b.powers == [b.offer[i].id], "then %s takes card %d" % [way, i + 1])
@@ -702,12 +705,13 @@ func _cards() -> void:
 				check(b.powers.size() == 1, "and only that one")
 	# late to the table (a slow phone): still time to look, and all three have landed
 	g.planet = 0
-	g.fight("planet")
-	var late = g.battle
-	await late.until(3.0)
-	late.next_beat = 0.0
-	late._pick_power()
-	check(late.cards_open - g.ui.cards_at >= 1.5 and late.cards_open == roundf(late.cards_open), "cards that come up late open later too, on the beat")
+	for start in [3.0, 3.42, 3.55]:
+		g.fight("planet")
+		var late = g.battle
+		await late.until(start)
+		late.next_beat = 0.0
+		late._pick_power()
+		check(late.cards_open - g.ui.cards_at >= 1.5 and late.cards_open - g.ui.cards_at <= 2.5 and late.cards_open == roundf(late.cards_open), "cards that come up late open later too, on the beat")
 	# a phone call while the cards are up: they are still there, and still open
 	g.fight("planet")
 	var f = g.battle
@@ -719,7 +723,11 @@ func _cards() -> void:
 	g._key(_key_press(KEY_1))
 	check(f.picked == -1 and f.choosing, "a pause doesn't open the cards")
 	g.set_paused(false)
-	await f.until(f.cards_open + 0.1)
+	await f.until(f.cards_open + 0.4)
+	g.set_paused(true)
+	g._key(_key_press(KEY_2))
+	check(f.picked == -1, "a number key takes nothing under the pause menu")
+	g.set_paused(false)
 	await frames(2)
 	g._down(g.ui.card_rect(2, 3).get_center(), 0)
 	check(f.picked == 2, "and after it they open as always")

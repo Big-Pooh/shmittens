@@ -820,9 +820,10 @@ func card_rect(i: int, of: int) -> Rect2:
 
 func _cards(f) -> void:
 	dim(0.62)
-	words("PICK A POWER-UP", Vector2(640, 118), 54, GOLD)
-	var lit = clampf((beat - f.cards_open) * 4.0, 0.0, 1.0)   # dark until they can be taken, then they jump on the beat
-	var jump = 12.0 * pow(1.0 - clampf((beat - f.cards_open) * 2.0, 0.0, 1.0), 2.0) if lit > 0.0 else 0.0
+	var open = beat >= f.cards_open   # dark until then: they jump on the beat, and are taken when fully lit
+	var lit = clampf(0.5 + 0.5 * (beat - f.cards_open) / f.CARDS_LIT, 0.0, 1.0) if open else 0.0
+	var jump = 12.0 * pow(1.0 - clampf((beat - f.cards_open) * 2.0, 0.0, 1.0), 2.0) if open else 0.0
+	words("PICK A POWER-UP", Vector2(640, 118), 54, Color(0.62, 0.55, 0.68).lerp(GOLD, lit))
 	for i in f.offer.size():
 		var k = clampf((beat - cards_at - i * 0.5) * 2.0, 0.0, 1.0)
 		if k <= 0.0:
@@ -852,7 +853,7 @@ func _cards(f) -> void:
 		for l in lines.size():
 			words(lines[l], Vector2(c.x, c.y + 72 + l * 30), 23, Color(1, 0.92, 0.98), 6)
 	if f.can_choose():
-		words("Tap one. Take your time!" if game.touch else "Click one, or press 1, 2 or 3. Take your time!", Vector2(640, 552), 30, Color.WHITE, 8)
+		words("Tap one. Take your time!" if game.touch else "Click one. Take your time!", Vector2(640, 552), 30, Color.WHITE, 8)
 
 
 func _banner() -> void:

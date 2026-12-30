@@ -446,7 +446,7 @@ func _key(event: InputEventKey) -> void:
 			set_paused(not paused)
 		elif screen in ["map", "settings", "hats"]:
 			press({"map": "title", "settings": "back", "hats": "map"}[screen])
-	elif event.keycode in [KEY_1, KEY_2, KEY_3] and battle and battle.choosing:
+	elif event.keycode in [KEY_1, KEY_2, KEY_3] and battle and battle.choosing and not paused:
 		battle.choose(event.keycode - KEY_1)
 	elif event.keycode == KEY_TAB and battle and not battle.lesson.is_empty():
 		press("skip")
