@@ -580,6 +580,10 @@ func _track(f) -> void:
 	for k in int(L):
 		var x = x0 + span * k / L
 		draw_line(Vector2(x, y - 30), Vector2(x, y + 30), Color(1, 1, 1, 0.55 if k == 4 else 0.3), 3.0)
+	if memory:   # where the "and" is, now that nothing else says it
+		for k in int(L):
+			var x = x0 + span * (k + 0.5) / L
+			draw_line(Vector2(x, y - 12), Vector2(x, y + 12), Color(LILAC, 0.45), 3.0)
 	var t = beat - (f.mine_start if mine else f.turn_start)
 	if f.showing:   # the bar before the count-in is his example
 		t += 8.0
@@ -595,7 +599,7 @@ func _track(f) -> void:
 		var here = f.seen(note, t) if mine and note.state == "sung" else 1.0   # FROM MEMORY: it melts
 		if here <= 0.0:
 			continue
-		if here < 1.0 and t < note.m:
+		if here < 1.0 and note.m <= f.melt and t < note.m:   # gone before the cat plays; later ones only fade, nothing else should move
 			p.y += 22.0 * (1.0 - here)
 			r *= 0.6 + 0.4 * here
 		if note.fake:
@@ -617,7 +621,9 @@ func _track(f) -> void:
 			"sung":
 				if blind:
 					continue
-				if mine:
+				if memory and mine and t > note.m and here < 1.0:   # too late: grey, like a miss
+					draw_arc(p, r, 0, TAU, 32, Color(0.6, 0.5, 0.65), 4.0)
+				elif mine:
 					var d = note.m - t
 					if note.hold > 0.0:
 						draw_line(p, p + tail, Color(1, 1, 1, 0.3 * here), r * 1.3)
@@ -695,7 +701,7 @@ func _track(f) -> void:
 	elif back:
 		text = "YOUR TURN - BACK TO FRONT"
 	elif memory:
-		text = "YOUR TURN - FROM MEMORY" if mine else "DODGE, LISTEN, REMEMBER!"
+		text = "LISTEN AND REMEMBER!" if not mine else ("GET READY - FROM MEMORY" if f.turn == "ready" else "YOUR TURN - FROM MEMORY")
 	if tired:
 		text = "PHEW!" if L < 4.0 else "OUT OF BREATH"
 	var tw = 200.0 if L < 4.0 else 460.0

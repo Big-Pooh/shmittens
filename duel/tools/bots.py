@@ -5,7 +5,7 @@ Three players: skilled, average, clumsy (timing spread, share of notes they skip
 dodge at all), and "still", who plays well but never moves: it must get hurt on every planet. The two mashers tap 8 and
 5 times a second whatever the tune: that must never pay. --who picks some of them. They model hands, not ears or eyes: they always know which notes to play, so blind and
 backwards turns are easier for them than for a person. Only FROM MEMORY (the circles melt) has a guess: the last
-number of WHO is the share of notes forgotten when all of them are gone."""
+number of WHO is the share of notes forgotten when they are gone 4 beats early (3 is the most there is)."""
 import argparse, concurrent.futures as cf, json, os, statistics as st, subprocess
 ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
 WHO = {"skilled": (0.025, 0.02, 1.0, 0, 0.05), "average": (0.055, 0.10, 0.8, 0, 0.2), "clumsy": (0.085, 0.24, 0.5, 0, 0.35), "still": (0.025, 0.02, 0.0, 0, 0.05),

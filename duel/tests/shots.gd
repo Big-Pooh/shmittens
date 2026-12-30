@@ -69,8 +69,8 @@ func _go():
 			if b.own_turn and not b.over and f % 25 == 0: own += 1; await snap("chorus_%05d_%s" % [f, b.turn])
 			if own > 40: b.hp = minf(b.hp, 1.0)
 		RenderingServer.render_loop_enabled = true
-	if "memory" in what:   # FROM MEMORY: the first explanation, then circles that melt; PLANET=2-8
-		g.planet = maxi(int(OS.get_environment("PLANET")), 2) - 1; g.bot = {"sd": 0.02, "miss": 0.0, "dodge": 1.0, "seed": 4}
+	if "memory" in what:   # FROM MEMORY: the first explanation, then circles that melt, some forgotten; PLANET=2-8
+		g.planet = maxi(int(OS.get_environment("PLANET")), 2) - 1; g.bot = {"sd": 0.02, "miss": 0.0, "dodge": 1.0, "seed": 4, "ear": 0.5}
 		g.fight("planet", {"powers": []})
 		var shot = 0
 		for f in 60 * 90:

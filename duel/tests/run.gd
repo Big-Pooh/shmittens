@@ -291,15 +291,28 @@ func _memory() -> void:
 	var s = g.song.spb
 	var b = _turn("0.3.5.7.")
 	Save.data.level = 1
+	b.in_boss = true
 	var by_streak = []
 	for job in [[4, 0], [4, 1], [4, 2], [4, 6], [1, 3], [7, 3], [0, 3]]:   # planet, perfect turns in a row
 		b.planet = job[0]
 		b.streak = job[1]
 		by_streak.append(b._melting(4.0, ""))
-	check(by_streak == [0.0, 2.0, 3.0, 3.0, 2.0, 4.0, 0.0], "circles melt after a perfect turn, earlier with every one and on every planet, never on the first (%s)" % [by_streak])
+	check(by_streak == [0.0, 2.0, 3.0, 3.0, 2.0, 3.0, 0.0], "circles melt after a perfect turn, earlier with every one and on every planet, never on the first (%s)" % [by_streak])
 	b.planet = 7
 	b.streak = 3
-	check(b._melting(2.0, "") == 2.0 and b._melting(8.0, "") == 4.0, "a short tune keeps its circles until it was sung")
+	check(b._melting(2.0, "") == 1.5, "a short tune has a short count-in: they go later")
+	check(b._melting(8.0, "") == 3.0, "two bars like one")
+	b.in_boss = false
+	check(b._melting(4.0, "") == 0.0, "the mice's circles stay")
+	b.in_boss = true
+	b.hearts = 2
+	check(b._melting(4.0, "") == 0.0, "on the last two hearts the circles stay")
+	b.hearts = 5
+	b.melt_rest = true
+	check(b._melting(4.0, "") == 0.0, "the turn after a mistake has its circles")
+	b.melt_rest = false
+	for w in range(1, 8):
+		check(b.MELT[w] <= b.MELT_MOST and b.MELT[w] >= b.MELT[w - 1], "never less on a later planet, and a first note can always be seen in the count-in (%d)" % w)
 	check(b._melting(4.0, "blind") == 0.0 and b._melting(4.0, "reverse") == 0.0, "not on top of another twist")
 	b.own_turn = true
 	check(b._melting(4.0, "") == 0.0, "nor in the cat's own tune")
@@ -332,22 +345,46 @@ func _memory() -> void:
 		var score = b.score
 		b._judge_turn()
 		got.append([100.0 - b.hp, b.score - score, b.stats.memory, b.streak])
-	check(absf(got[1][0] - got[0][0] * b.MELT_HIT) < 0.001 and got[1][1] == got[0][1] + 200 and got[0][2] == 0 and got[1][2] == 4 and got[1][3] == 1, "notes from memory hit harder and pay more (%s)" % [got])
-	for melt in [0.0, 3.0]:
+	check(absf(got[1][0] - got[0][0] * b.MELT_HIT) < 0.001 and got[1][1] == got[0][1] + 400 and got[0][2] == 0 and got[1][2] == 4 and got[1][3] == 1, "notes from memory hit harder and pay more (%s)" % [got])
+	for job in [[0.0, 1], [3.0, 1], [3.0, 3], [0.0, 3]]:   # melt, notes hit of four
 		b = _turn("0.3.5.7.")
 		b.planet = 4
 		b.clean = false
-		b.streak = 2
-		b.melt = melt
+		b.streak = 5
+		b.combo = 9
+		b.melt = job[0]
 		b._breathe()
-		for t in [100.0, 100.5, 101.5, 102.5]:
-			b.tap(t)
+		g.ui.clear()
+		b.tap(100.5)
+		b.tap(100.51)
+		for k in job[1]:
+			b.tap(100.0 + k)
 		for x in b.notes:
 			if x.state == "sung":
 				b._miss(x)
 		b._judge_turn()
-		check(b.streak == 0 and b._melting(4.0, "") == 0.0, "a mistake brings the circles back")
-		check(b.hearts == (5 if melt > 0.0 else 4) and b._result().accuracy == (1.0 if melt > 0.0 else 1.0 / 6.0), "a forgotten tune costs neither a heart nor stars (melt %.0f: %d hearts, %.2f)" % [melt, b.hearts, b._result().accuracy])
+		var free = job[0] > 0.0
+		check(b.melt_rest == free and b.streak == (2 if free and job[1] == 3 else 0), "a mistake brings the circles back; from memory half the streak stays (%s: %d)" % [job, b.streak])
+		check(b.hearts == (5 if free or job[1] == 3 else 4) and b.combo == (9 + job[1] if free else 0), "and it costs no heart and no combo (%s: %d hearts, %d in a row)" % [job, b.hearts, b.combo])
+		check(absf(b._result().accuracy - (1.0 if free and job[1] == 3 else job[1] / 4.0)) < 0.001, "a slip is free for the stars, not playing isn't (%s: %.2f)" % [job, b._result().accuracy])
+		if free:
+			check(g.ui.pops.filter(func(p): return "NICE TRY" in p.t).size() == 1 and not g.ui.pops.any(func(p): return p.has("stays")), "with a kind word instead of a scolding")
+	b = _turn("0.3.5.7.")
+	b.melt = 3.0
+	b.forgive = 1
+	for t in [100.0, 101.0, 102.0]:
+		b.tap(t)
+	b._miss(b.notes[3])
+	g.ui.clear()
+	b._judge_turn()
+	check(g.ui.pops.any(func(p): return p.t == "FROM MEMORY!  +300"), "a note SECOND CHANCE forgave isn't paid as remembered")
+	g.bot = {}
+	b = _turn("0.3.5.7.")
+	b.melt = 3.0
+	b.drift.clear()
+	b.tap(100.0 + 0.28 / s)
+	b.tap(101.0 + 0.1 / s)
+	check(b.drift.size() == 1, "a rhythm remembered wrong is not taken for a slow phone")
 	# whole fights: a perfect bot on planets 2 and 1, and on planet 2 on CHILL
 	for job in [[1, 1], [0, 1], [1, 0]]:   # planet, level
 		Save.data.level = job[1]
@@ -376,7 +413,7 @@ func _memory() -> void:
 				start = b.turn_start
 				if b.melt > 0.0:
 					melted += 1
-					fine = fine and b.streak > 0 and not b.own_turn
+					fine = fine and b.streak > 0 and b.in_boss and not b.own_turn
 				else:
 					plain += 1
 			if b.turn == "mine" and b.mode == "call":
