@@ -1,9 +1,9 @@
 # Changelog
 ## Unreleased
-- **Ranks S and A are within reach.** The time for a rank was set long ago, when the music was faster and the planets shorter, so nobody could get an S. Now it is about playing on the beat, not about rushing:
-  - **S**: 70% PERFECT shots; **A**: 50% PERFECT shots. The time only has to be reasonable (planet 1: 1:49 for S, 4:15 for A), and a game over or help still means C;
-  - the planet-clear card says what the next rank asks for, for example "FOR RANK A: 50% PERFECT";
-  - shots before GO are a warm-up and don't count. Ranks you already have stay.
+- **Ranks S and A are within reach.** The time for a rank was set long ago, when the music was faster and the planets shorter, so an S was next to impossible. Now it is about playing on the beat, not about rushing:
+  - **S**: 70% PERFECT taps; **A**: 50% PERFECT taps. The time only has to be reasonable (planet 1: 2:26 for S, 4:15 for A). A game over or help still means C;
+  - the planet-clear card says what to do for the next rank, for example "FOR RANK A: 50% PERFECT taps (right on the beat)", and why a C is a C;
+  - taps before GO are a warm-up, and taps in the first beats after a spell can't cost you the rank, just as they can't cost you the combo. Ranks you already have stay.
 - **CHEESE DELIVERY!** Once on every planet a mouse in a flying cheese wheel comes by in the middle of a wave. She does no harm, and touching her costs nothing:
   - tap **on the beat** and hit her: every beat knocks out one of her five cheeses, a note higher each time. Then she hops away, to the spot marked with a dashed ring. Chase her!
   - the last cheese is the **JACKPOT**: 2000 points (times your combo) and a battery, which is one more spell;

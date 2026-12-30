@@ -951,15 +951,22 @@ func multiplier() -> int:
 	return tier + 1
 
 
-# The share of this planet's clicks that were PERFECT, 0-1 (the clear card and the rank).
-func level_perfect_ratio() -> float:
-	return float(level_perfects) / maxi(level_judged, 1)
+# How many of this planet's judged taps were PERFECT, in whole percent (the clear card and the rank).
+# Held fire is not judged.
+func level_perfect_percent() -> int:
+	return 100 * level_perfects / maxi(level_judged, 1)
+
+
+# At GO: the taps of the intro were a warm-up.
+func start_rank_count() -> void:
+	level_judged = 0
+	level_perfects = 0
 
 
 # Called for every judged click. On-beat (GOOD/PERFECT) grows the combo, MISS resets it.
 # The music gets a layer per multiplier tier: x1 drums+bass, x2 +arp, x3/x4 +lead.
 func register_judgement(judgement: int):
-	if not combo_paused():   # warming up before GO doesn't cost the rank either
+	if not combo_protected():   # what can't cost the combo (after a spell, between fights) can't cost the rank
 		level_judged += 1
 		if judgement == Conductor.Judgement.PERFECT:
 			level_perfects += 1

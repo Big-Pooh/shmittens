@@ -216,6 +216,7 @@ func _run():
 	await _assist_tests()
 	_retry_gun_tests()
 	_rank_tests()
+	await _rank_count_tests()
 	await _lead_note_tests()
 	await _boss_assist_tests()
 	await _guardian_tests()
@@ -1946,64 +1947,91 @@ func _assist_rank_tests():
 
 # Backlog 35: accuracy decides the rank, the time (from par, the speedrunner bot's median) only rules out dawdling.
 func _rank_tests():
-	check(Levels.rank(150, 100, 0.70, false) == "S", "rank S: within 1.5x par, 70% perfect")
-	check(Levels.rank(152, 100, 0.95, false) == "A", "rank A: too slow for S, however accurate")
-	check(Levels.rank(90, 100, 0.69, false) == "A", "rank A: fast, but 69% perfect")
-	check(Levels.rank(350, 100, 0.50, false) == "A", "rank A: within 3.5x par, 50% perfect")
-	check(Levels.rank(352, 100, 0.95, false) == "B", "rank B: too slow for A, no game over")
-	check(Levels.rank(90, 100, 0.49, false) == "B", "rank B: 49% perfect")
-	check(Levels.rank(30, 100, 0.9, true) == "C", "rank C: cleared after a game over")
-	# the card shows whole seconds and percents: what it shows is what counts
-	check(Levels.rank(150.9, 100, 0.70, false) == "S" and Levels.rank(150, 100, 7.0 / 10.0, false) == "S", "35: 2:30 is not too slow for 2:30")
-	check(Levels.rank(150, 100, 0.699, false) == "A", "35: 69.9% shows as 69%, and is 69%")
+	check(Levels.rank(200, 100, 70, false) == "S", "rank S: within 2x par, 70% perfect")
+	check(Levels.rank(202, 100, 95, false) == "A", "rank A: too slow for S, however accurate")
+	check(Levels.rank(90, 100, 69, false) == "A", "rank A: fast, but 69% perfect")
+	check(Levels.rank(350, 100, 50, false) == "A", "rank A: within 3.5x par, 50% perfect")
+	check(Levels.rank(352, 100, 95, false) == "B", "rank B: too slow for A, no game over")
+	check(Levels.rank(90, 100, 49, false) == "B", "rank B: 49% perfect")
+	check(Levels.rank(30, 100, 90, true) == "C", "rank C: cleared after a game over")
+	check(Levels.rank(200.9, 100, 70, false) == "S", "35: 3:20 is not too slow for 3:20 (the card shows whole seconds)")
 
-	# --- what the next rank asks for
-	check(Levels.rank_tip("S", 90, 100, 0.9) == "" and Levels.rank_tip("C", 90, 100, 0.9) == "", "35: no tip at S, or at C (help or a game over)")
-	check(Levels.rank_tip("B", 200, 100, 0.44) == "FOR RANK A: 50% PERFECT", "35: a tip names only what was missing (%s)" % Levels.rank_tip("B", 200, 100, 0.44))
-	check(Levels.rank_tip("B", 400, 100, 0.6) == "FOR RANK A: 5:50 or faster", "35: ...the time (%s)" % Levels.rank_tip("B", 400, 100, 0.6))
-	check(Levels.rank_tip("A", 200, 100, 0.6) == "FOR RANK S: 70% PERFECT and 2:30 or faster", "35: ...or both (%s)" % Levels.rank_tip("A", 200, 100, 0.6))
-	var silent: Array = []
+	# --- what the next rank asks for, one thing at a time
+	check(Levels.rank_tip("S", 90, 100, 90) == "" and Levels.rank_tip("C", 90, 100, 90) == "", "35: no tip at S, or at C")
+	for want in [["B", 200, 44, "FOR RANK A: 50% PERFECT taps (right on the beat)"], ["B", 400, 60, "FOR RANK A: 5:50 or faster"],
+			["B", 400, 44, "FOR RANK A: 50% PERFECT taps (right on the beat)"], ["A", 250, 80, "FOR RANK S: 3:20 or faster"]]:
+		var said = Levels.rank_tip(want[0], want[1], 100, want[2])
+		check(said == want[3], "35: %s at %d s and %d%% asks for one thing (%s)" % [want[0], want[1], want[2], said])
+	var wrong: Array = []
 	for level in Levels.LEVELS:
-		for seconds in [30.0, level.par_seconds * 1.5 + 1.0, level.par_seconds * 3.5, level.par_seconds * 3.5 + 1.0]:
-			for ratio in [0.0, 0.4999, 0.5, 0.6999, 0.7, 1.0]:
-				var got = Levels.rank(seconds, level.par_seconds, ratio, false)
-				var tip = Levels.rank_tip(got, seconds, level.par_seconds, ratio)
-				if (got == "S") != (tip == "") or tip.ends_with(": "):
-					silent.append([level.title, seconds, ratio, got, tip])
-	check(silent.is_empty(), "35: every rank below S says what is missing (%s)" % [silent])
+		var par: float = level.par_seconds
+		for seconds in [30.0, par * 2.0, par * 2.0 + 1.0, par * 3.5, par * 3.5 + 1.0]:
+			for perfect in [0, 49, 50, 69, 70, 100]:
+				var got = Levels.rank(seconds, par, perfect, false)
+				var tip = Levels.rank_tip(got, seconds, par, perfect)
+				# the tip never asks for something you already did
+				var next = "S" if got == "A" else "A"
+				var asked = tip.contains("PERFECT") and perfect < Levels.RANK_PERFECT[next] or tip.contains("faster") and int(seconds) > Levels.rank_seconds(next, par)
+				if (got == "S") != (tip == "") or (got != "S" and not asked):
+					wrong.append([level.title, seconds, perfect, got, tip])
+	check(wrong.is_empty(), "35: every rank below S asks for something that was missing (%s)" % [wrong])
 
-	# --- the clicks before GO are a warm-up, for the rank as for the combo (item 34)
-	var keep = [game.level_judged, game.level_perfects, game.combo_rests, game.safe_phase]
+	# --- a tap that can't cost the combo can't cost the rank
 	var J = root.get_node("Conductor").Judgement
-	game.level_judged = 0
-	game.level_perfects = 0
-	check(game.level_perfect_ratio() == 0.0, "35: no clicks yet is 0%, not an error")
-	game.safe_phase = false
+	game.reset()
+	check(game.level_perfect_percent() == 0, "35: no taps yet is 0%, not an error")
 	game.combo_rests = true
 	game.register_judgement(J.MISS)
-	game.register_judgement(J.PERFECT)
-	check(game.level_judged == 0 and game.level_perfects == 0, "35: clicks before GO don't count for the rank")
 	game.combo_rests = false
+	game.start_cast_grace()   # the beats after a spell
+	game.register_judgement(J.MISS)
 	game.register_judgement(J.PERFECT)
-	game.register_judgement(J.GOOD)
-	check(game.level_judged == 2 and game.level_perfect_ratio() == 0.5, "35: from GO on they do")
-	game.level_judged = keep[0]
-	game.level_perfects = keep[1]
-	game.combo_rests = keep[2]
-	game.safe_phase = keep[3]
+	check(game.level_judged == 0 and game.level_perfects == 0, "35: taps in a pause or right after a spell don't count for the rank")
+	game.end_cast_grace()
+	for judgement in [J.PERFECT, J.GOOD, J.MISS]:
+		game.register_judgement(judgement)
+	check(game.level_judged == 3 and game.level_perfect_percent() == 33, "35: the others do, in whole percent")
+	game.reset()
 
-	# --- the clear card says it, on one line
+	# --- the clear card says it, on a line of its own that covers nothing
 	var Card = load("res://scenes/ui/transition_card.gd")
-	for result in [["B", 400, 44, "FOR RANK A: 50% PERFECT and 5:50 or faster"], ["S", 90, 88, ""]]:
+	var keep: bool = game.level_from_checkpoint
+	for result in [["B", 400, 44, Levels.rank_tip("B", 400, 100, 44), false], ["S", 90, 88, "", false], ["C", 90, 88, "FOR RANK B: no game over", true]]:
+		game.level_from_checkpoint = result[4]
 		var card = Card.create(0, result[0], result[1], result[2], result[3])
 		root.add_child(card)
-		var line: Label = null
-		for child in card.get_children():
-			if child is Label and child.text.begins_with("RANK "):
-				line = child
-		check(line != null and line.text.ends_with(result[3] if result[3] != "" else "88%"), "35: the clear card shows the rank and the tip (%s)" % (line.text if line else "no line"))
-		check(line != null and line.get_theme_font("font").get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x < line.size.x - 40, "35: ...on one line")
+		var labels: Array = card.get_children().filter(func(c): return c is Label)
+		var line: Array = labels.filter(func(l): return l.text.begins_with("RANK "))
+		var tip_line: Array = labels.filter(func(l): return l.text.begins_with("FOR RANK "))
+		check(line.size() == 1 and line[0].text.ends_with("%d%%" % result[2]) and line[0].text.contains("after a game over") == result[4], "35: the clear card shows the rank, and why it is a C on HARD")
+		check(tip_line.map(func(l): return l.text) == ([result[3]] if result[3] != "" else []), "35: ...and the tip, if there is one (%s)" % result[0])
+		var challenges: Array = labels.filter(func(l): return l.text.begins_with("CHALLENGES"))
+		if not tip_line.is_empty():
+			check(tip_line[0].position.y >= line[0].position.y + line[0].size.y - 6 and challenges[0].position.y >= tip_line[0].position.y + tip_line[0].size.y - 6, "35: ...between the result and the challenges")
 		card.free()
+	game.level_from_checkpoint = keep
+
+
+# Backlog 35, in the real game: what is tapped in an intro is a warm-up, also in a new game, where the
+# combo isn't paused there.
+func _rank_count_tests():
+	await _start_main()
+	await _clear_world()
+	var runner = main.level_runner
+	var J = root.get_node("Conductor").Judgement
+	runner.stop()
+	game.reset()
+	runner.start_level(0)
+	for i in 12:
+		game.register_judgement(J.MISS)
+	check(game.level_judged == 12, "35: a new game's intro judges the taps")
+	runner.bars_to_wait = 1
+	runner._on_bar(1)
+	check(runner.state == runner.State.WAVES and game.level_judged == 0, "35: ...but at GO the rank starts from zero")
+	game.register_judgement(J.PERFECT)
+	check(game.level_perfect_percent() == 100, "35: ...and counts from there")
+	runner.stop()
+	await _clear_world()
 
 
 func _boss_assist_tests():

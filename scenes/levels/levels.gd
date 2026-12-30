@@ -514,35 +514,33 @@ static func create_boss(level_index: int) -> Boss:
 # Level-clear rank (mastery goal for skilled players). par_seconds is the median fighting time of the
 # speedrunner bot (backlog 35); measure it again when the waves, the bosses or the music's speed change:
 # tools/montecarlo.py prints a "Ranks" table with it. Accuracy decides the rank, the time only rules out dawdling.
-#   S: within 1.5x par, 70% PERFECT clicks, no game over on this level
-#   A: within 3.5x par, 50% PERFECT, no game over
+#   S: within 2x par, 70% PERFECT taps, no game over on this level
+#   A: within 3.5x par, 50% PERFECT, no game over. Not looser: held fire isn't judged, and one PERFECT tap
+#      with the rest held (100%!) took 3.8-5.5x par
 #   B: no game over;  C: cleared after a game over, or with help (RELAXED) on at any point
-const RANK_TIME = {"S": 1.5, "A": 3.5}
+const RANK_TIME = {"S": 2.0, "A": 3.5}
 const RANK_PERFECT = {"S": 70, "A": 50}   # percent
 
 
-static func rank(seconds: float, par: float, perfect_ratio: float, had_game_over: bool) -> String:
+static func rank(seconds: float, par: float, perfect_percent: int, had_game_over: bool) -> String:
 	if had_game_over:
 		return "C"
 	for r in ["S", "A"]:
-		if _rank_time_ok(r, seconds, par) and _rank_perfect_ok(r, perfect_ratio):
+		if _rank_time_ok(r, seconds, par) and perfect_percent >= RANK_PERFECT[r]:
 			return r
 	return "B"
 
 
-# What the next rank up still asks for ("FOR RANK A: 50% PERFECT"), "" where there is nothing to say:
-# at S, and at C (the clear card says why).
-static func rank_tip(current: String, seconds: float, par: float, perfect_ratio: float) -> String:
+# What the next rank up still asks for, one thing at a time: the time only once the taps are good enough,
+# or it would say "rush". "" at S, and at C (main.gd: it depends on why).
+static func rank_tip(current: String, seconds: float, par: float, perfect_percent: int) -> String:
 	if not current in ["A", "B"]:
 		return ""
-	var next = "S" if current == "A" else "A"
-	var missing: Array[String] = []
-	if not _rank_perfect_ok(next, perfect_ratio):
-		missing.append("%d%% PERFECT" % RANK_PERFECT[next])
-	if not _rank_time_ok(next, seconds, par):
-		var limit = rank_seconds(next, par)
-		missing.append("%d:%02d or faster" % [limit / 60, limit % 60])
-	return "FOR RANK %s: %s" % [next, " and ".join(missing)]
+	var next: String = "S" if current == "A" else "A"
+	if perfect_percent < RANK_PERFECT[next]:
+		return "FOR RANK %s: %d%% PERFECT taps (right on the beat)" % [next, RANK_PERFECT[next]]
+	var limit: int = rank_seconds(next, par)
+	return "FOR RANK %s: %d:%02d or faster" % [next, limit / 60, limit % 60]
 
 
 # The slowest time for a rank, in whole seconds.
@@ -550,10 +548,6 @@ static func rank_seconds(r: String, par: float) -> int:
 	return int(par * RANK_TIME[r])
 
 
-# Both compare the whole numbers the clear card shows, so "4:33" is never too slow for "4:33".
+# Compares the whole seconds the clear card shows, so "4:33" is never too slow for "4:33".
 static func _rank_time_ok(r: String, seconds: float, par: float) -> bool:
 	return int(seconds) <= rank_seconds(r, par)
-
-
-static func _rank_perfect_ok(r: String, perfect_ratio: float) -> bool:
-	return int(perfect_ratio * 100.0 + 0.001) >= RANK_PERFECT[r]

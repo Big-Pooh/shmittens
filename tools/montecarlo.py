@@ -55,7 +55,7 @@ LEVELS = 8
 QUIT_BASE = {"noob": 0.22, "average": 0.12, "speedrunner": 0.06}
 BOREDOM_QUIT = {"noob": 0.0, "average": 0.02, "speedrunner": 0.05}
 # the quitting model's own "how long a planet should take" (not the rank's par_seconds, which was measured again)
-PAR = [55.0, 52.0, 52.0, 60.0, 60.0, 60.0, 60.0, 70.0]
+BOREDOM_PAR = [55.0, 52.0, 52.0, 60.0, 60.0, 60.0, 60.0, 70.0]
 DEATHS_PER_MIN_SWEET = {"noob": 0.8, "average": 0.6, "speedrunner": 0.35}
 PACE_RANGE = {"noob": (60, 240), "average": (45, 180), "speedrunner": (25, 90)}
 # Focus runs without --gun start at the gun level a persona typically has there (death map "gun level"
@@ -121,7 +121,7 @@ def drop_profile(persona, run):
             stay *= 1 - q
         if not lv["cleared"]:
             stay = 0.0   # bot hit its retry limit
-        elif lv["deaths"] == 0 and lv["seconds"] < 0.4 * PAR[i]:
+        elif lv["deaths"] == 0 and lv["seconds"] < 0.4 * BOREDOM_PAR[i]:
             stay *= 1 - BOREDOM_QUIT[persona]
         drops[i] += alive * (1 - stay)
         alive *= stay
@@ -177,9 +177,10 @@ def arrival_table(rs):
 
 
 def rank_table(rs):
-    """Per planet (backlog 35): the ranks the clear card gave, and the two medians they are made of."""
+    """Per planet (backlog 35): the ranks the clear card gave, and the two medians they are made of.
+    The medians leave out rank C: a checkpoint retry starts the clock again, so its time is only part of a fight."""
     out = ["", "Ranks (planets cleared). par_seconds in levels.gd is the speedrunner's median fighting time here:", "",
-           "| Level | ranks | fighting time (median) | PERFECT clicks (median) |", "|---|---|---|---|"]
+           "| Level | ranks | fighting time (median, no C) | PERFECT taps (median, no C) |", "|---|---|---|---|"]
     found = False
     for i in range(LEVELS):
         lvs = [lv for r in rs for lv in r["levels"] if lv["level"] == i + 1 and lv.get("rank")]
@@ -187,8 +188,9 @@ def rank_table(rs):
             continue
         found = True
         ranks = " ".join("%s:%d" % (k, sum(lv["rank"] == k for lv in lvs)) for k in "SABC" if any(lv["rank"] == k for lv in lvs))
-        out.append("| %d | %s | %.0f s | %.0f%% |" % (i + 1, ranks, median([lv["rank_seconds"] for lv in lvs]),
-                                                    100 * median([lv["rank_perfect"] for lv in lvs])))
+        full = [lv for lv in lvs if lv["rank"] != "C"]
+        numbers = "%.0f s | %.0f%%" % (median([lv["rank_seconds"] for lv in full]), median([lv["rank_perfect"] for lv in full])) if full else "- | -"
+        out.append("| %d | %s | %s |" % (i + 1, ranks, numbers))
     return out + [""] if found else []
 
 

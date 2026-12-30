@@ -152,8 +152,8 @@ func _new_level_stats(index: int) -> Dictionary:
 		# Boss.ROW_BAND px of its row and between the stave lines (Boss.track_row, the session stats)
 		"boss_card_seconds": 0.0, "boss_row_seconds": 0.0, "boss_band_seconds": 0.0,
 		# backlog 35: what the clear card said ("" = not cleared, or a run mode, which has no ranks) and
-		# the two numbers it is made of: seconds fought (the last attempt) and the share of PERFECT clicks
-		"rank": "", "rank_seconds": 0.0, "rank_perfect": 0.0}
+		# the two numbers it is made of: seconds fought (the last attempt) and the percentage of PERFECT taps
+		"rank": "", "rank_seconds": 0.0, "rank_perfect": 0}
 
 
 # Where in the level the bot is: "w<n>" while a wave (or the gap after it) runs, "boss" from the
@@ -355,7 +355,7 @@ func _on_level_cleared(_index: int) -> void:
 	var runner = current_scene.level_runner
 	level_stats["rank"] = runner.last_rank
 	level_stats["rank_seconds"] = snappedf(runner.level_seconds, 0.1)
-	level_stats["rank_perfect"] = snappedf(game.level_perfect_ratio(), 0.001)
+	level_stats["rank_perfect"] = game.level_perfect_percent()
 
 
 func _on_focus_cleared(_index: int) -> void:

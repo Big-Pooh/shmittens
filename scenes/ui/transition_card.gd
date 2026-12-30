@@ -51,18 +51,20 @@ func _ready():
 	add_child(bg)
 	var level = Levels.LEVELS[cleared_index]
 	_text("LEVEL %d CLEAR!" % (cleared_index + 1), 44, GOLD, 18)
-	var helped: String = " (best rank with help)" if Game.planet_had_help() else ""
+	var helped: String = " (best rank with help)" if Game.planet_had_help() else (" (after a game over)" if Game.level_from_checkpoint else "")
 	var result: String = "RANK %s%s      time %d:%02d      perfect %d%%" % [rank, helped, seconds / 60, seconds % 60, perfect_percent]
-	if rank_tip != "":
-		result += "      " + rank_tip
 	_text(result, 22, GOLD if rank == "S" else Color(0.9, 0.9, 1), 76)
+	var tip_height: float = 0.0
+	if rank_tip != "":
+		_text(rank_tip, 18, Color(1, 0.75, 0.95), 106)
+		tip_height = 25.0
 	var line = []
 	var now = Game.challenge_results()
 	for c in Game.PLANET_CHALLENGES:
 		line.append(("★ " if now[c] else "☆ ") + Game.PLANET_CHALLENGE_NAMES[c])
 	var retried: String = "   (for No hits and cards, replay from wave 1)" if Game.level_from_checkpoint else ""
-	_text("CHALLENGES:   " + "      ".join(line) + retried, 18, Color(1, 0.9, 0.5), 108)
-	_show_cards(Game.level_cards_won, 140)
+	_text("CHALLENGES:   " + "      ".join(line) + retried, 18, Color(1, 0.9, 0.5), 108 + tip_height)
+	_show_cards(Game.level_cards_won, 140 + tip_height)
 	var map = Node2D.new()
 	add_child(map)
 	map.draw.connect(_draw_map.bind(map))
