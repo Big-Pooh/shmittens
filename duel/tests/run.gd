@@ -566,32 +566,43 @@ func _ammo() -> void:
 	b.bullets = b.bullets.filter(func(s): return s.n != 0)   # the first volley has left the screen
 	b.lost.append(1)   # the second one hit the cat
 	b._take_bullets()
-	check(b.ammo.map(func(a): return a.n) == [0, 3], "one for each volley, also when it is gone from the screen; not the one that hit, none for a fake")
+	check(b.ammo.map(func(a): return [a.n, a.state]) == [[0, "mine"], [1, "lost"], [3, "mine"]], "one for each volley, also when it is gone from the screen; not the one that hit, none for a fake")
 	b._bullets_to_sparks()
-	check(b.bullets.is_empty() and b.ammo.size() == 2, "they stay when the others burst")
+	check(b.bullets.is_empty() and b.ammo.size() == 3, "they stay when the others burst")
 	check("ammo" in Save.data.told, "said once")
 	g.ui.pops.clear()
 	b._take_bullets()
 	check(g.ui.pops.is_empty(), "...and never again")
 	b.turn = "mine"
 	var at = b.ammo_at(0, 3)
-	b.ammo[0].b = g.song.beat() - 5.0
-	b._step_ammo(0.01, g.song.beat())
+	check(b.ammo[0].land == floorf(b.ammo[0].land) and b.ammo[0].land - b.ammo[0].b >= b.AMMO_FLY, "in their places on a beat")
+	b._step_ammo(0.01, b.ammo[0].land)
 	check(b.ammo[0].p.distance_to(at) < 1.0, "they line up in front of the cat")
 	b.steering = false
 	b.score = 0
 	b.tap(100.0)
 	var thrown = b.score
-	check(b.ammo[0].state == "thrown" and b.ammo[1].state == "mine" and b.ammo[0].to == b.singers[0].position, "a note throws its own bullet at the one who shot it")
+	check(b.ammo[0].state == "thrown" and b.ammo[2].state == "mine" and b.ammo[0].to == b.singers[0].position, "a note throws its own bullet at the one who shot it")
 	b.tap(101.0)
-	check(b.notes[1].state == "perfect" and b.ammo[1].state == "mine", "a note whose bullet hit the cat still counts, but throws nothing")
+	check(b.notes[1].state == "perfect" and b.ammo[1].state == "lost" and b.ammo[2].state == "mine", "a note whose bullet hit the cat still counts, but throws nothing")
 	check(thrown == int(100 * (1.0 + 1.0 / 25.0)) + b.AMMO_SCORE and b.score - thrown == int(100 * (1.0 + 2.0 / 25.0)), "a bullet thrown back pays %d" % b.AMMO_SCORE)
-	b._step_ammo(b.AMMO_THROW + 0.01, 0.0)
-	check(b.ammo.size() == 1, "and is gone when it lands")
-	b._drop_ammo()
-	check(b.ammo[0].state == "dropped", "the ones that were not played fall")
-	b._step_ammo(0.7, 0.0)
+	b._step_ammo(b.AMMO_THROW + 0.01, 101.1)
+	check(b.ammo.size() == 1, "and is gone when it lands, the empty ring with it")
+	b._step_ammo(0.01, 103.0 + b.good_window() * 0.9 / g.song.spb)
+	check(b.ammo[0].state == "mine", "a note that can still be hit keeps its bullet")
+	b._step_ammo(0.01, 103.0 + b.good_window() * 1.1 / g.song.spb)
+	check(b.ammo[0].state == "dropped" and b.notes[3].state == "sung", "when it is too late, it falls")
+	b._step_ammo(0.7, 104.0)
 	check(b.ammo.is_empty(), "...out of sight")
+	# both halves of the duel have a name
+	for clean in [true, false]:
+		b = _turn("0...3...")
+		b.shots = {0: {}}
+		b.clean = clean
+		for n in b.notes:
+			n.state = "perfect"
+		b._judge_turn()
+		check(g.ui.pops.any(func(p): return p.t.begins_with("ALL SENT BACK!" if clean else "PERFECT TURN!")), "a perfect turn, everything dodged: %s" % clean)
 	# always on the screen, off the hearts and the bar, one next to the other
 	for of in range(1, 13):
 		var ok = true
@@ -634,15 +645,42 @@ func _ammo() -> void:
 			b.hearts = 5
 			if b.turn == "ready" and old == "theirs":
 				var real = b.notes.filter(func(x): return not x.fake).size()
-				full += 1 if b.ammo.size() == real else 0
-				short += 1 if b.ammo.size() == real - 1 else 0
-				wrong += 1 if b.ammo.size() != real - (0 if b.clean else 1) else 0
+				var mine = b.ammo.filter(func(a): return a.state == "mine").size()
+				full += 1 if mine == real else 0
+				short += 1 if mine == real - 1 else 0
+				wrong += 1 if mine != real - (0 if b.clean else 1) or b.ammo.filter(func(a): return a.state == "lost").size() != real - mine else 0
 			if b.turn == "" and old == "mine":
-				left += b.ammo.filter(func(a): return a.state == "mine").size()
+				left += b.ammo.filter(func(a): return a.state in ["mine", "lost"]).size()
 				if job[2] == 0.0:
 					left += b.ammo.filter(func(a): return a.state == "dropped").size()
 			old = b.turn
 		check(wrong == 0 and left == 0 and (full if job[1] == 1.0 else short) >= 3, "planet %d, dodge %.0f: %d full turns, %d with one missing, %d wrong, %d left over" % [job[0] + 1, job[1], full, short, wrong, left])
+	# knocked out just before the flip: nothing lines up on a beaten cat. Beaten in the middle of a turn: the last bullet still lands
+	for ko in [true, false]:
+		Save.data.told.erase("ammo")
+		g.planet = 0
+		g.bot = {"sd": 0.0, "miss": 0.0, "dodge": 1.0, "seed": 5}
+		g.fight("planet", {"powers": []} if not ko else {})
+		b = g.battle
+		while not (b.turn == "theirs" and song_past(b, b.turn_len - 0.3)):
+			await process_frame
+		if ko:
+			b.hearts = 1
+			b._lose_heart()
+			var seen = 0
+			for f in 50:
+				await process_frame
+				seen += b.ammo.size() if is_instance_valid(b) else 0
+			check(seen == 0 and not "ammo" in Save.data.told, "knocked out just before the flip: no bullets, no tip")
+		else:
+			while b.turn != "mine":
+				await process_frame
+			b.hp = 0.5
+			b.hp_floor = 0.0
+			while b.hp > 0.0:
+				await process_frame
+			await frames(3)
+			check(b.over and b.ammo.any(func(a): return a.state == "thrown"), "the bullet that beats the boss is seen")
 	g.bot = {}
 	g._end_fight()
 

@@ -4,7 +4,7 @@ The scheduled loop takes the top open item, alternating between the two lists (l
 **What makes this game different (check every idea against it):** the mice's tune is the attack you dodge, the thing you have to learn, and then your own weapon. Dodging alone or playing back alone exists elsewhere; both halves have to matter.
 
 ## FIXES (ranked)
-1. **Three stars without dodging.** A cat that never moves but plays well is hit on every planet, yet still scrapes through planets 1-4 on its last heart, with 3 stars. Tie the third star to dodging, without taking stars from old saves.
+1. **Three stars without dodging.** A cat that never moves but plays well is hit on every planet, yet still scrapes through planets 1-4 on its last heart, with 3 stars. Tie the third star to dodging, without taking stars from old saves. Idea: a share of ALL SENT BACK! turns (dodged and played), which the player can already see.
 2. **TINY CAT parked at the left edge** dodges 7 of 11 turns on planet 8, because slower bullets arrive after the turn. Slow them by 5%, not 15%; the same edge is too safe in RAPID FIRE.
 3. **Nothing explains the power-ups you have:** a sock is TINY CAT, cheese is NINE LIVES. List icon, name and effect on the pause screen. Say it plainly on the cards too: "Gold-star hits strike twice" (ECHO) never says that gold means PERFECT.
 4. **A lost heart just turns grey:** let it flash white and shrink for half a second, so the eye finds the row.
@@ -13,7 +13,7 @@ The scheduled loop takes the top open item, alternating between the two lists (l
 7. **The daily jam is not the same for everybody:** difficulty changes hearts, timing and score. Show the difficulty with the score, or fix it to NORMAL.
 8. **iPad (4:3):** the planet and the floor stop in a hard line below the picture, and menus are not dimmed there.
 9. **Small text on phones:** version, tips and "beats a minute" and POWER SOLO are 15-23 px of 720. Nothing a player needs should be under 24. The texts on the power-up cards are 23 px, and "One missed note a turn" nearly touches the edge: shorter words, 27 px.
-10. **The last notes of a turn never reach the cat** (about the last 0.7 s; 15 of 48 on planet 6's boss). Idea from the rhythm review: let the aimed bullet land exactly 2 beats after its note, so you dodge the tune as an echo. (The boss's copy in CALL THE TUNE already stays open a beat longer for this.)
+10. **The last notes of a turn never reach the cat** (about the last 0.7 s; 15 of 48 on planet 6's boss). Idea from the rhythm review: let the aimed bullet land exactly 2 beats after its note, so you dodge the tune as an echo. (The boss's copy in CALL THE TUNE already stays open a beat longer for this.) More visible now: these bullets line up as yours, although you never had to dodge them.
 11. **The pink dot is pink among pink bullets.** Bigger, with a thicker white ring, and always visible in step 3 of the lesson.
 12. **Tapping every drum beat, without listening, still gets stars** (NORMAL: 2-3 on six planets, measured before stray taps counted against the stars; CHILL: 3 taps a second gets 2-3 on planet 6). Third star: also a share of PERFECTs, or tunes with fewer notes on the beat (goes well with FROM MEMORY).
 13. **200 ms late (Bluetooth) on planet 6 is never tuned in:** late taps are matched to the next note (measured, 60 turns). When a turn has as many taps as notes, pair them in order.
@@ -31,10 +31,11 @@ The scheduled loop takes the top open item, alternating between the two lists (l
 25. **Only bosses ask you to remember:** with the mice and in the jam the circles stay, because a mouse whose note was forgotten shoots again (or costs a heart). There a forgotten note would first have to be free.
 26. **A gamepad can only take the first power-up:** A (and the space bar) always takes card 1. Left and right to choose, A to take.
 27. **The power-up jingle is in G major in every song** and starts a tenth of a beat early: a sound in the song's key, on the beat (`at(..., true)`), maybe one soft note as each card lands.
+28. **YOUR BULLETS NOW has no sound of its own:** one soft catch as they click into place, on the first beat of the count-in, in the song's key.
 
 ## NEW CONTENT (ranked, each one leaves the game complete)
-1. **Your bullets now:** when the turn flips, the bullets you dodged hang in the air as grey ghosts; every note you play right turns one gold and fires it back. Shows the whole idea without a word, from the first turn of planet 1 (the last four items all came after planet 1: this one first).
-2. **Tanky trips over silence:** a small CALL THE TUNE for planet 1's boss, on the beat only: he marches on every beat, so a beat you leave empty is a step into nothing. Brings the best part of the game to the first boss.
+1. **Tanky trips over silence:** a small CALL THE TUNE for planet 1's boss, on the beat only: he marches on every beat, so a beat you leave empty is a step into nothing. Brings the best part of the game to the first boss.
+2. **Full set:** dodge everything and play everything, and the last note throws all the bullets at once as a giant one, with a little extra damage (check with `bots.py`). Now such a turn only gets a name: ALL SENT BACK!
 3. **Catch the star:** one note of a tune comes as a harmless star. Fly into it and that note hits double, if you play it back. Must look nothing like the fake notes.
 4. **Signature tune:** at the end of the lesson you tap three notes of your own; Tanky opens with them as his first attack, and later bosses quote it.
 5. **Side B swaps the weak spots:** every boss has another boss's weak spot (`trip` in `worlds.gd`) and only his brag gives it away. Goes with gossip: he laughs at the tune that felled the boss before him ("Heard that one!").

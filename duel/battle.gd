@@ -53,17 +53,17 @@ const CARDS_LIT: float = 0.25         # ...then they light up on the beat; a tap
 # YOUR BULLETS NOW: when the turn flips, one bullet of every volley the cat got past goes grey and lines up in
 # front of the cat; the note that brought it throws it back.
 const AMMO_FREEZE: float = 0.25       # it hangs still this long (beats)...
-const AMMO_FLY: float = 0.9          # ...and takes this long to get to its place: there on the next beat or so
+const AMMO_FLY: float = 0.7          # ...and is in its place on the first beat that is at least this far away
 const AMMO_REACH: float = 150.0       # how far in front of the cat
-const AMMO_THROW: float = 0.12        # seconds to its target; the hit itself counts and sounds at the tap
-const AMMO_SIZE: float = 42.0         # all alike, whatever the bullet was: seen on a phone
+const AMMO_THROW: float = 0.1         # seconds to its target; the hit itself counts and sounds at the tap
+const AMMO_SIZE: float = 46.0         # all alike, whatever the bullet was: seen on a phone
 const AMMO_SCORE: int = 25
 const AMMO_LOOK: String = "shader_type canvas_item;
 varying vec4 tone;
 void vertex() { tone = COLOR; }
 void fragment() {
 	vec4 t = texture(TEXTURE, UV);
-	COLOR = vec4(tone.rgb * min(dot(t.rgb, vec3(0.35, 0.5, 0.15)) * 1.25, 1.0), t.a * tone.a);
+	COLOR = vec4(tone.rgb * min(0.25 + dot(t.rgb, vec3(0.35, 0.5, 0.15)), 1.0), t.a * tone.a);
 }"
 const SOLO_TAPS: Array[float] = [8.0, 9.0, 10.0, 10.5, 11.0, 11.5]
 
@@ -147,7 +147,7 @@ var hp: float = 1.0
 var hp_max: float = 1.0
 var hp_floor: float = 0.0
 var bullets: Array = []
-var ammo: Array = []           # the bullets that are the cat's now: {"n": its note, "state": "mine", "thrown", "dropped", ...}
+var ammo: Array = []           # the bullets that are the cat's now: {"n": its note, "state": "mine", "lost" (it hit the cat: an empty ring), "thrown", "dropped", ...}
 var shots: Dictionary = {}     # the last bullet seen of every note of this turn, by the note's "n"
 var lost: Array = []           # ...and the notes whose bullet hit the cat
 var jam_wave: int = 0
@@ -220,7 +220,7 @@ func _ready() -> void:
 	hat.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	hat.position = Vector2(8, -17)
 	cat.add_child(hat)
-	ammo_node.z_index = 15
+	ammo_node.z_index = 21   # over the beams
 	ammo_node.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var look = ShaderMaterial.new()   # the code first, the node last: the other way round nothing turns grey
 	look.shader = Shader.new()
@@ -455,7 +455,8 @@ func _phrase(tune: Array, length: float = 4.0, how: String = "") -> void:
 		meter = minf(meter + 2.0, METER_FULL)
 		if lesson.is_empty() and not encore:
 			ui.pop("DODGED!", _over_cat(), MINT, 32, 0.8)
-	_take_bullets()
+	if not over:   # a cat that was just knocked out has no turn
+		_take_bullets()
 	_bullets_to_sparks()
 	await until(mine - 0.4)
 	turn = "mine"
@@ -544,7 +545,10 @@ func _judge_turn() -> void:
 			ui.pop("FROM MEMORY!  +%d" % (100 * known), Vector2(640, 485), LILAC, 46, 1.1)
 			song.play("cheer", -13.0)
 		elif turn_len >= 4.0:
-			ui.pop("PERFECT TURN!" + (" x%d" % streak if streak > 1 else ""), Vector2(640, 485), GOLD, 46, 1.1)
+			var back = clean and not encore and not shots.is_empty()   # both halves of the duel: dodged it all, played it all
+			if back:
+				_burst(boss.position if in_boss else Vector2(940, 300), GOLD, 30)
+			ui.pop(("ALL SENT BACK!" if back else "PERFECT TURN!") + (" x%d" % streak if streak > 1 else ""), Vector2(640, 485), GOLD, 52 if back else 46, 1.1)
 			song.play("cheer", -13.0)
 	else:
 		melt_rest = melt > 0.0
@@ -710,12 +714,12 @@ func _step_bullets(delta: float) -> void:
 # The turn flips: one bullet for every note, from where it is now or from where it left the screen. The one
 # that hit the cat is missing.
 func _take_bullets() -> void:
-	ammo = ammo.filter(func(a): return a.state != "mine")
+	ammo = ammo.filter(func(a): return not a.state in ["mine", "lost"])
 	var real = notes.filter(func(x): return not x.fake)
 	real.sort_custom(func(a, b): return a.m < b.m)
 	for i in real.size():
 		var n = real[i].get("n", -1)
-		if n in lost or not shots.has(n):
+		if not shots.has(n):
 			continue
 		var s = shots[n]
 		var near = INF
@@ -724,19 +728,22 @@ func _take_bullets() -> void:
 				near = b.p.distance_to(cat_pos)
 				s = b
 		bullets.erase(s)   # no spark: it stays
-		ammo.append({"n": n, "state": "mine", "from": s.p, "p": s.p, "b": song.beat(), "t": s.t, "s": AMMO_SIZE / s.t.get_width(), "turn": s.age * 4.0,
+		ammo.append({"n": n, "state": "lost" if n in lost else "mine", "from": s.p, "p": s.p, "b": song.beat(), "land": ceilf(song.beat() + AMMO_FLY), "t": s.t, "s": minf(AMMO_SIZE, _ammo_step(real.size()) * AMMO_REACH * 0.85) / s.t.get_width(), "turn": s.age * 4.0,
 			"i": i, "of": real.size(), "age": 0.0, "v": Vector2.ZERO, "to": Vector2.ZERO, "tone": Color.WHITE})
 	if not ammo.is_empty() and lesson.is_empty() and not "ammo" in DuelSave.data.told:   # once; the lesson says it in its own words
 		DuelSave.data.told.append("ammo")
 		DuelSave.write()
-		ui.hint("Their bullets are YOURS now!", MINT, 38, 2.0, true)
+		ui.pop("Tap to throw their bullets back!", Vector2(640, 140), MINT, 42, 2.4)   # far from the 3-2-1
 
 
 # An arc in front of the cat, in the order they are played. It says how many notes there are, not when.
 func ammo_at(i: int, of: int) -> Vector2:
 	var middle = Vector2(cat_pos.x, clampf(cat_pos.y, 250.0, 395.0))   # clear of the hearts and the bar
-	var step = minf(0.36, 2.0 / maxf(of - 1, 1.0))
-	return middle + Vector2.from_angle((i - (of - 1) / 2.0) * step) * AMMO_REACH
+	return middle + Vector2.from_angle((i - (of - 1) / 2.0) * _ammo_step(of)) * AMMO_REACH
+
+
+func _ammo_step(of: int) -> float:
+	return minf(0.36, 2.0 / maxf(of - 1, 1.0))
 
 
 func _ammo_of(note: Dictionary):
@@ -754,35 +761,49 @@ func _throw(a: Dictionary, to: Vector2, tone: Color) -> void:
 	a.tone = tone
 	a.age = 0.0
 	score += AMMO_SCORE
+	rings.append({"p": to, "r": 24.0, "life": 0.8, "color": tone})
 
 
-func _drop_ammo() -> void:   # notes that were not played: theirs fall down
+func _drop_ammo() -> void:   # the turn is over
 	for a in ammo:
-		if a.state == "mine":
-			a.state = "dropped"
-			a.age = 0.0
-			a.v = Vector2(40.0 * (a.i % 3 - 1), -140.0)
+		_drop(a)
+
+
+func _drop(a: Dictionary) -> void:   # its note was not played: it falls down
+	if a.state == "lost":
+		a.state = "gone"
+	elif a.state == "mine":
+		a.state = "dropped"
+		a.age = 0.0
+		a.v = Vector2(40.0 * (a.i % 3 - 1), -140.0)
 
 
 func _step_ammo(delta: float, b: float) -> void:
 	for a in ammo:
 		a.age += delta
+		if turn == "mine" and a.state in ["mine", "lost"] and a.n >= 0 and a.n < notes.size():   # too late for this note, or played without a bullet
+			var note = notes[a.n]
+			if (note.state == "sung" and (b - mine_start - note.m) * song.spb > good_window()) or (a.state == "lost" and note.state != "sung"):
+				_drop(a)
 		match a.state:
 			"mine":
-				var k = clampf((b - a.b - AMMO_FREEZE) / AMMO_FLY, 0.0, 1.0)
-				a.p = a.from.lerp(ammo_at(a.i, a.of), smoothstep(0.0, 1.0, k))
+				var k = pow(clampf((b - a.b - AMMO_FREEZE) / (a.land - a.b - AMMO_FREEZE), 0.0, 1.0), 2.0)   # it clicks into place on the beat
+				var to = ammo_at(a.i, a.of)
+				var by = (a.from + to) / 2.0
+				if a.from.x < cat_pos.x + 40.0:   # from behind: around the cat, not through it
+					by = cat_pos + Vector2(-20 + 45 * (a.i - (a.of - 1) / 2.0), -230 if a.from.y < cat_pos.y else 230)
+				a.p = a.from.lerp(by, k).lerp(by.lerp(to, k), k)
 				a.turn = lerp_angle(a.turn, 0.0, 1.0 - pow(0.02, delta))
 			"thrown":
-				a.p = a.from.lerp(a.to, minf(0.3 + 0.7 * a.age / AMMO_THROW, 1.0))
+				a.p = a.from.lerp(a.to, minf(0.1 + 0.9 * a.age / AMMO_THROW, 1.0))
 				a.turn += delta * 30.0
 				if a.age >= AMMO_THROW:
-					_burst(a.to, a.tone, 8)
-					rings.append({"p": a.to, "r": 24.0, "life": 0.8, "color": a.tone})
+					_burst(a.to, a.tone, 4)
 			"dropped":
 				a.v.y += 1500.0 * delta
 				a.p += a.v * delta
 				a.turn += delta * 5.0
-	ammo = ammo.filter(func(a): return a.state == "mine" or a.age < (AMMO_THROW if a.state == "thrown" else 0.6))
+	ammo = ammo.filter(func(a): return a.state in ["mine", "lost"] or a.state != "gone" and a.age < (AMMO_THROW if a.state == "thrown" else 0.6))
 
 
 func _ouch() -> void:
@@ -825,6 +846,7 @@ func _knocked_out() -> void:
 	turn = ""
 	queue.clear()
 	bullets.clear()
+	shots.clear()
 	ammo.clear()
 	song.mix({"bass_a": 0.5})
 	song.play("scratch", 0.0)
@@ -1018,10 +1040,10 @@ func _attack(note: Dictionary, strong: bool, force: float = 1.0) -> void:
 	var back = _ammo_of(note)
 	if back != null:   # the note hits the bullet, and that hits him
 		_shot(cat_pos + Vector2(60, 0), back.p, tone, width * 0.6)
-		_shot(back.p, to, tone, width)
+		_shot(back.p, to, tone, width * 0.35)   # a trail: the bullet is what flies
 		_throw(back, to, tone)
 	else:
-		_shot(cat_pos + Vector2(60, 0), to, tone, width)
+		_shot(cat_pos + Vector2(60, 0), to, tone, width * (0.4 if note.get("n", -2) in lost else 1.0))   # nothing to throw: it looks weaker, and isn't
 	if has("singers"):
 		for f in friends:
 			f.hop = 1.0
@@ -1540,7 +1562,7 @@ func _finale() -> void:
 	turn = ""
 	notes = []
 	bullets.clear()
-	ammo.clear()
+	_drop_ammo()   # the one that beat him still lands
 	in_boss = false
 	var b0 = song.beat()
 	song.play("slam", -2.0, true, true)
@@ -1880,9 +1902,9 @@ func _learn_to_dodge() -> void:
 func _learn_to_answer() -> void:
 	for round_ in 2:
 		if round_ == 0:
-			_teach(4, "YOUR TURN: PLAY IT BACK", "After 3-2-1, tap ONCE when the little cat reaches a circle")
+			_teach(4, "YOUR TURN: PLAY IT BACK", "Tap ONCE when the little cat reaches a circle: it throws a bullet back!")
 		else:
-			_teach(4, "NOW THREE NOTES", "Three circles, three taps. Each one throws a bullet back!")
+			_teach(4, "NOW THREE NOTES", "Three circles, three taps. Every hit throws a bullet back!")
 		for attempt in 4:
 			if singers.is_empty() or singers.any(func(s): return not is_instance_valid(s) or not s.alive):
 				_enter([["grunt", "weaver"][round_]])
@@ -2127,18 +2149,25 @@ func _draw_ammo() -> void:
 	var b = song.beat()
 	var pulse = pow(1.0 - (b - floorf(b)), 3.0)
 	for a in ammo:
-		var tone = Color(0.86, 0.88, 1.0, 0.8)
+		c.draw_set_transform(Vector2.ZERO)   # the last one's is still on
+		var tone = Color(0.86, 0.88, 1.0, 0.9)
 		var size = a.s * (1.0 + 0.16 * pulse)
 		match a.state:
 			"thrown":
-				tone = a.tone
-				size = a.s * 1.7
+				tone = a.tone.lerp(Color.WHITE, 0.25)
+				size = a.s * 1.6
+			"lost":
+				if b >= a.land:   # the one that hit you
+					c.draw_arc(ammo_at(a.i, a.of), a.s * a.t.get_width() * 0.4, 0, TAU, 24, Color(PINK, 0.55), 3.0)
+				continue
 			"dropped":
 				tone.a = 0.7 * (1.0 - a.age / 0.6)
 			"mine":
 				if held != null and a.n == held.get("n", -1):
 					tone = GOLD
 					size = a.s * (1.35 + 0.12 * sin(b * 30.0))
+				c.draw_circle(a.p, a.s * a.t.get_width() * 0.62, Color(MINT, 0.22))
+				c.draw_arc(a.p, a.s * a.t.get_width() * 0.62, 0, TAU, 28, Color(MINT if tone != GOLD else GOLD, 0.8), 2.5)   # the colour of your turn
 		var sz = a.t.get_size() * size
 		c.draw_set_transform(a.p, a.turn)
 		c.draw_texture_rect(a.t, Rect2(-sz / 2.0, sz), false, tone)
@@ -2165,8 +2194,10 @@ func _draw_fx() -> void:
 		var a = _singer(held)
 		if is_instance_valid(a):
 			var w = 10.0 + 5.0 * sin(b * 30.0)
-			c.draw_line(cat_pos + Vector2(60, 0), a.position, Color(GOLD, 0.35), w * 2.4)
-			c.draw_line(cat_pos + Vector2(60, 0), a.position, Color(1, 1, 0.9, 0.9), w * 0.6)
+			var own_ = _ammo_of(held)   # through its bullet
+			var path = PackedVector2Array([cat_pos + Vector2(60, 0), a.position] if own_ == null else [cat_pos + Vector2(60, 0), own_.p, a.position])
+			c.draw_polyline(path, Color(GOLD, 0.35), w * 2.4)
+			c.draw_polyline(path, Color(1, 1, 0.9, 0.9), w * 0.6)
 	if megabeam > 0.0 and is_instance_valid(boss):
 		var w = 120.0 * minf(megabeam * 1.6, 1.0) * (1.0 + 0.12 * sin(b * 40.0))
 		var a = cat_pos + Vector2(90, -8)
