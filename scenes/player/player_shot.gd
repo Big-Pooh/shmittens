@@ -115,6 +115,9 @@ func _crit_popup(at: Vector2):
 
 
 func _on_area_entered(area):
+	if area is CheeseSaucer and area.lets_through(judgement):
+		area.shot_passed(judgement)
+		return
 	if area is EnemyBase and crit and not area.is_dead and not already_hit.has(area):
 		_crit_popup(area.global_position)
 	if area is EnemyShot:
@@ -167,7 +170,7 @@ func _home(delta: float):
 	var best: Node2D = null
 	var best_d = FISH_SEEK_RANGE
 	for enemy in get_tree().get_nodes_in_group("enemies"):
-		if enemy.is_dead:
+		if enemy.is_dead or (enemy is CheeseSaucer and enemy.lets_through(judgement)):
 			continue
 		var d = enemy.global_position.distance_to(global_position)
 		if d < best_d:

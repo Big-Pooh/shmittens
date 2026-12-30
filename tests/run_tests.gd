@@ -258,6 +258,7 @@ func _run():
 	await _trained_mice_tests()
 	await _fresh_start_tests()
 	await _paused_combo_tests()
+	await _cheese_saucer_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -8683,3 +8684,213 @@ func _paused_combo_tests():
 		game.register_judgement(J.PERFECT)
 	check(game.combo == 0 and game.overdrive == 0 and main.hud.combo_label.text != "" and not main.hud.combo_label.visible, "34: no combo from mashing at the treat card")
 	await _start_main()
+
+
+# ---------------------------------------------------------------- Backlog 4: the cheese saucer
+
+func _saucer(planet := 0):
+	var saucer = load("res://scenes/enemies/cheese_saucer.gd").create(planet)
+	main.add_child(saucer)
+	_deafen(saucer)
+	return saucer
+
+
+func _deafen(enemy) -> void:
+	root.get_node("Conductor").beat.disconnect(enemy._on_conductor_beat)   # only the beats sent by the test
+
+
+func _cheese_saucer_tests():
+	var Saucer = load("res://scenes/enemies/cheese_saucer.gd")
+	var Zoomies = load("res://scripts/zoomies_run.gd")
+	var Endless = load("res://scenes/levels/endless.gd")
+	var conductor = root.get_node("Conductor")
+	var J = conductor.Judgement
+
+	# --- when it comes: once per planet, never early, beside a mid-boss or right before the boss
+	var visits: Array = []
+	for i in Levels.LEVELS.size():
+		var level: Dictionary = Levels.LEVELS[i]
+		var waves = range(level.waves.size()).filter(func(w): return Saucer.visits(level, w, i))
+		visits.append(waves)
+		check(waves.size() == 1 and waves[0] > level.get("twist_from", 2) and waves[0] < level.waves.size() - 1 and Levels.wave_shape(level.waves[waves[0]]) != "midboss", "4: planet %d has one saucer, in a normal wave (%s)" % [i + 1, waves])
+	check(visits.map(func(w): return w[0]).reduce(func(seen, w): return seen if w in seen else seen + [w], []).size() >= 4, "4: ...not in the same wave everywhere (%s)" % [visits])
+	var trip_ok = true
+	for trip_seed in 30:
+		var trip = Zoomies.create(trip_seed, 8)
+		for i in trip.planets.size():
+			trip.stop = i
+			trip_ok = trip_ok and range(6).filter(func(w): return Saucer.visits(trip.level(), w, trip.planets[i])).size() == 1
+	check(trip_ok, "4: a ZOOMIES RUN has one on every planet too")
+	check(range(20).filter(func(w): return Endless.has_saucer(w)) == [2, 7, 12, 17], "4: Endless: once per stage, never in a boss wave")
+	for i in Saucer.SPOTS.size():
+		check(Saucer.SPOTS[i].distance_to(Saucer.SPOTS[(i + 1) % Saucer.SPOTS.size()]) >= 180.0, "4: hop %d is worth a chase" % i)
+
+	await _start_main()
+	await _clear_world()
+	conductor.stop()   # only the beats sent here
+	conductor.seconds_per_beat = 0.5
+	var keep = [game.assist, game.tips_seen.duplicate(), game.score, game.charges, game.cheese]
+	var hints: Array = []
+	var on_hint = func(t): hints.append(t)
+	game.hint.connect(on_hint)
+	game.tips_seen.erase("saucer")
+	game.set_twist("")
+	game.combo = 0   # (points as they are)
+	cat.position = Vector2(150, 650)
+	conductor.time_override = 0.0
+
+	# --- arrival
+	var saucer = _saucer()
+	await frames(1)
+	check(not saucer.is_in_group("enemies") and saucer.lets_through(J.PERFECT), "4: nothing can hit it before it is there")
+	for i in 3:
+		saucer._on_conductor_beat(i + 1)
+	check(not saucer.here, "4: it waits for the next bar")
+	saucer._on_conductor_beat(4)
+	check(saucer.here and saucer.is_in_group("enemies") and hints == [Saucer.HINT], "4: it arrives on a one, and the first ever says what to do")
+	saucer._hop.custom_step(10.0)
+	check(saucer.position == Saucer.SPOTS[0] and saucer.cargo.size() == 5, "4: it flies in with five cheeses")
+
+	# --- harmless
+	var lives: int = game.lives
+	cat.is_invulnerable = false
+	cat._on_hitbox_area_entered(saucer)
+	check(game.lives == lives and not cat.is_dead and not saucer.is_dead, "4: touching it costs nothing")
+
+	# --- off-beat and held shots fly through to the mice behind it
+	var grunt = _spawn_grunt(Vector2(1000, Saucer.SPOTS[0].y), 5)
+	await frames(2)
+	for judged in [-1, J.MISS]:
+		main.add_child(PlayerShot.create(Saucer.SPOTS[0] - Vector2(200, 0), Vector2.RIGHT, 1.0, judged, PlayerShot.Kind.BOLT))
+	await wait(0.7)
+	check(saucer.cargo.size() == 5 and grunt.health < 5.0, "4: off-beat and held shots fly through it and hit the mouse behind (%.1f)" % grunt.health)
+	check(saucer.nags == 1, "4: ...and it says once what works")
+	var held_fish = PlayerShot.create(Saucer.SPOTS[0] - Vector2(100, 0), Vector2.LEFT, 1.0, -1, PlayerShot.Kind.FISH)
+	var beat_fish = PlayerShot.create(Saucer.SPOTS[0] - Vector2(100, 0), Vector2.LEFT, 1.0, J.GOOD, PlayerShot.Kind.FISH)
+	grunt.position = Saucer.SPOTS[0] + Vector2(-150, 300)
+	for fish in [held_fish, beat_fish]:
+		main.add_child(fish)
+		fish.set_physics_process(false)
+		fish.position = Saucer.SPOTS[0] + Vector2(0, 150)
+		fish.velocity = Vector2.LEFT * 500.0
+		fish._home(0.05)
+	check(held_fish.velocity.y > 0.0, "4: a held fish seeks the mouse (%s)" % held_fish.velocity)
+	check(beat_fish.velocity.y < 0.0, "4: an on-beat fish seeks the saucer, which is nearer (%s)" % beat_fish.velocity)
+	held_fish.free()
+	beat_fish.free()
+	grunt.queue_free()
+
+	# --- on the beat: one cheese per tap, then it hops
+	var before: int = game.score
+	var bolt = PlayerShot.create(Saucer.SPOTS[0] - Vector2(150, 0), Vector2.RIGHT, 1.0, J.GOOD, PlayerShot.Kind.LASER)
+	conductor.time_override = 5.0
+	main.add_child(bolt)
+	await wait(0.3)
+	check(saucer.cargo.size() == 4 and game.score == before + Saucer.KNOCK_SCORE, "4: a GOOD tap knocks out one cheese")
+	saucer.take_hit(9.0, Vector2.RIGHT, J.PERFECT)
+	check(saucer.cargo.size() == 4, "4: the other pellets of the same tap don't count again")
+	saucer._on_conductor_beat(5)
+	saucer._hop.custom_step(10.0)
+	check(saucer.position == Saucer.SPOTS[1], "4: on the next beat it hops away")
+	saucer.offbeat_repeat = true
+	saucer.hop_due = true
+	saucer.on_beat(5)
+	saucer.offbeat_repeat = false
+	saucer.hop_due = false
+	check(saucer.spot == 1, "4: DOUBLE TIME doesn't hurry it")
+	for i in 3:
+		saucer._on_conductor_beat(6 + i)
+	check(saucer.spot == 1, "4: left alone it stays for a bar")
+	saucer._on_conductor_beat(9)
+	check(saucer.spot == 2, "4: ...then moves on")
+
+	# --- help changes nothing, GAINS DAY neither
+	saucer.flex()
+	check(not saucer.flexed, "4: it doesn't flex")
+
+	# --- spells knock one out each; the last cheese is the jackpot
+	conductor.time_override = 10.0
+	saucer.take_skill_damage(50.0, "shockwave")
+	check(saucer.cargo.size() == 3 and not saucer.is_dead, "4: a spell knocks out one, however strong")
+	for i in 2:
+		conductor.time_override = 11.0 + i
+		saucer.take_hit(1.0, Vector2.RIGHT, J.PERFECT)
+	check(saucer.cargo.size() == 1 and not saucer.is_dead, "4: one left")
+	await _clear_pickups()
+	before = game.score
+	conductor.time_override = 15.0
+	saucer.take_hit(1.0, Vector2.RIGHT, J.PERFECT)
+	await frames(2)
+	check(saucer.is_dead and game.score == before + Saucer.KNOCK_SCORE + Saucer.JACKPOT, "4: the last one cracks it open for the jackpot (%d)" % (game.score - before))
+	var dropped = get_nodes_in_group("pickups").map(func(p): return p.type)
+	dropped.sort()
+	check(dropped == [CHEESE, BATTERY], "4: ...with a battery (%s)" % [dropped])
+	saucer.take_hit(1.0, Vector2.RIGHT, J.PERFECT)
+	saucer.leave()
+	check(not saucer.leaving, "4: a cracked saucer is done")
+	await wait(0.4)
+	check(not is_instance_valid(saucer), "4: ...and gone")
+
+	# --- it leaves by itself, and the second visit has a short banner
+	hints.clear()
+	saucer = _saucer(1)
+	await frames(1)
+	for i in Saucer.ARRIVE_BEAT + Saucer.STAY_BEATS - 1:
+		saucer._on_conductor_beat(i)
+	check(saucer.here and not saucer.leaving and hints == ["CHEESE SAUCER!"], "4: it stays for six bars")
+	saucer._on_conductor_beat(0)
+	check(saucer.leaving and saucer.lets_through(J.PERFECT) and not saucer.is_in_group("enemies"), "4: ...then flies off, out of reach")
+	saucer._hop.custom_step(10.0)
+	await frames(2)
+	check(not is_instance_valid(saucer), "4: ...and is gone")
+
+	# --- the runner: it comes with its wave, holds none open, survives the pop of leftovers, and
+	# leaves when the boss comes
+	var runner = main.level_runner
+	var its_wave: int = visits[0][0]
+	runner.level_index = 0
+	runner.state = runner.State.WAVES
+	runner.wave_index = its_wave - 1
+	runner._next_wave()
+	await frames(2)
+	var visitors = get_nodes_in_group("visitors")
+	check(visitors.size() == 1 and runner.alive == get_nodes_in_group("enemies").size(), "4: it comes with its wave, and is not one of its mice (%d)" % runner.alive)
+	saucer = visitors[0]
+	_deafen(saucer)
+	for i in 4:
+		saucer._on_conductor_beat(i)
+	for e in get_nodes_in_group("enemies"):
+		if e != saucer:
+			e.queue_free()
+	await frames(2)
+	check(runner.alive == 0 and game.dancing, "4: the wave is over although the saucer is still there")
+	runner._pop_leftovers()
+	check(not saucer.is_dead and saucer.here, "4: it doesn't pop with the leftovers")
+	runner._next_wave()
+	await frames(2)
+	check(get_nodes_in_group("visitors").size() == 1, "4: the next wave brings no second one")
+	await _clear_world()
+	saucer = _saucer(2)
+	await frames(1)
+	for i in 4:
+		saucer._on_conductor_beat(i)
+	runner._start_boss_intro()
+	check(saucer.leaving, "4: it leaves when the boss comes")
+	runner.boss.free()
+	runner.stop()
+
+	game.hint.disconnect(on_hint)
+	game.assist = keep[0]
+	game.tips_seen = keep[1]
+	game.score = keep[2]
+	game.charges = keep[3]
+	game.cheese = keep[4]
+	conductor.time_override = -1.0
+	await _start_main()
+
+
+func _clear_pickups():
+	await frames(2)   # (what was just dropped comes a moment later)
+	for pickup in get_nodes_in_group("pickups"):
+		pickup.queue_free()
+	await frames(2)
