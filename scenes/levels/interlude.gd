@@ -185,7 +185,7 @@ static func peek_beats(beat: int) -> int:
 const CORN_RISE_BEATS = 2.0
 const CORN_FROM_Y = 760.0
 const CORN_TOP_Y = {1: 200.0, 3: 300.0}   # beat of the bar -> how high the middle kernel gets
-const CORN_TOP_Y_TEXT = 440.0         # ...while the title is up: below it
+const CORN_TOP_Y_TEXT = 470.0         # ...while the title is up: below it
 const CORN_CHEESE = 1                 # 36 in all; the cheese wheels bring 48, but far more of them get away
 const CHAIN_RADIUS = 190.0            # its two neighbours, and any other jump that is just crossing
 const CHAIN_BEATS = 0.25
@@ -277,7 +277,8 @@ func finish() -> bool:
 	return perfect
 
 
-const POP_TEXT_MIN_Y = 72.0   # below the score and the combo
+const POP_TEXT_MIN_Y = 72.0    # below the score and the combo...
+const POP_TEXT_MAX_Y = 600.0   # ...and above the weapon's name
 
 static func pop_text(parent: Node, text: String, at: Vector2, color := Color(1, 0.7, 0.88), size: int = 20):
 	var l = Label.new()
@@ -286,10 +287,10 @@ static func pop_text(parent: Node, text: String, at: Vector2, color := Color(1, 
 	l.add_theme_color_override("font_color", color)
 	l.add_theme_color_override("font_outline_color", Color(0.25, 0.1, 0.25))
 	l.add_theme_constant_override("outline_size", 5)
-	l.position = Vector2(at.x - 40, maxf(at.y - 40, POP_TEXT_MIN_Y))
+	l.position = Vector2(at.x - 40, clampf(at.y - 40, POP_TEXT_MIN_Y, POP_TEXT_MAX_Y))
 	l.z_index = 40
 	parent.add_child.call_deferred(l)
 	var tw = l.create_tween()
-	tw.tween_property(l, "position:y", maxf(at.y - 90, POP_TEXT_MIN_Y), 0.8)
+	tw.tween_property(l, "position:y", clampf(at.y - 90, POP_TEXT_MIN_Y, POP_TEXT_MAX_Y - 30.0), 0.8)
 	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.8).set_delay(0.3)
 	tw.tween_callback(l.queue_free)

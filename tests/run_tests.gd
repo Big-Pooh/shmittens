@@ -9484,7 +9484,7 @@ func _interlude_tests():
 			check(shortest >= 2.9, "5: %s: every target stays long enough to be shot (%.1f beats)" % [kind, shortest])
 		if kind == "popcorn":
 			check(idle.seen.all(func(s): return absf(s.top_beat - s.from - Il.CORN_RISE_BEATS) < 0.35), "5: popcorn: every kernel is highest two beats after it jumped")
-			check(idle.seen.all(func(s): return s.top >= 190.0 and s.top <= 530.0 and (s.from >= 8 or s.top > 420.0)), "5: ...in the middle of the screen, and below the title while that is up")
+			check(idle.seen.all(func(s): return s.top >= 190.0 and s.top <= 560.0 and (s.from >= 8 or s.top > 450.0)), "5: ...in the middle of the screen, and below the title while that is up")
 		var all = await _play_interlude(i, 1.0)
 		check(all.popped == all.total and all.perfect, "5: %s: popping everything is a PERFECT INTERLUDE (%d of %d)" % [kind, all.popped, all.total])
 		if kind == "bubbles":
@@ -9532,6 +9532,13 @@ func _interlude_tests():
 	await frames(2)
 
 	conductor.seconds_per_beat = 0.6
+	# the jokes keep clear of the score above and the weapon's name below
+	for y in [20.0, 700.0]:
+		Il.pop_text(main, "TEST %d" % y, Vector2(600, y))
+	await frames(2)
+	var jokes = main.get_children().filter(func(c): return c is Label and c.text.begins_with("TEST "))
+	check(jokes.size() == 2 and jokes.all(func(l): return l.position.y >= 72.0 and l.position.y <= 600.0), "5: a joke at the edge of the screen stays readable (%s)" % [jokes.map(func(l): return l.position.y)])
+
 	# popcorn: one shot is enough for a jump of three; kernels further away stay whole
 	il = Il.create(3)
 	main.add_child(il)

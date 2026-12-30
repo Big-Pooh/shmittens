@@ -219,7 +219,13 @@ E. `owner-only` decisions from PR #3: click-rate limit (input change), whether c
      - `Shield`'s FISH BOWL and the other `is CheeseCourier` checks could become one method of `EnemyBase` (code reviewer).
      - The jingle and the spell-chain notes elsewhere are not in the song's key (rhythm, older). PERFECT INTERLUDE shows its bonus without the multiplier (QA, older). Pop-up texts are small and fade after 0.3 s (first-time player, older).
      - `PlayerShot.tap` could also fix item 11 (SPREAD cracks armour per pellet) and make the steel plate's "same click" exact (designer, rhythm).
-5. `open` **3 more interludes** (there are 3), so a full story run rarely repeats one.
+5. `done (AUDIT_LOG phase 66)` **3 more interludes:** HIDE AND SQUEAK, SPACE POPCORN and RUBBER DUCK BATH DAY take turns with the three older ones (`scenes/levels/interlude.gd`), so of the seven trips of a story only the last repeats one.
+   - Follow-ups from the panel (not done):
+     - "PERFECT INTERLUDE!" waits behind the next planet's card and shows about 8 s late, over wave 1. Pay and announce it when the last target pops (designer; older).
+     - The older scenes: socks and cheese wheels are still in the air when the trip ends, and vanish (code reviewer); no bot ever got a PERFECT in the cheese shower, the speedrunner pops 23 of 28 (game-balance); there and in the popcorn a held fish of gun level 1 needs several hits (first-time player).
+     - A shot at a box does nothing: a small squash and a quiet sound, no score (designer). Boxes are drawn over the cat (QA).
+     - "POPPED 9 OF 14" when it wasn't perfect (first-time player). A higher note for each kernel of a chain (rhythm).
+     - Before a seventh scene: one data entry per scene and small motion classes instead of flags on `InterludeTarget` (code reviewer).
 6. `merged into 13` **Between-planet upgrade choice:** pick 1 of 3 small run perks after each boss (e.g. +1 companion shot, wider PERFECT sparkle radius, cheese magnet). Off in BULLET HELL mode.
 
 ## 2. Polish and tech
