@@ -35,7 +35,7 @@ var tap: int = 0     # the beat its tap was for: everything one tap throws has t
 # but it is no on-beat hit: a shield's worth of them must not break a boss's armour or pay in cheese (QA).
 var from_bowl: bool = false
 # Fired by ECHO's shadow (shadow_cat.gd). It hurts like the tap it repeats, but only the tap itself is an
-# on-beat hit: an echo cracks no beat armour, knocks out no courier's cheese and feeds no spell. Plates
+# on-beat hit: an echo cracks no beat armour, knocks out no courier's cheese and erases no bullets. Plates
 # don't stop it, and a mouse it pops drops one cheese.
 var echo_of: int = -1   # the judgement of that tap; -1: not an echo
 var pierce = false          # FEVER shots go through enemies (each enemy hit once)
@@ -61,7 +61,7 @@ static func create(at: Vector2, direction: Vector2, dmg: float = 1.0, judged: in
 
 func _ready():
 	collision_layer = Game.LAYER_PLAYER_SHOT
-	collision_mask = Game.LAYER_ENEMY | (Game.LAYER_ENEMY_SHOT if kind == Kind.BOLT else 0)
+	collision_mask = Game.LAYER_ENEMY | (Game.LAYER_ENEMY_SHOT if kind == Kind.BOLT and echo_of < 0 else 0)
 	var sprite = Sprite2D.new()
 	sprite.texture = TEXTURES[kind]
 	sprite.scale = Vector2.ONE * SPRITE_SCALE
@@ -76,8 +76,7 @@ func _ready():
 		sprite.scale *= 1.3
 		sprite.modulate = Color(1.3, 1.3, 0.8)
 	if echo_of >= 0:
-		sprite.scale *= 1.3
-		sprite.modulate = Color(1.1, 0.6, 1.9, 0.8)
+		sprite.modulate = Color(0.75, 1.0, 1.1, 0.6)   # see-through like the shadow, never like a mouse's bullet
 	add_child(sprite)
 	var shape = CollisionShape2D.new()
 	var rect = RectangleShape2D.new()
@@ -129,11 +128,11 @@ func _on_area_entered(area):
 			spent = true
 			queue_free()
 		return
-	if area is EnemyBase and crit and not area.is_dead and not already_hit.has(area):
+	if area is EnemyBase and crit and echo_of < 0 and not area.is_dead and not already_hit.has(area):
 		_crit_popup(area.global_position)
 	if area is EnemyShot:
 		area.queue_free()   # spread pellets erase bullets and keep going...
-		if area.edible() and echo_of < 0:
+		if area.edible():
 			Game.eat_bullet()   # ...and eaten bullets feed your spell charges (not a rolling cheese wheel's)
 		return
 	if spent:

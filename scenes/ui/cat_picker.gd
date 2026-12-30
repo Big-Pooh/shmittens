@@ -2,22 +2,26 @@ extends Control
 
 class_name CatPicker
 
+signal picked   # Game.cat has changed
+
 # The title screen's choice of cat (backlog 14, scripts/cats.gd): an arrow on either side of the flying cat,
-# and who she is on her left. The one on show is the one you play. A locked one is a dark shape with what
-# unlocks her, and changes nothing.
+# and who she is on her left. The one on show is the one you play, except a locked one: a dark shape with
+# what unlocks her, which changes nothing.
 
 const LOCKED = Color(0.09, 0.05, 0.16)
 
 var cat: Sprite2D        # the title's cat, wearing her hat
 var shown: String        # an id of Cats.ALL
+var start: Button        # the title's NEW GAME button
 var who: Label
 var what: Label
 
 
-static func create(title_cat: Sprite2D) -> CatPicker:
+static func create(title_cat: Sprite2D, start_button: Button = null) -> CatPicker:
 	var picker = CatPicker.new()
 	picker.name = "CatPicker"
 	picker.cat = title_cat
+	picker.start = start_button
 	return picker
 
 
@@ -30,7 +34,12 @@ func _ready():
 		arrow.position = Vector2(side[2], 318)
 		arrow.size = Vector2(44, 44)
 		arrow.pressed.connect(step.bind(side[3]))
+		arrow.gui_input.connect(_on_arrow_input)
 		add_child(arrow)
+	var left: Button = get_node("PreviousCat")
+	var right: Button = get_node("NextCat")
+	left.focus_neighbor_right = left.get_path_to(right)
+	right.focus_neighbor_left = right.get_path_to(left)
 	who = _line(26, UiTheme.GOLD, 268)
 	what = _line(16, UiTheme.CREAM, 304)
 	what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -51,14 +60,19 @@ func _line(font_size: int, color: Color, y: float) -> Label:
 	return label
 
 
+# After a mouse click SPACE belongs to START again, or it would press the arrow once more.
+func _on_arrow_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and not event.pressed and start:
+		start.grab_focus.call_deferred()
+
+
 func step(by: int) -> void:
 	show_cat(Cats.next(shown, by))
 	if Game.cat_unlocked(shown):
 		Game.set_cat(shown)
 		Game.first_time("cat_" + shown)
 		Sfx.meow("pet")
-	else:
-		Game.set_cat(Cats.DEFAULT)
+		picked.emit()
 
 
 func show_cat(id: String) -> void:
@@ -68,6 +82,7 @@ func show_cat(id: String) -> void:
 	cat.texture = Cats.sheet(id)
 	cat.modulate = Color.WHITE if open else LOCKED
 	who.text = data.name if open else "???"
-	what.text = data.text if open else "Beat planet %d to meet her" % Cats.UNLOCK_LEVEL
-	if open and id == Cats.DEFAULT and Game.cat_unlocked("echo") and not Game.tips_seen.has("cat_echo"):
+	what.text = data.text if open else "Beat planet %d to meet her" % data.unlock
+	var new: Array = Cats.ALL.keys().filter(func(c): return c != Cats.DEFAULT and Game.cat_unlocked(c) and not Game.tips_seen.has("cat_" + c))
+	if id == Cats.DEFAULT and not new.is_empty():
 		what.text = "★ NEW CAT!  Press > to meet her"

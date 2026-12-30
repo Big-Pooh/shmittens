@@ -67,9 +67,11 @@ static func lives_for(bosses: int) -> int:
 	return RUSH_LIVES[bosses] + int(Game.relaxed_mode)
 
 
-# The key of a best time in Game.best_rushes; with help it gets "_help" on top.
+# The key of a best time in Game.best_rushes; with help it gets "_help" on top. Every cat has her own: a
+# rush is a damage race, and they don't hit equally hard.
 static func key_for(bosses: int, on_hard: bool) -> String:
-	return "rush%d%s" % [bosses, "_hard" if on_hard else ""]
+	var by: String = "" if Game.cat == Cats.DEFAULT else "_" + Game.cat
+	return "rush%d%s%s" % [bosses, "_hard" if on_hard else "", by]
 
 
 # 83.46 -> "1:23.4" (cut, not rounded: a clock never shows a time that isn't reached yet)

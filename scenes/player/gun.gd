@@ -120,6 +120,8 @@ func _unhandled_input(event):
 
 # The off-beat 8th notes (the on-beat ones come from the Conductor's beat signal).
 func _process(delta):
+	if not Game.drawing:
+		_aim_point = Game.aim_override if Game.aim_override != null else get_global_mouse_position()
 	if not saber_fx.is_empty():
 		saber_fx.time -= delta
 		queue_redraw()
@@ -148,6 +150,9 @@ func pulse():
 		return   # SPACE taps the beat-calibration overlay or takes a card, it doesn't shoot
 	if Input.is_action_pressed("shoot") and Conductor.ticks_msec() - last_click_msec > CLICK_SUPPRESS_MSEC:
 		fire(HELD_DAMAGE)
+		_held_in_a_row += 1
+		if _held_in_a_row == HOLD_HINT_AFTER and Game.cat_data().echo > 0.0 and Game.first_time("shadow_held"):
+			Game.hint.emit(HOLD_HINT % Game.btn("SPACE", "A"))
 
 
 func unleash_overdrive() -> bool:
@@ -162,6 +167,7 @@ func click():
 	if not player.can_shoot():
 		return
 	last_click_msec = Conductor.ticks_msec()
+	_held_in_a_row = 0
 	var judgement = Conductor.judge()
 	Game.register_judgement(judgement)
 	fire(CLICK_DAMAGE * JUDGEMENT_DAMAGE[judgement], judgement)
@@ -187,23 +193,36 @@ func _throw_big_one():
 
 # ECHO (scripts/cats.gd): an on-beat tap leaves a shadow that fires it again on the next beat. One a beat,
 # so a double tap makes no second one. The mech has none.
-const SHADOW_HINT = "ON THE BEAT!  Your shadow shoots again on the next beat, from where you stood"
+const SHADOW_HINT = "Your SHADOW stays behind and shoots at your cursor on the next beat!"
+const HOLD_HINT = "TAP %s on the beat!  Holding it makes no shadow"
+const HOLD_HINT_AFTER = 16   # held shots in a row: 8 beats
+var _held_in_a_row: int = 0
+var _aim_point: Vector2 = Vector2.ZERO   # the last aim that was not a spell being drawn
+var _shadow: ShadowCat = null            # the latest one
 var _shadow_beat: int = Game.NO_BEAT
 
 func _leave_shadow(judgement: int) -> void:
 	var share: float = Game.cat_data().echo
 	var beat_index: int = roundi(Conductor.beat_position())
-	if share <= 0.0 or beat_index == _shadow_beat or player.is_mech():
+	if share <= 0.0 or player.is_mech():
+		return
+	var damage: float = share * _clawed(CLICK_DAMAGE * JUDGEMENT_DAMAGE[judgement])
+	if beat_index == _shadow_beat:
+		if is_instance_valid(_shadow) and damage > _shadow.damage:   # a GOOD, then a PERFECT: the better one counts
+			_shadow.damage = damage
+			_shadow.judgement = judgement
 		return
 	_shadow_beat = beat_index
 	if not Game.combo_paused() and Game.first_time("shadow"):
 		Game.hint.emit(SHADOW_HINT)
-	get_tree().current_scene.add_child(ShadowCat.create(player, beat_index, share * _clawed(CLICK_DAMAGE * JUDGEMENT_DAMAGE[judgement]), judgement))
+	_shadow = ShadowCat.create(player, beat_index, damage, judgement)
+	get_tree().current_scene.add_child(_shadow)
 
 
 # The shadow's shots, on its beat.
 func shadow_volley(shadow: ShadowCat, at: Vector2) -> void:
-	for shot in _volley(at, _aim_from(at), shadow.weapon, shadow.gun_level, shadow.damage, -1, shadow.judgement == Conductor.Judgement.PERFECT):
+	var direction: Vector2 = _aim_point - at if Game.drawing and _aim_point.distance_to(at) >= 1.0 else _aim_from(at)
+	for shot in _volley(at, direction, shadow.weapon, shadow.gun_level, shadow.damage, -1, shadow.judgement == Conductor.Judgement.PERFECT):
 		shot.echo_of = shadow.judgement
 		shot.tap = shadow.tap
 		get_tree().current_scene.add_child(shot)

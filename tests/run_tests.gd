@@ -9095,7 +9095,8 @@ func _cat_tests():
 	var plain = CatsScript.ALL["shmitten"]
 	check(plain.tap == 1.0 and plain.echo == 0.0, "14: Shmitten shoots as she always did")
 	check(echo.tap < 1.0 and echo.tap + echo.echo > 1.0 and echo.tap + echo.echo <= 1.25, "14: Echo is weaker off the beat, a little stronger on it")
-	check(CatsScript.next("shmitten", 1) == "echo" and CatsScript.next("echo", 1) == "shmitten" and CatsScript.next("shmitten", -1) == "echo", "14: the arrows go round")
+	var round_trip: Array = CatsScript.ALL.keys().map(func(id): return CatsScript.next(CatsScript.next(id, 1), -1))
+	check(round_trip == CatsScript.ALL.keys() and CatsScript.next(CatsScript.ALL.keys()[-1], 1) == "shmitten", "14: the arrows go round")
 	game.cat = "shmitten"
 	game.unlocked_level = 1
 	game.set_cat("echo")
@@ -9164,6 +9165,7 @@ func _cat_tests():
 	wipe.call()
 	# a tap a little early belongs to the beat that comes: the shadow waits for the one after
 	gun._shadow_beat = game.NO_BEAT
+	gun._shadow = null
 	conductor.time_override = 20.0 * spb - 0.02
 	gun.click()
 	var shadow = shadows.call()[0]
@@ -9185,6 +9187,52 @@ func _cat_tests():
 	check(shots.call().size() == 1, "14: ...once")
 	shadow._process(1.0)
 	check(shadow.is_queued_for_deletion(), "14: ...and fades")
+	wipe.call()
+	# through the Conductor's own signal, from a tap that came a little late; and while a spell is drawn
+	conductor.time_override = 25.0 * spb + 0.02
+	gun.click()
+	for s in shots.call():
+		s.free()
+	game.aim_override = Vector2(900, 200)
+	gun._process(0.0)
+	game.drawing = true
+	game.aim_override = Vector2(100, 700)
+	gun._process(0.0)
+	conductor.beat.emit(25)
+	check(shots.call().is_empty(), "14: a late tap: not on its own beat")
+	conductor.beat.emit(26)
+	game.drawing = false
+	again = shots.call()
+	check(again.size() == gun.FISH_COUNT[5] and again[1].velocity.normalized().dot((Vector2(900, 200) - again[1].position).normalized()) > 0.999, "14: while a spell is drawn the shadow aims where she did before it")
+	wipe.call()
+	# a GOOD and then a PERFECT on one beat: one shadow, the better one
+	gun._leave_shadow(J.GOOD)   # (its beat is taken)
+	check(shadows.call().is_empty(), "14: one shadow a beat")
+	conductor.time_override = 27.0 * spb
+	gun._leave_shadow(J.GOOD)
+	var weaker: float = shadows.call()[0].damage
+	gun._leave_shadow(J.PERFECT)
+	check(shadows.call().size() == 1 and shadows.call()[0].damage > weaker and shadows.call()[0].judgement == J.PERFECT, "14: a PERFECT makes the beat's shadow better")
+	wipe.call()
+	game.run = load("res://scripts/zoomies_run.gd").create(1, 8)
+	game.run.treats.append("claws")
+	conductor.time_override = 28.0 * spb
+	gun._leave_shadow(J.PERFECT)
+	check(is_equal_approx(shadows.call()[0].damage, gun.JUDGEMENT_DAMAGE[J.PERFECT] * 1.25 * echo.echo), "14: SHARP CLAWS counts once for a shadow")
+	game.run = null
+	wipe.call()
+	# the hint for a player who only holds
+	game.tips_seen.erase("shadow_held")
+	var hints: Array = []
+	var on_hint = func(text): hints.append(text)
+	game.hint.connect(on_hint)
+	Input.action_press("shoot")
+	gun.last_click_msec = -100000
+	for i in gun.HOLD_HINT_AFTER + 3:
+		gun.pulse()
+	Input.action_release("shoot")
+	game.hint.disconnect(on_hint)
+	check(hints.size() == 1 and hints[0].contains("no shadow"), "14: holding SPACE as Echo: one hint to tap")
 	wipe.call()
 	# no shadow: off the beat, held fire, the mech, and Shmitten
 	conductor.time_override = 30.5 * spb
@@ -9226,6 +9274,11 @@ func _cat_tests():
 	var health: float = tank.health
 	make.call(PlayerShot.Kind.LASER, J.GOOD)._on_area_entered(tank)
 	check(is_equal_approx(tank.health, health - 2.0), "14: an echo hurts a boss like an on-beat hit")
+	tank.stunned_beats = 2
+	health = tank.health
+	make.call(PlayerShot.Kind.LASER, J.GOOD)._on_area_entered(tank)
+	check(is_equal_approx(tank.health, health - 2.0 * tank.STUN_DAMAGE), "14: ...and a stunned one more, once")
+	tank.stunned_beats = 0
 	tank.phase = 2
 	tank.armor = 3.0
 	health = tank.health
@@ -9246,13 +9299,28 @@ func _cat_tests():
 	echo_shot._on_area_entered(courier)
 	check(courier.cargo.size() == 5 and courier.nags == 0, "14: an echo takes no cheese from the courier, and is not told off")
 	courier.queue_free()
-	game.bullets_eaten = 0
 	var pellet = make.call(PlayerShot.Kind.BOLT, J.PERFECT)
-	var bullet = EnemyShot.create(Vector2(520, 300), Vector2.LEFT, 10.0)
-	main.add_child(bullet)
-	pellet._on_area_entered(bullet)
-	check(bullet.is_queued_for_deletion() and game.bullets_eaten == 0, "14: an echo's pellet erases a bullet, but feeds no spell")
+	check(pellet.collision_mask & game.LAYER_ENEMY_SHOT == 0, "14: an echo's pellets pass through bullets")
 	wipe.call()
+
+	# --- best times are her own, and the choice is saved
+	var Rush = load("res://scripts/boss_rush.gd")
+	check(Rush.key_for(4, true) == "rush4_hard_echo", "14: Echo has her own BOSS RUSH times")
+	game.cat = "shmitten"
+	check(Rush.key_for(4, true) == "rush4_hard", "14: ...and Shmitten keeps hers")
+	game.persist = true
+	game.unlocked_level = 7
+	game.set_cat("echo")
+	game.persist = false
+	game.cat = "shmitten"
+	game.load_settings()
+	check(game.cat == "echo", "14: the chosen cat is saved")
+	game.persist = true
+	game.unlocked_level = 1
+	game.save_settings()
+	game.persist = false
+	game.load_settings()
+	check(game.cat == "shmitten", "14: a save with a cat that isn't open yet starts with Shmitten")
 
 	game.aim_override = null
 	game.set_weapon(keep[4])

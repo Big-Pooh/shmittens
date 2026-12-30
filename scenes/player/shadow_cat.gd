@@ -3,11 +3,13 @@ extends Node2D
 class_name ShadowCat
 
 # ECHO's shadow (backlog 14, scripts/cats.gd): an on-beat tap leaves it where the cat was. On the beat after
-# the tap's own it fires the same shot again, toward where the player aims by then, and fades.
+# the tap's own it fires the same shot again, toward where the player aims by then, and fades. (While a spell
+# is drawn: toward where she aimed before it.)
 # The gun level and the weapon are the tap's. Its shots are echoes (PlayerShot.echo_of).
 
 const COLOR = Color(0.75, 0.5, 1.0)
 const FADE = 0.25        # s, after it has fired
+const RING_GAP = 75.0    # px
 const WAIT_MAX = 2.0     # s: the music stopped or changed under it, so its beat never comes
 
 var gun: Node2D          # the cat's gun (gun.gd) fires for it
@@ -62,22 +64,25 @@ func _on_beat(n: int):
 	fired = true
 	time = 0.0
 	sprite.modulate = Color(1.6, 1.3, 2.0, 0.9)
+	queue_redraw()
 	gun.shadow_volley(self, global_position + gun.position)
 	Game.track("echo_shots")
 
 
 func _process(delta: float):
-	time += delta
+	time += delta / maxf(Engine.time_scale, 0.01)   # (drawing slows the game down, not the music)
 	if fired:
 		sprite.modulate.a = 0.9 * (1.0 - time / FADE)
 	if time >= (FADE if fired else WAIT_MAX):
 		queue_free()
-	queue_redraw()
+	elif not fired:
+		queue_redraw()
 
 
-# A ring closes in on it, as on the cat: it lands when the shadow fires.
+# A ring closes in on it, as on the cat (gold for a downbeat): it lands when the shadow fires. Not next to
+# the cat's own, where two rings would blur the beat.
 func _draw():
-	if fired or not Conductor.playing:
+	if fired or not Conductor.playing or not Game.beat_ring or gun.player.global_position.distance_to(global_position) < RING_GAP:
 		return
 	var left: float = clampf(tap + 1 - Conductor.beat_position(), 0.0, 1.0)
-	draw_arc(Vector2(4, 4), 26.0 + 22.0 * left, 0, TAU, 36, Color(COLOR, 0.65 * (1.0 - left)), 2.0)
+	draw_arc(Vector2(4, 4), 26.0 + 22.0 * left, 0, TAU, 36, Color(UiTheme.GOLD if (tap + 1) % Conductor.BEATS_PER_BAR == 0 else COLOR, 0.65 * (1.0 - left)), 2.0)

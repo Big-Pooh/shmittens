@@ -7,16 +7,18 @@ class_name Cats
 #   tap   damage of every shot she fires herself, taps and held fire (1.0 = as gun.gd has it)
 #   echo  above 0: an on-beat tap leaves a shadow (scenes/player/shadow_cat.gd) that fires the shot again on
 #         the next beat, from where she stood toward where she aims by then, for this share of the damage
-# The player's choice is Game.cat (made on the title screen); Game.cat_data() is the one in play.
+#   unlock  Game.unlocked_level that opens her (2 = planet 2 is cleared); news: what the toast says then
+# The player's choice is Game.cat (made on the title screen); Game.cat_data() is the one in play. A cat with
+# a new trick of her own needs code for the trick, and nothing else.
 
 const DEFAULT = "shmitten"
-const UNLOCK_LEVEL = 2   # Game.unlocked_level once planet 2 is cleared
 const ALL = {
 	"shmitten": {"name": "SHMITTEN", "called": "Shmitten", "text": "The superhero.\nStrong shots, on the beat or off it.",
-		"sheet": "res://Art/Popo-AnimationSheet.png", "tap": 1.0, "echo": 0.0},
-	# 0.65 + 0.5: ahead of Shmitten only if most taps are on the beat, behind her with held fire
-	"echo": {"name": "ECHO", "called": "Echo", "text": "Tap ON THE BEAT and she leaves a shadow. It shoots again one beat later, from where you stood. Her own shots are weaker.",
-		"sheet": "res://Art/Generated/cat_echo.png", "tap": 0.65, "echo": 0.5},
+		"sheet": "res://Art/Popo-AnimationSheet.png", "tap": 1.0, "echo": 0.0, "unlock": 0},
+	# 0.65 + 0.5: 15% ahead of Shmitten when every shot is an on-beat tap, 35% behind with held fire only
+	"echo": {"name": "ECHO", "called": "Echo", "text": "Tap ON THE BEAT: her shadow stays there and shoots at your cursor one beat later. Her own shots are weaker.",
+		"sheet": "res://Art/Generated/cat_echo.png", "tap": 0.65, "echo": 0.5,
+		"unlock": 2, "news": "Pick her on the title screen"},
 }
 
 

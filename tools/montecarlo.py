@@ -487,6 +487,8 @@ def main():
     args = ap.parse_args()
     if (args.boss or args.gun) and not args.planet:
         ap.error("--boss and --gun need --planet")
+    if args.cat and '"%s": {"name"' % args.cat not in open(os.path.join(ROOT, "scripts", "cats.gd")).read():
+        ap.error("--cat must be an id of scripts/cats.gd")
     if args.cold and not args.boss:
         ap.error("--cold needs --planet N --boss")
     models = [m for m in args.model.split(",") if m]

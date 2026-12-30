@@ -196,7 +196,6 @@ var hat = "hat_party"
 signal hat_changed(id: String)
 # THE CATS (backlog 14, scripts/cats.gd): the one picked on the title screen.
 var cat: String = Cats.DEFAULT
-signal cat_changed(id: String)
 var level_cards_won: Array = []
 var level_hits = 0
 var level_cards_met = 0
@@ -782,14 +781,13 @@ const INSTANT_KEYS = ["levels_cleared", "story_completes", "hard_completes", "ca
 var _checking = false
 
 func cat_unlocked(id: String) -> bool:
-	return id == Cats.DEFAULT or unlocked_level >= Cats.UNLOCK_LEVEL
+	return unlocked_level >= Cats.ALL[id].unlock
 
 
 func set_cat(id: String) -> void:
 	if id == cat or not cat_unlocked(id):
 		return
 	cat = id
-	cat_changed.emit(id)
 	save_settings()
 
 
@@ -1560,12 +1558,12 @@ func stars(level_index: int) -> int:
 # A story level was cleared: unlock the next one and keep the best score.
 func record_level_clear(level_index: int):
 	var had_run: bool = run_unlocked()
-	var had_cats: bool = cat_unlocked("echo")
+	var locked_cats: Array = Cats.ALL.keys().filter(func(id): return not cat_unlocked(id))
 	unlocked_level = max(unlocked_level, min(level_index + 1, LEVEL_COUNT - 1))
 	if run_unlocked() and not had_run:
 		toast("3 NEW MODES!  On the title screen", "ZOOMIES RUN: %d planets, %d lives, pick treats\nDAILY RUN: a new short trip every day\nBOSS RUSH: %d bosses in a row, beat the clock" % [ZoomiesRun.STOPS, ZoomiesRun.LIVES, BossRush.SIZES[0]], true, 7.0)
-	if cat_unlocked("echo") and not had_cats:
-		toast("NEW CAT: ECHO!", "Her shadow repeats your on-beat shots.\nPick her on the title screen", true, 7.0)
+	for id in locked_cats.filter(cat_unlocked):
+		toast("NEW CAT: %s!" % Cats.ALL[id].name, Cats.ALL[id].news, true, 7.0)
 	record_score("level%d" % (level_index + 1))
 	save_settings()
 

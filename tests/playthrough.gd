@@ -87,7 +87,7 @@ static func parse_args(args: Array) -> Dictionary:
 			out.daily = text.trim_prefix("daily=")
 			out.zoomies = true
 		elif text.begins_with("cat="):
-			out.cat = text.trim_prefix("cat=") if Cats.ALL.has(text.trim_prefix("cat=")) else Cats.DEFAULT
+			out.cat = text.trim_prefix("cat=")
 		elif text == "world1":
 			out.world1 = true
 		elif text.begins_with("rush="):
@@ -129,6 +129,10 @@ func _initialize():
 	daily = args.daily
 	daily_world1 = args.world1
 	cat = args.cat
+	if not Cats.ALL.has(cat):
+		printerr("no such cat: ", cat)
+		quit(2)
+		return
 	seed(seed_value)
 	_run.call_deferred()
 
