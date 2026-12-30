@@ -78,7 +78,7 @@ var gun_level = 1
 # (yarn) powers whichever weapon is equipped. Kept across deaths and levels.
 enum Weapon { SPREAD, LASER, FISH }
 const WEAPON_NAMES = ["YARN SPREAD", "LASER POINTER", "FISH SEEKERS"]
-const WEAPON_HINTS = ["point blank - eats bullets, cracks shields & turrets", "aim it - strongest, pierces", "homing - easy, weaker"]
+const WEAPON_HINTS = ["point blank - eats bullets, beats shields & turrets", "aim it - strongest, pierces", "homing - easy, weaker"]
 var weapon = Weapon.FISH   # playtest 3: Fish is the default; the others reward skill
 var focus_override = false   # automated playthroughs hold "focus" with this
 var dancing = false          # true during a dance break between waves
@@ -1019,7 +1019,7 @@ func suggest_spread():
 	if now - _last_spread_hint < SPREAD_HINT_EVERY:
 		return
 	_last_spread_hint = now
-	hint.emit("ARMOURED MICE!  press %s for SPREAD - it cracks shields & turrets" % btn("1", "LB"))
+	hint.emit("ARMOURED MICE!  press %s for SPREAD - it gets past shields & cracks turrets" % btn("1", "LB"))
 
 
 # ELITE MICE (v0.12 playtest: "mobs are not getting stronger"): from planet 2 on, every Nth

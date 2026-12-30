@@ -1,5 +1,10 @@
 # Changelog
 ## Unreleased
+- **Two more mice have been training** (red headbands, from the second half of planet 6 on):
+  - **shield mice** with a **steel plate**: one PERFECT breaks it, a GOOD hit only cracks it and a second one breaks it. After that the mouse has no plate at all, every shot hurts it, and it marches faster ("HEY!"). Spells, SPREAD and shots from above or below get past steel like past any plate;
+  - **splitters**: their two minis no longer just fly off. They stop, and one after the other they aim at you behind a red line and dash along it on the next beat. Pop them while they aim, or get off the line;
+  - as before, no headbands after two game overs on a planet; with help only one mini comes, and it aims a beat longer. On Mount Flexmore every splitter is trained.
+- **SPREAD in FEVER** gets past the plates of shield mice again, as it does without FEVER.
 - **Every new game starts fresh:** things used to come along from the last game. Now NEW GAME, CONTINUE, a planet from the map, Endless and the tutorial all start clean:
   - no OVERDRIVE and no mech parts saved up from before (also when you go back to the title in the middle of a planet). Trying again after a game over in the story still keeps your overdrive;
   - replaying the tutorial after a late planet no longer gives you that planet's faster bullets, and the ranks of your last game no longer show up at the end of the next one;

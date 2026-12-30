@@ -45,7 +45,7 @@ GLASS = (190, 240, 255, 255)
 
 def ANIMATED(name):
     """Every mouse, boss and companion gets a blink/bob frame (shots and pickups don't)."""
-    return not (name.startswith("shot") or name.startswith("hat_") or name.startswith("headband") or name in ("enemy_shot.png", "player_shot.png", "cheese.png", "battery.png", "yarn.png", "shield_plate.png", "mech_core.png"))
+    return not (name.startswith("shot") or name.startswith("hat_") or name.startswith("headband") or name.startswith("shield_plate") or name in ("enemy_shot.png", "player_shot.png", "cheese.png", "battery.png", "yarn.png", "mech_core.png"))
 
 
 class Canvas:
@@ -205,6 +205,21 @@ def plate():
         c.set(x, y, PINK_D)
     c.outline()
     c.save("shield_plate.png")
+    # MICE THAT LEARN (backlog 2): a trained mouse's plate is steel with a red band, whole and cracked
+    for name, cracked in (("shield_plate_steel.png", False), ("shield_plate_cracked.png", True)):
+        c = Canvas(7, 11)
+        c.ellipse(3.5, 5.5, 3.0, 5.0, STEEL)
+        c.ellipse(3.5, 5.5, 2.0, 4.0, (205, 214, 236, 255))
+        c.rect(1, 5, 5, 6, RED)
+        c.set(2, 3, WHITE)
+        if cracked:
+            for x, y in ((3, 3), (2, 4), (3, 5), (4, 6), (3, 7), (2, 8)):
+                c.set(x, y, INK)
+            for y in range(4):   # a corner has broken off
+                for x in range(4 - y // 2, 7):
+                    c.px[y][x] = None
+        c.outline()
+        c.save(name)
 
 
 def tank():

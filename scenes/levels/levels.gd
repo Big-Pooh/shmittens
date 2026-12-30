@@ -15,8 +15,8 @@ class_name Levels
 #              (default 3; set so a re-shaped wave fires as many shots per bar as its old grid)
 #   entry:     optional set-piece entry: "swoop" (+ "from": "bottom") | "spiral" | "split" | "march"
 #              (FormationEntries; default: straight in from the right)
-#   trained:   gunners and dashers, optional: "half" (every second mouse) or "all" wear the headband and
-#              know their second trick (scripts/mouse_tricks.gd)
+#   trained:   gunners, dashers, shield mice and splitters, optional: "half" (every second mouse) or
+#              "all" wear the headband and know their second trick (scripts/mouse_tricks.gd)
 #   health:    hit points per enemy (a normal shot does 1, a PERFECT click 2)
 #   x:         optional right edge of the formation (default 1180)
 # Backlog 0.C: no planet repeats a wave shape (Levels.wave_shape) two waves running, and waves
@@ -226,9 +226,9 @@ const LEVELS = [
 			[{"enemy": "midboss", "boss": "saucer_scout", "health": 260}],
 			[{"enemy": "dasher", "formation": "line", "count": 5, "health": 5, "entry": "swoop", "trained": "half"},
 			 {"enemy": "turret", "formation": "line", "count": 2, "health": 11, "x": 1190}],
-			[{"enemy": "shield", "formation": "arc", "count": 7, "health": 6, "entry": "march"},
+			[{"enemy": "shield", "formation": "arc", "count": 7, "health": 6, "entry": "march", "trained": "half"},
 			 {"enemy": "bomber", "formation": "column", "count": 2, "health": 6, "x": 1180}],
-			[{"enemy": "splitter", "formation": "pincer", "count": 4, "health": 6, "x": 1050, "entry": "split"},
+			[{"enemy": "splitter", "formation": "pincer", "count": 4, "health": 6, "x": 1050, "entry": "split", "trained": "all"},
 			 {"enemy": "weaver", "formation": "line", "count": 4, "health": 5, "x": 880}],
 			[{"enemy": "grunt", "formation": "stagger", "columns": 4, "rows": 4, "health": 6, "x": 1080, "entry": "swoop", "from": "bottom"},
 			 {"enemy": "gunner", "formation": "column", "count": 3, "health": 7, "x": 1180, "trained": "half"}],
@@ -249,7 +249,7 @@ const LEVELS = [
 		"par_seconds": 60.0,
 		"story": "On icy Frostwhisker, Captain Frostbite blocks the road\nto Sho's mountain. Keep your paws warm!",
 		"waves": [
-			[{"enemy": "shield", "formation": "grid", "columns": 3, "rows": 3, "health": 6}],
+			[{"enemy": "shield", "formation": "grid", "columns": 3, "rows": 3, "health": 6, "trained": "half"}],
 			[{"enemy": "weaver", "formation": "line", "count": 4, "health": 5, "x": 1100},
 			 {"enemy": "gunner", "formation": "column", "count": 3, "health": 7, "x": 1180, "trained": "half"}],
 			[{"enemy": "turret", "formation": "line", "count": 3, "health": 11, "x": 1190},
@@ -257,16 +257,16 @@ const LEVELS = [
 			[{"enemy": "dasher", "formation": "line", "count": 5, "health": 5, "entry": "split", "trained": "half"},
 			 {"enemy": "bomber", "formation": "column", "count": 2, "health": 6, "x": 1180}],
 			[{"enemy": "midboss", "boss": "royal_guard", "health": 320}],
-			[{"enemy": "splitter", "formation": "sine", "count": 4, "health": 6, "x": 1100, "entry": "march"},
-			 {"enemy": "shield", "formation": "column", "count": 3, "health": 6, "x": 860}],
+			[{"enemy": "splitter", "formation": "sine", "count": 4, "health": 6, "x": 1100, "entry": "march", "trained": "half"},
+			 {"enemy": "shield", "formation": "column", "count": 3, "health": 6, "x": 860, "trained": "half"}],
 			[{"enemy": "gunner", "formation": "v", "count": 7, "health": 7, "entry": "spiral", "trained": "half"},
 			 {"enemy": "weaver", "formation": "line", "count": 3, "health": 5, "x": 900}],
 			[{"enemy": "bomber", "formation": "column", "count": 3, "health": 6, "x": 1180},
 			 {"enemy": "grunt", "formation": "stagger", "columns": 4, "rows": 4, "health": 6, "x": 1080, "entry": "swoop"}],
 			[{"enemy": "turret", "formation": "line", "count": 2, "health": 12, "x": 1190},
-			 {"enemy": "splitter", "formation": "arc", "count": 3, "health": 6, "x": 1100, "entry": "march"},
+			 {"enemy": "splitter", "formation": "arc", "count": 3, "health": 6, "x": 1100, "entry": "march", "trained": "half"},
 			 {"enemy": "dasher", "formation": "line", "count": 2, "health": 5, "trained": "half"}],
-			[{"enemy": "shield", "formation": "ring", "count": 8, "health": 7, "x": 1110, "radius": 85, "volleys": 2, "entry": "split"},
+			[{"enemy": "shield", "formation": "ring", "count": 8, "health": 7, "x": 1110, "radius": 85, "volleys": 2, "entry": "split", "trained": "half"},
 			 {"enemy": "gunner", "formation": "column", "count": 3, "health": 7, "x": 1180, "trained": "half"},
 			 {"enemy": "weaver", "formation": "line", "count": 3, "health": 5, "x": 880}],
 		],
@@ -285,22 +285,22 @@ const LEVELS = [
 		"waves": [
 			[{"enemy": "grunt", "formation": "stagger", "columns": 4, "rows": 4, "health": 7},
 			 {"enemy": "weaver", "formation": "line", "count": 3, "health": 5, "x": 840}],
-			[{"enemy": "splitter", "formation": "arc", "count": 3, "health": 7, "x": 1060},
+			[{"enemy": "splitter", "formation": "arc", "count": 3, "health": 7, "x": 1060, "trained": "all"},
 			 {"enemy": "turret", "formation": "line", "count": 3, "health": 12, "x": 1190}],
 			[{"enemy": "dasher", "formation": "line", "count": 5, "health": 6, "trained": "all"},
 			 {"enemy": "bomber", "formation": "column", "count": 3, "health": 7, "x": 1180}],
-			[{"enemy": "shield", "formation": "v", "count": 7, "health": 7, "entry": "swoop"},
+			[{"enemy": "shield", "formation": "v", "count": 7, "health": 7, "entry": "swoop", "trained": "half"},
 			 {"enemy": "gunner", "formation": "column", "count": 3, "health": 8, "x": 1180, "trained": "half"}],
 			[{"enemy": "midboss", "boss": "royal_guard", "health": 380}],
 			[{"enemy": "weaver", "formation": "sine", "count": 6, "health": 6, "x": 1100, "entry": "spiral"},
-			 {"enemy": "splitter", "formation": "column", "count": 3, "health": 7, "x": 1180}],
+			 {"enemy": "splitter", "formation": "column", "count": 3, "health": 7, "x": 1180, "trained": "all"}],
 			[{"enemy": "gunner", "formation": "ring", "count": 8, "health": 8, "entry": "swoop", "trained": "half"},
 			 {"enemy": "bomber", "formation": "column", "count": 2, "health": 7, "x": 880}],
 			[{"enemy": "turret", "formation": "line", "count": 3, "health": 12, "x": 1190},
 			 {"enemy": "dasher", "formation": "line", "count": 4, "health": 6, "entry": "split", "trained": "all"},
-			 {"enemy": "shield", "formation": "column", "count": 3, "health": 7, "x": 950}],
+			 {"enemy": "shield", "formation": "column", "count": 3, "health": 7, "x": 950, "trained": "all"}],
 			[{"enemy": "grunt", "formation": "arc", "count": 7, "health": 7, "entry": "swoop", "from": "bottom"},
-			 {"enemy": "splitter", "formation": "column", "count": 4, "health": 7, "x": 1180},
+			 {"enemy": "splitter", "formation": "column", "count": 4, "health": 7, "x": 1180, "trained": "all"},
 			 {"enemy": "weaver", "formation": "line", "count": 3, "health": 6, "x": 880}],
 			[{"enemy": "gunner", "formation": "v", "count": 5, "health": 8, "x": 1100, "entry": "spiral", "trained": "half"},
 			 {"enemy": "turret", "formation": "line", "count": 2, "health": 12, "x": 1190},

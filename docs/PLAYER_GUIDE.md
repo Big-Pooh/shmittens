@@ -20,10 +20,12 @@ Spells only erase the bullets they touch. The bomb (X) clears every bullet on sc
 - **Spells keep your combo.** Misses can't break it while you draw, or for about 4 beats after (until you're back on the beat: 2 on-beat hits). The combo shows **KEPT** meanwhile. A hit while drawing only halves it.
 
 ## Trained mice
-From the second half of planet 5 on, some gunners and dashers wear a **red headband** and know a second trick (none after two
+From the second half of planet 5 on, some mice wear a **red headband** and know a second trick (none after two
 game overs on a planet, or one on RELAXED):
 - **Gunner:** shoots one by one on the off-beats, each bullet right at you. Keep moving. (Without a headband: a fan on beat 1.)
 - **Dasher:** two **dashed** lines are a bluff. A moment later it jumps to your row and shows a **solid** line: dodge that one.
+- **Shield mouse** (from planet 6): a **steel** plate. One PERFECT breaks it; a GOOD hit cracks it, a second one breaks it. Then it has no plate left and every shot hurts it, but it marches faster. Spells, SPREAD and shots from above or below get past the plate, as always.
+- **Splitter** (from planet 6): its two minis stop, then one after the other they aim at you (a red line) and dash along it on the next beat. Pop them while they aim, or get off the line.
 
 ## Bosses and spell cards
 Bosses attack in named **spell cards**. Each card has a timer and a slice of the health bar. Empty the slice,
