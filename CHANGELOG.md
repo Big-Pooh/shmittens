@@ -1,5 +1,10 @@
 # Changelog
 ## Unreleased
+- **Your combo takes a break when you do:** between two planets nothing could hurt you and a miss cost nothing, but every hit still counted, so mashing through an interlude paid 100 combo, 4 spell charges and an OVERDRIVE. Now the combo is **PAUSED** (the counter says so) from the moment a boss falls until **GO** on the next planet:
+  - taps neither build it nor break it. They still shoot, pop the party mice and score, and tapping along in a dance break still earns cheese;
+  - a FEVER you had going waits too, and comes back at GO. It used to run out with nothing to shoot;
+  - after GO, a miss in the first beats is forgiven while you find the beat;
+  - the music calms down with you and comes back in full at GO. In the runs and BOSS RUSH it works the same way.
 - **Two more mice have been training** (red headbands, from the second half of planet 6 on):
   - **shield mice** with a **steel plate**: one PERFECT breaks it, a GOOD hit only cracks it and a second one breaks it. After that the mouse has no plate at all, every shot hurts it, and it marches faster ("HEY!"). Spells, SPREAD and shots from above or below get past steel like past any plate;
   - **splitters**: their two minis no longer just fly off. They stop, and one after the other they aim at you behind a red line and dash along it on the next beat. Pop them while they aim, or get off the line;

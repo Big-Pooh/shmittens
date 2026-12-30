@@ -2929,3 +2929,41 @@ Planet 6 may be a little harder: the differences there are 1.3-1.4 standard erro
 **Tests:** 1525 passing (53 more than phase 59's 1472).
 
 **Not proven:** no human has played it. By game-balance's calculation a trained shield mouse is only slower to pop for a player who hits GOOD but never PERFECT; for others it is as quick or quicker, because the plate is gone afterwards.
+
+## Phase 61: the combo rests between fights, backlog item 34 (auto-iteration loop, branch `auto/2026-12-30-0757-safe-combo`)
+**Item:** a fix (the last run was new content). No new owner comments.
+
+**Step 0 of this run:** no open loop PRs, nothing to merge.
+
+**Why:** audit 2026-12-27, finding 4: in a safe phase misses are free but hits counted. Mashing 8 taps a second through one interlude gave about 100 combo, 4 batteries, 4 FEVERs and an overdrive. At a run's treat card, which waits forever, 20 seconds gave 85 combo, 4 batteries and an overdrive.
+
+**Change:**
+- `Game.combo_paused()`: true in a safe phase and, through the flag `combo_rests`, until the next fight begins. `LevelRunner._set_safe(true)` starts it; `Game.resume_combo()` ends it at GO (`_next_wave`) or when a BOSS RUSH boss flies in (`_spawn_boss`).
+- While paused, `register_judgement()` only announces the tap: no combo, battery, yarn, mech part, overdrive or FEVER, and no miss either.
+- FEVER's beats (and QUICK FEVER's rest) stand still, and `is_fever()` is false, so shots look and hit as usual. At GO what was left comes back, with its jingle.
+- At GO the usual 4-beat grace begins (it was at the start of the intro in runs, and missing in the story).
+- The HUD's counter says PAUSED, the interludes' texts say that the combo waits. The tip "SPELLS KEEP YOUR COMBO!" needs a spell cast on this planet.
+- `Game.music_layers()` replaces four copies of the same formula: calm while paused, now also on the story's planet-clear card; full again at GO.
+
+**Decisions:** the pause covers the next planet's intro, where the backlog only named safe phases. The intro has 12 beats and nothing to shoot, so a saved FEVER ran out there, and a player still tapping away lost the saved combo to the first miss. A first version forgave misses in that intro instead; the designer and game-balance measured that mashing then paid there (0 → 28-36 combo, a battery and a FEVER). The very first intro of a game, a checkpoint retry and dance breaks between waves count as before.
+
+**Bot playthroughs** (`--runs 4`, NORMAL, full games), main → branch:
+
+| Bot | Batteries a planet | Charges at the boss | Gun at the boss | Deaths a planet | Game overs a run | Minutes a run |
+|---|---|---|---|---|---|---|
+| noob | 1.39 → 0.69 | 0.72 → 0.79 | 1.93 → 2.07 | 4.81 → 4.94 | 7.75 → 8.00 | 60 → 60 (time limit) |
+| average | 3.53 → 2.47 | 0.66 → 0.72 | 4.38 → 4.53 | 1.47 → 1.19 | 1.75 → 1.00 | 41.1 → 40.5 |
+| speedrunner | 7.84 → 6.53 | 1.41 → 1.44 | 4.78 → 4.78 | 0.03 → 0.00 | 0 → 0 | 16.8 → 18.0 |
+
+About one free battery less per planet, and no fewer charges or guns at the boss. The differences in deaths are too small to call at 4 runs each. The speedrunner needs about 7% longer.
+
+**Reviewer panel** (6 independent agents on the first version, qa-bug-hunter again on the rework):
+- senior-game-designer and game-balance: fix first: the exploit had moved into the intro. The designer's rule, "paused until GO", is what is in now.
+- first-time-player: fix first: KEPT was gone before the fight and nothing said when the combo counts again. Now one word up to GO, then a pulse. Shorter interlude texts, as proposed.
+- rhythm-specialist, godot-code-reviewer: fix first: a spell in the intro cut the grace short, the grace was 4 beats too long in runs, BOSS RUSH saved FEVER and lost it in the WARNING, waiting FEVER gilded every shot, the planet-clear card wasn't calm. All gone with the rework.
+- qa-bug-hunter: fix first; its re-check: merge. No way found for the pause to last into a fight or a new game. 15 mutations, 12 caught; the one that mattered (`Game.reset()`) has a check now.
+- Not done: the follow-ups under item 34.
+
+**Tests:** 1567 passing (42 more than phase 60's 1525).
+
+**Not proven:** no human has played it. Whether PAUSED feels fair to someone who taps on the beat all through an interlude is the owner's call.

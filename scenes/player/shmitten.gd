@@ -89,7 +89,7 @@ func end_mech():
 	sprite.vframes = 5
 	sprite.scale = _cat_scale
 	Sfx.play("shield")
-	Conductor.set_layers(Game.multiplier() + 1)
+	Conductor.set_layers(Game.music_layers())
 	Game.mech_changed.emit(false)
 var guardian_timer = 0.0
 

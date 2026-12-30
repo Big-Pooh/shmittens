@@ -85,26 +85,27 @@ func start_level(index: int, resume_wave: int = 0):
 	level_seconds = 0.0
 	checkpoint_gun = Game.gun_level
 	bars_to_wait = RETRY_INTRO_BARS if from_wave > 0 else INTRO_BARS
+	_set_safe(false)   # (the combo stays paused until the first wave)
 	Game.set_level(level_index, level().waves.size(), from_wave > 0)
 	if Game.run:
 		Game.start_run_planet()
 	if Conductor.track == level().track and Conductor.playing and Game.run == null:   # (a run's first planet: from the top)
-		Conductor.set_layers(Game.multiplier() + 1)   # the interlude already plays this planet's song
+		Conductor.set_layers(Game.music_layers())   # the interlude already plays this planet's song
 	else:
-		Conductor.play(level().track, Game.multiplier() + 1)
-	if Game.run:
-		Game.start_cast_grace()   # the next song has its own tempo: a miss while finding it keeps the combo
+		Conductor.play(level().track, Game.music_layers())
 	Game.set_dancing(true)
-	_set_safe(false)
 	for shot in get_tree().get_nodes_in_group("enemy_shots") if is_inside_tree() else []:
 		shot.queue_free()   # nothing left over from the last fight
 	level_started.emit(level_index)
 
 
 # SAFE PHASE (v0.12 playtest: "you can die in between levels"): the cleared card and the
-# interlude - the cat can't be hit, leftover bullets vanish, the combo is frozen.
+# interlude - the cat can't be hit, leftover bullets vanish, the combo is paused (Game.combo_paused).
 func _set_safe(on: bool):
 	Game.safe_phase = on
+	if on:
+		Game.combo_rests = true   # until the next fight (Game.resume_combo)
+		Conductor.set_layers(Game.music_layers())
 	if on and is_inside_tree():
 		for shot in get_tree().get_nodes_in_group("enemy_shots"):
 			shot.queue_free()
@@ -184,13 +185,13 @@ func _start_rush_boss(planet: int):
 	_set_safe(false)
 	level_started.emit(planet)
 	_start_boss_intro()
-	Game.start_cast_grace()   # the next song has its own tempo: a miss while finding it keeps the combo
 
 
 func stop():
 	state = State.IDLE
 	Game.set_twist("")
 	Game.safe_phase = false
+	Game.combo_rests = false
 	Game.set_dancing(false)
 
 
@@ -277,6 +278,7 @@ func _start_interlude():
 
 func _next_wave():
 	wave_index += 1
+	Game.resume_combo()
 	if endless:
 		_next_endless_wave()
 		return
@@ -343,6 +345,7 @@ const BOSS_MIN_LIVES = 2   # lives are topped up to at least this when a boss ap
 
 func _spawn_boss():
 	state = State.BOSS
+	Game.resume_combo()   # (BOSS RUSH: the rest and the WARNING are over)
 	Game.set_dancing(false)
 	if Game.lives < BOSS_MIN_LIVES and Game.run == null:
 		Game.lives = BOSS_MIN_LIVES
@@ -393,7 +396,6 @@ func _on_boss_died(_boss):
 		if Game.run is BossRush:
 			_pop_leftovers()   # (the Cheese Saucer's grunts)
 		_set_safe(true)
-		Conductor.set_layers(2)   # calm while the player reads and picks
 		Game.set_dancing(next_boss)   # (the drops fly to the cat, taps earn cheese)
 		level_cleared.emit(level_index)
 		return
