@@ -3006,3 +3006,41 @@ With the usual 4 seeds the average bot looked worse (1.19 → 1.66 deaths a plan
 **Tests:** 1651 passing (84 more than phase 61's 1567).
 
 **Not proven:** no human has played it. Whether it is fun to chase, and whether a FISH player (the fish find it alone) notices more than a banner, is for a playtest.
+
+## Phase 63: ranks S and A within reach, backlog item 35 (auto-iteration loop, branch `auto/2026-12-30-1357-ranks-in-reach`)
+**Item:** a fix (the last run was new content). No new owner comments.
+
+**Step 0 of this run:** no open loop PRs, nothing to merge.
+
+**Why:** par was set when the music was faster and the planets shorter. The near-perfect bot got no S in 64 planet clears, the average bot no A. A rank nobody can reach is no goal.
+
+**Change:**
+- `Levels.rank`: S up to 2x par and 70% PERFECT, A up to 3.5x and 50% (was 1x / 60% and 1.5x / 40%). `par_seconds` is the speedrunner bot's median fighting time again: 73, 66, 81, 86, 104, 97, 116, 118 s (was 52 to 70).
+- The clear card has a line for the next rank, one thing at a time: PERFECT taps first, the time only when those are good enough. A C says why ("after a game over", or with help), and after a game over what a B needs. No tip on RELAXED, where C is the best there is.
+- `Game.start_rank_count()`: taps before GO don't count. `Game.level_perfect_percent()` is the one whole number that rank, tip and card use.
+- `tests/playthrough.gd` records rank, time and percentage, and `tools/montecarlo.py` prints a "Ranks" table, so a stale par shows up. The quitting model's own pars are now called `BOREDOM_PAR` (same numbers).
+- `docs/PLAYER_GUIDE.md` had the timing windows from before 2026-12-07; corrected.
+
+**Numbers** (NORMAL, full games, 8 seeds each, 64 planet clears per bot), old rules → new rules on the same runs:
+
+| Bot | PERFECT | S | A | B | C (game over) |
+|---|---|---|---|---|---|
+| speedrunner | 94-100% | 0 → 64 | 26 → 0 | 38 → 0 | 0 → 0 |
+| average | 52-69% | 0 → 0 | 0 → 44 | 47 → 3 | 17 → 17 |
+
+The noob bot makes 23-36% PERFECT taps: B or C. The play itself is unchanged: 12 of 12 bot runs identical to main.
+
+**Decisions:** the item proposed 1.5x for S. Bots between the two personas (74-91% PERFECT) then missed S on time alone (designer 5 of 9 runs, game-balance 9 of 11), so it is 2x. The designer also wanted 4x for A; not done, because QA's bot that taps once and holds fire (100% PERFECT) needed only 3.78x on planet 1.
+
+**Reviewer panel** (6 independent agents on the first version, qa-bug-hunter again on the rework; five said fix first, rhythm-specialist said merge):
+- senior-game-designer, game-balance: S was still about haste. Fixed.
+- qa-bug-hunter: taps before GO still counted in a new game. Fixed. A bare "RANK C" on HARD. Fixed. Medians in the new table mixed in checkpoint retries. Fixed.
+- first-time-player: two demands at once nag, "PERFECT" of what?, the tip looked like a fourth statistic. All fixed.
+- godot-code-reviewer: rounding in two places, names. Fixed.
+- rhythm-specialist: misses forgiven after a spell should not cost the rank. Tried; the QA re-check then got an S by scribbling fake spells while mashing (one PERFECT tap, 44 s, "100%"). Taken back, with a test.
+- The last version (that rule taken back, won cards a little smaller next to a tip) was not re-checked by an agent.
+- Not done: the follow-ups under item 35.
+
+**Tests:** 1676 passing (25 more than phase 62's 1651).
+
+**Not proven:** the thresholds come from bots. What share of PERFECT taps the owner makes, and whether an A feels earned, is for a playtest.
