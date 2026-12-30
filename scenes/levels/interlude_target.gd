@@ -17,6 +17,7 @@ var sway = 0.0                 # big bubbles: px to either side
 var slows = false              # small bubbles: thrown apart, then they only float up
 var peek_seconds = 0.0         # hide and squeak: how long it looks out of its box
 var inside: Texture2D          # drawn in the middle of it (a duck in a bubble)
+var small_puff = false         # corn and bubbles: so that what comes out of them shows
 var turns_into: Texture2D      # what flies off when it pops: harmless, only to look at
 var age = 0.0
 var base_x = 0.0
@@ -74,8 +75,10 @@ func _behave(delta):
 	if slows:
 		vel.x *= exp(-2.5 * delta)
 	position += vel * delta
+	if slows:
+		position.x = clampf(position.x, 40.0, 1240.0)
 	if sway != 0.0:
-		position.x = base_x + sin(age * 1.7) * sway
+		position.x = base_x + sin(age * TAU / (4.0 * Conductor.seconds_per_beat)) * sway   # once a bar
 	if peek_seconds > 0.0:
 		_peek()
 	if conga:
@@ -88,7 +91,7 @@ func _behave(delta):
 
 # Up out of the box in a moment, a look around, and down again.
 const PEEK_HEIGHT = 62.0
-const PEEK_MOVE_SECONDS = 0.22
+const PEEK_MOVE_SECONDS = 0.12
 
 func _peek():
 	var out = minf(age, peek_seconds - age) / PEEK_MOVE_SECONDS
@@ -98,9 +101,8 @@ func _peek():
 		queue_free()
 
 
-# Corn and bubbles pop with a small puff, so that what comes out of them shows.
 func _explode():
-	if death_sound == "pop":
+	if small_puff:
 		get_tree().current_scene.add_child.call_deferred(PinkPoof.create(global_position, 0.45))
 	else:
 		super()

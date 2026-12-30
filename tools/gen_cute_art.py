@@ -45,7 +45,7 @@ GLASS = (190, 240, 255, 255)
 
 def ANIMATED(name):
     """Every mouse, boss and companion gets a blink/bob frame (shots and pickups don't)."""
-    return not (name.startswith("shot") or name.startswith("hat_") or name.startswith("headband") or name.startswith("shield_plate") or name in ("enemy_shot.png", "player_shot.png", "cheese.png", "battery.png", "yarn.png", "mech_core.png", "popcorn.png", "cardboard_box.png"))
+    return not (name.startswith("shot") or name.startswith("hat_") or name.startswith("headband") or name.startswith("shield_plate") or name in ("enemy_shot.png", "player_shot.png", "cheese.png", "battery.png", "yarn.png", "mech_core.png", "popcorn.png", "corn_kernel.png", "cardboard_box.png"))
 
 
 class Canvas:
@@ -872,8 +872,9 @@ def interlude_props_2():
     c = Canvas(12, 14)
     c.ellipse(6, 8.5, 4.6, 4.6, GOLD)
     c.poly([(2, 7), (6, 0.5), (10, 7)], GOLD)
-    c.ellipse(6, 11, 2.6, 2, CREAM)
     c.line(4, 5, 4, 8, CREAM)
+    c.poly([(1, 7), (5, 10), (6, 13.5), (2.5, 12)], GREEN)       # the husk: it is no piece of cheese
+    c.poly([(11, 7), (7, 10), (6, 13.5), (9.5, 12)], GREEN_D)
     c.outline()
     c.save("corn_kernel.png")
     c = Canvas(20, 18)
