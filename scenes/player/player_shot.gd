@@ -76,7 +76,7 @@ func _ready():
 		sprite.scale *= 1.3
 		sprite.modulate = Color(1.3, 1.3, 0.8)
 	if echo_of >= 0:
-		sprite.modulate = Color(0.75, 1.0, 1.1, 0.6)   # see-through like the shadow, never like a mouse's bullet
+		sprite.modulate = Color(0.8, 1.05, 1.15, 0.7)   # see-through like the shadow, never like a mouse's bullet
 	add_child(sprite)
 	var shape = CollisionShape2D.new()
 	var rect = RectangleShape2D.new()

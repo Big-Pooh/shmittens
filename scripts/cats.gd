@@ -16,7 +16,7 @@ const ALL = {
 	"shmitten": {"name": "SHMITTEN", "called": "Shmitten", "text": "The superhero.\nStrong shots, on the beat or off it.",
 		"sheet": "res://Art/Popo-AnimationSheet.png", "tap": 1.0, "echo": 0.0, "unlock": 0},
 	# 0.65 + 0.5: 15% ahead of Shmitten when every shot is an on-beat tap, 35% behind with held fire only
-	"echo": {"name": "ECHO", "called": "Echo", "text": "Tap ON THE BEAT: her shadow stays there and shoots at your cursor one beat later. Her own shots are weaker.",
+	"echo": {"name": "ECHO", "called": "Echo", "text": "Tap ON THE BEAT: her shadow stays and shoots at your cursor one beat later. Her own shots are weaker.",
 		"sheet": "res://Art/Generated/cat_echo.png", "tap": 0.65, "echo": 0.5,
 		"unlock": 2, "news": "Pick her on the title screen"},
 }
