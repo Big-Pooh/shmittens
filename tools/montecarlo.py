@@ -54,6 +54,7 @@ LEVELS = 8
 
 QUIT_BASE = {"noob": 0.22, "average": 0.12, "speedrunner": 0.06}
 BOREDOM_QUIT = {"noob": 0.0, "average": 0.02, "speedrunner": 0.05}
+# the quitting model's own "how long a planet should take" (not the rank's par_seconds, which was measured again)
 PAR = [55.0, 52.0, 52.0, 60.0, 60.0, 60.0, 60.0, 70.0]
 DEATHS_PER_MIN_SWEET = {"noob": 0.8, "average": 0.6, "speedrunner": 0.35}
 PACE_RANGE = {"noob": (60, 240), "average": (45, 180), "speedrunner": (25, 90)}
@@ -173,6 +174,22 @@ def arrival_table(rs):
             sum(attempts) / k))
     out.append("")
     return out if rows else []
+
+
+def rank_table(rs):
+    """Per planet (backlog 35): the ranks the clear card gave, and the two medians they are made of."""
+    out = ["", "Ranks (planets cleared). par_seconds in levels.gd is the speedrunner's median fighting time here:", "",
+           "| Level | ranks | fighting time (median) | PERFECT clicks (median) |", "|---|---|---|---|"]
+    found = False
+    for i in range(LEVELS):
+        lvs = [lv for r in rs for lv in r["levels"] if lv["level"] == i + 1 and lv.get("rank")]
+        if not lvs:
+            continue
+        found = True
+        ranks = " ".join("%s:%d" % (k, sum(lv["rank"] == k for lv in lvs)) for k in "SABC" if any(lv["rank"] == k for lv in lvs))
+        out.append("| %d | %s | %.0f s | %.0f%% |" % (i + 1, ranks, median([lv["rank_seconds"] for lv in lvs]),
+                                                    100 * median([lv["rank_perfect"] for lv in lvs])))
+    return out + [""] if found else []
 
 
 def lab_summary(rs):
@@ -439,6 +456,7 @@ def analyze(runs_dir=None, report_path=None):
         lines.extend(killer_table(rs))
         if not focus:
             lines.extend(arrival_table(rs))
+            lines.extend(rank_table(rs))
             lines.append("Finished the game (bot, with retries): %d%%. Modelled players still playing at the end: %d%%." % (
                 100 * sum(r["finished"] for r in rs) / n, 100 * finish_sum / n))
             lines.append("")

@@ -35,6 +35,7 @@ GODOT = os.environ.get("GODOT", os.path.expanduser("~/Desktop/Godot_v4.7.2.app/C
 OUT = os.path.join(ROOT, "montecarlo")
 RUNS = os.path.join(OUT, "panel_runs")
 LEVELS = 8
+# the quitting model's own "how long a planet should take" (not the rank's par_seconds, which was measured again)
 PAR = [55.0, 52.0, 52.0, 60.0, 60.0, 60.0, 60.0, 70.0]
 
 # Presentation quality of the current assets (0-1). Fixed judgement, NOT computable from code:

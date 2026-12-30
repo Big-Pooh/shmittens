@@ -47,7 +47,7 @@ const LEVELS = [
 		"track": "level1",
 		"boss_track": "boss1",
 		"boss": "tank",
-		"par_seconds": 55.0,   # playtest 2: slower BPM, tougher bosses (speedrunner median 51 s)
+		"par_seconds": 73.0,
 		"volley_rate": 0.5,   # onboarding: grunt volleys half as often in level 1
 		"story": "Sho's robot mice are built on Mousetronica.\nShmitten and friends fly in to shut the factory down.",
 		"waves": [
@@ -80,7 +80,7 @@ const LEVELS = [
 		"track": "level2",
 		"boss_track": "boss2",
 		"boss": "mothership",
-		"par_seconds": 52.0,
+		"par_seconds": 66.0,
 		"story": "The trail leads to Drainia, the sewer moon,\nwhere Sho's cheese fleet guards the way.",
 		"waves": [
 			[{"enemy": "dasher", "formation": "line", "count": 3, "health": 2}],
@@ -111,7 +111,7 @@ const LEVELS = [
 		"track": "level3",
 		"boss_track": "boss3",
 		"boss": "rat_king",
-		"par_seconds": 52.0,
+		"par_seconds": 81.0,
 		"story": "King Ratbert, Sho's loyal general, rules Ratopolis.\nHe knows the way to Sho's planet...",
 		"waves": [
 			[{"enemy": "shield", "formation": "diamond", "size": 3, "health": 3}],
@@ -145,7 +145,7 @@ const LEVELS = [
 		"track": "level4",
 		"boss_track": "boss4",
 		"boss": "sho",
-		"par_seconds": 60.0,
+		"par_seconds": 86.0,
 		"story": "Flexor: Sho's own planet. The Princess is held here.\nEverything Sho has is waiting for you!",
 		"waves": [
 			[{"enemy": "grunt", "formation": "grid", "columns": 4, "rows": 4, "health": 4},
@@ -181,7 +181,7 @@ const LEVELS = [
 		"track": "level5",
 		"boss_track": "boss5",
 		"boss": "big_cheese",
-		"par_seconds": 60.0,
+		"par_seconds": 104.0,
 		"story": "But Sho escaped - with the STAR OF PISITANIA, the heart of our planet!\nHis trail leads to Cheddaria, where the dunes are made of cheese.",
 		"waves": [
 			[{"enemy": "grunt", "formation": "ring", "count": 16, "health": 5, "volleys": 4}],
@@ -213,7 +213,7 @@ const LEVELS = [
 		"track": "level6",
 		"boss_track": "boss6",
 		"boss": "dj_squeak",
-		"par_seconds": 60.0,
+		"par_seconds": 97.0,
 		"story": "Sho's goons are partying on Neon Nibble.\nDJ Squeak is spinning - and guarding the way.",
 		"waves": [
 			[{"enemy": "weaver", "formation": "line", "count": 5, "health": 5, "x": 1100}],
@@ -246,7 +246,7 @@ const LEVELS = [
 		"track": "level7",
 		"boss_track": "boss7",
 		"boss": "frostbite",
-		"par_seconds": 60.0,
+		"par_seconds": 116.0,
 		"story": "On icy Frostwhisker, Captain Frostbite blocks the road\nto Sho's mountain. Keep your paws warm!",
 		"waves": [
 			[{"enemy": "shield", "formation": "grid", "columns": 3, "rows": 3, "health": 6, "trained": "half"}],
@@ -280,7 +280,7 @@ const LEVELS = [
 		"track": "level8",
 		"boss_track": "boss8",
 		"boss": "sho_max",
-		"par_seconds": 70.0,
+		"par_seconds": 118.0,
 		"story": "The summit of Mount Flexmore. Sho, at MAXIMUM FLEX,\nholds the Star of Pisitania. This is it!",
 		"waves": [
 			[{"enemy": "grunt", "formation": "stagger", "columns": 4, "rows": 4, "health": 7},
@@ -511,15 +511,49 @@ static func create_boss(level_index: int) -> Boss:
 	return boss
 
 
-# Level-clear rank (mastery goal for skilled players):
-#   S: at or under par time, >= 60% PERFECT clicks, no game over on this level
-#   A: within 1.5x par, >= 40% PERFECT, no game over
+# Level-clear rank (mastery goal for skilled players). par_seconds is the median fighting time of the
+# speedrunner bot (backlog 35); measure it again when the waves, the bosses or the music's speed change:
+# tools/montecarlo.py prints a "Ranks" table with it. Accuracy decides the rank, the time only rules out dawdling.
+#   S: within 1.5x par, 70% PERFECT clicks, no game over on this level
+#   A: within 3.5x par, 50% PERFECT, no game over
 #   B: no game over;  C: cleared after a game over, or with help (RELAXED) on at any point
+const RANK_TIME = {"S": 1.5, "A": 3.5}
+const RANK_PERFECT = {"S": 70, "A": 50}   # percent
+
+
 static func rank(seconds: float, par: float, perfect_ratio: float, had_game_over: bool) -> String:
 	if had_game_over:
 		return "C"
-	if seconds <= par and perfect_ratio >= 0.6:
-		return "S"
-	if seconds <= par * 1.5 and perfect_ratio >= 0.4:
-		return "A"
+	for r in ["S", "A"]:
+		if _rank_time_ok(r, seconds, par) and _rank_perfect_ok(r, perfect_ratio):
+			return r
 	return "B"
+
+
+# What the next rank up still asks for ("FOR RANK A: 50% PERFECT"), "" where there is nothing to say:
+# at S, and at C (the clear card says why).
+static func rank_tip(current: String, seconds: float, par: float, perfect_ratio: float) -> String:
+	if not current in ["A", "B"]:
+		return ""
+	var next = "S" if current == "A" else "A"
+	var missing: Array[String] = []
+	if not _rank_perfect_ok(next, perfect_ratio):
+		missing.append("%d%% PERFECT" % RANK_PERFECT[next])
+	if not _rank_time_ok(next, seconds, par):
+		var limit = rank_seconds(next, par)
+		missing.append("%d:%02d or faster" % [limit / 60, limit % 60])
+	return "FOR RANK %s: %s" % [next, " and ".join(missing)]
+
+
+# The slowest time for a rank, in whole seconds.
+static func rank_seconds(r: String, par: float) -> int:
+	return int(par * RANK_TIME[r])
+
+
+# Both compare the whole numbers the clear card shows, so "4:33" is never too slow for "4:33".
+static func _rank_time_ok(r: String, seconds: float, par: float) -> bool:
+	return int(seconds) <= rank_seconds(r, par)
+
+
+static func _rank_perfect_ok(r: String, perfect_ratio: float) -> bool:
+	return int(perfect_ratio * 100.0 + 0.001) >= RANK_PERFECT[r]

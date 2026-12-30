@@ -1944,11 +1944,66 @@ func _assist_rank_tests():
 	game.weapon = keep[5]
 
 
+# Backlog 35: accuracy decides the rank, the time (from par, the speedrunner bot's median) only rules out dawdling.
 func _rank_tests():
-	check(Levels.rank(40, 45, 0.7, false) == "S", "rank S: under par, 70% perfect")
-	check(Levels.rank(60, 45, 0.5, false) == "A", "rank A: within 1.5x par, 50% perfect")
-	check(Levels.rank(200, 45, 0.9, false) == "B", "rank B: slow but no game over")
-	check(Levels.rank(30, 45, 0.9, true) == "C", "rank C: cleared after a game over")
+	check(Levels.rank(150, 100, 0.70, false) == "S", "rank S: within 1.5x par, 70% perfect")
+	check(Levels.rank(152, 100, 0.95, false) == "A", "rank A: too slow for S, however accurate")
+	check(Levels.rank(90, 100, 0.69, false) == "A", "rank A: fast, but 69% perfect")
+	check(Levels.rank(350, 100, 0.50, false) == "A", "rank A: within 3.5x par, 50% perfect")
+	check(Levels.rank(352, 100, 0.95, false) == "B", "rank B: too slow for A, no game over")
+	check(Levels.rank(90, 100, 0.49, false) == "B", "rank B: 49% perfect")
+	check(Levels.rank(30, 100, 0.9, true) == "C", "rank C: cleared after a game over")
+	# the card shows whole seconds and percents: what it shows is what counts
+	check(Levels.rank(150.9, 100, 0.70, false) == "S" and Levels.rank(150, 100, 7.0 / 10.0, false) == "S", "35: 2:30 is not too slow for 2:30")
+	check(Levels.rank(150, 100, 0.699, false) == "A", "35: 69.9% shows as 69%, and is 69%")
+
+	# --- what the next rank asks for
+	check(Levels.rank_tip("S", 90, 100, 0.9) == "" and Levels.rank_tip("C", 90, 100, 0.9) == "", "35: no tip at S, or at C (help or a game over)")
+	check(Levels.rank_tip("B", 200, 100, 0.44) == "FOR RANK A: 50% PERFECT", "35: a tip names only what was missing (%s)" % Levels.rank_tip("B", 200, 100, 0.44))
+	check(Levels.rank_tip("B", 400, 100, 0.6) == "FOR RANK A: 5:50 or faster", "35: ...the time (%s)" % Levels.rank_tip("B", 400, 100, 0.6))
+	check(Levels.rank_tip("A", 200, 100, 0.6) == "FOR RANK S: 70% PERFECT and 2:30 or faster", "35: ...or both (%s)" % Levels.rank_tip("A", 200, 100, 0.6))
+	var silent: Array = []
+	for level in Levels.LEVELS:
+		for seconds in [30.0, level.par_seconds * 1.5 + 1.0, level.par_seconds * 3.5, level.par_seconds * 3.5 + 1.0]:
+			for ratio in [0.0, 0.4999, 0.5, 0.6999, 0.7, 1.0]:
+				var got = Levels.rank(seconds, level.par_seconds, ratio, false)
+				var tip = Levels.rank_tip(got, seconds, level.par_seconds, ratio)
+				if (got == "S") != (tip == "") or tip.ends_with(": "):
+					silent.append([level.title, seconds, ratio, got, tip])
+	check(silent.is_empty(), "35: every rank below S says what is missing (%s)" % [silent])
+
+	# --- the clicks before GO are a warm-up, for the rank as for the combo (item 34)
+	var keep = [game.level_judged, game.level_perfects, game.combo_rests, game.safe_phase]
+	var J = root.get_node("Conductor").Judgement
+	game.level_judged = 0
+	game.level_perfects = 0
+	check(game.level_perfect_ratio() == 0.0, "35: no clicks yet is 0%, not an error")
+	game.safe_phase = false
+	game.combo_rests = true
+	game.register_judgement(J.MISS)
+	game.register_judgement(J.PERFECT)
+	check(game.level_judged == 0 and game.level_perfects == 0, "35: clicks before GO don't count for the rank")
+	game.combo_rests = false
+	game.register_judgement(J.PERFECT)
+	game.register_judgement(J.GOOD)
+	check(game.level_judged == 2 and game.level_perfect_ratio() == 0.5, "35: from GO on they do")
+	game.level_judged = keep[0]
+	game.level_perfects = keep[1]
+	game.combo_rests = keep[2]
+	game.safe_phase = keep[3]
+
+	# --- the clear card says it, on one line
+	var Card = load("res://scenes/ui/transition_card.gd")
+	for result in [["B", 400, 44, "FOR RANK A: 50% PERFECT and 5:50 or faster"], ["S", 90, 88, ""]]:
+		var card = Card.create(0, result[0], result[1], result[2], result[3])
+		root.add_child(card)
+		var line: Label = null
+		for child in card.get_children():
+			if child is Label and child.text.begins_with("RANK "):
+				line = child
+		check(line != null and line.text.ends_with(result[3] if result[3] != "" else "88%"), "35: the clear card shows the rank and the tip (%s)" % (line.text if line else "no line"))
+		check(line != null and line.get_theme_font("font").get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x < line.size.x - 40, "35: ...on one line")
+		card.free()
 
 
 func _boss_assist_tests():
@@ -6608,12 +6663,15 @@ func _zoomies_tests():
 		runner._on_bar(i)
 	check(runner.state == runner.State.CLEARED, "13: the run waits for the pick")
 	var weapon = game.weapon
-	var judged = game.level_judged
+	var judged: Array = []
+	var on_judge = func(j): judged.append(j)
+	game.judged.connect(on_judge)
 	_press("weapon_1")
 	check(game.run.treats.is_empty(), "13: a key pressed as the card opens picks nothing")
 	pick.time = pick.GUARD
 	_press("shoot")
-	check(game.run.treats.is_empty() and game.level_judged == judged, "13: SPACE picks nothing (and doesn't shoot) until a treat is chosen")
+	check(game.run.treats.is_empty() and judged.is_empty(), "13: SPACE picks nothing (and doesn't shoot) until a treat is chosen")
+	game.judged.disconnect(on_judge)
 	pick._process(0.0)
 	var over_card = InputEventMouseMotion.new()
 	over_card.position = pick.cards[2].position + Vector2(100, 100)

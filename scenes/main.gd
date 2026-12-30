@@ -225,8 +225,10 @@ func _on_level_cleared(index: int):
 	else:
 		if queen_cage and is_instance_valid(queen_cage):
 			queen_cage.release(player.global_position)   # world 1 done - the chase continues
-		var ratio = 100.0 * Game.level_perfects / max(Game.level_judged, 1)
-		transition_card = TransitionCard.create(index, level_runner.last_rank, int(level_runner.level_seconds), int(ratio))
+		var seconds: float = level_runner.level_seconds
+		var ratio: float = Game.level_perfect_ratio()
+		var tip = Levels.rank_tip(level_runner.last_rank, seconds, level_runner.level().par_seconds, ratio)
+		transition_card = TransitionCard.create(index, level_runner.last_rank, int(seconds), int(ratio * 100.0 + 0.001), tip)
 		transition_card.dismissed.connect(level_runner.skip_transition)
 		add_child(transition_card)
 

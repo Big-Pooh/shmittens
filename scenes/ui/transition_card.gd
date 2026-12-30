@@ -25,17 +25,19 @@ var cleared_index = 0
 var rank = ""
 var seconds = 0
 var perfect_percent = 0
+var rank_tip: String = ""   # what the next rank up still asks for (Levels.rank_tip)
 var cat: Sprite2D
 var time = 0.0
 var closing = false
 
 
-static func create(index: int, level_rank: String, level_seconds: int, perfect: int) -> TransitionCard:
+static func create(index: int, level_rank: String, level_seconds: int, perfect: int, tip: String = "") -> TransitionCard:
 	var card = TransitionCard.new()
 	card.cleared_index = index
 	card.rank = level_rank
 	card.seconds = level_seconds
 	card.perfect_percent = perfect
+	card.rank_tip = tip
 	return card
 
 
@@ -50,7 +52,10 @@ func _ready():
 	var level = Levels.LEVELS[cleared_index]
 	_text("LEVEL %d CLEAR!" % (cleared_index + 1), 44, GOLD, 18)
 	var helped: String = " (best rank with help)" if Game.planet_had_help() else ""
-	_text("RANK %s%s      time %d:%02d      perfect %d" % [rank, helped, seconds / 60, seconds % 60, perfect_percent] + "%", 22, Color(0.9, 0.9, 1), 76)
+	var result: String = "RANK %s%s      time %d:%02d      perfect %d%%" % [rank, helped, seconds / 60, seconds % 60, perfect_percent]
+	if rank_tip != "":
+		result += "      " + rank_tip
+	_text(result, 22, GOLD if rank == "S" else Color(0.9, 0.9, 1), 76)
 	var line = []
 	var now = Game.challenge_results()
 	for c in Game.PLANET_CHALLENGES:

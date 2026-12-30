@@ -150,7 +150,10 @@ func _new_level_stats(index: int) -> Dictionary:
 		"arrivals": [],
 		# 0.D5 step 3: seconds while a boss (mid-bosses too) plays notes, and the parts spent within
 		# Boss.ROW_BAND px of its row and between the stave lines (Boss.track_row, the session stats)
-		"boss_card_seconds": 0.0, "boss_row_seconds": 0.0, "boss_band_seconds": 0.0}
+		"boss_card_seconds": 0.0, "boss_row_seconds": 0.0, "boss_band_seconds": 0.0,
+		# backlog 35: what the clear card said ("" = not cleared, or a run mode, which has no ranks) and
+		# the two numbers it is made of: seconds fought (the last attempt) and the share of PERFECT clicks
+		"rank": "", "rank_seconds": 0.0, "rank_perfect": 0.0}
 
 
 # Where in the level the bot is: "w<n>" while a wave (or the gap after it) runs, "boss" from the
@@ -258,6 +261,7 @@ func _run():
 			scene.add_child(bot)
 			if not scene.level_runner.boss_spawned.is_connected(_on_boss_spawned):
 				scene.level_runner.boss_spawned.connect(_on_boss_spawned)
+				scene.level_runner.level_cleared.connect(_on_level_cleared)
 			if focus_planet > 0 and not scene.level_runner.level_cleared.is_connected(_on_focus_cleared):
 				scene.level_runner.level_cleared.connect(_on_focus_cleared)
 			if levels.is_empty() and level_stats.game_overs == 0:   # first attempt only: a retry resets these (the gun to its retry level), as in play
@@ -343,6 +347,15 @@ func _close_level():
 	level_stats["score_at_clear"] = game.score
 	seen_volleys.clear()
 	levels.append(level_stats.duplicate(true))
+
+
+func _on_level_cleared(_index: int) -> void:
+	if game.run != null:
+		return
+	var runner = current_scene.level_runner
+	level_stats["rank"] = runner.last_rank
+	level_stats["rank_seconds"] = snappedf(runner.level_seconds, 0.1)
+	level_stats["rank_perfect"] = snappedf(game.level_perfect_ratio(), 0.001)
 
 
 func _on_focus_cleared(_index: int) -> void:
