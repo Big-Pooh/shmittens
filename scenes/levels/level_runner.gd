@@ -240,6 +240,7 @@ func _on_bar(_n: int):
 			if _counts_in():
 				count_in.emit(0)
 			state = State.WAVES
+			Game.start_rank_count()
 			_next_wave()   # starts at from_wave (or the boss intro if past the last wave)
 		State.WAVES:
 			if alive <= 0:
@@ -417,8 +418,7 @@ func _on_boss_died(_boss):
 		Game.set_dancing(next_boss)   # (the drops fly to the cat, taps earn cheese)
 		level_cleared.emit(level_index)
 		return
-	var ratio = float(Game.level_perfects) / max(Game.level_judged, 1)
-	last_rank = Levels.rank(level_seconds, level().par_seconds, ratio, Game.planet_had_help() or Game.level_from_checkpoint)
+	last_rank = Levels.rank(level_seconds, level().par_seconds, Game.level_perfect_percent(), Game.planet_had_help() or Game.level_from_checkpoint)
 	# decided here: switching the difficulty on the planet-clear card changes nothing (item 19)
 	cleared_on_hard = Game.planet_on_hard()
 	Game.ranks.append(last_rank)

@@ -225,8 +225,12 @@ func _on_level_cleared(index: int):
 	else:
 		if queen_cage and is_instance_valid(queen_cage):
 			queen_cage.release(player.global_position)   # world 1 done - the chase continues
-		var ratio = 100.0 * Game.level_perfects / max(Game.level_judged, 1)
-		transition_card = TransitionCard.create(index, level_runner.last_rank, int(level_runner.level_seconds), int(ratio))
+		var seconds: float = level_runner.level_seconds
+		var perfect: int = Game.level_perfect_percent()
+		var tip: String = Levels.rank_tip(level_runner.last_rank, seconds, level_runner.level().par_seconds, perfect)
+		if Game.level_from_checkpoint and not Game.relaxed_mode:   # (on RELAXED C is the best there is: no nagging)
+			tip = "FOR RANK B: no game over"
+		transition_card = TransitionCard.create(index, level_runner.last_rank, int(seconds), perfect, tip)
 		transition_card.dismissed.connect(level_runner.skip_transition)
 		add_child(transition_card)
 

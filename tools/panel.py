@@ -35,7 +35,8 @@ GODOT = os.environ.get("GODOT", os.path.expanduser("~/Desktop/Godot_v4.7.2.app/C
 OUT = os.path.join(ROOT, "montecarlo")
 RUNS = os.path.join(OUT, "panel_runs")
 LEVELS = 8
-PAR = [55.0, 52.0, 52.0, 60.0, 60.0, 60.0, 60.0, 70.0]
+# the quitting model's own "how long a planet should take" (not the rank's par_seconds, which was measured again)
+BOREDOM_PAR = [55.0, 52.0, 52.0, 60.0, 60.0, 60.0, 60.0, 70.0]
 
 # Presentation quality of the current assets (0-1). Fixed judgement, NOT computable from code:
 # generated placeholder pixel art (the cat is hand-made) and generated chiptune loops/sfx.
@@ -151,7 +152,7 @@ def tester_experience(t, run, polish):
             stay *= 1 - min((1.05 - t["patience"]) * 0.30 * (1 + 0.4 * (k - 1)), 0.9)
         if not lv["cleared"]:
             stay = 0.0
-        elif lv["deaths"] == 0 and lv["seconds"] < 0.5 * PAR[i] and t["challenge"] > 0.7:
+        elif lv["deaths"] == 0 and lv["seconds"] < 0.5 * BOREDOM_PAR[i] and t["challenge"] > 0.7:
             stay *= 0.9
         levels.append({"level": i + 1, "fun": fun, "stay": stay})
     return levels, total_minutes

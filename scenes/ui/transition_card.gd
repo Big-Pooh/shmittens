@@ -25,17 +25,19 @@ var cleared_index = 0
 var rank = ""
 var seconds = 0
 var perfect_percent = 0
+var rank_tip: String = ""   # what the next rank up still asks for (Levels.rank_tip)
 var cat: Sprite2D
 var time = 0.0
 var closing = false
 
 
-static func create(index: int, level_rank: String, level_seconds: int, perfect: int) -> TransitionCard:
+static func create(index: int, level_rank: String, level_seconds: int, perfect: int, tip: String = "") -> TransitionCard:
 	var card = TransitionCard.new()
 	card.cleared_index = index
 	card.rank = level_rank
 	card.seconds = level_seconds
 	card.perfect_percent = perfect
+	card.rank_tip = tip
 	return card
 
 
@@ -49,15 +51,20 @@ func _ready():
 	add_child(bg)
 	var level = Levels.LEVELS[cleared_index]
 	_text("LEVEL %d CLEAR!" % (cleared_index + 1), 44, GOLD, 18)
-	var helped: String = " (best rank with help)" if Game.planet_had_help() else ""
-	_text("RANK %s%s      time %d:%02d      perfect %d" % [rank, helped, seconds / 60, seconds % 60, perfect_percent] + "%", 22, Color(0.9, 0.9, 1), 76)
+	var helped: String = " (best rank with help)" if Game.planet_had_help() else (" (after a game over)" if Game.level_from_checkpoint else "")
+	var result: String = "RANK %s%s      time %d:%02d      perfect %d%%" % [rank, helped, seconds / 60, seconds % 60, perfect_percent]
+	_text(result, 22, GOLD if rank == "S" else Color(0.9, 0.9, 1), 76)
+	var tip_height: float = 0.0
+	if rank_tip != "":
+		_text(rank_tip, 18, Color(1, 0.75, 0.95), 106)
+		tip_height = 25.0
 	var line = []
 	var now = Game.challenge_results()
 	for c in Game.PLANET_CHALLENGES:
 		line.append(("★ " if now[c] else "☆ ") + Game.PLANET_CHALLENGE_NAMES[c])
 	var retried: String = "   (for No hits and cards, replay from wave 1)" if Game.level_from_checkpoint else ""
-	_text("CHALLENGES:   " + "      ".join(line) + retried, 18, Color(1, 0.9, 0.5), 108)
-	_show_cards(Game.level_cards_won, 140)
+	_text("CHALLENGES:   " + "      ".join(line) + retried, 18, Color(1, 0.9, 0.5), 108 + tip_height)
+	_show_cards(Game.level_cards_won, 140 + tip_height, 0.9 if rank_tip != "" else 1.0)   # clear of the cat
 	var map = Node2D.new()
 	add_child(map)
 	map.draw.connect(_draw_map.bind(map))
@@ -92,7 +99,7 @@ func _ready():
 
 
 # The spell cards captured on this planet, revealed one after another (flip-in).
-func _show_cards(won: Array, y: float):
+func _show_cards(won: Array, y: float, size: float):
 	if won.is_empty():
 		_text("No spell cards captured here - capture one (no hits, no bomb) to start your album!", 16, Color(0.7, 0.7, 0.85), y + 70)
 		return
@@ -103,13 +110,13 @@ func _show_cards(won: Array, y: float):
 	for i in shown.size():
 		var v = SpellCardView.make(shown[i][0], shown[i][1])
 		v.position = Vector2(640 - total / 2.0 + i * (SpellCardView.CARD_SIZE.x + gap), y + 24)
-		v.pivot_offset = SpellCardView.CARD_SIZE / 2.0
-		v.scale = Vector2(0, 1)
+		v.pivot_offset = Vector2(SpellCardView.CARD_SIZE.x / 2.0, 0)
+		v.scale = Vector2(0, size)
 		Game.let_mouse_through(v)   # a click on a card moves on like a click next to it
 		add_child(v)
 		var tw = v.create_tween()
 		tw.tween_interval(0.25 + 0.18 * i)
-		tw.tween_property(v, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK)
+		tw.tween_property(v, "scale", Vector2.ONE * size, 0.18).set_trans(Tween.TRANS_BACK)
 
 
 func _text(text: String, size: int, color: Color, y: float, x: float = 60.0, width: float = 1160.0) -> Label:
