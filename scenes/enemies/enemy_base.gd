@@ -76,9 +76,25 @@ func _ready():
 
 
 # MICE THAT LEARN (MouseTricks): this mouse knows its second trick and wears the red headband. Set before
-# it enters the tree; gunners and dashers act on it.
+# it enters the tree; gunners, dashers, shield mice and splitters act on it.
 var trained: bool = false
 var band: Sprite2D
+
+
+# A trained mouse's little pop-up ("PSYCH!").
+func _say(text: String) -> void:
+	var label = Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", 20)
+	label.add_theme_color_override("font_color", MouseTricks.BAND_COLOR)
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_constant_override("outline_size", 6)
+	label.position = Vector2(-38, -62)
+	label.z_index = 45   # over the other mice, like the other pop-ups
+	add_child(label)
+	var tween = label.create_tween()
+	tween.tween_property(label, "position:y", -76.0, Conductor.seconds_per_beat * 0.9)
+	tween.tween_callback(label.queue_free)
 
 
 # SPRINT 2 animation: every character has a blink/bob frame (<sprite>_b.png); frames swap on

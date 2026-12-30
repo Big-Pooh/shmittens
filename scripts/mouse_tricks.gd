@@ -7,8 +7,12 @@ class_name MouseTricks
 #   - gunner: its 3 bullets come one by one, on the off-beats after 1, 2 and 3, each aimed at the cat
 #     where she is then (instead of a fan on the downbeat): keep moving;
 #   - dasher: its first charge is a feint, behind dashed lines; it then lines up again behind a solid
-#     one and means it (a plain dasher beside it charges on the first beat, so the lines must differ).
-# Same bullets per bar, bullet speed and health as before, and the same warnings: only when and where
+#     one and means it (a plain dasher beside it charges on the first beat, so the lines must differ);
+#   - shield mouse: a steel plate. A GOOD hit only cracks it, a second one or a PERFECT breaks it; then
+#     the mouse has no plate at all, and comes at the cat at double pace;
+#   - splitter: its minis don't fly off at an angle. They stop, aim at the cat behind a line on the
+#     first beat, and dash along it on the next.
+# Same number of bullets, bullet speed and health as before, and the same warnings: only when and where
 # changes. Which mice: a wave group in Levels with "trained": "half" (every second mouse: the plain and
 # the new attack take turns, which is harder than either alone) or "all". Being data, it holds in ZOOMIES RUNs and Endless too.
 
@@ -16,16 +20,18 @@ const ASSIST_OFF = 2   # beginner care: after two game overs (RELAXED: one) nobo
 const BAND = preload("res://Art/Generated/headband.png")
 const BAND_B = preload("res://Art/Generated/headband_b.png")
 const BAND_COLOR = Color(1, 0.6, 0.6)
-const HINTS = {   # the kinds that have a second trick, and what the first one says
+const HINTS = {   # the kinds that have a second trick (EnemyBase.source_name), and what the first one says
 	"gunner": "RED HEADBAND:  shoots one by one, right at you. Keep moving!",
 	"dasher": "RED HEADBAND:  DASHED lines are a bluff. Dodge the SOLID line!",
+	"shield_mouse": "RED HEADBAND:  a STEEL plate! One PERFECT breaks it, or two GOOD hits",
+	"splitter": "RED HEADBAND:  its little ones aim, then dash at you. Leave their line!",
 }
 
 
 # Dresses the trained mice of a group that was just created (before they enter the tree).
 static func train_group(group: Dictionary, enemies: Array) -> void:
 	var share: String = group.get("trained", "")
-	if share == "" or not HINTS.has(group.enemy) or Game.assist >= ASSIST_OFF:
+	if share == "" or enemies.is_empty() or not HINTS.has(enemies[0].source_name()) or Game.assist >= ASSIST_OFF:
 		return
 	for i in enemies.size():
 		if share == "all" or i % 2 == 1:

@@ -210,10 +210,21 @@ func _threats() -> Array:
 		if node is EnemyBeam and node.right_x > cat.global_position.x and absf(node.global_position.y - cat.global_position.y) < EnemyBeam.WIDTH / 2.0 + 30.0:
 			if _noticed(node, now):
 				out.append(Vector2(0, node.global_position.y - cat.global_position.y))
+	for line in _dash_lines():
+		var at = line[0] + line[1] * maxf((cat.global_position - line[0]).dot(line[1]), 0.0)
+		if at.distance_to(cat.global_position) < DASH_LINE_CLEARANCE + 15.0 and _noticed(line[2], now):
+			out.append(at - cat.global_position)
 	for e in _enemies():
 		if e.global_position.distance_to(cat.global_position) < 110.0 and _noticed(e, now):
 			out.append(e.global_position - cat.global_position)
 	return out
+
+
+# A trained splitter's minis aim behind a line, then dash along it: [from, direction, mini].
+const DASH_LINE_CLEARANCE = 40.0
+
+func _dash_lines() -> Array:
+	return _enemies().filter(func(e): return e is Splitter and e.dash_beat >= 0).map(func(e): return [e.global_position, e.dash_direction, e])
 
 
 # A volley (shots fired together: a wall, fan, ring) is noticed - or missed - as one pattern,
@@ -273,6 +284,7 @@ func _safest_direction(goal: Vector2) -> Vector2:
 	for node in get_tree().current_scene.get_children():
 		if node is EnemyBeam and _noticed(node, now):
 			beams.append([node.global_position.y, node.right_x, node.warn_time - node.time, node.warn_time + node.active_time - node.time])
+	var dash_lines = _dash_lines().filter(func(line): return _noticed(line[2], now))
 	var bodies = []
 	for e in _enemies():
 		if _noticed(e, now):
@@ -299,6 +311,9 @@ func _safest_direction(goal: Vector2) -> Vector2:
 			for b in beams:
 				if t >= b[2] - 0.1 and t <= b[3] and pos.x <= b[1]:
 					clearance = min(clearance, absf(pos.y - b[0]) - EnemyBeam.WIDTH / 2.0)
+			for line in dash_lines:
+				var at = line[0] + line[1] * maxf((pos - line[0]).dot(line[1]), 0.0)
+				clearance = min(clearance, at.distance_to(pos) - DASH_LINE_CLEARANCE)
 			for body in bodies:
 				clearance = min(clearance, pos.distance_to(body) - 40.0)
 		var toward_goal = dir.dot((goal - cat.global_position).normalized()) if dir != Vector2.ZERO else 0.0

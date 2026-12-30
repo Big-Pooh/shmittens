@@ -7938,6 +7938,109 @@ func _warning_lines() -> Array:
 	return main.get_children().filter(func(node): return node.get_script() == EnemyBeam and not node.is_queued_for_deletion())
 
 
+# A trained shield mouse: a GOOD hit cracks the steel plate, a second one or a PERFECT breaks it.
+func _steel_plate_tests():
+	var conductor = root.get_node("Conductor")
+	var J = conductor.Judgement
+	conductor.time_override = 10.0
+	var make = func(trained: bool):
+		var mouse = _mouse("shield_mouse", Vector2(900, 300), trained)
+		mouse.max_health = 100
+		mouse.health = 100.0
+		return mouse
+	var plain = make.call(false)
+	var mouse = make.call(true)
+	check(mouse.steel and not plain.steel and mouse.plate.texture != plain.plate.texture, "2: a trained shield mouse has a steel plate")
+	plain.take_hit(1.5, Vector2.RIGHT, J.GOOD)
+	check(plain.health == 98.5, "2: a GOOD hit still goes through a plain plate")
+	mouse.take_hit(1.5, Vector2.RIGHT, -1)
+	mouse.take_hit(1.5, Vector2.RIGHT, J.MISS)
+	check(mouse.health == 100.0 and mouse.cracked_at < 0.0, "2: off-beat and held shots don't even crack steel")
+	mouse.take_hit(1.5, Vector2.RIGHT, J.GOOD)
+	check(mouse.health == 100.0 and mouse.steel and mouse.plate.texture == mouse.STEEL_CRACKED, "2: a GOOD hit only cracks it")
+	mouse.take_hit(1.5, Vector2.RIGHT, J.GOOD)
+	check(mouse.health == 100.0 and mouse.steel, "2: ...the other fish of the same click don't break it")
+	mouse.take_hit(1.5, Vector2.RIGHT, -1)
+	check(mouse.health == 100.0, "2: a cracked plate still stops held shots")
+	conductor.time_override = 10.0 + conductor.seconds_per_beat
+	var step: float = mouse.step_distance
+	mouse.take_hit(1.5, Vector2.RIGHT, J.GOOD)
+	check(mouse.health == 98.5 and not mouse.steel, "2: the next GOOD hit breaks it and goes through")
+	check(is_equal_approx(mouse.step_distance, step * 2.0), "2: ...and the angry mouse marches at double pace")
+	mouse.take_hit(1.0, Vector2.RIGHT, -1)
+	check(mouse.health == 97.5, "2: without a plate, held shots hurt it too")
+	await wait(0.4)
+	check(mouse.plate.modulate.a < 0.05, "2: the plate is gone from the picture")
+	mouse.queue_free()
+	mouse = make.call(true)
+	mouse.take_hit(2.0, Vector2.RIGHT, J.PERFECT)
+	check(mouse.health == 98.0 and not mouse.steel, "2: one PERFECT breaks it and goes through")
+	mouse.queue_free()
+	mouse = make.call(true)
+	mouse.take_hit(1.0, Vector2(0.3, 1), -1)
+	mouse.take_skill_damage(1.0)
+	mouse._hit_by_pellet = true
+	mouse.take_hit(1.0, Vector2.RIGHT, J.GOOD)
+	mouse._hit_by_pellet = false
+	check(mouse.health == 97.0 and mouse.steel and mouse.cracked_at < 0.0, "2: steep shots, spells and SPREAD go around steel, as around a plain plate")
+	mouse.take_hit(load("res://scenes/player/yarn_ball.gd").DAMAGE, Vector2.RIGHT, J.GOOD)
+	check(not mouse.steel and mouse.health == 92.0, "2: a giant ball of yarn just breaks it")
+	check(load("res://scenes/player/gun.gd").SABER_DAMAGE >= mouse.HEAVY_HIT, "2: ...and so does the mech's saber")
+	mouse.queue_free()
+	plain.queue_free()
+	conductor.time_override = -1.0
+	await frames(2)
+
+
+# A trained splitter's minis stop, aim behind a line on one beat and dash along it on the next.
+func _trained_mini_tests():
+	var pop = func(trained: bool) -> Array:
+		var splitter = _mouse("splitter", Vector2(900, 300), trained)
+		splitter.die()
+		await frames(2)
+		return get_nodes_in_group("enemies").filter(func(e): return e.source_name() == "splitter" and e.is_mini and not e.is_dead)
+	var lines = func(mini): return mini.get_children().filter(func(c): return c is Line2D and not c.is_queued_for_deletion())
+	cat.position = Vector2(200, 600)
+	var minis = await pop.call(false)
+	check(minis.size() == 2 and minis.all(func(m): return m.band == null), "2: a plain splitter's minis wear nothing")
+	minis[0]._on_conductor_beat(1)
+	check(minis[0].dash_beat < 0 and lines.call(minis[0]).is_empty() and minis[0].mini_velocity.length() > 100.0, "2: ...and just fly on")
+	for m in minis:
+		m.queue_free()
+	await frames(2)
+	for help in [0, 1]:
+		game.assist = help
+		cat.position = Vector2(200, 600)
+		minis = await pop.call(true)
+		check(minis.size() == 2 - help and minis.all(func(m): return m.trained and m.band != null), "2: a trained one's minis wear the headband (help %d)" % help)
+		await wait(0.8)
+		var mini = minis[0]
+		check(mini.mini_velocity == Vector2.ZERO and mini.position.distance_to(Vector2(900, 280)) < 60.0, "2: they stop beside the pop")
+		mini._on_conductor_beat(1)
+		check(lines.call(mini).size() == 1 and mini.mini_velocity == Vector2.ZERO, "2: on the first beat they aim")
+		var aimed: Vector2 = (cat.global_position - mini.global_position).normalized()
+		cat.position = Vector2(200, 100)   # she leaves the line
+		mini.offbeat_repeat = true
+		mini.on_beat(1)
+		mini.offbeat_repeat = false
+		for i in help:
+			mini._on_conductor_beat(2 + i)
+		check(mini.mini_velocity == Vector2.ZERO, "2: a double-time off-beat doesn't shorten the warning, and help makes it a beat longer")
+		mini._on_conductor_beat(2 + help)
+		check(mini.mini_velocity.is_equal_approx(aimed * mini.MINI_DASH_SPEED) and lines.call(mini).is_empty(), "2: then they dash along the line, not at the cat's new place")
+		if minis.size() > 1:
+			minis[1]._on_conductor_beat(1)
+			minis[1].take_damage(1.0)
+			check(minis[1].is_dead and lines.call(minis[1]).is_empty(), "2: a popped mini takes its line along")
+		mini.position = Vector2(1400, 300)
+		check(mini.is_off_screen_left(), "2: a mini that dashed off to the right is cleaned up")
+		for m in minis:
+			m.queue_free()
+		await frames(2)
+	game.assist = 0
+	cat.position = Vector2(200, 300)
+
+
 func _trained_mice_tests():
 	var Tricks = load("res://scripts/mouse_tricks.gd")
 	await _start_main()
@@ -7959,11 +8062,11 @@ func _trained_mice_tests():
 			for group in Levels.LEVELS[i].waves[w]:
 				if group.has("trained"):
 					first_seen.get_or_add(group.enemy, [i + 1, w + 1])
-					kinds_ok = kinds_ok and Tricks.HINTS.has(group.enemy) and group.trained in ["half", "all"]
-				elif i >= 5 and Tricks.HINTS.has(group.enemy):
+					kinds_ok = kinds_ok and group.enemy in ["gunner", "dasher", "shield", "splitter"] and group.trained in ["half", "all"]
+				elif i >= {"dasher": 5, "gunner": 5, "shield": 6, "splitter": 6}.get(group.enemy, 99):
 					kinds_ok = false
-	check(first_seen == {"dasher": [5, 6], "gunner": [5, 7]}, "2: dashers learn first, then gunners, one wave each after planet 5's mid-boss (%s)" % [first_seen])
-	check(kinds_ok, "2: only gunners and dashers are trained, and from planet 6 on every group of them has some")
+	check(first_seen == {"dasher": [5, 6], "gunner": [5, 7], "shield": [6, 7], "splitter": [6, 8]}, "2: one new trick per wave: dashers and gunners after planet 5's mid-boss, shield mice and splitters after planet 6's (%s)" % [first_seen])
+	check(kinds_ok, "2: only kinds with a trick are trained, and later every group of them has some")
 	var count = func(group):
 		var made = Levels.create_group(group)
 		var wearing = made.map(func(e): return e.trained)
@@ -7974,6 +8077,9 @@ func _trained_mice_tests():
 	check(count.call(five) == [false, false, false, false, false], "2: a group without the mark is as before")
 	check(count.call(five.merged({"trained": "half"})) == [false, true, false, true, false], "2: half = every second mouse")
 	check(count.call(five.merged({"trained": "all"})) == [true, true, true, true, true], "2: all = everyone")
+	for kind in ["dasher", "shield", "splitter"]:
+		check(count.call(five.merged({"enemy": kind, "trained": "half"}, true)) == [false, true, false, true, false], "2: ...for the %s too" % kind)
+	check(not count.call(five.merged({"enemy": "grunt", "trained": "all"}, true)).any(func(t): return t), "2: a kind without a trick wears no headband")
 	game.assist = 1
 	check(count.call(five.merged({"trained": "all"})).all(func(t): return t), "2: one level of help keeps the tricks")
 	game.assist = 2
@@ -8149,6 +8255,9 @@ func _trained_mice_tests():
 	old.on_beat(4)
 	check(old.dashing and not _warning_lines()[-1].bluff, "2: a plain dasher still means its first charge")
 	old.queue_free()
+
+	await _steel_plate_tests()
+	await _trained_mini_tests()
 
 	# the banner: once per kind, only when somebody wears a headband
 	var hints = []

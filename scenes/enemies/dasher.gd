@@ -91,18 +91,3 @@ func _after_feint() -> void:
 		_show_line(rest_x, _slide_to_cat(FEINT_ALIGN), second_warn)
 	elif feint_beat == 1 + second_warn:
 		dashing = true
-
-
-func _say(text: String) -> void:
-	var label = Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", 20)
-	label.add_theme_color_override("font_color", MouseTricks.BAND_COLOR)
-	label.add_theme_color_override("font_outline_color", Color.BLACK)
-	label.add_theme_constant_override("outline_size", 6)
-	label.position = Vector2(-38, -62)
-	label.z_index = 45   # over the other mice, like the other pop-ups
-	add_child(label)
-	var tween = label.create_tween()
-	tween.tween_property(label, "position:y", -76.0, Conductor.seconds_per_beat * 0.9)
-	tween.tween_callback(label.queue_free)

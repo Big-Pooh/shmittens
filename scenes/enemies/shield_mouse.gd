@@ -5,10 +5,30 @@ class_name ShieldMouse
 # A grunt carrying a plate in front. Off-beat and held shots travelling rightwards within
 # +/-BLOCK_ANGLE of straight on are blocked. Ways through: on-beat clicks (GOOD/PERFECT smash
 # through the plate - the key way), shots from a steep angle (cat above/below), and skills.
+# TRAINED (MouseTricks): a STEEL plate that a GOOD hit doesn't get through, it only cracks it. A second
+# GOOD hit, one PERFECT or anything heavy breaks it (and hits the mouse). Then the plate is gone for
+# good, off-beat shots hurt too, and the angry mouse marches at double pace. The other ways stay.
 
 const BLOCK_ANGLE = deg_to_rad(60.0)
 
+const STEEL = preload("res://Art/Generated/shield_plate_steel.png")
+const STEEL_CRACKED = preload("res://Art/Generated/shield_plate_cracked.png")
+const HEAVY_HIT = 4.5          # a giant ball of yarn, the mech's rifle and saber: no plate stops these
+const ANGRY_STEP = 2.0
+const SAME_VOLLEY_BEATS = 0.5  # the fish of one click arrive one by one: together they are one hit
+
 @onready var plate: Sprite2D = $Plate
+
+var steel: bool = false        # the plate of a trained mouse is still up
+var cracked_at: float = -1.0   # song time of the crack, -1 = whole
+static var _shout_frame: int = -1   # a whole group losing its plates = one "HEY!"
+
+
+func _ready():
+	super()
+	if trained:
+		steel = true
+		plate.texture = STEEL
 
 
 func take_hit(amount: float, direction: Vector2, judgement: int = -1):
@@ -17,7 +37,38 @@ func take_hit(amount: float, direction: Vector2, judgement: int = -1):
 		plate.modulate = Color(2, 2, 3)
 		create_tween().tween_property(plate, "modulate", Color.WHITE, 0.1)
 		return
+	if steel and not _hit_by_pellet and _from_the_front(direction):
+		if judgement != Conductor.Judgement.PERFECT and amount < HEAVY_HIT:
+			if cracked_at < 0.0:
+				_crack()
+				return
+			if absf(Conductor.song_time() - cracked_at) < SAME_VOLLEY_BEATS * Conductor.seconds_per_beat:
+				return
+		_break_plate()
 	take_damage(amount, judgement)
+
+
+func _crack() -> void:
+	cracked_at = Conductor.song_time()
+	plate.texture = STEEL_CRACKED
+	Sfx.play("armor_crack", -8.0)
+	plate.modulate = Color(3, 3, 3)
+	create_tween().tween_property(plate, "modulate", Color.WHITE, 0.15)
+
+
+func _break_plate() -> void:
+	steel = false
+	step_distance *= ANGRY_STEP
+	Sfx.play("armor_break", -12.0)
+	Game.track("plates_broken")
+	# the plate flies off
+	var tween = create_tween().set_parallel()
+	tween.tween_property(plate, "position:x", plate.position.x - 40.0, 0.3)
+	tween.tween_property(plate, "rotation", -2.5, 0.3)
+	tween.tween_property(plate, "modulate:a", 0.0, 0.3)
+	if _shout_frame != Engine.get_process_frames():
+		_shout_frame = Engine.get_process_frames()
+		_say("HEY!")
 
 
 # ZIGZAG lightning is the armour breaker (playtest 7): x3 against shield mice.
@@ -35,6 +86,12 @@ func is_blocking(direction: Vector2, judgement: int = -1) -> bool:
 		return false
 	if judgement == Conductor.Judgement.GOOD or judgement == Conductor.Judgement.PERFECT:
 		return false
+	if trained and not steel:
+		return false
+	return _from_the_front(direction)
+
+
+func _from_the_front(direction: Vector2) -> bool:
 	return absf(direction.angle_to(Vector2.RIGHT)) <= BLOCK_ANGLE
 
 
