@@ -16,6 +16,7 @@ signal died(enemy: EnemyBase)
 #   PERFECT click -> 2 cheese, GOOD click -> 1 cheese,
 #   anything else (off-beat, held fire, skills) -> every Nth such kill drops 1 cheese (Game).
 @export var drops = true
+var death_sound: String = "explode"
 
 const ENTRY_SPEED = 420.0
 
@@ -284,7 +285,7 @@ func die():
 		return
 	is_dead = true
 	Game.add_score(score_value)
-	Sfx.play("explode", -4.0)
+	Sfx.play(death_sound, -4.0)
 	if is_elite:
 		Game.track("elites")
 		_elite_burst.call_deferred()

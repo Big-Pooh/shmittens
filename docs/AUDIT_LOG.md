@@ -3114,3 +3114,40 @@ Shmitten herself, main → branch: 12 of 12 bot runs identical
 **Tests:** 1748 passing (23 more than phase 64's 1725).
 
 **Not proven:** no export was made (the loop may not), so the real download size is an estimate: about 21 instead of 31 MB: the live page compressed (20.4 MB of game, 10.1 MB of engine) less these files compressed (9.5 MB).
+
+## Phase 66: three more interludes, backlog item 5 (auto-iteration loop, branch `auto/2026-12-30-2257-three-interludes`)
+**Item:** new content (the last run was a fix). No new owner comments.
+
+**Step 0 of this run:** no open loop PRs, nothing to merge.
+
+**Why:** a story has seven trips between planets and had three scenes for them, so planets 4 to 7 showed the same ones again.
+
+**Change** (`scenes/levels/interlude.gd`, `interlude_target.gd`): six scenes, old and new in turns: cheese, HIDE AND SQUEAK, conga, SPACE POPCORN, laundry, RUBBER DUCK BATH DAY, cheese. Each new one has a rule of its own:
+- **HIDE AND SQUEAK:** six boxes. One wiggles on beat 2 or 4, and on the next beat its mouse is out, for 3 or 4 beats; at the end all six, in party hats. 16 to pop, any hit will do.
+- **SPACE POPCORN:** three kernels jump every other beat and are highest two beats later. One that pops sets off its neighbours a 16th later. 36 kernels, one cheese each.
+- **RUBBER DUCK BATH DAY:** a bubble with a duck every other beat. It splits into two small ones, which count too: 30 in all.
+- The text says that popping everything pays a bonus. No "CRIT!" over a target's joke, and jokes stay clear of the HUD. Interlude targets no longer say what defeated mice say.
+- New sprites and a "pop" sound, all from the repo's generators.
+
+**Bot playthroughs** (NORMAL, full games, 4 seeds each), main → branch:
+
+| Bot | Deaths a run | Deaths a minute | Game overs a run | Minutes a planet | Fun (mean of 8 planets) |
+|---|---|---|---|---|---|
+| noob | 39.0 → 38.0 | 0.65 → 0.63 | 7.75 → 8.0 | 7.5 → 7.5 | 75 → 74 |
+| average | 13.3 → 13.8 | 0.32 → 0.33 | 2.5 → 2.0 | 5.2 → 5.1 | 83 → 84 |
+| speedrunner | 0.25 → 0.25 | 0.01 → 0.01 | 0 → 0 | 2.2 → 2.2 | 81 → 81 |
+
+Within noise. After these runs the first jumps of the popcorn were lowered by 30 px and the jokes got a lower limit; the bots were not run again.
+
+**Reviewer panel** (6 independent agents on the first version, all "fix first"; qa-bug-hunter again on the rework: merge):
+- All but the first-time player: the boxes never left, and the finale was cut off. A trip lasts 28 beats, not 32, and the first test sent 32 by hand. Fixed; the tests now go through the level runner.
+- first-time-player: a held fish at gun level 1 needed several hits for a mouse that is only out for a moment; the text never said to shoot; corn hid behind the title. All fixed.
+- rhythm-specialist: the finale came on beat 2. Now on the downbeat, and mice are up sooner after the beat.
+- game-balance: a chain of pops brings in far more cheese than the wheels did (noob 23 → 44 held at planet 5). One cheese a kernel instead of 4 for three.
+- senior-game-designer: the bath was empty for its last third; faster and more bubbles. Corn looked like cheese; it has a green husk now.
+- qa-bug-hunter: a bubble that split as the trip ended left two behind; small ones drifted off the right edge. Fixed. Re-check: early corn and low jokes overlapped texts. Fixed afterwards, not re-checked by an agent.
+- Not done: the follow-ups under item 5.
+
+**Tests:** 1805 passing (57 more than phase 65's 1748).
+
+**Not proven:** no human has played them. PERFECT in the popcorn may be too easy: the speedrunner bot got it every time in game-balance's runs.

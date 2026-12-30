@@ -128,7 +128,7 @@ func _on_area_entered(area):
 			spent = true
 			queue_free()
 		return
-	if area is EnemyBase and crit and echo_of < 0 and not area.is_dead and not already_hit.has(area):
+	if area is EnemyBase and crit and echo_of < 0 and not area.is_dead and not already_hit.has(area) and not area is InterludeTarget:   # (their jokes go there)
 		_crit_popup(area.global_position)
 	if area is EnemyShot:
 		area.queue_free()   # spread pellets erase bullets and keep going...

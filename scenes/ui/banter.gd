@@ -68,8 +68,8 @@ func _on_node_added(node: Node):
 
 
 func _on_mouse_died(enemy: EnemyBase):
-	if enemy is CheeseCourier:
-		return   # (its jackpot text is there)
+	if enemy is CheeseCourier or enemy is InterludeTarget:
+		return   # (they have texts of their own, and a sock can't talk)
 	if randf() < 0.12 and is_inside_tree():
 		say_at(enemy.global_position, pick(MOUSE_DEFEAT), Color(0.95, 0.9, 1))
 

@@ -1,5 +1,10 @@
 # Changelog
 ## Unreleased
+- **Three new interludes** on the way between planets, so of a whole story's seven trips only the last one repeats:
+  - **HIDE AND SQUEAK!** (after planet 2) Mice hide in cardboard boxes. A box wiggles, and on the next beat somebody peeks out: shoot whoever it is. At the end they all look out at once, in party hats;
+  - **SPACE POPCORN!** (after planet 4) Corn jumps up from below in time with the music. Shoot one kernel and its neighbours pop too. It's cheese flavour;
+  - **RUBBER DUCK BATH DAY!** (after planet 6) Ducks float up in soap bubbles. Pop a big one to free the duck; it leaves two small ones;
+  - every interlude now tells you that popping everything pays a bonus. Socks and cheese wheels no longer say what defeated mice say.
 - **The web demo opens sooner:** it used to download the music of planets 5-8 too, which the demo can't play. Without it the download is about a third smaller. Nothing you can play in the demo sounds different, and the full game keeps all its music, in the browser too.
 - **A second cat: ECHO!** Clear planet 2, then pick her with the arrows next to the cat on the title screen:
   - tap **on the beat** and her **shadow** stays where she stood. One beat later it shoots the same shot again, at your cursor;
