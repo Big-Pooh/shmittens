@@ -18,7 +18,6 @@ var feint_beat = -1  # trained: beats since the feint (-1 = not yet)
 var second_warn = 2  # beats the second line is up
 var rest_x = 0.0     # where it stood before the feint
 var bluff_line: EnemyBeam
-static var _psych_frame = -1   # a whole group feinting = one "PSYCH!"
 
 
 func _behave(delta):
@@ -79,9 +78,7 @@ func _feint() -> void:
 	var tween = create_tween()
 	tween.tween_property(self, "position:x", rest_x - FEINT_LUNGE, spb * 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tween.tween_property(self, "position:x", rest_x, spb * 0.5).set_trans(Tween.TRANS_SINE)
-	if _psych_frame != Engine.get_process_frames():
-		_psych_frame = Engine.get_process_frames()
-		_say("PSYCH!")
+	_say("PSYCH!")
 
 
 func _after_feint() -> void:

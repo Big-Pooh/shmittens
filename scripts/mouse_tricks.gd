@@ -9,9 +9,9 @@ class_name MouseTricks
 #   - dasher: its first charge is a feint, behind dashed lines; it then lines up again behind a solid
 #     one and means it (a plain dasher beside it charges on the first beat, so the lines must differ);
 #   - shield mouse: a steel plate. A GOOD hit only cracks it, a second one or a PERFECT breaks it; then
-#     the mouse has no plate at all, and comes at the cat at double pace;
-#   - splitter: its minis don't fly off at an angle. They stop, aim at the cat behind a line on the
-#     first beat, and dash along it on the next.
+#     the mouse has no plate at all, and marches faster;
+#   - splitter: its minis don't fly off at an angle. They stop, and one after the other they aim at the
+#     cat behind a line on one beat, and dash along it on the next.
 # Same number of bullets, bullet speed and health as before, and the same warnings: only when and where
 # changes. Which mice: a wave group in Levels with "trained": "half" (every second mouse: the plain and
 # the new attack take turns, which is harder than either alone) or "all". Being data, it holds in ZOOMIES RUNs and Endless too.
@@ -23,8 +23,8 @@ const BAND_COLOR = Color(1, 0.6, 0.6)
 const HINTS = {   # the kinds that have a second trick (EnemyBase.source_name), and what the first one says
 	"gunner": "RED HEADBAND:  shoots one by one, right at you. Keep moving!",
 	"dasher": "RED HEADBAND:  DASHED lines are a bluff. Dodge the SOLID line!",
-	"shield_mouse": "RED HEADBAND:  a STEEL plate! One PERFECT breaks it, or two GOOD hits",
-	"splitter": "RED HEADBAND:  its little ones aim, then dash at you. Leave their line!",
+	"shield_mouse": "RED HEADBAND:  STEEL plate! TAP on the beat: 1 PERFECT or 2 GOOD break it",
+	"splitter": "RED HEADBAND:  pop it and its minis dash at you. Get off the RED LINE!",
 }
 
 
@@ -40,6 +40,7 @@ static func train_group(group: Dictionary, enemies: Array) -> void:
 
 # The first trained mouse of each kind says what the headband means, once ever: as it comes in (after a
 # set-piece entry: as it lands), so that the text is up before its first attack and still there during it.
+# A splitter's trick is in its minis: announced at the first hit on it.
 static func announce(kind: String) -> void:
 	if HINTS.has(kind) and Game.first_time("trained_" + kind):
 		Game.hint.emit(HINTS[kind])

@@ -130,7 +130,12 @@ func _on_area_entered(area):
 			if from_bowl:
 				_bowl_hit(area)
 			else:
+				# (in FEVER pellets pierce, and slip around plates as ever)
+				if area is ShieldMouse:
+					area._hit_by_pellet = kind == Kind.BOLT
 				area.take_hit(damage_now(), velocity, judgement)
+				if area is ShieldMouse:
+					area._hit_by_pellet = false
 		return
 	if area is EnemyBase and not area.is_dead:
 		spent = true

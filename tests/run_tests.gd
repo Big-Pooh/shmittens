@@ -7966,7 +7966,8 @@ func _steel_plate_tests():
 	var step: float = mouse.step_distance
 	mouse.take_hit(1.5, Vector2.RIGHT, J.GOOD)
 	check(mouse.health == 98.5 and not mouse.steel, "2: the next GOOD hit breaks it and goes through")
-	check(is_equal_approx(mouse.step_distance, step * 2.0), "2: ...and the angry mouse marches at double pace")
+	check(is_equal_approx(mouse.step_distance, step * mouse.ANGRY_STEP) and mouse.ANGRY_STEP > 1.0, "2: ...and the angry mouse marches faster")
+	check(mouse.get_children().any(func(c): return c is Label and c.text == "HEY!"), "2: ...and says so")
 	mouse.take_hit(1.0, Vector2.RIGHT, -1)
 	check(mouse.health == 97.5, "2: without a plate, held shots hurt it too")
 	await wait(0.4)
@@ -7985,8 +7986,37 @@ func _steel_plate_tests():
 	check(mouse.health == 97.0 and mouse.steel and mouse.cracked_at < 0.0, "2: steep shots, spells and SPREAD go around steel, as around a plain plate")
 	mouse.take_hit(load("res://scenes/player/yarn_ball.gd").DAMAGE, Vector2.RIGHT, J.GOOD)
 	check(not mouse.steel and mouse.health == 92.0, "2: a giant ball of yarn just breaks it")
-	check(load("res://scenes/player/gun.gd").SABER_DAMAGE >= mouse.HEAVY_HIT, "2: ...and so does the mech's saber")
+	var Gun = load("res://scenes/player/gun.gd")
+	check(Gun.SABER_DAMAGE >= mouse.HEAVY_HIT and Gun.CLICK_DAMAGE * Gun.JUDGEMENT_DAMAGE[J.GOOD] * Gun.MECH_RIFLE >= mouse.HEAVY_HIT, "2: ...and so do the mech's saber and rifle")
 	mouse.queue_free()
+	# two GOOD clicks as close as they can be: late on one beat, early on the next, with the wide windows of help
+	game.assist = 1
+	mouse = make.call(true)
+	step = mouse.step_distance
+	for click in [0.2, conductor.seconds_per_beat - 0.2]:
+		conductor.time_override = 40.0 * conductor.seconds_per_beat + click
+		check(conductor.judge() == J.GOOD, "2: (a GOOD click)")
+		mouse.take_hit(1.5, Vector2.RIGHT, J.GOOD)
+	check(not mouse.steel and mouse.health == 98.5, "2: a late GOOD and an early one on the next beat are two hits")
+	check(mouse.step_distance == step, "2: with help it doesn't march faster")
+	mouse.queue_free()
+	game.assist = 0
+	# FEVER: SPREAD's pellets pierce, and still slip around plates
+	for trained in [false, true]:
+		mouse = make.call(trained)
+		for judged in [-1, J.GOOD]:
+			var pellet = PlayerShot.create(mouse.position, Vector2.RIGHT, 1.0, judged, PlayerShot.Kind.BOLT)
+			pellet.pierce = true
+			var health: float = mouse.health
+			pellet._on_area_entered(mouse)
+			check(mouse.health < health and mouse.steel == trained and not mouse._hit_by_pellet, "2: a piercing pellet gets past the plate (trained %s, judged %d)" % [trained, judged])
+			pellet.free()
+		var bolt = PlayerShot.create(mouse.position, Vector2.RIGHT, 1.0, -1, PlayerShot.Kind.LASER)
+		var before: float = mouse.health
+		bolt._on_area_entered(mouse)
+		check(mouse.health == before, "2: ...a held laser bolt doesn't")
+		bolt.free()
+		mouse.queue_free()
 	plain.queue_free()
 	conductor.time_override = -1.0
 	await frames(2)
@@ -7994,6 +8024,7 @@ func _steel_plate_tests():
 
 # A trained splitter's minis stop, aim behind a line on one beat and dash along it on the next.
 func _trained_mini_tests():
+	var conductor = root.get_node("Conductor")
 	var pop = func(trained: bool) -> Array:
 		var splitter = _mouse("splitter", Vector2(900, 300), trained)
 		splitter.die()
@@ -8017,19 +8048,27 @@ func _trained_mini_tests():
 		var mini = minis[0]
 		check(mini.mini_velocity == Vector2.ZERO and mini.position.distance_to(Vector2(900, 280)) < 60.0, "2: they stop beside the pop")
 		mini._on_conductor_beat(1)
-		check(lines.call(mini).size() == 1 and mini.mini_velocity == Vector2.ZERO, "2: on the first beat they aim")
+		check(lines.call(mini).size() == 1 and mini.mini_velocity == Vector2.ZERO, "2: on the first beat the first one aims")
+		await frames(4)
+		var line = lines.call(mini)[0]
+		check(line.top_level and line.points[0].is_equal_approx(mini.global_position) and Geometry2D.get_closest_point_to_segment(cat.global_position, line.points[0], line.points[1]).distance_to(cat.global_position) < 1.0, "2: ...the line runs from it through the cat")
 		var aimed: Vector2 = (cat.global_position - mini.global_position).normalized()
 		cat.position = Vector2(200, 100)   # she leaves the line
 		mini.offbeat_repeat = true
 		mini.on_beat(1)
 		mini.offbeat_repeat = false
+		conductor.track_started.emit("boss6")   # a new song starts with a beat of its own
+		mini._on_conductor_beat(0)
 		for i in help:
 			mini._on_conductor_beat(2 + i)
-		check(mini.mini_velocity == Vector2.ZERO, "2: a double-time off-beat doesn't shorten the warning, and help makes it a beat longer")
+		check(mini.mini_velocity == Vector2.ZERO, "2: neither a double-time off-beat nor a new song shortens the warning, and help makes it a beat longer")
 		mini._on_conductor_beat(2 + help)
 		check(mini.mini_velocity.is_equal_approx(aimed * mini.MINI_DASH_SPEED) and lines.call(mini).is_empty(), "2: then they dash along the line, not at the cat's new place")
 		if minis.size() > 1:
 			minis[1]._on_conductor_beat(1)
+			check(lines.call(minis[1]).is_empty() and minis[1].dash_beat < 0, "2: the second mini aims a beat after the first")
+			minis[1]._on_conductor_beat(2)
+			check(lines.call(minis[1]).size() == 1, "2: ...on the second beat")
 			minis[1].take_damage(1.0)
 			check(minis[1].is_dead and lines.call(minis[1]).is_empty(), "2: a popped mini takes its line along")
 		mini.position = Vector2(1400, 300)
@@ -8286,6 +8325,18 @@ func _trained_mice_tests():
 	land.call("dasher", true)
 	land.call("gunner", true)
 	check(hints == [Tricks.HINTS.dasher, Tricks.HINTS.gunner], "2: the first trained mouse of each kind to land is announced, once (%s)" % [hints])
+	# a splitter's trick shows when it pops: announced at the first hit, not on the way in
+	hints.clear()
+	game.tips_seen.erase("trained_splitter")
+	var pops = _mouse("splitter", Vector2(1100, 300), true)
+	pops.max_health = 10
+	pops.health = 10.0
+	pops._on_conductor_beat(1)
+	check(hints.is_empty(), "2: a trained splitter comes in without a banner")
+	pops.take_damage(1.0)
+	pops.take_damage(1.0)
+	check(hints == [Tricks.HINTS.splitter], "2: ...the first hit on it brings it, once (%s)" % [hints])
+	pops.queue_free()
 	main.hud.banner_queue.clear()
 	main.hud.banner_busy = 5.0
 	game.hint.emit("ARMOURED MICE!")

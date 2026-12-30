@@ -72,7 +72,7 @@ func _ready():
 		band = MouseTricks.make_band(sprite)
 		sprite.add_child(band)
 		if entry_kind == "":
-			MouseTricks.announce(source_name())   # set-piece entries take a bar or more: when they land
+			announce_trick()   # set-piece entries take a bar or more: when they land
 
 
 # MICE THAT LEARN (MouseTricks): this mouse knows its second trick and wears the red headband. Set before
@@ -81,8 +81,18 @@ var trained: bool = false
 var band: Sprite2D
 
 
-# A trained mouse's little pop-up ("PSYCH!").
+# The banner that says what the headband means, as the mouse comes in (splitters: later, see there).
+func announce_trick() -> void:
+	MouseTricks.announce(source_name())
+
+
+# A trained mouse's little pop-up ("PSYCH!"). A whole group at once says it once.
+static var _said: Dictionary = {}   # text -> the frame it was last said in
+
 func _say(text: String) -> void:
+	if _said.get(text, -1) == Engine.get_process_frames():
+		return
+	_said[text] = Engine.get_process_frames()
 	var label = Label.new()
 	label.text = text
 	label.add_theme_font_size_override("font_size", 20)
@@ -159,7 +169,7 @@ func _on_conductor_beat(n: int):
 		return
 	beats_alive += 1
 	if beats_alive == 1 and trained and entry_kind != "":
-		MouseTricks.announce(source_name())
+		announce_trick()
 	if beats_alive == 1 and entry_kind != "":
 		telegraph()   # after a set-piece entry the first beat is always a warning, never a shot
 		return
