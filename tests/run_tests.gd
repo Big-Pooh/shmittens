@@ -257,6 +257,7 @@ func _run():
 	await _focus_pause_tests()
 	await _trained_mice_tests()
 	await _fresh_start_tests()
+	await _paused_combo_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -8522,3 +8523,112 @@ func _fresh_start_tests():
 		game.set(key, keep[key])
 	game.ranks.clear()
 	await _start_main()
+
+
+# Backlog 34: in a safe phase (cleared card, treat card, interlude) the combo is paused both ways, FEVER
+# waits, and the HUD says so. The way back into the fight costs nothing either.
+func _paused_combo_tests():
+	var conductor = root.get_node("Conductor")
+	var J = conductor.Judgement
+	await _start_main()
+	var runner = main.level_runner
+	var spb: float = conductor.seconds_per_beat
+	var rewards: Array = []
+	var on_reward = func(kind): rewards.append(kind)
+	game.reward.connect(on_reward)
+	var overs: Array = []
+	var on_fever = func(on): overs.append(on)
+	game.fever_changed.connect(on_fever)
+
+	# --- a cleared planet with a combo one hit short of a battery, and half a FEVER left
+	runner.interludes_enabled = true
+	runner.level_index = 0
+	runner.state = runner.State.CLEARED
+	runner.bars_to_wait = 1
+	game.overdrive = 0
+	game.mech_parts = 0
+	game.combo = game.BATTERY_EVERY * 2 - 1
+	game.fever_beats = 5
+	game._fever_rest = 7
+	game._set_yarn_hits(9)
+	runner._on_bar(0)
+	check(runner.state == runner.State.INTERLUDE and game.combo_paused() and conductor.get_layers() == 2, "34: the interlude pauses the combo and plays calm music")
+	var combo: int = game.combo
+	var judged: Array = []
+	var on_judged = func(j): judged.append(j)
+	game.judged.connect(on_judged)
+	for k in 120:   # mashing: hits on 2 of 3 taps
+		conductor.time_override = (500 + k * 0.25) * spb
+		game.register_judgement([J.GOOD, J.PERFECT, J.MISS][k % 3])
+	check(game.combo == combo and game.yarn_hits == 9, "34: mashing neither builds nor breaks it (%d)" % game.combo)
+	check(rewards.is_empty() and game.overdrive == 0 and game.mech_parts == 0 and overs.is_empty(), "34: ...and pays no battery, yarn, overdrive, mech part or FEVER (%s)" % [rewards])
+	check(judged.size() == 120, "34: every tap still gets its PERFECT, GOOD or miss")
+	check(conductor.get_layers() == 2, "34: ...and the music stays calm")
+	for i in 32:
+		game._on_beat(i)
+	check(game.fever_beats == 5 and game._fever_rest == 7 and overs.is_empty(), "34: FEVER waits for the whole interlude (%d beats left)" % game.fever_beats)
+
+	# --- the HUD says why the counter stands still
+	main.hud._update_combo_safe()
+	check(main.hud.combo_label.visible and main.hud.combo_label.text.ends_with("PAUSED") and "COMBO %d" % combo in main.hud.combo_label.text, "34: the HUD shows the combo as paused (%s)" % main.hud.combo_label.text)
+	game.drawing = true
+	main.hud._update_combo_safe()
+	check(main.hud.combo_label.text.ends_with("PAUSED"), "34: ...also while drawing a spell")
+	game.drawing = false
+	for text in load("res://scenes/levels/interlude.gd").SUBTITLES.values():
+		check("combo is paused" in text, "34: the interlude's text says so too")
+
+	# --- the next planet's intro: 12 beats without a mouse
+	runner.bars_to_wait = 1
+	conductor.time_override = 0.0
+	runner._on_bar(0)
+	check(runner.state == runner.State.INTRO and not game.combo_paused() and conductor.get_layers() == 4, "34: the next planet's intro resumes it, with the music FEVER has")
+	game.register_judgement(J.MISS)
+	check(game.combo == combo, "34: a last careless tap doesn't cost the combo")
+	main.hud._update_combo_safe()
+	check(main.hud.combo_label.text.ends_with("KEPT"), "34: ...and the HUD says KEPT (%s)" % main.hud.combo_label.text)
+	check(not main.hud.tips_asked.has("cast_grace"), "34: ...without the tip about spells")
+	for i in runner.INTRO_BARS * 4:
+		game._on_beat(i)
+	check(game.in_cast_grace() and game.fever_beats == 5, "34: both last until GO")
+	game.set_wave(1)
+	game.set_dancing(false)
+	game._on_beat(12)
+	check(not game.in_cast_grace() and game.fever_beats == 4 and game._fever_rest == 6, "34: from wave 1 on everything runs again")
+	conductor.time_override = 900 * spb
+	game.register_judgement(J.GOOD)
+	check(game.combo == combo + 1 and rewards == ["battery"], "34: the next hit goes on where the combo was, battery included")
+	game.register_judgement(J.MISS)
+	check(game.combo == 0, "34: and a miss breaks it again")
+
+	# --- a dance break between waves is no rest for FEVER, and hits count there as before
+	game.fever_beats = 3
+	game.set_dancing(true)
+	game._on_beat(20)
+	check(game.fever_beats == 2, "34: FEVER runs on in a dance break between waves")
+	game.register_judgement(J.GOOD)
+	check(game.combo == 1, "34: ...and the combo grows there")
+	game.set_dancing(false)
+
+	# --- a new game's first intro is not a way out of a safe phase
+	runner.stop()
+	game.reset()
+	runner.start_level(0)
+	check(not game.in_cast_grace(), "34: a new game's first intro has no grace")
+	runner.stop()
+
+	# --- the treat card of a run waits as long as you like
+	game.reward.disconnect(on_reward)
+	game.fever_changed.disconnect(on_fever)
+	game.judged.disconnect(on_judged)
+	conductor.time_override = -1.0
+	await _start_run(1)
+	check(game.combo_paused(), "34: the treat card pauses the combo")
+	for k in 60:
+		game.register_judgement(J.PERFECT)
+	check(game.combo == 0 and game.overdrive == 0 and main.hud.combo_label.text != "" and not main.hud.combo_label.visible, "34: no combo from mashing at the treat card")
+	game.end_run()
+	game.run = null
+	await _clear_world()
+	await _start_main()
+

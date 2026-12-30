@@ -79,7 +79,7 @@ func _in_beam(p: Vector2, margin: float) -> bool:
 func _end():
 	if Game.overdrive == 2:
 		Game.set_overdrive(0)
-	Conductor.set_layers(Game.multiplier() + 1)
+	Conductor.set_layers(Game.music_layers())
 	queue_free()
 
 

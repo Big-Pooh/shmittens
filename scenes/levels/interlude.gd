@@ -17,9 +17,9 @@ const TITLES = {
 	"laundry": "SPACE LAUNDRY DAY!",
 }
 const SUBTITLES = {
-	"cheese": "A cheese wheel storm! Shoot them for cheese. (Nothing can hurt you - take a breather)",
-	"conga": "Sho's goons are on their night off. Pop the party animals! (Nothing can hurt you)",
-	"laundry": "Someone's laundry escaped their ship. Pop the socks! (Nothing can hurt you)",
+	"cheese": "A cheese wheel storm! Shoot them for cheese.\n(Take a breather: nothing can hurt you, and your combo is paused)",
+	"conga": "Sho's goons are on their night off. Pop the party animals!\n(Take a breather: nothing can hurt you, and your combo is paused)",
+	"laundry": "Someone's laundry escaped their ship. Pop the socks!\n(Take a breather: nothing can hurt you, and your combo is paused)",
 }
 const ALL_BONUS = 5000
 const CHEESE_WHEEL = preload("res://Art/Generated/cheese_wheel.png")

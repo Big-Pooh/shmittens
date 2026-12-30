@@ -85,24 +85,27 @@ func start_level(index: int, resume_wave: int = 0):
 	level_seconds = 0.0
 	checkpoint_gun = Game.gun_level
 	bars_to_wait = RETRY_INTRO_BARS if from_wave > 0 else INTRO_BARS
+	var was_safe: bool = Game.safe_phase
+	_set_safe(false)
 	Game.set_level(level_index, level().waves.size(), from_wave > 0)
 	if Game.run:
 		Game.start_run_planet()
 	if Conductor.track == level().track and Conductor.playing and Game.run == null:   # (a run's first planet: from the top)
-		Conductor.set_layers(Game.multiplier() + 1)   # the interlude already plays this planet's song
+		Conductor.set_layers(Game.music_layers())   # the interlude already plays this planet's song
 	else:
-		Conductor.play(level().track, Game.multiplier() + 1)
-	if Game.run:
-		Game.start_cast_grace()   # the next song has its own tempo: a miss while finding it keeps the combo
+		Conductor.play(level().track, Game.music_layers())
+	if was_safe:
+		# the combo was paused until now: whoever tapped away at ease (or needs to find the next song's
+		# tempo) doesn't lose it on the first miss of the intro. Up to the first beat of wave 1.
+		Game.start_cast_grace(INTRO_BARS * Conductor.BEATS_PER_BAR)
 	Game.set_dancing(true)
-	_set_safe(false)
 	for shot in get_tree().get_nodes_in_group("enemy_shots") if is_inside_tree() else []:
 		shot.queue_free()   # nothing left over from the last fight
 	level_started.emit(level_index)
 
 
 # SAFE PHASE (v0.12 playtest: "you can die in between levels"): the cleared card and the
-# interlude - the cat can't be hit, leftover bullets vanish, the combo is frozen.
+# interlude - the cat can't be hit, leftover bullets vanish, the combo is paused (Game.combo_paused).
 func _set_safe(on: bool):
 	Game.safe_phase = on
 	if on and is_inside_tree():

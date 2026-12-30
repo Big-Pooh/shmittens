@@ -42,7 +42,7 @@ const BATTERY_EVERY = 24
 # per beat. Before, yarn needed 32 hits IN A ROW: with honest combos (PR #5) only near-perfect
 # players earned it. A player who never misses gets yarn as before (a double tap counts once).
 # Deaths don't touch it (the gun level is their cost), a game over empties it, and nothing counts in
-# a safe phase (between planets / interludes: free taps there would be a free gun level).
+# a safe phase (see combo_paused).
 const YARN_EVERY = 32
 const YARN_MISS_COST = 4
 const NO_BEAT = -1000000
@@ -207,9 +207,9 @@ var level_below_hard: bool = false
 var level_spells = {}   # CIRCLE spell: every pickup flies to the cat until play_time > this
 var wave = 0
 var combo = 0
-# v0.12 playtest: "I lose my combo after a spell" -> misses can't break the combo while drawing,
-# during the CAST GRACE after a cast, or in a SAFE PHASE (level intro, cleared card, interlude),
-# where the cat is also invulnerable.
+# v0.12 playtest: "I lose my combo after a spell" -> misses can't break the combo while drawing
+# or during the CAST GRACE after a cast. In a SAFE PHASE (cleared card, treat card, interlude), where
+# the cat is also invulnerable, it is PAUSED both ways (see combo_paused).
 # Owner playtest 2026-11-30 ("casting a spell makes you lose your combo", again): the grace was
 # 1.2 real seconds (under 2 beats at 92 BPM), too short to bring the hand back and find the beat.
 # It is now counted in BEATS (Conductor.beat signals, so it pauses with the game and carries
@@ -958,12 +958,15 @@ func register_judgement(judgement: int):
 		level_perfects += 1
 	if judgement == Conductor.Judgement.PERFECT:
 		track("perfects")
+	if combo_paused():
+		judged.emit(judgement)
+		return
 	if judgement == Conductor.Judgement.MISS:
 		if combo_protected():
 			combo_grace_hits = 0   # a miss while searching: the "back on the beat" count restarts
 			_combo_grace_hit_beat = -1
 			judged.emit(judgement)
-			return   # combo frozen (drawing / cast grace / safe phase)
+			return   # combo kept (drawing / cast grace)
 		if _steady_paws():
 			_steadied = true   # the popup says "miss (kept)", like every other protected miss
 			judged.emit(judgement)
@@ -973,9 +976,6 @@ func register_judgement(judgement: int):
 			track("combo_break_miss")
 		combo = 0
 		_charge_yarn_miss()
-	elif safe_phase and run is BossRush:
-		judged.emit(judgement)   # the rest is off the clock: no combo to build there for the next boss
-		return
 	else:
 		_count_grace_hit()
 		_count_yarn_hit()
@@ -992,7 +992,7 @@ func register_judgement(judgement: int):
 			track("overdrives_earned")
 	judged.emit(judgement)
 	combo_changed.emit(combo, multiplier())
-	Conductor.set_layers(4 if is_fever() else multiplier() + 1)
+	Conductor.set_layers(music_layers())
 
 
 # QUICK FEVER (a treat): twice as often, with a rest in between so FEVER never becomes permanent.
@@ -1090,8 +1090,6 @@ func _count_grace_hit():
 
 
 func _count_yarn_hit() -> void:
-	if safe_phase:
-		return
 	var beat_index = int(round(Conductor.beat_position()))
 	if beat_index == _yarn_hit_beat:
 		return   # a double tap around one beat counts once
@@ -1130,6 +1128,27 @@ var _steadied: bool = false
 
 func combo_protected() -> bool:
 	return drawing or safe_phase or in_cast_grace() or _steadied
+
+
+# In a safe phase nothing can break the combo, so nothing may build it either: 8 bars of mashing in an
+# interlude were worth 100 combo, 4 batteries and an overdrive (audit 2026-12-27, finding 4). Taps still
+# shoot, pop and score. The yarn count and the music's layers rest with it.
+func combo_paused() -> bool:
+	return safe_phase
+
+
+# FEVER doesn't run out while the combo is paused, nor in the planet intro after it (12 beats without
+# a mouse, longer than a whole FEVER): what was left of it is there when wave 1 comes.
+func fever_waits() -> bool:
+	return combo_paused() or (dancing and wave == 0)
+
+
+# The music's layers for this combo: drums + bass, one more per multiplier tier, all of them in FEVER.
+# Calm while the combo is paused.
+func music_layers() -> int:
+	if combo_paused():
+		return 2
+	return 4 if is_fever() else multiplier() + 1
 
 
 func reset_combo():
@@ -1540,13 +1559,14 @@ func _on_beat(_n: int):
 		combo_grace_beats -= 1
 		if combo_grace_beats == 0:
 			end_cast_grace()
+	if fever_waits():
+		return
 	_fever_rest = maxi(_fever_rest - 1, 0)
 	if fever_beats > 0:
 		fever_beats -= 1
 		if fever_beats == 0:
 			fever_changed.emit(false)
-			if run == null or not safe_phase:   # (the treat card keeps its calm music)
-				Conductor.set_layers(multiplier() + 1)
+			Conductor.set_layers(music_layers())
 
 
 func set_wave(value: int):
@@ -1574,7 +1594,7 @@ func lose_life() -> int:
 		track("combo_halved_hit_cast")
 		combo = int(combo * CAST_HIT_COMBO_KEEP)
 		combo_changed.emit(combo, multiplier())
-		Conductor.set_layers(4 if is_fever() else multiplier() + 1)
+		Conductor.set_layers(music_layers())
 	else:
 		if combo > 0:
 			track("combo_break_hit")

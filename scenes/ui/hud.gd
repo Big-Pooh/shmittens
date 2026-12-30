@@ -82,7 +82,7 @@ func _ready():
 		if combo >= 10 and Game.level >= 1:
 			ask_tip("companions"))
 	Game.judged.connect(func(judgement):
-		if judgement == Conductor.Judgement.MISS and Game.in_cast_grace() and Game.combo > 0:
+		if judgement == Conductor.Judgement.MISS and Game.in_cast_grace() and Game.combo > 0 and Game.wave != 0:   # (a planet's intro has one without a spell)
 			ask_tip("cast_grace"))
 	Game.mech_parts_changed.connect(func(parts):
 		if parts > 0:
@@ -479,18 +479,24 @@ func _on_combo(combo: int, multiplier: int):
 # ("SAFE" read as "bullets can't hurt me"; the cat can still be hit.)
 const COMBO_KEPT_TEXT = "   KEPT"
 const COMBO_KEPT_COLOR = Color(0.65, 0.85, 1)
-var combo_safe_shown = false
+# In a safe phase hits don't build it either: a counter that stands still without a word looks broken.
+const COMBO_PAUSED_TEXT = "   PAUSED"
+var combo_note: String = ""   # the one shown now
 
-func _combo_kept() -> bool:
-	return Game.combo > 0 and Game.combo_protected() and not Game.safe_phase
+func _combo_note() -> String:
+	if Game.combo == 0:
+		return ""
+	if Game.combo_paused():
+		return COMBO_PAUSED_TEXT
+	return COMBO_KEPT_TEXT if Game.combo_protected() else ""
 
 
 func _set_combo_text(combo: int, multiplier: int):
-	combo_safe_shown = _combo_kept()
+	combo_note = _combo_note()
 	combo_label.visible = combo > 0
-	combo_label.text = "COMBO %d   x%d" % [combo, multiplier] + ("   FEVER!" if Game.is_fever() else "") + (COMBO_KEPT_TEXT if combo_safe_shown else "")
+	combo_label.text = "COMBO %d   x%d" % [combo, multiplier] + ("   FEVER!" if Game.is_fever() else "") + combo_note
 	var color = Color(0.6, 1, 0.7)
-	if combo_safe_shown:
+	if combo_note != "":
 		color = COMBO_KEPT_COLOR
 	elif Game.is_fever():
 		color = Color(1, 0.75, 0.2)
@@ -498,9 +504,9 @@ func _set_combo_text(combo: int, multiplier: int):
 
 
 func _update_combo_safe():
-	if _combo_kept() != combo_safe_shown:
+	if _combo_note() != combo_note:
 		_set_combo_text(Game.combo, Game.multiplier())
-		if combo_safe_shown:   # a small pulse when the combo becomes protected
+		if combo_note != "":   # a small pulse when the combo becomes protected or paused
 			combo_label.scale = Vector2.ONE * 1.15
 			create_tween().tween_property(combo_label, "scale", Vector2.ONE, 0.12)
 
