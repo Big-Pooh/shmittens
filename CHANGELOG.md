@@ -1,5 +1,6 @@
 # Changelog
 ## Unreleased
+- **The web demo opens sooner:** it used to download the music of planets 5-8 too, which the demo can't play. Without it the download is about a third smaller. Nothing you can play in the demo sounds different, and the full game keeps all its music, in the browser too.
 - **A second cat: ECHO!** Clear planet 2, then pick her with the arrows next to the cat on the title screen:
   - tap **on the beat** and her **shadow** stays where she stood. One beat later it shoots the same shot again, at your cursor;
   - her own shots are weaker than Shmitten's (65%), the shadow adds 50%: a little stronger if you keep the beat, clearly weaker if you hold SPACE;

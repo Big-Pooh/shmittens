@@ -52,6 +52,7 @@ Resume a session by reading this file and `docs/PLAN.md` only. The full history 
   - `levels.gd`: all level/wave data and formations;
   - `level_runner.gd`: intro → waves on bars → clear → next level;
   - `starfield.gd`.
+- **Export presets** (`export_presets.cfg`): `Web` is the demo (`Levels.DEMO_COUNT` planets, no music of the others), `Web full game` is everything in the browser. `_demo_music_tests` compares each with the songs it can play.
 - **Bosses:** `scenes/enemies/bosses/` (base + tank, mothership, rat_king) and `enemy_beam.gd`.
 - **Effects:** `scenes/levels/beat_fx.gd` (beat sparkles and edge glow); screen shake via `Game.shake()`, applied in `main.gd`.
 - **Simulation:** `tests/persona_bot.gd`, `tests/playthrough.gd`, `tools/montecarlo.py`.
