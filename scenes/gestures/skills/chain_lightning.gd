@@ -114,13 +114,17 @@ func _strike_chain():
 func _nearest(candidates: Array, to: Vector2, max_distance: float):
 	var best = null
 	var best_distance = max_distance
+	var courier = null   # only if there is no mouse in reach
 	for enemy in candidates:
-		if enemy is CheeseCourier and candidates.size() > 1:
-			continue   # mice first
+		if enemy is CheeseCourier:
+			courier = enemy
+			continue
 		var d = enemy.global_position.distance_to(to)
 		if d < best_distance:
 			best = enemy
 			best_distance = d
+	if best == null and courier and courier.global_position.distance_to(to) < max_distance:
+		return courier
 	return best
 
 

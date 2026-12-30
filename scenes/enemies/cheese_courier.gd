@@ -8,7 +8,8 @@ class_name CheeseCourier
 # CARGO cheeses, and on the next beat it hops to the spot it has marked: chase it. The last cheese cracks
 # it open: a battery and JACKPOT points. After STAY_BEATS beats, or when a boss comes, it flies off with
 # what it has left; what you knocked out is yours.
-#   - one tap = one cheese, however many fish or pellets it throws and whenever they arrive (tapped());
+#   - one beat = one cheese, however fast you tap, however many fish or pellets a tap throws and whenever
+#     they arrive (tapped());
 #   - off-beat and held shots fly straight through, so it never shields the mice behind it;
 #   - a spell, the overdrive beam, the saber or a ball of yarn knocks out one per hop. A spell's cheese is
 #     lost: a spell must never pay back more than it cost, and the last cheese is worth a battery.
@@ -42,7 +43,7 @@ var hopped_at: int = 0            # beats_alive of the latest hop
 var knocked_at: float = -INF      # song position (beats) of the latest knock
 var nags: int = 0
 var _nagged_at: int = -100
-var _used_taps: Dictionary = {}   # PlayerShot.tap of the taps that knocked out a cheese
+var _used_taps: Dictionary = {}   # PlayerShot.tap: the beats whose tap knocked out a cheese
 var _marked: bool = false         # the next spot is shown
 var _hop: Tween
 
@@ -131,6 +132,8 @@ func next_spot() -> Vector2:
 
 
 func _hop_on() -> void:
+	if hop_due:
+		knocked_at = Conductor.beat_position()   # the beam, still on this spot, waits until it is gone
 	hop_due = false
 	_marked = false
 	hopped_at = beats_alive

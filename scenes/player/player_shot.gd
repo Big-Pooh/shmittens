@@ -30,7 +30,7 @@ var velocity: Vector2
 var damage = 1.0
 var judgement = -1   # Conductor.Judgement for clicked shots, -1 for auto-fire
 var spent = false
-var tap: int = 0     # the frame it was fired in: everything one tap throws has the same (CheeseCourier)
+var tap: int = 0     # the beat its tap was for: everything one tap throws has the same (CheeseCourier)
 # A fish thrown by FISH BOWL (a ZOOMIES RUN treat): plates don't stop it and a boss takes its full damage,
 # but it is no on-beat hit: a shield's worth of them must not break a boss's armour or pay in cheese (QA).
 var from_bowl: bool = false
@@ -48,7 +48,7 @@ static func create(at: Vector2, direction: Vector2, dmg: float = 1.0, judged: in
 	shot.rotation = direction.angle()
 	shot.damage = dmg
 	shot.judgement = judged
-	shot.tap = Engine.get_process_frames()
+	shot.tap = roundi(Conductor.beat_position())   # (as the yarn count does)
 	if Game.is_fever():
 		shot.pierce = true
 		shot.damage *= Game.FEVER_DAMAGE

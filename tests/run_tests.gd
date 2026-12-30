@@ -8808,6 +8808,11 @@ func _cheese_courier_tests():
 	beat_fish.free()
 	courier._used_taps.clear()
 
+	# --- mashing: two taps for one beat share a number, two for neighbouring beats don't
+	var number = func(beat): conductor.time_override = beat * 0.5; var s = PlayerShot.create(Vector2.ZERO, Vector2.RIGHT, 1.0, J.GOOD); var t = s.tap; s.free(); return t
+	check(number.call(7.8) == number.call(8.2) and number.call(8.4) != number.call(8.6), "4: a beat's taps count once, a late one and the next beat's early one twice")
+	conductor.time_override = 0.0
+
 	# --- on the beat: one cheese per tap, whenever its shots arrive, then it hops
 	var before: int = game.score
 	main.add_child(PlayerShot.create(Courier.SPOTS[0] - Vector2(150, 0), Vector2.RIGHT, 1.0, J.GOOD, PlayerShot.Kind.LASER))
@@ -8865,6 +8870,9 @@ func _cheese_courier_tests():
 	courier.take_hit(9.0, Vector2.RIGHT, J.PERFECT)
 	check(courier.cargo.size() == 4, "4: the overdrive beam gets none before the next hop")
 	courier._on_conductor_beat(5)
+	courier.take_hit(9.0, Vector2.RIGHT, J.PERFECT)
+	check(courier.cargo.size() == 4, "4: ...nor while it hops")
+	conductor.time_override = 10.9
 	courier.take_hit(9.0, Vector2.RIGHT, -1)
 	check(courier.cargo.size() == 4, "4: Kiwi's wave gets none")
 	courier.take_hit(9.0, Vector2.RIGHT, J.PERFECT)
@@ -8882,6 +8890,9 @@ func _cheese_courier_tests():
 	await frames(1)
 	var bolt = ChainLightning.new()
 	check(bolt._nearest([courier, mouse], courier.position, 500.0) == mouse and bolt._nearest([courier], courier.position, 500.0) == courier, "4: lightning goes for mice first")
+	mouse.position += Vector2(700, 0)
+	check(bolt._nearest([courier, mouse], courier.position, 500.0) == courier, "4: ...but not past the courier for one out of reach")
+	mouse.position -= Vector2(700, 0)
 	bolt.free()
 	check(main.companions._nearest(courier.position) == mouse, "4: companions leave it alone")
 	mouse.queue_free()
