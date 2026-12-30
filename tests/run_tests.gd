@@ -8657,8 +8657,14 @@ func _paused_combo_tests():
 	check(runner.state == runner.State.CLEARED and conductor.get_layers() == 2 and game.combo_paused(), "34: the planet-clear card pauses the combo and the music calms down")
 	runner.stop()
 	check(not game.combo_paused(), "34: nothing stays paused when a game is left")
+	runner._set_safe(true)
+	game.reset()
+	check(not game.combo_paused(), "34: ...also when the next one begins without a stop (the tutorial)")
 
 	# --- BOSS RUSH: from one boss to the landing of the next
+	var tips: Dictionary = game.tips_seen.duplicate()
+	for tip in ["spell_cards", "weakness"]:
+		game.tips_seen[tip] = true   # (an unseen one makes the WARNING a bar longer)
 	await _start_rush(4)
 	runner = main.level_runner
 	game.combo = 30
@@ -8669,6 +8675,7 @@ func _paused_combo_tests():
 		game._on_beat(i)
 	_bars(runner.BOSS_INTRO_BARS)
 	check(runner.state == runner.State.BOSS and not game.combo_paused() and game.combo == 30 and game.fever_beats == 6 and game.in_cast_grace(), "34: ...and FEVER is there when the boss comes")
+	game.tips_seen = tips
 
 	await _start_run(1)
 	check(game.combo_paused(), "34: the treat card pauses the combo")
