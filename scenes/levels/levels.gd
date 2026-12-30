@@ -335,8 +335,9 @@ const ARC_SPREAD = 0.9        # radians either side of straight left
 const PINCER_Y = 210.0        # rows at mid-screen +/- this
 const DEFAULT_RIGHT_X = 1180.0
 const SPAWN_X = 1380.0
-# The demo build (every web release) is world 1. The Web preset leaves the other planets' music out
-# (exclude_filter in export_presets.cfg): change both together. _demo_music_tests compares them.
+# The demo (export feature "demo", the Web preset) is world 1. That preset leaves the other planets'
+# music out (exclude_filter in export_presets.cfg): change both together, _demo_music_tests compares them.
+# The whole game for the browser is the preset "Web full game": don't make it by editing Web.
 const DEMO_COUNT = 4
 
 

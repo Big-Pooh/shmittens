@@ -9347,60 +9347,64 @@ func _cat_tests():
 
 
 # ---------------------------------------------------------------- backlog 36: a smaller web demo
-# The Web export leaves out the music of the planets the demo doesn't have. A song that is missing
-# plays as silence, without an error, so every mode's songs are compared with what the export keeps.
+# The demo's export leaves out the music of the planets it doesn't have. A missing song is only silence
+# and a line in the console, so what each export keeps is compared with what that build can play.
 func _demo_music_tests():
-	const MUSIC = "Audio/Music/"
+	const MUSIC = "res://Audio/Music/"
+	var layers = root.get_node("Conductor").LAYERS
+	var files_of = func(songs):
+		var files = []
+		for song in songs:
+			for layer in layers:
+				files.append("%s%s_%s.wav" % [MUSIC, song, layer])
+		files.sort()
+		return files
+	var songs_of = func(planets):
+		var songs = {}
+		for level in planets:
+			songs[level.track] = true
+			songs[level.boss_track] = true
+		return songs.keys()
+	var music = Array(DirAccess.get_files_at(MUSIC)).filter(func(f): return f.ends_with(".wav")).map(func(f): return MUSIC + f)
+	music.sort()
+	check(music == files_of.call(songs_of.call(Levels.LEVELS)), "36: every planet and boss has its song, in four layers")
+
+	var demo_songs = songs_of.call(Levels.LEVELS.slice(0, Levels.DEMO_COUNT))
 	var presets = ConfigFile.new()
 	check(presets.load("res://export_presets.cfg") == OK, "36: the export presets can be read")
-	var files = Array(DirAccess.get_files_at("res://" + MUSIC)).filter(func(f): return f.ends_with(".wav"))
-	# what an export keeps of a list of files (Godot also tries each pattern on the path with res://)
-	var kept = func(preset, paths):
-		var patterns = Array(presets.get_value(preset, "exclude_filter").split(",")).map(func(p): return p.strip_edges())
-		return paths.filter(func(path): return not patterns.any(func(p): return path.matchn(p) or ("res://" + path).matchn(p)))
-	var web = "preset.0"
-	check(presets.get_value(web, "name") == "Web" and presets.get_value(web, "custom_features") == "demo", "36: the Web export is the demo")
-	var music = files.map(func(f): return MUSIC + f)
-	var in_web = kept.call(web, music)
+	var builds = {}
+	for section in presets.get_sections():
+		if not presets.has_section_key(section, "exclude_filter"):
+			continue   # a preset's options
+		var build = presets.get_value(section, "name")
+		var demo = "demo" in presets.get_value(section, "custom_features")
+		builds[build] = demo
+		# as Godot does it: each pattern is tried with and without res://
+		var patterns = Array(presets.get_value(section, "exclude_filter").split(",")).map(func(p): return p.strip_edges())
+		var kept = func(path): return not patterns.any(func(p): return path.matchn(p) or path.trim_prefix("res://").matchn(p))
+		var has = music.filter(kept)
+		var needs = files_of.call(demo_songs) if demo else music
+		check(needs.all(func(f): return f in has), "36: %s has every song it can play (missing: %s)" % [build, needs.filter(func(f): return f not in has)])
+		check(has.all(func(f): return f in needs), "36: %s has no song it can't play (extra: %s)" % [build, has.filter(func(f): return f not in needs)])
+		check(["res://Audio/shoot.wav", "res://scenes/main.tscn", "res://scripts/music_patterns.gd"].all(kept), "36: %s has the rest of the game" % build)
+	check(builds == {"Web": true, "Web full game": false, "macOS": false, "Windows": false}, "36: only the Web preset is the demo (%s)" % builds)
 
-	# every song the demo can play
-	var songs = {"level1": true}   # title, story, tutorial and ending
-	var add = func(level):
-		songs[level.track] = true
-		songs[level.boss_track] = true
-	for track in load("res://scenes/levels/endless.gd").TRACKS:
-		songs[track] = true
-	var keep = {}
-	for key in ["unlocked_level", "planet_records", "daily_log", "demo_override", "lifetime", "achievements", "start_level", "assist", "best_scores", "best_scores_help"]:
-		var value = game.get(key)
-		keep[key] = value.duplicate(true) if value is Dictionary else value
+	# songs outside the planets: Endless, and those named in the code (title, story, tutorial, endings)
+	check(load("res://scenes/levels/endless.gd").TRACKS.all(func(t): return t in demo_songs), "36: Endless plays world 1's songs")
+	var named = RegEx.create_from_string("Conductor\\.play\\(\"(\\w+)\"")
+	var found = []
+	for script in ["res://scenes/main.gd", "res://scenes/tutorial.gd", "res://scenes/ui/title.gd", "res://scenes/ui/intro_story.gd", "res://scenes/ui/ending.gd"]:
+		var here = named.search_all(FileAccess.get_file_as_string(script)).map(func(m): return m.get_string(1))
+		check(not here.is_empty(), "36: %s names its song" % script)
+		found.append_array(here)
+	check(found.all(func(t): return t in demo_songs), "36: ...and so do the title, the story, the tutorial and the endings (%s)" % [found])
+
+	# a ZOOMIES RUN in the demo stays there, whatever the save says (the other two runs have their own tests)
+	var keep = [game.demo_override, game.unlocked_level]
 	game.demo_override = true
-	game.unlocked_level = 7   # a save from the full game opens nothing more in the demo
-	game.planet_records = {"level8": {"rank": "S"}}
-	game.daily_log = {}
-	for i in Levels.playable_count():
-		add.call(Levels.LEVELS[i])
-	for size in game.rush_sizes():
-		game.begin_rush(size)
-		game.run._levels.map(add)
-	for n in 60:
-		game.begin_run(n)
-		game.run._levels.map(add)
-		game.begin_daily(Time.get_date_string_from_unix_time(1798588800 + n * 86400))
-		game.run._levels.map(add)
+	game.unlocked_level = 7
+	game.begin_run(1)
+	check(game.run.planets.max() < Levels.DEMO_COUNT, "36: a ZOOMIES RUN in the demo visits only its planets")
 	game.end_run()
-	for key in keep:
-		game.set(key, keep[key])
-
-	var needed = []
-	for song in songs:
-		for layer in root.get_node("Conductor").LAYERS:
-			needed.append("%s%s_%s.wav" % [MUSIC, song, layer])
-	needed.sort()
-	in_web.sort()
-	check(needed.all(func(f): return f in in_web), "36: the web demo has every song it can play (missing: %s)" % [needed.filter(func(f): return f not in in_web)])
-	check(in_web == needed, "36: ...and none that it can't (extra: %s)" % [in_web.filter(func(f): return f not in needed)])
-	check(kept.call(web, ["Audio/shoot.wav", "scenes/main.tscn", "scripts/music_patterns.gd"]).size() == 3, "36: only music is left out")
-	for preset in presets.get_sections():
-		if preset != web and presets.has_section_key(preset, "exclude_filter"):
-			check(kept.call(preset, music) == music, "36: the %s game keeps all its music" % presets.get_value(preset, "name"))
+	game.demo_override = keep[0]
+	game.unlocked_level = keep[1]
