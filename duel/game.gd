@@ -428,6 +428,8 @@ func _beat_button(pressed: bool, finger: int) -> void:
 			_tap(finger)
 		elif not pressed:
 			_up(finger)
+	elif screen == "battle" and battle and not paused and not battle.can_choose():
+		return   # the power-ups are up, but not for a thumb that is still tapping the tune
 	elif pressed and ui.clock - screen_at > 0.3:
 		var main = {"title": "play", "map": "go", "story": "fight", "results": "next", "ko": "retry", "jam_over": "jam_again",
 			"ending": "map", "settings": "back", "hats": "map", "battle": "resume" if paused else "card0"}

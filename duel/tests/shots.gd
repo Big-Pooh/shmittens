@@ -1,6 +1,6 @@
 extends SceneTree
 # Real screenshots (needs a display or xvfb): OUT=dir $GODOT --rendering-driver opengl3 --audio-driver Dummy
-#   --fixed-fps 60 --resolution 1560x720 --path . -s duel/tests/shots.gd -- menus | fights | call | chorus | memory | breath | hud
+#   --fixed-fps 60 --resolution 1560x720 --path . -s duel/tests/shots.gd -- menus | fights | call | chorus | memory | breath | hud | cards
 var g
 func _initialize(): _go.call_deferred()
 func snap(n):
@@ -85,6 +85,18 @@ func _go():
 			RenderingServer.render_loop_enabled = on   # much faster; needs --fixed-fps
 			if on and f % 25 == 0: shot += 1; await snap("memory_p%d_%05d_%s" % [g.planet + 1, f, b.turn])
 		RenderingServer.render_loop_enabled = true
+	if "cards" in what:   # the power-ups after the mice, for a player on a phone: still dark, opening, open, taken (PLANET=1-8)
+		g.planet = maxi(int(OS.get_environment("PLANET")), 1) - 1; g.touch = true
+		g.bot = {"sd": 0.0, "miss": 0.0, "dodge": 1.0, "seed": 4}
+		g.fight("planet")
+		var b = g.battle
+		RenderingServer.render_loop_enabled = false   # much faster; needs --fixed-fps
+		while not b.choosing: await physics_frame
+		RenderingServer.render_loop_enabled = true
+		b.bot = {}
+		for at in [-1.6, -0.8, -0.1, 0.06, 0.3, 1.0]:
+			await b.until(b.cards_open + at); await snap("cards_p%d_%+.2f" % [g.planet + 1, at])
+		b.choose(1); await wait(20); await snap("cards_p%d_taken" % (g.planet + 1))
 	if "breath" in what:   # mashing: the warning, out of breath, and the tips it leads to
 		for job in [[4, "planet"], [5, "planet"], [0, "lesson"]]:
 			g.planet = job[0]; g.bot = {"sd": 0.0, "miss": 0.0, "dodge": 1.0, "seed": 4, "mash": 7.0}
