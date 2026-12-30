@@ -3044,3 +3044,42 @@ The noob bot makes 23-36% PERFECT taps: B or C. The play itself is unchanged: 12
 **Tests:** 1676 passing (25 more than phase 62's 1651).
 
 **Not proven:** the thresholds come from bots. What share of PERFECT taps the owner makes, and whether an A feels earned, is for a playtest.
+
+## Phase 64: ECHO, a second playable cat, backlog item 14 slice 1 (auto-iteration loop, branch `auto/2026-12-30-1657-second-cat`)
+**Item:** new content (the last run was a fix). No new owner comments. The started items were waiting: item 2 for item 20, item 4 for a human playtest.
+
+**Step 0 of this run:** no open loop PRs, nothing to merge.
+
+**Change:**
+- Cats are data: `scripts/cats.gd` (name, text, sheet, damage of her own shots, echo share, unlock). `Game.cat` is the choice, saved; `Game.cat_data()` the cat in play (the tutorial is always Shmitten's). Lives, portraits, maps, intro and ending show her.
+- **ECHO** (clear planet 2): an on-beat tap leaves a shadow where she stood (`shadow_cat.gd`). On the beat after the tap's own, on the Conductor's beat signal, it fires the same shot again toward where the player aims by then. Her own shots do 65%, the echo 50%.
+- Only the tap is an on-beat hit. An echo cracks no beat armour, erases no bullets, takes no cheese from the courier, and a mouse it pops drops one cheese. It gets past plates, and hurts beat armour only if the tap was PERFECT. One shadow a beat; none in the mech, off the beat or from held fire.
+- A picker beside the title's cat (`cat_picker.gd`): hidden until planet 1 is cleared, a dark shape until planet 2 is.
+- `gun.gd`: `fire()` split into `_volley()`, so cat and shadow share it. BOSS RUSH times are kept per cat (Shmitten's keys are unchanged).
+- Her sheet is Shmitten's with the colours swapped (`tools/gen_cats.py`).
+- Bots: `tests/playthrough.gd ... cat=echo`, `tools/montecarlo.py --cat echo`.
+
+**Bot playthroughs** (NORMAL, full games, 4 seeds each), Shmitten on main → Echo on the branch:
+
+| Bot | Deaths a planet | Game overs a run | Planet bosses beaten | Boss seconds a planet | Minutes a planet |
+|---|---|---|---|---|---|
+| noob | 4.88 → 4.75 | 7.75 → 7.25 | 11% → 18% | 105 → 105 | 7.5 → 7.5 |
+| average | 1.66 → 1.69 | 2.50 → 2.25 | 88% → 100% | 84 → 75 | 5.2 → 4.9 |
+| speedrunner | 0.03 → 0.00 | 0 → 0 | 100% → 100% | 25 → 23 | 2.2 → 2.2 |
+
+Shmitten herself, main → branch: 12 of 12 bot runs identical
+
+**Reviewer panel** (6 independent agents on the first version, qa-bug-hunter again on the rework; QA said ship, five said fix first):
+- senior-game-designer, qa-bug-hunter, rhythm-specialist: while a spell was drawn the shadow shot at the pen. It now keeps the aim from before the stroke.
+- first-time-player: the purple echoes looked like enemy bullets; now they are the weapon's own shots, see-through. Texts too long or unclear; rewritten. Holding SPACE as Echo gets a one-time hint to tap.
+- senior-game-designer: her pale fur looked like a mouse's; now midnight blue. Arrow focus for keyboards.
+- first-time-player: SPACE after a click on an arrow pressed the arrow again. Fixed.
+- game-balance: echoes doubled SPREAD's bullet erasing; they erase none now. Best times per cat in BOSS RUSH.
+- rhythm-specialist: "CRIT!" on echoes, a second ring next to the cat's own, a GOOD shadow that kept a PERFECT one away. All fixed.
+- godot-code-reviewer: unlock and news were hardcoded to one cat; now data.
+- QA re-check: merge; the hold hint could come in the mech. Fixed afterwards, with a test, and not re-checked by an agent.
+- Not done: the follow-ups under item 14.
+
+**Tests:** 1725 passing (49 more than phase 63's 1676).
+
+**Not proven:** no human has played her. The designer doubts that she feels different enough with FISH and LASER; the owner should play LASER with both cats.
