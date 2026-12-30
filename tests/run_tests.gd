@@ -261,6 +261,7 @@ func _run():
 	await _paused_combo_tests()
 	await _cheese_courier_tests()
 	await _cat_tests()
+	_demo_music_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -9343,3 +9344,63 @@ func _cat_tests():
 	game.cheese = keep[6]
 	conductor.time_override = -1.0
 	await _start_main()
+
+
+# ---------------------------------------------------------------- backlog 36: a smaller web demo
+# The Web export leaves out the music of the planets the demo doesn't have. A song that is missing
+# plays as silence, without an error, so every mode's songs are compared with what the export keeps.
+func _demo_music_tests():
+	const MUSIC = "Audio/Music/"
+	var presets = ConfigFile.new()
+	check(presets.load("res://export_presets.cfg") == OK, "36: the export presets can be read")
+	var files = Array(DirAccess.get_files_at("res://" + MUSIC)).filter(func(f): return f.ends_with(".wav"))
+	# what an export keeps of a list of files (Godot also tries each pattern on the path with res://)
+	var kept = func(preset, paths):
+		var patterns = Array(presets.get_value(preset, "exclude_filter").split(",")).map(func(p): return p.strip_edges())
+		return paths.filter(func(path): return not patterns.any(func(p): return path.matchn(p) or ("res://" + path).matchn(p)))
+	var web = "preset.0"
+	check(presets.get_value(web, "name") == "Web" and presets.get_value(web, "custom_features") == "demo", "36: the Web export is the demo")
+	var music = files.map(func(f): return MUSIC + f)
+	var in_web = kept.call(web, music)
+
+	# every song the demo can play
+	var songs = {"level1": true}   # title, story, tutorial and ending
+	var add = func(level):
+		songs[level.track] = true
+		songs[level.boss_track] = true
+	for track in load("res://scenes/levels/endless.gd").TRACKS:
+		songs[track] = true
+	var keep = {}
+	for key in ["unlocked_level", "planet_records", "daily_log", "demo_override", "lifetime", "achievements", "start_level", "assist", "best_scores", "best_scores_help"]:
+		var value = game.get(key)
+		keep[key] = value.duplicate(true) if value is Dictionary else value
+	game.demo_override = true
+	game.unlocked_level = 7   # a save from the full game opens nothing more in the demo
+	game.planet_records = {"level8": {"rank": "S"}}
+	game.daily_log = {}
+	for i in Levels.playable_count():
+		add.call(Levels.LEVELS[i])
+	for size in game.rush_sizes():
+		game.begin_rush(size)
+		game.run._levels.map(add)
+	for n in 60:
+		game.begin_run(n)
+		game.run._levels.map(add)
+		game.begin_daily(Time.get_date_string_from_unix_time(1798588800 + n * 86400))
+		game.run._levels.map(add)
+	game.end_run()
+	for key in keep:
+		game.set(key, keep[key])
+
+	var needed = []
+	for song in songs:
+		for layer in root.get_node("Conductor").LAYERS:
+			needed.append("%s%s_%s.wav" % [MUSIC, song, layer])
+	needed.sort()
+	in_web.sort()
+	check(needed.all(func(f): return f in in_web), "36: the web demo has every song it can play (missing: %s)" % [needed.filter(func(f): return f not in in_web)])
+	check(in_web == needed, "36: ...and none that it can't (extra: %s)" % [in_web.filter(func(f): return f not in needed)])
+	check(kept.call(web, ["Audio/shoot.wav", "scenes/main.tscn", "scripts/music_patterns.gd"]).size() == 3, "36: only music is left out")
+	for preset in presets.get_sections():
+		if preset != web and presets.has_section_key(preset, "exclude_filter"):
+			check(kept.call(preset, music) == music, "36: the %s game keeps all its music" % presets.get_value(preset, "name"))
