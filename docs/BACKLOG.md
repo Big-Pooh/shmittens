@@ -181,9 +181,18 @@ E. `owner-only` decisions from PR #3: click-rate limit (input change), whether c
 
 ## 1. Variety and escalation (owner verdict)
 1. `done (PR #2, merged 2026-11-29, not yet released)` **Planet twists:** give each of the 8 planets one signature rule change that appears from wave 3 (for example a current that drifts the cat on Drainia, double-time bars on Neon Nibble, slower icy bullets on Frostwhisker). Introduce each with a one-line banner. No changes to the controls or the beat windows.
-2. `open`, slice 1 done (PR #51, AUDIT_LOG phase 58) **Mice that learn:** each enemy type gets a tier-2 attack from world 2 (planets 5–8), for example gunners fire 3-shot bursts on the off-beat, dashers feint once. The difficulty curve must stay within the persona targets in `docs/KPI.md`.
+2. `open`, slices 1 and 2 done (PR #51 phase 58, PR #PRNUM phase 60) **Mice that learn:** each enemy type gets a tier-2 attack from world 2 (planets 5–8), for example gunners fire 3-shot bursts on the off-beat, dashers feint once. The difficulty curve must stay within the persona targets in `docs/KPI.md`.
    - Slice 1 done: trained **gunners** (3 aimed shots one by one on the off-beats) and **dashers** (a feint behind dashed lines, then a second, solid line and the real charge) with a red headband, from planet 5's second half on; `scripts/mouse_tricks.gd`.
-   - **Next slice** (designer): the **shield mouse** (a GOOD hit only cracks the plate, a PERFECT breaks it; spells and steep angles work as now), then the **splitter** (its minis wait one beat after the pop, then dash at the cat). The weaver after item 20: it never shoots while the player has help.
+   - Slice 2 done: trained **shield mice** (a steel plate: a GOOD hit cracks it, a second one or a PERFECT breaks it; then no plate, and a faster march) and **splitters** (the minis aim behind a line and dash, one after the other), from planet 6's second half on.
+   - **Next slice:** the **weaver**, after item 20 (it never shoots while the player has help). Turret and bomber have no trick yet (nothing proposed).
+   - Follow-ups of slice 2 (panel, not done):
+     - Once its plate is gone, a trained shield mouse is as easy or easier than a plain one for everyone but GOOD-only players (game-balance: average with LASER 4.1 → 3.9 beats to pop, FISH 13.2 → 11.8). It could drift about 12 px a beat towards the cat's row (designer; measure).
+     - SPREAD ignores steel, so it needs no timing there: no x1.5 against a steel plate (game-balance; part of the "SPREAD is too strong" problem).
+     - Aim and dash of the minis are silent: two quiet notes in the song's key (rhythm; do it with the feint's cue below). `armor_crack` is also the sound of the cat's mech armour: pitch the plate's apart (rhythm).
+     - A small "CRACK!" on the first GOOD hit, which does no damage; the dash line fades instead of vanishing; a dark strip behind the hint text (first-time player).
+     - The minis of a wave's last splitter dash into the dance break, and into the boss's WARNING in a run (QA): intended for now, as the last one would otherwise never show its trick.
+     - "Same click" is judged by time (0.2 beats): a click id on the shots would be exact (code reviewer; would also do for item 11). At FISH Lv 5 one click at close range, aimed far off, still breaks steel in 3 of 48 probes (QA).
+     - FEVER pellets have no x1.5 against shield mice and turrets, unlike normal ones (QA, older; `player_shot.gd`): decide together with the SPREAD balance.
    - Follow-ups of slice 1 (panel, not done):
      - Trained dashers all end up on the cat's row: every second one could aim its solid line about 90 px off it, on the side she moves to (designer; measure). They also live 3 beats longer, so they are free targets for longer (game-balance: +57% on planet 8 wave 3).
      - Bullets 2 and 3 of a burst have no cue: a small squash or headband flick with each (designer). The shots as a rising 1-3-5 in the song's key, about 3 dB louder for a lone gunner; a quiet cue on the feint and the charge, which are silent (rhythm).

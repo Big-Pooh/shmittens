@@ -2886,3 +2886,46 @@ Endless, measured by game-balance on the first version (own bot, 3 seeds, 30 min
 **Tests:** 1472 passing (31 more than phase 58's 1441).
 
 **Not proven:** no real gamepad. Whether hiding the cursor on a retry sends a mouse movement that takes the aim is guarded for (movements of zero are ignored), not tried.
+
+## Phase 60: steel plates and minis that aim, backlog item 2, second slice (auto-iteration loop, branch `auto/2026-12-30-0457-tough-plates`)
+**Item:** new content (the last run was a fix). No new owner comments.
+
+**Step 0 of this run:** no open loop PRs, nothing to merge.
+
+**Why:** the owner's "the mice never get stronger". Phase 58 trained gunners and dashers; the panel then named shield mice and splitters as the next slice.
+
+**Change:**
+- **Shield mouse, trained:** a steel plate (two new pictures, `tools/gen_cute_art.py`). From the front, a GOOD hit only cracks it; a second GOOD, a PERFECT or something heavy (the ball of yarn, the mech's rifle and saber) breaks it and hits the mouse. Then there is no plate: every shot hurts, and the mouse marches 1.5x as fast (not while assisted). Spells, SPREAD and steep shots get past as before.
+- **Splitter, trained:** its minis stop beside the pop. The first aims at the cat on the first beat, behind a solid line, and dashes along it (520 px/s) on the next; the second does the same a beat later. With help: one mini, two beats of warning.
+- From planet 6's second half (wave 7 shield mice, wave 8 splitters), then in every such wave on planets 7 and 8; on planet 8 all splitters and the shield column of wave 8. Nobody from the second level of help on.
+- The splitters' banner comes at the first hit on one, not as they fly in.
+- Found on the way, older: in FEVER, SPREAD pellets pierce and were blocked by plates. Fixed.
+- `EnemyBase._say()` and `announce_trick()` for all trained mice. The bots see the minis' dash lines.
+
+**Decisions:** judgement windows, health and bullets are unchanged. The minis of a wave's last splitter may dash into the dance break: otherwise the last one would never show its trick.
+
+**Bot playthroughs** (`--runs 4`, full games): planets 1-5 identical to main in 11 of 12 runs; one speedrunner run differs from planet 3 on, where the FEVER fix can apply. Planets 6-8 alone, 8 paired seeds each (mean ± standard error), main → branch:
+
+| Bot | Planet | Deaths a run | Game overs a run | Cleared |
+|---|---|---|---|---|
+| noob | 6 | 7.5 ± 0.9 → 9.2 ± 0.9 | 1.5 → 1.9 | 8/8 → 8/8 |
+| noob | 7 | 10.6 ± 1.0 → 11.6 ± 0.9 | 2.0 → 2.4 | 8/8 → 8/8 |
+| noob | 8 | 8.0 ± 0.4 → 8.0 ± 1.1 | 1.9 → 1.6 | 8/8 → 8/8 |
+| average | 6 | 2.5 ± 0.3 → 3.2 ± 0.4 | 0.1 → 0.4 | 8/8 → 8/8 |
+| average | 7 | 3.5 ± 0.6 → 3.1 ± 0.4 | 0.5 → 0.4 | 8/8 → 8/8 |
+| average | 8 | 2.4 ± 0.4 → 2.2 ± 0.3 | 0.2 → 0.1 | 8/8 → 8/8 |
+
+Planet 6 may be a little harder: the differences there are 1.3-1.4 standard errors, and few of the deaths are by the trained kinds. The rest is within one.
+
+**Reviewer panel** (6 independent agents on the first version, qa-bug-hunter again on the fixes):
+- senior-game-designer: fix first: the splitters' banner was gone before the first pop; the SPREAD hint said "cracks shields", which now means something else; planet 8 had too few trained mice. All fixed.
+- game-balance: fix first: the angry march (2x) looked like a spike for the noob on planet 7 wave 1. Now 1.5x, and not with help; that wave in 8 paired runs: 2.6 → 2.9 deaths. Also: both minis fell for one sidestep, so the second now aims a beat later.
+- qa-bug-hunter: fix first: FEVER pellets, and a new song's first beat counted as the minis' beat of warning (90 ms instead of 571). Both fixed. Its re-check: merge.
+- first-time-player: fix first: the same banner; the steel text didn't say to tap on the beat. Fixed.
+- rhythm-specialist and godot-code-reviewer: fix first: a late GOOD and an early one on the next beat counted as one hit, mostly for players with help. Fixed, with a test.
+- The bot comparison found one more: plain minis popping beyond the right edge were removed (planet 1 changed for the speedrunner). Fixed, with a test.
+- Not done: the follow-ups under item 2.
+
+**Tests:** 1525 passing (53 more than phase 59's 1472).
+
+**Not proven:** no human has played it. By game-balance's calculation a trained shield mouse is only slower to pop for a player who hits GOOD but never PERFECT; for others it is as quick or quicker, because the plate is gone afterwards.
