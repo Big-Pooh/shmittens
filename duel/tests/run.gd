@@ -506,6 +506,12 @@ func _dodging() -> void:
 	b2._fire(Vector2(940, 290), Worlds.parse("0.......")[0])
 	b2._fire(Vector2(940, 290), Worlds.parse(".0......")[0])
 	check(not b2.bullets.any(func(s): return absf(s.v.angle_to(b2.cat_pos - Vector2(940, 290))) < 0.1), "a boss of the first worlds spares the last heart as well")
+	b2.hearts = 5
+	for level in 3:
+		b2.level = level
+		b2.bullets.clear()
+		b2._fire(Vector2(940, 290), Worlds.parse("0.......")[0])
+		check(b2.bullets.size() > 10 and b2.bullets.any(func(s): return absf(s.v.angle_to(b2.cat_pos - Vector2(940, 290))) < 0.001), "the Saucer's ring has a bullet for a cat that stands still, on level %d" % level)
 	for hits in [0, 1, 2]:   # of two notes, after a clean dodge
 		b2 = _turn("0...3...")
 		b2.hearts = 3
@@ -565,6 +571,17 @@ func _third_star() -> void:
 		var r = b._result()
 		check(r.stars == job[4], "%d%% played, %d of %d dodged, %d knock-outs: %d stars" % [int(job[0] * 100), job[1], job[2], job[3], r.stars])
 	check(b.dodged_enough({}), "numbers from before this rule are fine")
+	b = _turn("0.3.")
+	b._count_dodge()
+	check(b.stats.tunes == 0, "RAPID FIRE is over before its bullets arrive: it doesn't count")
+	for turn in ["theirs", "mine"]:
+		b = _turn("0...3...")
+		b.turn = turn
+		b.clean = false
+		b.hearts = 1
+		b._lose_heart()
+		b._count_dodge()
+		check(b.over and b.stats.tunes == (1 if turn == "theirs" else 0) and b.stats.dodged == 0, "the tune that knocks the cat out counts once (%s)" % turn)
 	# stars from before it stay
 	Save.data.stars[0] = 3
 	Save.finish(0, 2, 1)
@@ -1290,6 +1307,8 @@ func _lights() -> void:
 		check(Save.data.flops[job[0]] == job[5], "%s: %d after" % [what, Save.data.flops[job[0]]])
 		check(("trip_" + b.world.boss.trip in Save.data.told) == (job[3] != -1), "%s: forgotten how? Next time the hints are back" % what)
 		var won = job[2] == 1 and job[5] == 2
+		if falls:
+			check(b.stats.tunes == b.stats.turns + 1, "%s: the copy that beats him counts as a tune too (%d of %d)" % [what, b.stats.tunes, b.stats.turns + 1])
 		check(b.stats.medal == (1 if won else 0) and (shone > 0.0) == (won and not falls), "%s: a medal is won once, and shown" % what)
 		check((said != "") == (not dark), "%s: he says what comes next" % what)
 	# knocked out by the copy, then BACK TO THE BOSS: forgotten, or flopped with the lights on: they are on; else out again

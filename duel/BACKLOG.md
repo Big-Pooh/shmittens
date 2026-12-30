@@ -4,34 +4,34 @@ The scheduled loop takes the top open item, alternating between the two lists (l
 **What makes this game different (check every idea against it):** the mice's tune is the attack you dodge, the thing you have to learn, and then your own weapon. Dodging alone or playing back alone exists elsewhere; both halves have to matter.
 
 ## FIXES (ranked)
-1. **Three stars without dodging.** A cat that never moves but plays well is hit on every planet, yet still scrapes through planets 1-4 on its last heart, with 3 stars. Tie the third star to dodging, without taking stars from old saves. Idea: a share of ALL SENT BACK! turns (dodged and played), which the player can already see.
-2. **TINY CAT parked at the left edge** dodges 7 of 11 turns on planet 8, because slower bullets arrive after the turn. Slow them by 5%, not 15%; the same edge is too safe in RAPID FIRE.
-3. **Nothing explains the power-ups you have:** a sock is TINY CAT, cheese is NINE LIVES. List icon, name and effect on the pause screen. Say it plainly on the cards too: "Gold-star hits strike twice" (ECHO) never says that gold means PERFECT.
-4. **A lost heart just turns grey:** let it flash white and shrink for half a second, so the eye finds the row.
-5. **Attacks that ignore where the cat is:** walls and rain (planets 3, 6, 8) often leave their gap right on the cat, because the row maths of the gap (90) and the bullets (75) differ; ring and wave (planet 2) are not aimed. Put the gap one step away from the cat.
-6. **EXPERT on Neon Nibble is the hardest planet** (average bot: 3 of 5 first tries, against 80-100% elsewhere), harder than the final boss.
-7. **The daily jam is not the same for everybody:** difficulty changes hearts, timing and score. Show the difficulty with the score, or fix it to NORMAL.
-8. **iPad (4:3):** the planet and the floor stop in a hard line below the picture, and menus are not dimmed there.
-9. **Small text on phones:** version, tips and "beats a minute" and POWER SOLO are 15-23 px of 720. Nothing a player needs should be under 24. The texts on the power-up cards are 23 px, and "One missed note a turn" nearly touches the edge: shorter words, 27 px.
-10. **The last notes of a turn never reach the cat** (about the last 0.7 s; 15 of 48 on planet 6's boss). Idea from the rhythm review: let the aimed bullet land exactly 2 beats after its note, so you dodge the tune as an echo. (The boss's copy in CALL THE TUNE already stays open a beat longer for this.) More visible now: these bullets line up as yours, although you never had to dodge them.
-11. **The pink dot is pink among pink bullets.** Bigger, with a thicker white ring, and always visible in step 3 of the lesson.
-12. **Tapping every drum beat, without listening, still gets stars** (NORMAL: 2-3 on six planets, measured before stray taps counted against the stars; CHILL: 3 taps a second gets 2-3 on planet 6). Third star: also a share of PERFECTs, or tunes with fewer notes on the beat (goes well with FROM MEMORY).
-13. **200 ms late (Bluetooth) on planet 6 is never tuned in:** late taps are matched to the next note (measured, 60 turns). When a turn has as many taps as notes, pair them in order.
-14. **A held note is lost when the finger bounces on it** (20 ms up, down again). Ignore a release within 80 ms of the press.
-15. **Mashing the POWER SOLO** hits all six rings. Let a tap between rings cost the next one.
-16. **A masher needs 4-6 minutes for planets 1-4.** After three turns out of breath in a row, a big, friendly "tap ONCE" tip.
-17. **Text that is timed before a tune can come a bar early** (LAST CHORUS!, RAPID FIRE!): `_phrase` may move the start after the text was planned. `_own_intro` shows how: call `_soon()` first.
-18. **LISTEN! and BACKWARDS! come 0.4 beat late:** `_phrase` plans them for `b0 - 0.5` but only runs at `b0 - 0.12`, so their pop-in is lost too.
-19. **"STANDING OVATION! +1000" covers the cat's and the boss's faces.** Higher or smaller.
-20. **The boss's verdict after CALL THE TUNE** can hide the first BOOM of his next tune.
-21. **Frostbite's weak spot is the narrowest** (3 of 218 calls make him flop; the others 7-50) and Sho Max's the fastest (an average bot manages it half the time at 122 bpm). Watch for it in playtests; don't drop Frostbite's "skip one", or steady tapping makes 5 of 7 bosses flop.
-22. **Steady tapping at about 5 a second makes Sho (planet 4) flop in CALL THE TUNE** (measured: 3 of 4 times; it was the same before). Idea: a tap that missed its circle costs the flop.
-23. **FROM MEMORY can still be read off the bar:** his pink notes stay up for his whole turn. Let each one fade a beat after it is sung, so the ear does the work. First see how players take the melting circles.
-24. **FROM MEMORY is guessed, not measured:** the bots forget a share we made up (`ear` in `bots.py`). Ask real players how much they forget, and whether remembering gets them hit more; then tune `MELT`.
-25. **Only bosses ask you to remember:** with the mice and in the jam the circles stay, because a mouse whose note was forgotten shoots again (or costs a heart). There a forgotten note would first have to be free.
-26. **A gamepad can only take the first power-up:** A (and the space bar) always takes card 1. Left and right to choose, A to take.
-27. **The power-up jingle is in G major in every song** and starts a tenth of a beat early: a sound in the song's key, on the beat (`at(..., true)`), maybe one soft note as each card lands.
-28. **YOUR BULLETS NOW has no sound of its own:** one soft catch as they click into place, on the first beat of the count-in, in the song's key.
+1. **Three stars without looking at the bullets.** Half of the tunes have to be dodged now, and standing still no longer does it, with two leaks. TINY CAT parked in the top left corner on CHILL still gets past all the boss's own tunes on planet 6 and most on planet 8 (NORMAL: 0 of 7 and 3 of 7). And flying up and down the left edge without looking got 3 stars in 10 of 12 runs on NORMAL (balance review): shots never lead the cat. Let every other volley aim at where the cat is going, and close the corner.
+2. **Nothing explains the power-ups you have:** a sock is TINY CAT, cheese is NINE LIVES. List icon, name and effect on the pause screen. Say it plainly on the cards too: "Gold-star hits strike twice" (ECHO) never says that gold means PERFECT.
+3. **A lost heart just turns grey:** let it flash white and shrink for half a second, so the eye finds the row.
+4. **Attacks that ignore where the cat is:** walls and rain (planets 3, 6, 8) often leave their gap right on the cat, because the row maths of the gap (90) and the bullets (75) differ; the wave (planet 2) is not aimed. Put the gap one step away from the cat.
+5. **EXPERT on Neon Nibble is the hardest planet** (average bot: 3 of 5 first tries, against 80-100% elsewhere), harder than the final boss.
+6. **The daily jam is not the same for everybody:** difficulty changes hearts, timing and score. Show the difficulty with the score, or fix it to NORMAL.
+7. **iPad (4:3):** the planet and the floor stop in a hard line below the picture, and menus are not dimmed there.
+8. **Small text on phones:** version, tips and "beats a minute" and POWER SOLO are 15-23 px of 720. Nothing a player needs should be under 24. The texts on the power-up cards are 23 px, and "One missed note a turn" nearly touches the edge: shorter words, 27 px.
+9. **The last notes of a turn never reach the cat** (about the last 0.7 s; 15 of 48 on planet 6's boss). Idea from the rhythm review: let the aimed bullet land exactly 2 beats after its note, so you dodge the tune as an echo. (The boss's copy in CALL THE TUNE already stays open a beat longer for this.) More visible now: these bullets line up as yours, although you never had to dodge them. And a tune whose last bullets come too late is easier to dodge for the third star.
+10. **The pink dot is pink among pink bullets.** Bigger, with a thicker white ring, and always visible in step 3 of the lesson.
+11. **Tapping every drum beat, without listening, still gets stars** (NORMAL: 2-3 on six planets, measured before stray taps counted against the stars; CHILL: 3 taps a second gets 2-3 on planet 6). Third star: also a share of PERFECTs, or tunes with fewer notes on the beat (goes well with FROM MEMORY).
+12. **200 ms late (Bluetooth) on planet 6 is never tuned in:** late taps are matched to the next note (measured, 60 turns). When a turn has as many taps as notes, pair them in order.
+13. **A held note is lost when the finger bounces on it** (20 ms up, down again). Ignore a release within 80 ms of the press.
+14. **Mashing the POWER SOLO** hits all six rings. Let a tap between rings cost the next one.
+15. **A masher needs 4-6 minutes for planets 1-4.** After three turns out of breath in a row, a big, friendly "tap ONCE" tip.
+16. **Text that is timed before a tune can come a bar early** (LAST CHORUS!, RAPID FIRE!): `_phrase` may move the start after the text was planned. `_own_intro` shows how: call `_soon()` first.
+17. **LISTEN! and BACKWARDS! come 0.4 beat late:** `_phrase` plans them for `b0 - 0.5` but only runs at `b0 - 0.12`, so their pop-in is lost too.
+18. **"STANDING OVATION! +1000" covers the cat's and the boss's faces.** Higher or smaller.
+19. **The boss's verdict after CALL THE TUNE** can hide the first BOOM of his next tune.
+20. **Frostbite's weak spot is the narrowest** (3 of 218 calls make him flop; the others 7-50) and Sho Max's the fastest (an average bot manages it half the time at 122 bpm). Watch for it in playtests; don't drop Frostbite's "skip one", or steady tapping makes 5 of 7 bosses flop.
+21. **Steady tapping at about 5 a second makes Sho (planet 4) flop in CALL THE TUNE** (measured: 3 of 4 times; it was the same before). Idea: a tap that missed its circle costs the flop.
+22. **FROM MEMORY can still be read off the bar:** his pink notes stay up for his whole turn. Let each one fade a beat after it is sung, so the ear does the work. First see how players take the melting circles.
+23. **FROM MEMORY is guessed, not measured:** the bots forget a share we made up (`ear` in `bots.py`). Ask real players how much they forget, and whether remembering gets them hit more; then tune `MELT`.
+24. **Only bosses ask you to remember:** with the mice and in the jam the circles stay, because a mouse whose note was forgotten shoots again (or costs a heart). There a forgotten note would first have to be free.
+25. **A gamepad can only take the first power-up:** A (and the space bar) always takes card 1. Left and right to choose, A to take.
+26. **The power-up jingle is in G major in every song** and starts a tenth of a beat early: a sound in the song's key, on the beat (`at(..., true)`), maybe one soft note as each card lands.
+27. **YOUR BULLETS NOW has no sound of its own:** one soft catch as they click into place, on the first beat of the count-in, in the song's key.
+28. **Nothing in the fight says that dodging counts for a star**, only the results do. The first-time player would let the pop count ("DODGED! 5"), the balance review fears restarts. Maybe only at the power-ups: "So far: 4 of 5 tunes dodged".
 
 ## NEW CONTENT (ranked, each one leaves the game complete)
 1. **Tanky trips over silence:** a small CALL THE TUNE for planet 1's boss, on the beat only: he marches on every beat, so a beat you leave empty is a step into nothing. Brings the best part of the game to the first boss.

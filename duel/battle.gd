@@ -649,7 +649,7 @@ func _fire(p: Vector2, note: Dictionary) -> void:
 		"ring":
 			var count = 16 - 2 * fewer + 2 * more
 			for k in count:
-				_bullet(p, Vector2.from_angle(TAU * (k + 0.5) / count) * speed * 0.95, skin + "_orb", 3.0, 13.0)
+				_bullet(p, Vector2.from_angle(aim.angle() + TAU * k / count) * speed * 0.95, skin + "_orb", 3.0, 13.0)
 		"wave":
 			for k in 3:
 				var b = _bullet(p + Vector2(0, (k - 1) * 120.0), Vector2.LEFT * speed * 0.95, skin + "_candy", 3.4, 10.0)
@@ -672,7 +672,7 @@ func _fire(p: Vector2, note: Dictionary) -> void:
 
 
 func _bullet_speed() -> float:
-	var k = BULLET_SPEED[level] * (0.85 if has("tiny") else 1.0)
+	var k = BULLET_SPEED[level] * (0.95 if has("tiny") else 1.0)   # slower than this, and half of them arrive after the turn
 	return k * (1.0 + 0.012 * mini(jam_wave, 40))
 
 
@@ -819,15 +819,16 @@ func _ouch() -> void:
 		_lose_heart()
 
 
-# For the third star: the tunes he shot at the cat, and how many it got through without a scratch.
+# For the third star: the tunes he shot at the cat, and how many it got through without a scratch. RAPID FIRE
+# is over before most of its bullets arrive: no heart for that one, and nothing here.
 func _count_dodge() -> void:
-	if encore or over or not lesson.is_empty():
+	if encore or over or turn_len < 4.0 or not lesson.is_empty():
 		return
 	stats.tunes += 1
 	stats.dodged += 1 if clean else 0
 
 
-# Half of them is enough. A cat that never moves gets past 0-20%, an average player 65-80% (bots.py).
+# Half of them is enough. On NORMAL a cat that never moves gets past 0-20%, an average bot 60-90% (bots.py).
 static func dodged_enough(s: Dictionary) -> bool:
 	return s.get("dodged", 0) * 2 >= s.get("tunes", 0)
 
@@ -856,6 +857,8 @@ func _lose_heart() -> void:
 
 
 func _knocked_out() -> void:
+	if turn == "theirs":
+		_count_dodge()   # the tune that did it
 	over = true
 	turn = ""
 	queue.clear()
@@ -1398,6 +1401,8 @@ func _call_the_tune() -> void:
 	while song.beat() < turn_start + turn_len and hp > 0.0 and not over:
 		await get_tree().process_frame
 	await _last_bullets(turn_start + turn_len)
+	if notes.filter(func(x): return x.state == "sung").size() >= 2:   # also when a trip beats him; one bullet is no tune
+		_count_dodge()
 	turn = ""
 	mode = ""
 	if hp > 0.0 and not over:   # he can fall over his own feet: then the fight is won
@@ -1562,8 +1567,6 @@ func _call_verdict() -> void:
 	elif not notes.is_empty():
 		line = DuelWorlds.TRIPS[world.boss.trip].phew
 	var booms = notes.filter(func(x): return x.state == "sung").size()
-	if booms > 0:
-		_count_dodge()
 	if clean and booms > 0:
 		ui.pop("DODGED!", _over_cat(), MINT, 32, 0.8)
 		if booms >= 2:

@@ -27,7 +27,7 @@ func _go():
 			g.show_screen(s); await wait(200); await snap(s)
 		r.stats.medal = 0; r.stats.lit = 1; r.planet = 2; g.show_screen("results"); await wait(200); await snap("results_lights")
 		# the third star, one thing missing at a time, and the longest words there can be
-		for job in [["dodge", 0.97, 2, 14, 0, 2], ["all", 0.8, 3, 21, 1, 2], ["three", 0.97, 11, 14, 0, 3]]:   # name, played, dodged, tunes, knock-outs, stars
+		for job in [["dodge", 0.97, 2, 14, 0, 2], ["all", 0.8, 3, 21, 1, 2], ["three", 0.97, 11, 14, 0, 3], ["ko", 0.97, 11, 14, 1, 2]]:   # name, played, dodged, tunes, knock-outs, stars
 			g.better = job[5] == 3
 			g.result = {"won": true, "planet": 7, "kind": "planet", "score": 28498, "accuracy": job[1], "stats": {"perfect_turns": 11, "best_combo": 48, "memory": 16, "extra": 12 if job[1] < 0.9 else 0, "tunes": job[3], "dodged": job[2]}, "stars": job[5], "kos": job[4], "at_boss": true, "side_b": false, "encore": true, "powers": []}
 			g.show_screen("results"); await wait(200); await snap("results_star_" + job[0])
