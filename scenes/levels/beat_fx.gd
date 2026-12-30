@@ -36,7 +36,7 @@ func _ready():
 func _on_beat(n: int):
 	if not is_inside_tree():
 		return
-	var downbeat = n % Conductor.BEATS_PER_BAR == 0 or (Game.is_fever() and not Game.safe_phase)   # (interludes stay calm)
+	var downbeat = n % Conductor.BEATS_PER_BAR == 0 or Game.is_fever()
 	var count = SPARKLES_PER_DOWNBEAT if downbeat else SPARKLES_PER_BEAT
 	var color = GOLD if downbeat else SOFT
 	for i in count:

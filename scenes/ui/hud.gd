@@ -82,7 +82,7 @@ func _ready():
 		if combo >= 10 and Game.level >= 1:
 			ask_tip("companions"))
 	Game.judged.connect(func(judgement):
-		if judgement == Conductor.Judgement.MISS and Game.in_cast_grace() and Game.combo > 0 and Game.wave != 0:   # (a planet's intro has one without a spell)
+		if judgement == Conductor.Judgement.MISS and Game.in_cast_grace() and Game.combo > 0 and not Game.level_spells.is_empty():   # (a new song brings a grace without a spell)
 			ask_tip("cast_grace"))
 	Game.mech_parts_changed.connect(func(parts):
 		if parts > 0:
@@ -479,7 +479,7 @@ func _on_combo(combo: int, multiplier: int):
 # ("SAFE" read as "bullets can't hurt me"; the cat can still be hit.)
 const COMBO_KEPT_TEXT = "   KEPT"
 const COMBO_KEPT_COLOR = Color(0.65, 0.85, 1)
-# In a safe phase hits don't build it either: a counter that stands still without a word looks broken.
+# Between two fights hits don't build it either: a counter that stands still without a word looks broken.
 const COMBO_PAUSED_TEXT = "   PAUSED"
 var combo_note: String = ""   # the one shown now
 
@@ -503,10 +503,11 @@ func _set_combo_text(combo: int, multiplier: int):
 	combo_label.add_theme_color_override("font_color", color)
 
 
-func _update_combo_safe():
-	if _combo_note() != combo_note:
+func _update_combo_note():
+	var was: String = combo_note
+	if _combo_note() != was:
 		_set_combo_text(Game.combo, Game.multiplier())
-		if combo_note != "":   # a small pulse when the combo becomes protected or paused
+		if combo_note != "" or was == COMBO_PAUSED_TEXT:   # a small pulse: protected, paused, or it counts again
 			combo_label.scale = Vector2.ONE * 1.15
 			create_tween().tween_property(combo_label, "scale", Vector2.ONE, 0.12)
 
@@ -662,7 +663,7 @@ func _process(delta):
 	if Game.run is BossRush:
 		rush_label.text = BossRush.time_text(Game.run.clock)
 	_update_challenges()
-	_update_combo_safe()
+	_update_combo_note()
 	_update_stave_hint()
 	_update_contact_hint()
 	_open_break_tip()

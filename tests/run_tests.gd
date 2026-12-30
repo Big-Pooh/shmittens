@@ -3544,10 +3544,10 @@ func _cast_grace_tests(conductor):
 	var hud = main.hud
 	game.combo = 7
 	game.start_cast_grace()
-	hud._update_combo_safe()
+	hud._update_combo_note()
 	check(hud.combo_label.text.ends_with("KEPT"), "the HUD marks a protected combo as KEPT")
 	game.end_cast_grace()
-	hud._update_combo_safe()
+	hud._update_combo_note()
 	check(not hud.combo_label.text.contains("KEPT"), "KEPT goes away when the grace ends")
 	# the last life lost mid-spell: game over with no combo and no grace
 	game.combo = 30
@@ -6957,7 +6957,7 @@ func _boss_rush_tests():
 	check(game.run.clock == 0.0, "15: the clock waits for the first boss")
 	_bars(Runner.RUSH_INTRO_BARS)
 	for i in 4:
-		check(main.hud.banner_queue.is_empty() and game.in_cast_grace(), "15: the last boss's banners are gone, and finding the new tempo costs no combo")
+		check(main.hud.banner_queue.is_empty() and game.combo_paused(), "15: the last boss's banners are gone, and the combo waits for the next one")
 		check(runner.state == runner.State.BOSS_INTRO and runner.level_index == i and game.level == i and not game.safe_phase, "15: boss %d is announced, without waves" % (i + 1))
 		check("%d/4" % (i + 1) in main.hud.wave_label.text, "15: the HUD counts the bosses")
 		check(game.gun_level >= Rush.GUN and game.charges >= Rush.CHARGES, "15: a boss is met with a gun of at least Lv 3 and a spell charge")
@@ -6970,6 +6970,7 @@ func _boss_rush_tests():
 		game.lives = 1
 		_bars(Runner.BOSS_INTRO_BARS)
 		check(runner.state == runner.State.BOSS and game.lives == 1 and main.queen_cage == null, "15: no free lives and no Princess")
+		check(not game.combo_paused() and game.in_cast_grace(), "15: finding the new tempo costs no combo")
 		runner._process(10.0 + i)
 		check(is_equal_approx(game.run.clock, before + 10.0 + i), "15: the clock runs while a boss is here")
 		before = game.run.clock
@@ -8569,37 +8570,62 @@ func _paused_combo_tests():
 	check(game.fever_beats == 5 and game._fever_rest == 7 and overs.is_empty(), "34: FEVER waits for the whole interlude (%d beats left)" % game.fever_beats)
 
 	# --- the HUD says why the counter stands still
-	main.hud._update_combo_safe()
+	main.hud._update_combo_note()
 	check(main.hud.combo_label.visible and main.hud.combo_label.text.ends_with("PAUSED") and "COMBO %d" % combo in main.hud.combo_label.text, "34: the HUD shows the combo as paused (%s)" % main.hud.combo_label.text)
 	game.drawing = true
-	main.hud._update_combo_safe()
+	main.hud._update_combo_note()
 	check(main.hud.combo_label.text.ends_with("PAUSED"), "34: ...also while drawing a spell")
 	game.drawing = false
 	for text in load("res://scenes/levels/interlude.gd").SUBTITLES.values():
-		check("combo is paused" in text, "34: the interlude's text says so too")
+		check("combo waits for the next planet" in text, "34: the interlude's text says so too")
 
-	# --- the next planet's intro: 12 beats without a mouse
+	check(not game.is_fever() and not "FEVER" in main.hud.combo_label.text, "34: a FEVER that waits doesn't gild the shots, nor the counter")
+	game.set_overdrive(2)
+	var beam = load("res://scenes/player/overdrive_beam.gd").create(cat)
+	main.add_child(beam)
+	beam._end()
+	check(conductor.get_layers() == 2, "34: an OVERDRIVE that ends there leaves the music calm")
+	game.set_overdrive(0)
+
+	# --- the next planet's intro has nothing to shoot either: paused until GO
 	runner.bars_to_wait = 1
 	conductor.time_override = 0.0
 	runner._on_bar(0)
-	check(runner.state == runner.State.INTRO and not game.combo_paused() and conductor.get_layers() == 4, "34: the next planet's intro resumes it, with the music FEVER has")
-	game.register_judgement(J.MISS)
-	check(game.combo == combo, "34: a last careless tap doesn't cost the combo")
-	main.hud._update_combo_safe()
-	check(main.hud.combo_label.text.ends_with("KEPT"), "34: ...and the HUD says KEPT (%s)" % main.hud.combo_label.text)
-	check(not main.hud.tips_asked.has("cast_grace"), "34: ...without the tip about spells")
+	check(runner.state == runner.State.INTRO and not game.safe_phase and game.combo_paused() and conductor.get_layers() == 2, "34: the pause goes on in the next planet's intro")
+	var intro_taps: Array = []
+	var on_tap = func(j): intro_taps.append(j)
+	game.judged.connect(on_tap)
+	for k in 96:
+		conductor.time_override = k * 0.125 * spb
+		game.register_judgement([J.GOOD, J.PERFECT, J.MISS][k % 3])
+	game.judged.disconnect(on_tap)
+	check(game.combo == combo and rewards.is_empty() and game.overdrive == 0, "34: mashing pays nothing there and costs nothing (%d)" % game.combo)
+	check(intro_taps.size() == 96, "34: (the dance taps still count)")
+	game.start_cast_grace()   # a spell cast into the void
+	game.end_cast_grace()
 	for i in runner.INTRO_BARS * 4:
-		game._on_beat(i)
-	check(game.in_cast_grace() and game.fever_beats == 5, "34: both last until GO")
-	game.set_wave(1)
-	game.set_dancing(false)
-	game._on_beat(12)
-	check(not game.in_cast_grace() and game.fever_beats == 4 and game._fever_rest == 6, "34: from wave 1 on everything runs again")
+		conductor.beat.emit(i + 1)
+		if (i + 1) % 4 == 0:
+			check(game.combo_paused() and game.fever_beats == 5, "34: ...up to GO (beat %d)" % (i + 1))
+			conductor.bar.emit((i + 1) / 4)
+	check(runner.state == runner.State.WAVES and not game.combo_paused(), "34: at GO it runs again")
+	check(overs == [true] and game.is_fever() and conductor.get_layers() == 4, "34: ...FEVER is back, with all of the music (%s)" % [overs])
+	check(game.in_cast_grace(), "34: ...and a miss while finding the beat is forgiven, as after a spell")
+	game.register_judgement(J.MISS)
+	main.hud._update_combo_note()
+	check(game.combo == combo and main.hud.combo_label.text.ends_with("FEVER!   KEPT"), "34: ...which the HUD shows (%s)" % main.hud.combo_label.text)
+	check(not main.hud.tips_asked.has("cast_grace"), "34: ...without the tip about spells")
+	for i in 5:
+		game._on_beat(13 + i)
+	check(not game.in_cast_grace() and game.fever_beats == 0 and game._fever_rest == 2 and overs == [true, false], "34: both end a few beats into the fight")
 	conductor.time_override = 900 * spb
 	game.register_judgement(J.GOOD)
 	check(game.combo == combo + 1 and rewards == ["battery"], "34: the next hit goes on where the combo was, battery included")
+	game.fever_beats = 0
 	game.register_judgement(J.MISS)
 	check(game.combo == 0, "34: and a miss breaks it again")
+	game.fever_beats = 3
+	check(game.music_layers() == 4, "34: FEVER keeps all of the music, also without a combo")
 
 	# --- a dance break between waves is no rest for FEVER, and hits count there as before
 	game.fever_beats = 3
@@ -8614,7 +8640,7 @@ func _paused_combo_tests():
 	runner.stop()
 	game.reset()
 	runner.start_level(0)
-	check(not game.in_cast_grace(), "34: a new game's first intro has no grace")
+	check(not game.combo_paused(), "34: a new game's first intro counts from the first tap")
 	runner.stop()
 
 	# --- the treat card of a run waits as long as you like
@@ -8622,6 +8648,28 @@ func _paused_combo_tests():
 	game.fever_changed.disconnect(on_fever)
 	game.judged.disconnect(on_judged)
 	conductor.time_override = -1.0
+
+	# --- the cleared card of the story is calm too
+	runner.state = runner.State.BOSS
+	game.combo = 30
+	conductor.set_layers(4)
+	runner._on_boss_died(null)
+	check(runner.state == runner.State.CLEARED and conductor.get_layers() == 2 and game.combo_paused(), "34: the planet-clear card pauses the combo and the music calms down")
+	runner.stop()
+	check(not game.combo_paused(), "34: nothing stays paused when a game is left")
+
+	# --- BOSS RUSH: from one boss to the landing of the next
+	await _start_rush(4)
+	runner = main.level_runner
+	game.combo = 30
+	game.fever_beats = 6
+	_bars(runner.RUSH_INTRO_BARS)
+	check(runner.state == runner.State.BOSS_INTRO and game.combo_paused(), "34: a rush pauses the combo in the WARNING as well")
+	for i in 8:
+		game._on_beat(i)
+	_bars(runner.BOSS_INTRO_BARS)
+	check(runner.state == runner.State.BOSS and not game.combo_paused() and game.combo == 30 and game.fever_beats == 6 and game.in_cast_grace(), "34: ...and FEVER is there when the boss comes")
+
 	await _start_run(1)
 	check(game.combo_paused(), "34: the treat card pauses the combo")
 	for k in 60:

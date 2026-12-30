@@ -209,7 +209,7 @@ var wave = 0
 var combo = 0
 # v0.12 playtest: "I lose my combo after a spell" -> misses can't break the combo while drawing
 # or during the CAST GRACE after a cast. In a SAFE PHASE (cleared card, treat card, interlude), where
-# the cat is also invulnerable, it is PAUSED both ways (see combo_paused).
+# the cat is also invulnerable, and up to the next fight it is PAUSED both ways (see combo_paused).
 # Owner playtest 2026-11-30 ("casting a spell makes you lose your combo", again): the grace was
 # 1.2 real seconds (under 2 beats at 92 BPM), too short to bring the hand back and find the beat.
 # It is now counted in BEATS (Conductor.beat signals, so it pauses with the game and carries
@@ -450,6 +450,7 @@ func reset():
 	elite_counter = 0
 	set_twist("")
 	safe_phase = false
+	combo_rests = false
 	end_cast_grace()
 	score = 0
 	score_had_help = assist > 0
@@ -1127,20 +1128,29 @@ func _set_yarn_hits(value: int) -> void:
 var _steadied: bool = false
 
 func combo_protected() -> bool:
-	return drawing or safe_phase or in_cast_grace() or _steadied
+	return drawing or combo_paused() or in_cast_grace() or _steadied
 
 
-# In a safe phase nothing can break the combo, so nothing may build it either: 8 bars of mashing in an
-# interlude were worth 100 combo, 4 batteries and an overdrive (audit 2026-12-27, finding 4). Taps still
-# shoot, pop and score. The yarn count and the music's layers rest with it.
+# Where nothing can break the combo, nothing may build it either: 8 bars of mashing in an interlude were
+# worth 100 combo, 4 batteries and an overdrive (audit 2026-12-27, finding 4). So it is PAUSED from the
+# start of a safe phase until the next fight begins (GO, or a BOSS RUSH boss flying in): the intro in
+# between has nothing to shoot, and a mashing player would lose the saved combo there. Taps still shoot,
+# score and dance. The yarn count, FEVER and the music's layers rest with it.
+var combo_rests: bool = false   # set by LevelRunner; outlasts safe_phase
+
 func combo_paused() -> bool:
-	return safe_phase
+	return safe_phase or combo_rests
 
 
-# FEVER doesn't run out while the combo is paused, nor in the planet intro after it (12 beats without
-# a mouse, longer than a whole FEVER): what was left of it is there when wave 1 comes.
-func fever_waits() -> bool:
-	return combo_paused() or (dancing and wave == 0)
+# The fight begins: the combo runs again, with a few beats to find the (maybe new) song's beat.
+func resume_combo() -> void:
+	if not combo_rests:
+		return
+	combo_rests = false
+	start_cast_grace()
+	if is_fever():
+		fever_changed.emit(true)   # what was left of it is back
+	Conductor.set_layers(music_layers())
 
 
 # The music's layers for this combo: drums + bass, one more per multiplier tier, all of them in FEVER.
@@ -1347,7 +1357,7 @@ func shake(strength: float):
 
 
 func is_fever() -> bool:
-	return fever_beats > 0
+	return fever_beats > 0 and not combo_paused()
 
 
 func _ready():
@@ -1559,7 +1569,7 @@ func _on_beat(_n: int):
 		combo_grace_beats -= 1
 		if combo_grace_beats == 0:
 			end_cast_grace()
-	if fever_waits():
+	if combo_paused():
 		return
 	_fever_rest = maxi(_fever_rest - 1, 0)
 	if fever_beats > 0:
