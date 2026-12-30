@@ -213,10 +213,11 @@ def plate():
         c.rect(1, 5, 5, 6, RED)
         c.set(2, 3, WHITE)
         if cracked:
-            for x, y in ((4, 1), (3, 2), (4, 3), (3, 4), (2, 5), (3, 6), (4, 7), (3, 8), (2, 9), (1, 4), (5, 8)):
+            for x, y in ((3, 3), (2, 4), (3, 5), (4, 6), (3, 7), (2, 8)):
                 c.set(x, y, INK)
-            c.set(5, 3, None)   # chips out of the rim
-            c.set(1, 8, None)
+            for y in range(4):   # a corner has broken off
+                for x in range(4 - y // 2, 7):
+                    c.px[y][x] = None
         c.outline()
         c.save(name)
 
