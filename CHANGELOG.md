@@ -1,5 +1,10 @@
 # Changelog
 ## Unreleased
+- **A second cat: ECHO!** Clear planet 2, then pick her with the arrows next to the cat on the title screen:
+  - tap **on the beat** and her **shadow** stays where she stood. One beat later it shoots the same shot again, at your cursor;
+  - her own shots are weaker than Shmitten's (65%), the shadow adds 50%: a little stronger if you keep the beat, clearly weaker if you hold SPACE;
+  - with SPREAD: tap up close, back off, and the shadow still fires from there. Its shots also get past the plates of shield mice;
+  - she flies in every mode, with your hat, and has her own best times in BOSS RUSH.
 - **Ranks S and A are within reach.** The time for a rank was set long ago, when the music was faster and the planets shorter, so an S was next to impossible. Now it is about playing on the beat, not about rushing:
   - **S**: 70% PERFECT taps; **A**: 50% PERFECT taps. The time only has to be reasonable (planet 1: 2:26 for S, 4:15 for A). A game over or help still means C;
   - the planet-clear card says what to do for the next rank, for example "FOR RANK A: 50% PERFECT taps (right on the beat)", and why a C is a C;

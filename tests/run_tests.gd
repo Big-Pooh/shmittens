@@ -9128,6 +9128,12 @@ func _cat_tests():
 	check(game.cat == "echo" and current_scene.cat.texture == CatsScript.sheet("echo") and current_scene.cat.modulate == Color.WHITE and picker.who.text == "ECHO", "14: an arrow picks her")
 	picker.get_node("NextCat").pressed.emit()
 	check(game.cat == "shmitten" and not picker.what.text.contains("NEW CAT"), "14: ...and Shmitten is back; no longer new")
+	var release = InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	picker.get_node("NextCat").grab_focus()
+	picker._on_arrow_input(release)
+	await frames(1)
+	check(current_scene.start.has_focus(), "14: after a click on an arrow SPACE is START again")
 	var boxes = picker.find_children("*", "Button", true, false).map(func(b): return b.get_global_rect())
 	check(boxes.all(func(r): return r.get_center().distance_to(Vector2(640, 340)) > 80.0 and r.end.y < 408.0), "14: the arrows are clear of the cat (petting) and of the menu")
 
@@ -9228,6 +9234,11 @@ func _cat_tests():
 	game.hint.connect(on_hint)
 	Input.action_press("shoot")
 	gun.last_click_msec = -100000
+	cat.mech_time = 5.0
+	for i in gun.HOLD_HINT_AFTER + 3:
+		gun.pulse()
+	cat.mech_time = 0.0
+	check(hints.is_empty(), "14: no hint about shadows in the mech")
 	for i in gun.HOLD_HINT_AFTER + 3:
 		gun.pulse()
 	Input.action_release("shoot")

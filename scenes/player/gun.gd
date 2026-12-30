@@ -150,7 +150,8 @@ func pulse():
 		return   # SPACE taps the beat-calibration overlay or takes a card, it doesn't shoot
 	if Input.is_action_pressed("shoot") and Conductor.ticks_msec() - last_click_msec > CLICK_SUPPRESS_MSEC:
 		fire(HELD_DAMAGE)
-		_held_in_a_row += 1
+		if player.can_shoot() and not player.is_mech():
+			_held_in_a_row += 1
 		if _held_in_a_row == HOLD_HINT_AFTER and Game.cat_data().echo > 0.0 and Game.first_time("shadow_held"):
 			Game.hint.emit(HOLD_HINT % Game.btn("SPACE", "A"))
 
