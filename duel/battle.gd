@@ -48,6 +48,8 @@ const TRIP_HITS: Array[float] = [1.6, 4.0]           # ...but never less or more
 const MELT: Array[float] = [0.0, 2.0, 2.0, 3.0, 3.0, 3.0, 3.0, 3.0]
 const MELT_MOST: float = 3.0
 const MELT_HIT: float = 1.25         # ...and how much harder those notes hit
+const CARDS_REST: float = 2.0         # the power-ups come up right after a tune: this many beats (about a second) a thumb that is still tapping it takes none
+const CARDS_LIT: float = 0.25         # ...then they light up on the beat; a tap right on it still belongs to the tune, so they are taken a moment later
 const SOLO_TAPS: Array[float] = [8.0, 9.0, 10.0, 10.5, 11.0, 11.5]
 
 var game                       # game.gd: song, ui, touch
@@ -136,6 +138,7 @@ var jam_wave: int = 0
 var offer: Array = []          # three power-ups on the table
 var choosing: bool = false
 var picked: int = -1
+var cards_open: float = 0.0    # the beat on which they light up
 var tracing: bool = false
 var trace: PackedVector2Array = []
 var stars: Array = []
@@ -982,6 +985,8 @@ func _pick_power() -> void:
 	picked = -1
 	choosing = true
 	ui.cards_at = song.beat()
+	cards_open = roundf(song.beat()) + CARDS_REST   # all three have landed by then
+	at(cards_open, func(): song.play("choir_5", -6.0, false, true), true)   # not the tick of the count-in: nothing to play now
 	ui.pops.clear()
 	while picked < 0:
 		if not bot.is_empty() and song.beat() > b0 + 3.0:
@@ -992,8 +997,12 @@ func _pick_power() -> void:
 	_soon()
 
 
+func can_choose() -> bool:
+	return choosing and picked < 0 and song.beat() >= cards_open + CARDS_LIT
+
+
 func choose(i: int) -> void:
-	if not choosing or picked >= 0 or i >= offer.size():
+	if not can_choose() or i >= offer.size():
 		return
 	picked = i
 	powers.append(offer[i].id)

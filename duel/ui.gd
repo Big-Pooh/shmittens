@@ -820,13 +820,16 @@ func card_rect(i: int, of: int) -> Rect2:
 
 func _cards(f) -> void:
 	dim(0.62)
-	words("PICK A POWER-UP", Vector2(640, 118), 54, GOLD)
+	var open = beat >= f.cards_open   # dark until then: they jump on the beat, and are taken when fully lit
+	var lit = clampf(0.5 + 0.5 * (beat - f.cards_open) / f.CARDS_LIT, 0.0, 1.0) if open else 0.0
+	var jump = 12.0 * pow(1.0 - clampf((beat - f.cards_open) * 2.0, 0.0, 1.0), 2.0) if open else 0.0
+	words("PICK A POWER-UP", Vector2(640, 118), 54, Color(0.62, 0.55, 0.68).lerp(GOLD, lit))
 	for i in f.offer.size():
 		var k = clampf((beat - cards_at - i * 0.5) * 2.0, 0.0, 1.0)
 		if k <= 0.0:
 			continue
 		var r = card_rect(i, f.offer.size())
-		if f.picked < 0:
+		if f.can_choose():
 			buttons.append(["card%d" % i, r])
 		r.position.y += 500.0 * pow(1.0 - k, 3.0) + sin(beat * PI + i) * 5.0
 		var chosen = f.picked == i
@@ -834,7 +837,9 @@ func _cards(f) -> void:
 			continue
 		if chosen:
 			r = r.grow(14.0 + 10.0 * pow(1.0 - clampf((beat - picked_at) * 2.0, 0.0, 1.0), 2.0))
-		panel(r, Color(0.55, 0.25, 0.55) if chosen else Color(0.3, 0.13, 0.36), GOLD if chosen else PINK, 6, 24)
+		else:
+			r = r.grow(jump)
+		panel(r, Color(0.55, 0.25, 0.55) if chosen else Color(0.17, 0.08, 0.22).lerp(Color(0.36, 0.16, 0.43), lit), GOLD if chosen else Color(0.42, 0.33, 0.48).lerp(PINK, lit), 6, 24)
 		var c = r.get_center()
 		var p = f.offer[i]
 		if p.id == "singers":
@@ -847,8 +852,8 @@ func _cards(f) -> void:
 		var lines = p.text.split("\n")
 		for l in lines.size():
 			words(lines[l], Vector2(c.x, c.y + 72 + l * 30), 23, Color(1, 0.92, 0.98), 6)
-	if f.picked < 0:
-		words("Take your time", Vector2(640, 550), 24, Color(1, 1, 1, 0.8), 6)
+	if f.can_choose():
+		words("Tap one. Take your time!" if game.touch else "Click one. Take your time!", Vector2(640, 552), 30, Color.WHITE, 8)
 
 
 func _banner() -> void:
