@@ -1976,21 +1976,21 @@ func _rank_tests():
 					wrong.append([level.title, seconds, perfect, got, tip])
 	check(wrong.is_empty(), "35: every rank below S asks for something that was missing (%s)" % [wrong])
 
-	# --- a tap that can't cost the combo can't cost the rank
+	# --- between fights nothing counts; after a spell everything does, or fake spells would hide the misses
 	var J = root.get_node("Conductor").Judgement
 	game.reset()
 	check(game.level_perfect_percent() == 0, "35: no taps yet is 0%, not an error")
 	game.combo_rests = true
 	game.register_judgement(J.MISS)
 	game.combo_rests = false
+	check(game.level_judged == 0, "35: taps while the combo is paused don't count for the rank")
 	game.start_cast_grace()   # the beats after a spell
 	game.register_judgement(J.MISS)
-	game.register_judgement(J.PERFECT)
-	check(game.level_judged == 0 and game.level_perfects == 0, "35: taps in a pause or right after a spell don't count for the rank")
+	check(game.in_cast_grace() and game.level_judged == 1, "35: a miss right after a spell does, though it costs no combo")
 	game.end_cast_grace()
-	for judgement in [J.PERFECT, J.GOOD, J.MISS]:
+	for judgement in [J.PERFECT, J.GOOD]:
 		game.register_judgement(judgement)
-	check(game.level_judged == 3 and game.level_perfect_percent() == 33, "35: the others do, in whole percent")
+	check(game.level_judged == 3 and game.level_perfect_percent() == 33, "35: ...and the share is in whole percent")
 	game.reset()
 
 	# --- the clear card says it, on a line of its own that covers nothing

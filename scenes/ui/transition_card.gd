@@ -64,7 +64,7 @@ func _ready():
 		line.append(("★ " if now[c] else "☆ ") + Game.PLANET_CHALLENGE_NAMES[c])
 	var retried: String = "   (for No hits and cards, replay from wave 1)" if Game.level_from_checkpoint else ""
 	_text("CHALLENGES:   " + "      ".join(line) + retried, 18, Color(1, 0.9, 0.5), 108 + tip_height)
-	_show_cards(Game.level_cards_won, 140 + tip_height)
+	_show_cards(Game.level_cards_won, 140 + tip_height, 0.9 if rank_tip != "" else 1.0)   # clear of the cat
 	var map = Node2D.new()
 	add_child(map)
 	map.draw.connect(_draw_map.bind(map))
@@ -99,7 +99,7 @@ func _ready():
 
 
 # The spell cards captured on this planet, revealed one after another (flip-in).
-func _show_cards(won: Array, y: float):
+func _show_cards(won: Array, y: float, size: float):
 	if won.is_empty():
 		_text("No spell cards captured here - capture one (no hits, no bomb) to start your album!", 16, Color(0.7, 0.7, 0.85), y + 70)
 		return
@@ -110,13 +110,13 @@ func _show_cards(won: Array, y: float):
 	for i in shown.size():
 		var v = SpellCardView.make(shown[i][0], shown[i][1])
 		v.position = Vector2(640 - total / 2.0 + i * (SpellCardView.CARD_SIZE.x + gap), y + 24)
-		v.pivot_offset = SpellCardView.CARD_SIZE / 2.0
-		v.scale = Vector2(0, 1)
+		v.pivot_offset = Vector2(SpellCardView.CARD_SIZE.x / 2.0, 0)
+		v.scale = Vector2(0, size)
 		Game.let_mouse_through(v)   # a click on a card moves on like a click next to it
 		add_child(v)
 		var tw = v.create_tween()
 		tw.tween_interval(0.25 + 0.18 * i)
-		tw.tween_property(v, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK)
+		tw.tween_property(v, "scale", Vector2.ONE * size, 0.18).set_trans(Tween.TRANS_BACK)
 
 
 func _text(text: String, size: int, color: Color, y: float, x: float = 60.0, width: float = 1160.0) -> Label:

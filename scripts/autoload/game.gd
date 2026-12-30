@@ -966,7 +966,9 @@ func start_rank_count() -> void:
 # Called for every judged click. On-beat (GOOD/PERFECT) grows the combo, MISS resets it.
 # The music gets a layer per multiplier tier: x1 drums+bass, x2 +arp, x3/x4 +lead.
 func register_judgement(judgement: int):
-	if not combo_protected():   # what can't cost the combo (after a spell, between fights) can't cost the rank
+	# not combo_protected(): with the beats after a spell left out too, scribbling fake spells while mashing
+	# made an S out of one PERFECT tap (QA)
+	if not combo_paused():
 		level_judged += 1
 		if judgement == Conductor.Judgement.PERFECT:
 			level_perfects += 1
