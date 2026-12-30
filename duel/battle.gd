@@ -89,6 +89,9 @@ var queue: Array = []
 var showing: bool = false      # the bar is up before CALL THE TUNE: he shows what trips him
 var call_left: int = 0         # notes the cat may still play in CALL THE TUNE
 var called: bool = false       # once per boss
+var dark: bool = false         # LIGHTS OUT: he has flopped before, so nothing glows and flopping him is worth a medal
+var unlit: bool = false        # ...the stage is dark now
+var gloom: float = 0.0         # ...how dark (0..1)
 var own: String = ""           # the tune the cat called: the boss plays it in the last chorus
 var own_turn: bool = false     # ...now
 var learned: bool = false      # ...and has played it at least once
@@ -116,7 +119,7 @@ var streak: int = 0            # perfect turns in a row
 var combo: int = 0
 var score: int = 0
 var kos: int = 0
-var stats: Dictionary = {"perfect": 0, "good": 0, "miss": 0, "turns": 0, "perfect_turns": 0, "hurt": 0, "best_combo": 0, "calls": 0, "trips": 0, "winded": 0, "extra": 0, "memory": 0}
+var stats: Dictionary = {"perfect": 0, "good": 0, "miss": 0, "turns": 0, "perfect_turns": 0, "hurt": 0, "best_combo": 0, "calls": 0, "trips": 0, "winded": 0, "extra": 0, "memory": 0, "medal": 0, "lit": 0}
 
 # the enemies
 var singers: Array = []
@@ -1160,10 +1163,14 @@ func _call_the_tune() -> void:
 	melt = 0.0
 	var way = DuelWorlds.TRIPS[world.boss.trip]
 	var first = not DuelSave.data.called
-	var explain = first or not "trip_" + world.boss.trip in DuelSave.data.told
+	dark = DuelSave.data.flops[planet] > 0 and stats.lit == 0   # a retry after a knock-out is no "next time"
+	var medal = stats.medal
+	var explain = not dark and (first or not "trip_" + world.boss.trip in DuelSave.data.told)
 	if explain:   # two bars to read and to watch him do it, until he has tripped once (_copy)
 		next_beat += 8.0
-	if first:   # the first one ever: what this is, then his weak spot
+	if dark:
+		_lights_out()
+	elif first:   # the first one ever: what this is, then his weak spot
 		DuelSave.data.called = true
 		DuelSave.write()
 		ui.big("NOW YOU GO FIRST!", song.beat(), next_beat - 4.2 - song.beat(), GOLD, "Tap up to %d notes. The boss has to copy you!" % CALL_NOTES)
@@ -1179,7 +1186,7 @@ func _call_the_tune() -> void:
 		var from = b0 - 4.1 if first else song.beat() + 0.1
 		ui.big("WEAK SPOT!", from, b0 - 0.7 - from, GOLD, way.tip, 0.0 if first else DuelUi.UNDER_BUBBLE)
 		_show_off(b0 - 4.0, way.demo)
-	ui.big("YOUR CALL!", b0 - 0.6, 4.4, GOLD, way.tip)
+	ui.big("YOUR CALL!", b0 - 0.6, 4.4, GOLD, "Do you still know his weak spot?" if dark else way.tip)
 	at(b0 - 0.2, _music.bind(true), true)
 	for k in 4:
 		at(b0 + k, func(): song.play("perfect", 0.0, false, true), true)
@@ -1201,6 +1208,7 @@ func _call_the_tune() -> void:
 	at(turn_start - 0.2, _music.bind(false), true)
 	await until(turn_start - 0.12)
 	hp_floor = 0.0
+	unlit = false   # bullets are dodged with the lights on
 	clean = true
 	turn = "theirs"
 	while song.beat() < turn_start + turn_len and hp > 0.0 and not over:
@@ -1210,9 +1218,28 @@ func _call_the_tune() -> void:
 	mode = ""
 	if hp > 0.0 and not over:   # he can fall over his own feet: then the fight is won
 		_call_verdict()
+		if stats.medal > medal:
+			ui.medal_at = song.beat()
 		_bullets_to_sparks()
 		own = _written()
 	notes = []
+
+
+# He has flopped before, so he turns off the lights: no example, no glowing circles. On a bar line, one bar
+# before the count-in (two the first time ever: there is something to read).
+func _lights_out() -> void:
+	var known = "dark" in DuelSave.data.told
+	if not known:
+		DuelSave.data.told.append("dark")
+		DuelSave.write()
+	_soon(5.0 if known else 9.0)
+	var out = next_beat - (4.0 if known else 8.0)
+	var b = song.beat()
+	ui.say("boss", world.boss.dark, b + 0.1, next_beat - 0.8 - b)
+	ui.big("LIGHTS OUT!", out, next_beat - 0.8 - out, LILAC, "Trip him TWICE in the dark and win a medal!" if DuelSave.data.flops[planet] < 2 else "You did it before. Trip him twice again!", DuelUi.UNDER_BUBBLE)
+	at(out - 0.2, func(): song.mix({"drums_b": 0.6}), true)
+	at(out, func(): song.play("slam", -9.0, false, true), true)
+	at(out, func(): unlit = true)
 
 
 # He sings the example himself, one bar, no bullets, and trips over its last note.
@@ -1312,19 +1339,32 @@ func _copy(note: Dictionary) -> void:
 	score += 300
 	meter = minf(meter + 1.0, METER_FULL)
 	_burst(boss.position, GOLD, 18)
+	if before == 1:
+		_flopped()
 	var k = int(note.b * 2.0)   # two in a row stand next to each other
 	ui.pop(["OOPS!", "WHOA!", "OOF!", "EEK!"][k % 4], screen(boss.position + Vector2(-95 if k % 2 else 95, 125 if k % 2 else 165)), GOLD, 52, 0.7)
 	_stumble()
 	_hurt_boss(clampf(hp_max * TRIP_HIT, TRIP_HITS[0], TRIP_HITS[1]) * (1.0 if before < 2 else 0.5))
 
 
+# Two trips. Saved at once: they can be what beats him, and then there is no verdict.
+func _flopped() -> void:
+	var f = DuelSave.data.flops
+	if dark and f[planet] < 2:
+		stats.medal = 1
+	if not dark:
+		stats.lit = 1
+	f[planet] = maxi(f[planet], 2 if dark else 1)
+	DuelSave.write()
+
+
 func _call_verdict() -> void:
 	var trips = notes.filter(func(x): return x.state == "trip").size()
 	var line = "Cat got your tongue?"
 	if trips >= 2:
-		line = "My feet! Who writes music like THAT?"
-		score += 500
-		ui.pop("BOSS FLOPPED!  +500", Vector2(640, 485), GOLD, 46, 1.3)
+		line = "HOW?! I couldn't see my OWN feet!" if dark else "My feet! Next time I turn the LIGHTS OUT!"
+		score += 1000 if dark else 500
+		ui.pop("FLOPPED IN THE DARK!  +1000" if dark else "BOSS FLOPPED!  +500", Vector2(640, 485), GOLD, 46, 1.3)
 		song.play("cheer", -10.0)
 		var t = boss.create_tween()
 		t.tween_property(boss, "spin", TAU, 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -1335,6 +1375,9 @@ func _call_verdict() -> void:
 		line = "That's all? Too short to steal!"
 	elif not notes.is_empty():
 		line = DuelWorlds.TRIPS[world.boss.trip].phew
+	if dark and trips == 0 and DuelSave.data.flops[planet] == 1:   # forgotten: next time the lights stay on
+		DuelSave.data.flops[planet] = 0
+		DuelSave.write()
 	var booms = notes.filter(func(x): return x.state == "sung").size()
 	if clean and booms > 0:
 		ui.pop("DODGED!", _over_cat(), MINT, 32, 0.8)
@@ -1724,6 +1767,9 @@ func _process(delta: float) -> void:
 	if tracing and bot.is_empty():
 		_trace(heard)
 	_move_cat(delta, heard)
+	gloom = move_toward(gloom, 1.0 if unlit else 0.0, delta * 6.0)
+	if is_instance_valid(boss):
+		boss.tint = Color.WHITE.lerp(Color(0.3, 0.24, 0.45), gloom)   # a hit still lights him up
 	for a in singers + friends + ([boss] if is_instance_valid(boss) else []):
 		if is_instance_valid(a):
 			a.step(delta, heard)
@@ -1915,9 +1961,11 @@ func _draw_floor() -> void:
 		var end = top + Vector2.from_angle(PI / 2.0 + sin(b * PI / 4.0 + k * 1.4) * 0.42) * 900.0
 		var tone = [PINK, MINT, GOLD, Color(0.6, 0.6, 1.0), PINK][k]
 		c.draw_colored_polygon(PackedVector2Array([top + Vector2(-8, 0), top + Vector2(8, 0), end + Vector2(95, 0), end + Vector2(-95, 0)]), Color(tone, (0.045 + 0.05 * pulse) * lights))
-	if turn != "":
+	if gloom > 0.0:
+		c.draw_rect(Rect2(-600, -400, 2600, 1700), Color(0.02, 0.0, 0.07, 0.8 * gloom))
+	if turn != "" or gloom > 0.0:
 		var x = 980.0 if turn == "theirs" else cat_pos.x
-		c.draw_colored_polygon(PackedVector2Array([Vector2(x - 30, -20), Vector2(x + 30, -20), Vector2(x + 210, 545), Vector2(x - 210, 545)]), Color(side, 0.13))
+		c.draw_colored_polygon(PackedVector2Array([Vector2(x - 30, -20), Vector2(x + 30, -20), Vector2(x + 210, 545), Vector2(x - 210, 545)]), Color(side, 0.13 + 0.12 * gloom))
 	if heat > 0.0:
 		c.draw_rect(Rect2(-600, -400, 2600, 1700), Color([PINK, MINT, GOLD][solo_done.size() % 3], 0.35 * heat))
 

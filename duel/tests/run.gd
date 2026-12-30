@@ -44,6 +44,7 @@ func _go() -> void:
 	await _reviewed()
 	_weak_spots()
 	await _call()
+	await _lights()
 	await _chorus()
 	await _top()
 	await _screens()
@@ -885,6 +886,7 @@ func _call() -> void:
 	for job in [[0, 0.0], [1, 0.0], [2, 0.0], [3, 0.0], [4, 0.0], [5, 0.0], [6, 0.0], [7, 0.25]]:
 		Save.data.called = job[0] > 1
 		Save.data.told = []
+		Save.data.flops = Save.DEFAULTS.flops.duplicate()
 		g.song.set_offset(job[1])
 		g.planet = job[0]
 		g.bot = {"sd": 0.0, "miss": 0.0, "dodge": 1.0, "seed": 4, "call": 5}
@@ -930,6 +932,7 @@ func _call() -> void:
 			for tripped in [true, false]:
 				if not tripped:
 					Save.data.told = []
+				Save.data.flops[job[0]] = 0
 				g.fight("planet", {"powers": []})
 				b = g.battle
 				var shown = false
@@ -945,6 +948,82 @@ func _call() -> void:
 		check(late < 0.04, "with %d ms of delay the copy starts in time (worst %d ms late)" % [int(job[1] * 1000), int(late * 1000)])
 	g.bot = {}
 	g.song.set_offset(0.0)
+	g._end_fight()
+
+
+# LIGHTS OUT: a boss who has flopped before gives no hints any more, and flopping him then is worth a medal.
+func _lights() -> void:
+	for w in Worlds.LIST:
+		var wide = g.ui.bold.get_string_size(w.boss.get("dark", ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x
+		check(wide > 0.0 and wide <= 760.0, "%s has something to say when he turns the lights out" % w.boss.name)
+	Save.data = Save.DEFAULTS.duplicate(true)
+	check(Save.data.flops == [0, 0, 0, 0, 0, 0, 0, 0] and Save.medals() == 0, "nobody starts with a medal")
+	# planet, side B, flops before, the bot's call (-1: nothing), stats kept from a try that ended in a knock-out, flops after
+	for job in [[1, false, 0, 5, 0, 1], [1, false, 1, 5, 0, 2], [2, false, 1, 5, 0, 2], [3, false, 1, 5, 0, 2], [4, false, 1, 5, 0, 2], [5, false, 1, 5, 0, 2], [6, false, 1, 5, 0, 2], [7, false, 1, 5, 0, 2],
+			[0, true, 1, 5, 0, 2], [1, false, 2, 5, 0, 2], [1, false, 1, -1, 0, 0], [1, false, 2, -1, 0, 2], [1, false, 1, 5, 1, 1], [1, false, 1, 99, 0, 2]]:
+		var what = "planet %d%s, %d before, call %d, lit %d" % [job[0] + 1, " B" if job[1] else "", job[2], job[3], job[4]]
+		var falls = job[3] == 99   # his second trip is what beats him
+		Save.data.called = true
+		Save.data.told = ["dark"] if job[0] == 2 else []
+		for w in Worlds.TRIPS:
+			Save.data.told.append("trip_" + w)
+		Save.data.flops = Save.DEFAULTS.flops.duplicate()
+		Save.data.flops[job[0]] = job[2]
+		g.planet = job[0]
+		g.side_b = job[1]
+		g.bot = {"sd": 0.0, "miss": 0.0, "dodge": 1.0, "seed": 4, "call": 5 if falls else maxi(job[3], 0)}
+		g.fight("planet", {"powers": []})
+		var b = g.battle
+		b.stats.lit = job[4]
+		var dark = job[2] > 0 and job[4] == 0
+		var read = -1.0   # seconds the headline is up
+		var out = -1.0
+		var mine = false
+		var bad = ""
+		var said = ""
+		var shone = -100.0
+		for f in 60 * 200:
+			await process_frame
+			if g.battle != b or b.encore:
+				break
+			b.hearts = 5
+			b.meter = 0.0
+			if not b.called or b.own_turn:
+				continue
+			for h in g.ui.bigs:
+				if h.t == "LIGHTS OUT!" and read < 0.0:
+					read = h.len * g.song.spb
+			if b.unlit and out < 0.0:
+				out = g.song.beat()
+			if b.showing:
+				bad = "he shows his example"
+			if b.mode == "call" and b.turn in ["ready", "mine"]:
+				if job[3] == -1:
+					b.bot_plan.clear()
+				mine = true
+				if b.unlit != dark or b.dark != dark:
+					bad = "the lights are wrong"
+			if b.mode == "call" and b.turn == "theirs":
+				if falls:
+					b.hp = minf(b.hp, 0.4 if b.stats.trips == 1 else b.hp_max)
+				if b.unlit:
+					bad = "he shoots in the dark"
+			shone = maxf(shone, g.ui.medal_at)
+			for s in g.ui.says:
+				if s.t.contains("LIGHTS OUT!") and s.t.begins_with("My feet"):
+					said = s.t
+			if mine and b.mode != "call" and b.turn != "":
+				break
+		check(mine and bad == "", "%s: %s" % [what, bad if bad != "" else "dark only while the cat calls"])
+		check((out >= 0.0) == dark and (not dark or absf(out - roundf(out / 4.0) * 4.0) < 0.05), "%s: the lights go out on a bar line (%.2f)" % [what, out])
+		check((read > 1.4) == dark and (job[0] == 2 or not dark or read > 3.4), "%s: time to read it, more the first time (%.1f s)" % [what, read])
+		check(Save.data.flops[job[0]] == job[5], "%s: %d after" % [what, Save.data.flops[job[0]]])
+		var won = job[2] == 1 and job[5] == 2
+		check(b.stats.medal == (1 if won else 0) and (shone > 0.0) == (won and not falls), "%s: a medal is won once, and shown" % what)
+		check((said != "") == (not dark), "%s: he says what comes next" % what)
+	Save.data = Save.DEFAULTS.duplicate(true)
+	g.side_b = false
+	g.bot = {}
 	g._end_fight()
 
 
