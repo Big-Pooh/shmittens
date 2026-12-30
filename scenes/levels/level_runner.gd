@@ -357,8 +357,9 @@ func _next_endless_wave():
 	if Game.level != stage:
 		var bomb_back: bool = Game.bomb_used_this_level
 		Game.set_stage(stage)
-		stage_started.emit(stage, bomb_back)
 		Conductor.play(Endless.TRACKS[stage], Game.multiplier() + 1)
+		Game.start_cast_grace()   # the next song has its own tempo: a miss while finding it keeps the combo
+		stage_started.emit(stage, bomb_back)
 	Game.set_wave(wave_index + 1)
 	Game.set_dancing(false)
 	if Endless.is_boss_wave(wave_index):

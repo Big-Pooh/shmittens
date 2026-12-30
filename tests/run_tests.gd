@@ -8210,7 +8210,7 @@ func _clear_shots():
 
 func _fresh_start_tests():
 	var keep = {}
-	for key in ["unlocked_level", "story_complete", "challenge", "weapon", "assist", "relaxed_assist", "relaxed_mode", "difficulty_chosen", "tips_seen", "best_scores", "best_scores_help", "session", "level", "start_level"]:
+	for key in ["unlocked_level", "story_complete", "challenge", "weapon", "assist", "relaxed_assist", "relaxed_mode", "difficulty_chosen", "tips_seen", "best_scores", "best_scores_help", "session", "level", "start_level", "planet_game_overs", "planet_game_overs_level"]:
 		var value = game.get(key)
 		keep[key] = value.duplicate(true) if value is Dictionary else value
 	var conductor = root.get_node("Conductor")
@@ -8229,20 +8229,26 @@ func _fresh_start_tests():
 		game.mech_parts = 3
 		game.assist = 2
 		game.ranks = ["B"]
+		game.start_level = 6
+		game.planet_game_overs = 2
+		game.planet_game_overs_level = 1
+		game._steady_ready_at = 1.0e9
+		game._fever_rest = 9
 		await _open_title()
 		start.call()
 		for i in 4:
 			await process_frame
 		main = current_scene
 		cat = main.get_node_or_null("Shmitten")
-	var fresh = func(): return game.overdrive == 0 and game.mech_parts == 0 and game.assist == 0
+	var fresh = func(): return game.overdrive == 0 and game.mech_parts == 0 and game.assist == 0 and game._steady_ready_at < 0.0 and game._fever_rest == 0
 
 	# --- every way into a game from the title screen
 	for way in [["NEW GAME", func(): current_scene._begin_new_game()], ["CONTINUE", func(): current_scene.start_level(6)],
 			["ENDLESS", func(): current_scene.start_endless()], ["STORY", func(): current_scene.play_story()]]:
 		await open.call(way[1])
 		check(fresh.call(), "33: %s starts with nothing banked and no help left over" % way[0])
-		check(game.ranks.is_empty() or way[0] == "ENDLESS", "33: ...and without the last game's ranks (%s)" % way[0])
+		check(game.ranks.is_empty(), "33: ...and without the last game's ranks (%s)" % way[0])
+		check((game.planet_game_overs == 0) == (way[0] == "NEW GAME") or way[0] in ["STORY", "ENDLESS"], "33: a new story has all its twists, CONTINUE is as kind as before (%s)" % way[0])
 		if way[0] == "CONTINUE":
 			check(not main.hud.overdrive_label.visible, "33: ...and the HUD offers no overdrive")
 
@@ -8255,7 +8261,7 @@ func _fresh_start_tests():
 	for i in 4:
 		await process_frame
 	main = current_scene
-	check(not game.tutorial_mode and game.overdrive == 0, "33: what was banked in the tutorial stays there")
+	check(not game.tutorial_mode and game.overdrive == 0 and game.ranks.is_empty() and game.planet_game_overs == 0, "33: what was banked in the tutorial stays there, and the last game's ranks are gone")
 
 	# --- a story retry still keeps the overdrive; a new Endless game doesn't
 	await _start_main()
@@ -8267,6 +8273,10 @@ func _fresh_start_tests():
 	check(game.overdrive == 1 and current_scene.hud.overdrive_label.visible, "33: a story retry keeps the overdrive")
 	game.clear_assist()
 	await open.call(func(): current_scene.start_endless())
+	game.planet_game_overs = 0
+	game.lives = 1
+	game.lose_life()
+	check(game.planet_game_overs == 0, "33: a game over in Endless doesn't count for the story's planets")
 	game.overdrive = 1
 	game.mech_parts = 2
 	main.retry()
@@ -8293,18 +8303,22 @@ func _fresh_start_tests():
 	await _clear_world()
 	check(stages.is_empty() and game.bomb_used_this_level and game.mech_parts == 3, "33: the next wave of a stage brings no new bomb, and the last mech part waits")
 	runner.wave_index = 4
+	game.end_cast_grace()
 	runner._next_wave()
+	check(game.in_cast_grace(), "33: ...a miss while finding the next song's beat keeps the combo")
 	check(stages == [[1, true]] and game.level == 1 and game.wave == 6, "33: after its boss, Endless moves on (%s, wave %d)" % [stages, game.wave])
 	check(not game.bomb_used_this_level and main.backdrop.theme == Levels.LEVELS[1].theme and main.backdrop.color == Levels.LEVELS[1].planet_color, "33: ...with a new bomb and that planet's backdrop")
 	check(main.hud.banner_queue.any(func(b): return "DRAINIA" in b[0] and "BOMB" in b[0]), "33: ...and says so")
 	check(game.level_deaths == 2, "33: ...and the early guardian stays")
 	game.add_mech_part("combo")
-	check(game.mech_parts == 0 and game.mech_used_this_level, "33: ...and the last mech part counts")
+	check(game.mech_parts == 3, "33: ...but no second mech on the same round")
 	await _clear_world()
 	main.hud.banner_queue.clear()
 	game.bomb_used_this_level = false
 	runner.wave_index = 14
 	runner._next_wave()
+	game.add_mech_part("combo")
+	check(game.mech_parts == 0 and game.mech_used_this_level, "33: a new round of planets, a new mech")
 	check(stages[-1] == [0, false] and main.hud.banner_queue.any(func(b): return "MOUSETRONICA" in b[0] and not "BOMB" in b[0]), "33: a bomb that was never used is not announced (%s)" % [stages])
 	runner.stop()
 	game.endless_mode = false
@@ -8317,6 +8331,8 @@ func _fresh_start_tests():
 	await _start_main()
 	check(game.pad_aim and game.aim_override == cat.global_position + Vector2(cat.PAD_AIM_DISTANCE, 0), "33: with a gamepad, the next cat aims ahead (%s)" % game.aim_override)
 	var move = InputEventMouseMotion.new()
+	root.push_input(move)
+	check(game.pad_aim, "33: a cursor that is only hidden or shown doesn't take the aim")
 	move.relative = Vector2(5, 0)
 	root.push_input(move)
 	check(not game.pad_aim and game.aim_override == null, "33: the mouse takes the aim back after a retry")

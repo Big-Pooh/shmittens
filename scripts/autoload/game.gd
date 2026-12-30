@@ -398,12 +398,12 @@ var auto_start_tutorial = true
 # 2026-12-07); tests turn it off so the tutorial runs straight into level 1.
 var offer_calibration = true
 var tutorial_auto_started = false
-# Button prompts follow the last input device (store page claims gamepad support).
+# Button prompts follow the last input device (store page claims gamepad support). Not the aim: pad_aim.
 var using_pad = false
 
 
 func _input(event):
-	if pad_aim and event is InputEventMouseMotion:
+	if pad_aim and event is InputEventMouseMotion and event.relative != Vector2.ZERO:   # (not: the cursor was hidden)
 		pad_aim = false
 		aim_override = null   # the mouse takes over again
 	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5):
@@ -612,6 +612,7 @@ func _begin(new_run: ZoomiesRun) -> void:
 # The title screen: whatever was being played is over.
 func end_run() -> void:
 	forget_banked()
+	ranks.clear()   # (the ending has shown them)
 	if run == null:
 		return
 	run = null
@@ -619,7 +620,8 @@ func end_run() -> void:
 
 
 # Every new game starts with nothing banked (backlog 33). Not on a retry after a game over in the
-# story: that keeps the overdrive.
+# story: that keeps the overdrive. No signals: every caller loads a scene next, and the HUD reads the
+# values as it is built.
 func forget_banked() -> void:
 	overdrive = 0
 	mech_parts = 0
@@ -1167,12 +1169,15 @@ func set_level(value: int, total_waves: int, from_checkpoint: bool = false):
 	wave_changed.emit(wave)
 
 
-# Endless: its next stage is the next planet, with one bomb and one mech like in the story. The rest
-# of set_level() stays out: the wave count and the early guardian last for the whole game.
+# Endless: its next stage is the next planet, with a new bomb like in the story. A mech only once per
+# round of planets: one a stage gave a strong player 14 in half an hour (game-balance), and it is meant
+# to be rare. The rest of set_level() stays out: the wave count and the early guardian last for the
+# whole game.
 func set_stage(value: int) -> void:
 	level = value
 	bomb_used_this_level = false
-	mech_used_this_level = false
+	if value == 0:
+		mech_used_this_level = false
 	level_changed.emit(level)
 
 
@@ -1582,7 +1587,7 @@ func lose_life() -> int:
 	if lives == 0 and not is_game_over:
 		is_game_over = true
 		# planet twists' beginner care counts game overs on THIS planet (not the carried assist)
-		if run == null:
+		if run == null and not endless_mode:
 			planet_game_overs = planet_game_overs + 1 if planet_game_overs_level == level else 1
 			planet_game_overs_level = level
 		game_over.emit()

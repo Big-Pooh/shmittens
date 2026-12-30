@@ -397,5 +397,6 @@ func _start_story():
 	Game.start_level = 0
 	Game.start_wave = 0
 	Game.clear_assist()
+	Game.planet_game_overs = 0
 	Game.forget_banked()
 	get_tree().reload_current_scene()

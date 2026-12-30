@@ -68,7 +68,8 @@ func _ready():
 	level_runner.interlude_ended.connect(func(perfect): if perfect: hud.flash_text("PERFECT INTERLUDE!  +%d" % Interlude.ALL_BONUS, Color(1, 0.85, 0.4)))
 	level_runner.stage_started.connect(func(index, bomb_back):
 		backdrop.set_level(index)
-		hud.queue_banner("NEXT STOP: %s!%s" % [Levels.LEVELS[index].title, "  YOU CAN BOMB AGAIN" if bomb_back else ""], Color(0.6, 1, 0.75), 26, 2.0))
+		var bomb: String = "  NEW BOMB (needs %d charges)" % Game.BOMB_MIN_CHARGES if bomb_back else ""
+		hud.queue_banner("WELCOME TO %s!%s" % [Levels.LEVELS[index].title, bomb], Color(0.6, 1, 0.75), 26, Conductor.seconds_per_beat * 3.0 - 0.25))   # (+ the fade: 3 beats)
 	level_runner.halfway_1up.connect(func(): hud.flash_text("HALFWAY THERE!  +1 LIFE", Color(0.6, 1, 0.7)); Sfx.play("power_up"))
 	if Game.tutorial_mode:
 		var tutorial = Tutorial.new()

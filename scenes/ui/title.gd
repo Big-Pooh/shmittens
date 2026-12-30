@@ -305,6 +305,7 @@ func choose_difficulty(difficulty: String):
 
 func _begin_new_game():
 	Game.endless_mode = false
+	Game.planet_game_overs = 0   # (CONTINUE keeps them: its planet twist stays off for a struggling player)
 	Game.ranks.clear()
 	Game.start_level = 0
 	Game.start_wave = 0
