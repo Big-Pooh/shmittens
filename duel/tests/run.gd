@@ -960,7 +960,7 @@ func _lights() -> void:
 	check(Save.data.flops == [0, 0, 0, 0, 0, 0, 0, 0] and Save.medals() == 0, "nobody starts with a medal")
 	# planet, side B, flops before, the bot's call (-1: nothing), stats kept from a try that ended in a knock-out, flops after
 	for job in [[1, false, 0, 5, 0, 1], [1, false, 1, 5, 0, 2], [2, false, 1, 5, 0, 2], [3, false, 1, 5, 0, 2], [4, false, 1, 5, 0, 2], [5, false, 1, 5, 0, 2], [6, false, 1, 5, 0, 2], [7, false, 1, 5, 0, 2],
-			[0, true, 1, 5, 0, 2], [1, false, 2, 5, 0, 2], [1, false, 1, -1, 0, 0], [1, false, 2, -1, 0, 2], [1, false, 1, 5, 1, 1], [1, false, 1, 99, 0, 2]]:
+			[0, true, 1, 5, 0, 2], [1, false, 2, 5, 0, 2], [1, false, 1, -1, 0, 1], [1, false, 2, -1, 0, 2], [1, false, 1, 5, 1, 1], [1, false, 1, 99, 0, 2]]:
 		var what = "planet %d%s, %d before, call %d, lit %d" % [job[0] + 1, " B" if job[1] else "", job[2], job[3], job[4]]
 		var falls = job[3] == 99   # his second trip is what beats him
 		Save.data.called = true
@@ -1018,9 +1018,50 @@ func _lights() -> void:
 		check((out >= 0.0) == dark and (not dark or absf(out - roundf(out / 4.0) * 4.0) < 0.05), "%s: the lights go out on a bar line (%.2f)" % [what, out])
 		check((read > 1.4) == dark and (job[0] == 2 or not dark or read > 3.4), "%s: time to read it, more the first time (%.1f s)" % [what, read])
 		check(Save.data.flops[job[0]] == job[5], "%s: %d after" % [what, Save.data.flops[job[0]]])
+		check(("trip_" + b.world.boss.trip in Save.data.told) == (job[3] != -1), "%s: forgotten how? Next time the hints are back" % what)
 		var won = job[2] == 1 and job[5] == 2
 		check(b.stats.medal == (1 if won else 0) and (shone > 0.0) == (won and not falls), "%s: a medal is won once, and shown" % what)
 		check((said != "") == (not dark), "%s: he says what comes next" % what)
+	# knocked out by the copy, then BACK TO THE BOSS: forgotten, or flopped with the lights on: they are on; else out again
+	for job in [[1, [0, 4], false], [1, [0, 1, 4], true], [0, [0, 1, 4, 5], false]]:   # flops before, the taps, dark in the retry
+		Save.data = Save.DEFAULTS.duplicate(true)
+		Save.data.called = true
+		Save.data.told = ["trip_follow"]
+		Save.data.flops[1] = job[0]
+		g.planet = 1
+		g.kos = 0
+		g.side_b = false
+		g.bot = {"sd": 0.0, "miss": 0.0, "dodge": 1.0, "seed": 4, "call": 5}
+		g.fight("planet", {"powers": []})
+		for try_ in 2:
+			var b = g.battle
+			var seen = false
+			for f in 60 * 200:
+				await process_frame
+				if b.over:
+					break
+				b.hearts = 5
+				b.meter = 0.0
+				if b.mode != "call":
+					continue
+				if b.turn == "ready" and not seen:
+					seen = true
+					check(b.dark == ([job[0] > 0, job[2]][try_]) and b.unlit == b.dark, "call %s, try %d: %s" % [job[1], try_ + 1, "dark" if b.dark else "lit"])
+					if try_ == 1:
+						break
+					b.bot_plan = job[1].map(func(k): return [b.mine_start + k * 0.5, "tap"])
+				if b.turn == "theirs" and song_past(b, 3.2):
+					b.hearts = 1
+					b._lose_heart()
+			if try_ == 0:
+				g.bot = {}   # a bot's game would quit now
+				for f in 200:
+					if g.screen == "ko":
+						break
+					await process_frame
+				check(seen and g.screen == "ko" and Save.data.flops[1] == 1, "knocked out by the copy of %s" % [job[1]])
+				g.bot = {"sd": 0.0, "miss": 0.0, "dodge": 1.0, "seed": 4, "call": 5}
+				g.press("retry")
 	Save.data = Save.DEFAULTS.duplicate(true)
 	g.side_b = false
 	g.bot = {}

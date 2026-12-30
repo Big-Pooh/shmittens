@@ -175,7 +175,7 @@ const TRIPS: Dictionary = {
 		"phew": "First a loop, then NEW spots? Glad you didn't!", "demo": [0, 1, 6], "call": [0, 1, 6, 7]},
 	"ice": {"tip": "Skip the first. GOLD, then WHITE!", "short": "SKIP ONE, GOLD, WHITE!",
 		"phew": "Steady! Skip one, GOLD, WHITE... brrr, no.", "demo": [1, 2], "call": [1, 2, 5, 6]},
-	"mirror": {"tip": "Play a MIRROR: left = right!", "short": "TAP: A MIRROR!",
+	"mirror": {"tip": "Play a MIRROR: left = right!", "short": "SAME LEFT AND RIGHT!",
 		"phew": "No mirror, no problem. FLEX!", "demo": [0, 7], "call": [0, 2, 5, 7]},
 }
 

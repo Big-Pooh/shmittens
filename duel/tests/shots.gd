@@ -22,9 +22,10 @@ func _go():
 		g.show_screen("hats"); await wait(5); await snap("hats")
 		var r = {"won": true, "planet": 3, "kind": "planet", "score": 15318, "accuracy": 0.86, "stats": {"perfect_turns": 7, "best_combo": 23, "medal": 1}, "stars": 2, "kos": 0, "wave": 17, "at_boss": true, "side_b": false, "encore": true, "powers": []}
 		g.result = r; g.better = true
+		g.show_screen("results"); await wait(60); await snap("results_early")
 		for s in ["results", "ko", "jam_over", "ending"]:
 			g.show_screen(s); await wait(200); await snap(s)
-		r.stats.medal = 0; r.stats.trips = 2; r.planet = 2; g.show_screen("results"); await wait(200); await snap("results_lights")
+		r.stats.medal = 0; r.stats.lit = 1; r.planet = 2; g.show_screen("results"); await wait(200); await snap("results_lights")
 		g.planet = 2; g._to_map(); await wait(10); await snap("map_lights")
 	if "fights" in what:
 		for job in [[0, 0, 0], [4, 1, 0]]:   # planet, boss?
@@ -46,9 +47,10 @@ func _go():
 				if key == "" or done.has(key): continue
 				if done.get("_" + key, 0) < (25 if key != "held" else 12): done["_" + key] = done.get("_" + key, 0) + 1; continue
 				done[key] = true; await snap("p%d_%s" % [job[0] + 1, key])
-	if "call" in what:   # CALL THE TUNE, every boss's weak spot; PLANET=2-8 for one of them, DARK=1 with the lights out
+	if OS.get_environment("LEVEL") != "": S.data.level = int(OS.get_environment("LEVEL"))
+	if "call" in what:   # CALL THE TUNE, every boss's weak spot; PLANET=2-8 for one of them, DARK=1 with the lights out (2: he has the medal), LEVEL=0-2
 		for p in ([int(OS.get_environment("PLANET")) - 1] if OS.get_environment("PLANET") != "" else range(1, 8)):
-			g.planet = p; S.data.called = p != 1; S.data.flops[p] = int(OS.get_environment("DARK")); g.bot = {"sd": 0.02, "miss": 0.0, "dodge": 1.0, "seed": 4, "call": 5}
+			g.planet = p; S.data.called = p != 1; S.data.flops[p] = int(OS.get_environment("DARK")); S.data.told = ["trip_" + load("res://duel/worlds.gd").LIST[p].boss.trip] if S.data.flops[p] > 0 else []; g.bot = {"sd": 0.02, "miss": 0.0, "dodge": 1.0, "seed": 4, "call": 5}
 			g.fight("planet", {"powers": []})
 			for f in 60 * 130:
 				await physics_frame

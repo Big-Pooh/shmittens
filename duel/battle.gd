@@ -90,6 +90,7 @@ var showing: bool = false      # the bar is up before CALL THE TUNE: he shows wh
 var call_left: int = 0         # notes the cat may still play in CALL THE TUNE
 var called: bool = false       # once per boss
 var dark: bool = false         # LIGHTS OUT: he has flopped before, so nothing glows and flopping him is worth a medal
+var hinted: bool = true        # ...one last hint in the count-in, until he has that medal
 var unlit: bool = false        # ...the stage is dark now
 var gloom: float = 0.0         # ...how dark (0..1)
 var own: String = ""           # the tune the cat called: the boss plays it in the last chorus
@@ -1155,7 +1156,12 @@ func _own_intro(first: bool) -> void:
 # of their own (at most CALL_NOTES notes), then the boss has to copy it. What he can copy comes back as
 # bullets, and every boss trips on something else (DuelWorlds.TRIPS): set him up, dodge, and see him fall.
 func _call_the_tune() -> void:
-	_soon(1.0)
+	var trip = "trip_" + world.boss.trip
+	# He has flopped before. Not when he did so in this visit (a retry after a knock-out is no "next time"),
+	# nor when the cat has forgotten how since (below).
+	dark = DuelSave.data.flops[planet] > 0 and trip in DuelSave.data.told and stats.lit == 0
+	hinted = DuelSave.data.flops[planet] < 2
+	_soon(0.9 if dark else 1.0)
 	hp_floor = minf(hp, 1.0)   # he has to live to copy it
 	stats.calls += 1
 	notes = []
@@ -1163,9 +1169,8 @@ func _call_the_tune() -> void:
 	melt = 0.0
 	var way = DuelWorlds.TRIPS[world.boss.trip]
 	var first = not DuelSave.data.called
-	dark = DuelSave.data.flops[planet] > 0 and stats.lit == 0   # a retry after a knock-out is no "next time"
 	var medal = stats.medal
-	var explain = not dark and (first or not "trip_" + world.boss.trip in DuelSave.data.told)
+	var explain = not dark and (first or not trip in DuelSave.data.told)
 	if explain:   # two bars to read and to watch him do it, until he has tripped once (_copy)
 		next_beat += 8.0
 	if dark:
@@ -1186,13 +1191,16 @@ func _call_the_tune() -> void:
 		var from = b0 - 4.1 if first else song.beat() + 0.1
 		ui.big("WEAK SPOT!", from, b0 - 0.7 - from, GOLD, way.tip, 0.0 if first else DuelUi.UNDER_BUBBLE)
 		_show_off(b0 - 4.0, way.demo)
-	ui.big("YOUR CALL!", b0 - 0.6, 4.4, GOLD, "Do you still know his weak spot?" if dark else way.tip)
-	at(b0 - 0.2, _music.bind(true), true)
+	ui.big("YOUR CALL!", b0 - 0.6, 4.4, GOLD, way.tip if not dark else ("Last hint: " + way.tip if hinted else "Do you still know his weak spot?"))
+	if dark:   # the band comes back with the lights: no melody over the tune you make up
+		at(b0 - 0.2, func(): song.mix({"drums_b": 0.8, "bass_b": 1.0}), true)
+	else:
+		at(b0 - 0.2, _music.bind(true), true)
 	for k in 4:
 		at(b0 + k, func(): song.play("perfect", 0.0, false, true), true)
 		if k > 0:
 			at(b0 + k, func(): ui.pop(str(4 - k), Vector2(640, 440), MINT, 90, 0.5))
-		at(b0 + 4.0 + k, func(): song.play("perfect", -12.0, false, true), true)   # a quiet click to play against
+		at(b0 + 4.0 + k, func(): song.play("perfect", -2.0 if dark else -12.0, false, true), true)   # a quiet click to play against
 	await until(b0 - 0.12)
 	showing = false
 	turn_start = b0 + 8.0
@@ -1209,6 +1217,10 @@ func _call_the_tune() -> void:
 	await until(turn_start - 0.12)
 	hp_floor = 0.0
 	unlit = false   # bullets are dodged with the lights on
+	var forgot = dark and not notes.any(_trips)
+	if forgot:   # the hints come back next time, also when this copy knocks the cat out
+		DuelSave.data.told.erase(trip)
+		DuelSave.write()
 	clean = true
 	turn = "theirs"
 	while song.beat() < turn_start + turn_len and hp > 0.0 and not over:
@@ -1219,7 +1231,9 @@ func _call_the_tune() -> void:
 	if hp > 0.0 and not over:   # he can fall over his own feet: then the fight is won
 		_call_verdict()
 		if stats.medal > medal:
-			ui.medal_at = song.beat()
+			ui.medal_at = minf(song.beat(), next_beat - 3.1)   # gone before his next tune
+		if forgot:
+			ui.pop("NEXT TIME: LIGHTS ON", Vector2(640, 485), MINT, 38, 1.4)
 		_bullets_to_sparks()
 		own = _written()
 	notes = []
@@ -1232,11 +1246,11 @@ func _lights_out() -> void:
 	if not known:
 		DuelSave.data.told.append("dark")
 		DuelSave.write()
-	_soon(5.0 if known else 9.0)
-	var out = next_beat - (4.0 if known else 8.0)
+	var out = next_beat
+	next_beat += 4.0 if known else 8.0
 	var b = song.beat()
 	ui.say("boss", world.boss.dark, b + 0.1, next_beat - 0.8 - b)
-	ui.big("LIGHTS OUT!", out, next_beat - 0.8 - out, LILAC, "Trip him TWICE in the dark and win a medal!" if DuelSave.data.flops[planet] < 2 else "You did it before. Trip him twice again!", DuelUi.UNDER_BUBBLE)
+	ui.big("LIGHTS OUT!", out, next_beat - 0.8 - out, LILAC, "Trip him TWICE: win a medal!" if hinted else "Trip him TWICE again!", DuelUi.UNDER_BUBBLE)
 	at(out - 0.2, func(): song.mix({"drums_b": 0.6}), true)
 	at(out, func(): song.play("slam", -9.0, false, true), true)
 	at(out, func(): unlit = true)
@@ -1375,9 +1389,6 @@ func _call_verdict() -> void:
 		line = "That's all? Too short to steal!"
 	elif not notes.is_empty():
 		line = DuelWorlds.TRIPS[world.boss.trip].phew
-	if dark and trips == 0 and DuelSave.data.flops[planet] == 1:   # forgotten: next time the lights stay on
-		DuelSave.data.flops[planet] = 0
-		DuelSave.write()
 	var booms = notes.filter(func(x): return x.state == "sung").size()
 	if clean and booms > 0:
 		ui.pop("DODGED!", _over_cat(), MINT, 32, 0.8)
@@ -1965,7 +1976,7 @@ func _draw_floor() -> void:
 		c.draw_rect(Rect2(-600, -400, 2600, 1700), Color(0.02, 0.0, 0.07, 0.8 * gloom))
 	if turn != "" or gloom > 0.0:
 		var x = 980.0 if turn == "theirs" else cat_pos.x
-		c.draw_colored_polygon(PackedVector2Array([Vector2(x - 30, -20), Vector2(x + 30, -20), Vector2(x + 210, 545), Vector2(x - 210, 545)]), Color(side, 0.13 + 0.12 * gloom))
+		c.draw_colored_polygon(PackedVector2Array([Vector2(x - 30, -20), Vector2(x + 30, -20), Vector2(x + 210, 545), Vector2(x - 210, 545)]), Color(side, 0.13 + (0.06 + 0.1 * pulse) * gloom))
 	if heat > 0.0:
 		c.draw_rect(Rect2(-600, -400, 2600, 1700), Color([PINK, MINT, GOLD][solo_done.size() % 3], 0.35 * heat))
 

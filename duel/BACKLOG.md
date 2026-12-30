@@ -32,18 +32,23 @@ The scheduled loop takes the top open item, alternating between the two lists (l
 26. **Only bosses ask you to remember:** with the mice and in the jam the circles stay, because a mouse whose note was forgotten shoots again (or costs a heart). There a forgotten note would first have to be free.
 
 ## NEW CONTENT (ranked, each one leaves the game complete)
-1. **He knows that you know:** once a boss has flopped, his example and the glowing circles go away and only the short label stays; flooring him without help earns a medal on the map. Now the glow does some of the thinking. Small.
-2. **Side B swaps the weak spots:** every boss has another boss's weak spot (`trip` in `worlds.gd`) and only his brag gives it away. Goes with gossip: he laughs at the tune that felled the boss before him ("Heard that one!").
-3. **Your tune, his twist:** in the last chorus Frostbite freezes your own tune (play it by heart), Sho Max turns it back to front, Ratbert slips a fake into it.
-4. **Sho's mixtape:** the tune called on every planet is kept, and the final boss plays them back as a medley; the ENCORE is your tune.
-5. **Echo mouse:** plays your last answer back at you as bullets, so your own rhythm is what you dodge. Brings the idea to the waves, planet 1 and the jam.
-6. **Duet mouse (Drainia on):** two mice sing one tune in turns, high and low; the bullets come from two sides.
-7. **Gig modifiers for cleared planets:** FASTER, ONE HEART, NOTES HIDDEN; each gives a medal on the map.
-8. **Planet 9, the Moon of Cheese:** a new song in 3/4, a waltz, and a boss who drops the third beat.
-9. **Power-up FREESTYLE:** extra taps on the beat, between the notes, count as small hits instead of mistakes.
-10. **Tail swipe:** a bullet that passes very close on the beat charges the POWER SOLO.
-11. **Hats that do something small:** headphones make the mice's notes louder, the crown shows the next pitch.
-12. **Song book:** listen to the tunes of beaten bosses and tap along, no bullets.
-13. **Weekly boss:** one boss with a new set of tunes each week, the same for everybody.
-14. **Tune code:** your called tune as a short code; a friend types it in, dodges it and plays it back.
-15. **Greed pays:** every copied note you dodge makes the next trip hurt more, so a longer set-up means more bullets and a bigger fall. Now one five-note call gets the heart and the trips without a choice.
+1. **Your bullets now:** when the turn flips, the bullets you dodged hang in the air as grey ghosts; every note you play right turns one gold and fires it back. Shows the whole idea without a word, from the first turn of planet 1 (the last four items all came after planet 1: this one first).
+2. **Tanky trips over silence:** a small CALL THE TUNE for planet 1's boss, on the beat only: he marches on every beat, so a beat you leave empty is a step into nothing. Brings the best part of the game to the first boss.
+3. **Catch the star:** one note of a tune comes as a harmless star. Fly into it and that note hits double, if you play it back. Must look nothing like the fake notes.
+4. **Signature tune:** at the end of the lesson you tap three notes of your own; Tanky opens with them as his first attack, and later bosses quote it.
+5. **Side B swaps the weak spots:** every boss has another boss's weak spot (`trip` in `worlds.gd`) and only his brag gives it away. Goes with gossip: he laughs at the tune that felled the boss before him ("Heard that one!").
+6. **Your tune, his twist:** in the last chorus Frostbite freezes your own tune (play it by heart), Sho Max turns it back to front, Ratbert slips a fake into it.
+7. **Sho's mixtape:** the tune called on every planet is kept, and the final boss plays them back as a medley; the ENCORE is your tune.
+8. **Echo mouse:** plays your last answer back at you as bullets, so your own rhythm is what you dodge. Brings the idea to the waves, planet 1 and the jam.
+9. **Duet mouse (Drainia on):** two mice sing one tune in turns, high and low; the bullets come from two sides.
+10. **Gig modifiers for cleared planets:** FASTER, ONE HEART, NOTES HIDDEN; each gives a medal on the map.
+11. **Planet 9, the Moon of Cheese:** a new song in 3/4, a waltz, and a boss who drops the third beat.
+12. **Power-up FREESTYLE:** extra taps on the beat, between the notes, count as small hits instead of mistakes.
+13. **Tail swipe:** a bullet that passes very close on the beat charges the POWER SOLO.
+14. **Hats that do something small:** headphones make the mice's notes louder, the crown shows the next pitch.
+15. **Song book:** listen to the tunes of beaten bosses and tap along, no bullets.
+16. **Weekly boss:** one boss with a new set of tunes each week, the same for everybody.
+17. **Tune code:** your called tune as a short code; a friend types it in, dodges it and plays it back.
+18. **Greed pays:** every copied note you dodge makes the next trip hurt more, so a longer set-up means more bullets and a bigger fall. Now one five-note call gets the heart and the trips without a choice.
+19. **Hats for LIGHTS OUT medals:** a nightcap at 3 medals, one more for the full set (`DuelSave.medals()`; hats now only know stars).
+20. **Rematch:** straight to a cleared boss from the results or the map, for the medal, no stars. Now the whole planet has to be played again for one call in the dark.

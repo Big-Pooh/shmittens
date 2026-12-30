@@ -311,7 +311,7 @@ func _map() -> void:
 			var boss_art = art(w.boss.art)
 			pic(boss_art, p + Vector2(0, sin(clock * 3.0 + i) * 3.0 if chosen else 0.0), r * 1.5 / maxf(boss_art.get_width(), boss_art.get_height()))
 			stars(p + Vector2(0, r + 20.0), got[i], 11.0, 24.0)
-			if DuelSave.data.flops[i] > 0:
+			if DuelSave.data.flops[i] > (0 if i > 0 or game.side_b else 1):
 				medal(p + Vector2(0.8, -0.62) * r, 17.0, DuelSave.data.flops[i] > 1)
 			buttons.append(["planet%d" % i, Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0)])
 		else:
@@ -322,7 +322,7 @@ func _map() -> void:
 	fit("%s   vs. %s" % ["NEW TUNES" if game.side_b else w.twist, w.boss.name], Vector2(400, 626), 23, 500.0, Color.WHITE, 6)
 	if DuelSave.data.flops[game.planet] == 1 and (game.planet > 0 or game.side_b) and (best == 0 or fmod(clock, 6.0) < 3.5):   # takes turns with the best score
 		medal(Vector2(176, 668), 14.0, false)
-		fit("Flop him with the LIGHTS OUT for a medal!", Vector2(420, 664), 23, 456.0, LILAC, 5)
+		fit("Trip him TWICE in the dark: win a medal!", Vector2(420, 664), 23, 456.0, LILAC, 5)
 	else:
 		words("Best: %d" % best if best > 0 else "%d beats a minute" % int(w.bpm), Vector2(400, 664), 23, Color(1, 1, 1, 0.8), 5)
 	button("level", Rect2(670, 584, 200, 74), ["CHILL", "NORMAL", "EXPERT"][DuelSave.data.level], [ICE, Color(0.8, 0.72, 1.0), PINK][DuelSave.data.level], 26)
@@ -434,13 +434,14 @@ func _results() -> void:
 	words("SCORE  %d" % int(r.score * clampf(k * 0.8, 0.0, 1.0)), Vector2(640, 420), 42, MINT)
 	if game.better:
 		words("NEW BEST!", Vector2(960, 420), 28, PINK)
-	if r.stats.get("medal", 0) > 0:
-		medal(Vector2(1045, 184), 38.0 * (1.0 + 0.8 * pow(1.0 - clampf((k - 1.8) * 4.0, 0.0, 1.0), 2.0)))
+	var rematch = r.stats.get("medal", 0) == 0 and r.stats.get("lit", 0) > 0 and DuelSave.data.flops[r.planet] == 1
+	if r.stats.get("medal", 0) > 0 and k > 1.8:   # after the stars
+		medal(Vector2(1045, 184), 38.0 * (1.0 + 0.25 * pow(1.0 - minf((k - 1.8) * 4.0, 1.0), 2.0)))
 		words("LIGHTS OUT MEDAL!", Vector2(1045, 250), 27, GOLD)
-	elif DuelSave.data.flops[r.planet] == 1 and r.stats.get("trips", 0) > 1:
+	elif rematch:
 		medal(Vector2(1045, 176), 30.0, false)
 		words("NEXT TIME: LIGHTS OUT!", Vector2(1045, 232), 25, LILAC)
-		words("Flop him in the dark", Vector2(1045, 264), 24, Color.WHITE, 6)
+		words("Trip him twice, win a medal", Vector2(1045, 264), 24, Color.WHITE, 6)
 	if r.encore:
 		words("ENCORE!  +1000", Vector2(320, 420), 26, GOLD)
 	var tip = ""
@@ -455,6 +456,8 @@ func _results() -> void:
 	words(tip, Vector2(640, 474), 23, GOLD, 6)
 	button("next", Rect2(660, 540, 300, 96), "NEXT", MINT, 40)
 	button("retry_all", Rect2(320, 540, 300, 96), "PLAY AGAIN", Color(0.8, 0.72, 1.0), 30)
+	if rematch:
+		medal(Vector2(334, 552), 22.0, false)
 
 
 func _jam_over() -> void:
@@ -730,8 +733,8 @@ func _track(f) -> void:
 	if L < 4.0:
 		text = {"theirs": "LISTEN!" if memory else "DODGE!", "ready": "READY?", "mine": "YOU!"}[f.turn]
 	elif f.mode == "call" and not f.showing:
-		text = {"theirs": "THE BOSS COPIES - DODGE", "ready": "YOU GO FIRST - GET READY", "mine": "TRIP HIM IN THE DARK!" if f.dark else DuelWorlds.TRIPS[f.world.boss.trip].short}[f.turn]
-		if f.dark and f.turn == "ready":   # a last reminder, then it is up to you
+		text = {"theirs": "THE BOSS COPIES - DODGE", "ready": "YOU GO FIRST - GET READY", "mine": "TRIP HIM IN THE DARK!" if f.dark and f.level > 0 else DuelWorlds.TRIPS[f.world.boss.trip].short}[f.turn]
+		if f.dark and f.hinted and f.turn == "ready":   # a last reminder, then it is up to you (not on CHILL)
 			text = DuelWorlds.TRIPS[f.world.boss.trip].short
 	elif f.own_turn:
 		text = {"theirs": "YOUR OWN TUNE - DODGE", "ready": "YOUR OWN TUNE - GET READY", "mine": "YOUR OWN TUNE - PLAY IT!"}[f.turn]
