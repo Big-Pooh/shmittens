@@ -10,7 +10,6 @@ class_name TransitionCard
 
 signal dismissed
 
-const CAT_SHEET = preload("res://Art/Popo-AnimationSheet.png")
 const QUEEN = preload("res://Art/Generated/queen.png")
 const GOLD = Color(1, 0.82, 0.25)
 # playtest 4: a planet map (Mario Galaxy style): home -> 4 planets -> the Princess on Flexor.
@@ -80,7 +79,7 @@ func _ready():
 		princess.visible = false   # world 2's goal is the Star of Pisitania
 		_text("★", 40, GOLD, MAP_Y - 80, MAP_X0 + (_stops() - 1) * MAP_DX - 70, 200)
 	cat = Sprite2D.new()
-	cat.texture = CAT_SHEET
+	cat.texture = Game.cat_sheet()
 	cat.hframes = 10
 	cat.vframes = 5
 	cat.scale = Vector2(1.4, 1.4)

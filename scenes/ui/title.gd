@@ -4,12 +4,12 @@ extends Control
 
 const MAIN_SCENE = "res://scenes/main.tscn"
 const INTRO_SCENE = "res://scenes/ui/intro_story.tscn"
-const CAT_SHEET = preload("res://Art/Popo-AnimationSheet.png")
 const GOLD = Color(1, 0.82, 0.25)
 
 var cat: Sprite2D
 var settings: SettingsMenu
 var start: Button
+var rush_button: Button
 var time = 0.0
 
 
@@ -38,7 +38,7 @@ func _ready():
 	add_child(subtitle)
 
 	cat = Sprite2D.new()
-	cat.texture = CAT_SHEET
+	cat.texture = Cats.sheet(Game.cat)
 	cat.hframes = 10
 	cat.vframes = 5
 	cat.scale = Vector2(3, 3)
@@ -54,7 +54,6 @@ func _ready():
 			return
 		var p = "res://Art/Generated/%s.png" % id
 		hat.texture = load(p) if id != "none" and ResourceLoader.exists(p) else null)
-
 	# two columns so every button fits on screen (playtest 4 added STORY + more levels)
 	var buttons = GridContainer.new()
 	buttons.columns = 2
@@ -68,6 +67,10 @@ func _ready():
 	start.custom_minimum_size = Vector2(200, 50)
 	start.pressed.connect(start_game)
 	buttons.add_child(start)
+	if Game.unlocked_level > 0:   # (a first-time player has one cat and enough to read)
+		var picker = CatPicker.create(cat, start)
+		picker.picked.connect(_describe_rush)
+		add_child(picker)
 	if Game.unlocked_level > 0:
 		# saved progress: continue at the furthest level, or pick any unlocked level
 		var furthest = mini(Game.unlocked_level, Levels.playable_count() - 1)
@@ -103,10 +106,10 @@ func _ready():
 		var rush = Button.new()
 		rush.name = "BossRush"
 		rush.text = "BOSS RUSH"
-		var bests: Array = Game.rush_sizes().map(func(n): return "%d bosses: %s   on HARD: %s" % [n, Game.rush_best_text(BossRush.key_for(n, false)), Game.rush_best_text(BossRush.key_for(n, true))])
-		rush.tooltip_text = "The bosses back to back, against the clock.  Best times:\n" + "\n".join(bests)
 		rush.pressed.connect(open_rush)
 		buttons.add_child(rush)
+		rush_button = rush
+		_describe_rush()
 	if Game.story_complete:
 		var endless = Button.new()
 		endless.text = "ENDLESS (best %d%s)" % [Game.best_score("endless"), " with help" if Game.best_is_with_help("endless") else ""]
@@ -179,6 +182,14 @@ func _label(text: String, size: int, color: Color) -> Label:
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
 	label.add_theme_constant_override("outline_size", 8)
 	return label
+
+
+# (every cat has her own best times)
+func _describe_rush():
+	if rush_button == null:
+		return
+	var bests: Array = Game.rush_sizes().map(func(n): return "%d bosses: %s   on HARD: %s" % [n, Game.rush_best_text(BossRush.key_for(n, false)), Game.rush_best_text(BossRush.key_for(n, true))])
+	rush_button.tooltip_text = "The bosses back to back, against the clock.  Best times:\n" + "\n".join(bests)
 
 
 func open_album() -> CardAlbum:

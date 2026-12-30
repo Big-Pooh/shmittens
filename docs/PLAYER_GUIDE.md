@@ -10,6 +10,11 @@
 | Bomb / Overdrive | X (one per planet, in Endless one every 5 waves; needs 2 charges) / F (after 50 on-beat hits in a row) |
 | Pause and settings | Esc (beat offset, volumes, meows, difficulty). Switching to another window or browser tab pauses by itself |
 
+## Cats
+Pick your cat with the arrows next to her on the title screen (from your first cleared planet on).
+- **Shmitten:** strong shots, on the beat or off it.
+- **Echo** (clear planet 2): an on-beat tap leaves her **shadow** where she stood. One beat later it shoots the same shot again, at your cursor. Her own shots do 65% of Shmitten's damage and the shadow's 50%: together a little more than Shmitten, but only on the beat. Holding Space makes no shadow. The shadow's shots get past plates; they crack no beat armour, erase no bullets and take no cheese from the courier. In BOSS RUSH she has best times of her own. The tutorial is Shmitten's.
+
 ## Spells (cost 1 charge; 15 cheese = 1 charge, max 3)
 Spells only erase the bullets they touch. The bomb (X) clears every bullet on screen.
 - **Circle:** a burst exactly where you circled; bigger circle, bigger blast.

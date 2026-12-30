@@ -112,6 +112,7 @@ func _ready():
 	if Game.pad_aim:   # a new cat (retry, next game) aims ahead until the stick moves
 		Game.aim_override = global_position + Vector2(PAD_AIM_DISTANCE, 0)
 	sprite_base = sprite.position
+	sprite.texture = Game.cat_sheet()
 	focus_marker = Node2D.new()
 	focus_marker.name = "FocusMarker"
 	focus_marker.z_index = 30

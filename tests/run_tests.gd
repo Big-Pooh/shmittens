@@ -260,6 +260,7 @@ func _run():
 	await _fresh_start_tests()
 	await _paused_combo_tests()
 	await _cheese_courier_tests()
+	await _cat_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -7723,7 +7724,7 @@ func _spell_treat_tests(with: Callable):
 	chef.card_intro = 0
 	var boss_health = chef.health
 	var one_fish = PlayerShot.create(Vector2.ZERO, Vector2.RIGHT, Run.BOWL_DAMAGE, -1, PlayerShot.Kind.FISH)
-	one_fish._bowl_hit(chef)
+	one_fish._quiet_hit(chef)
 	check(is_equal_approx(chef.health, boss_health - Run.BOWL_DAMAGE), "13: ...and each fish does its full damage without armour")
 	chef.queue_free()
 	var plated = load("res://scenes/enemies/shield_mouse.tscn").instantiate()
@@ -7731,7 +7732,7 @@ func _spell_treat_tests(with: Callable):
 	main.add_child(plated)
 	var plated_health = plated.health
 	one_fish.velocity = Vector2.RIGHT
-	one_fish._bowl_hit(plated)
+	one_fish._quiet_hit(plated)
 	check(is_equal_approx(plated.health, plated_health - Run.BOWL_DAMAGE) and plated.last_hit_judgement == -1, "13: ...a plate doesn't stop it, and it doesn't count as an on-beat hit")
 	one_fish.free()
 	await clear.call()
@@ -9077,3 +9078,268 @@ func _clear_pickups():
 	for pickup in get_nodes_in_group("pickups"):
 		pickup.queue_free()
 	await frames(2)
+
+
+# Backlog 14: the playable cats, and ECHO's shadow.
+func _cat_tests():
+	var CatsScript = load("res://scripts/cats.gd")
+	var conductor = root.get_node("Conductor")
+	var J = conductor.Judgement
+	var keep = [game.cat, game.unlocked_level, game.tips_seen.duplicate(), game.gun_level, game.weapon, game.assist, game.cheese]
+	var echo = CatsScript.ALL["echo"]
+
+	# --- the data, and who may be picked
+	for id in CatsScript.ALL:
+		var sheet = CatsScript.sheet(id)
+		check(sheet != null and sheet.get_size() == CatsScript.sheet("shmitten").get_size(), "14: %s has a sheet with Shmitten's frames" % id)
+	var plain = CatsScript.ALL["shmitten"]
+	check(plain.tap == 1.0 and plain.echo == 0.0, "14: Shmitten shoots as she always did")
+	check(echo.tap < 1.0 and echo.tap + echo.echo > 1.0 and echo.tap + echo.echo <= 1.25, "14: Echo is weaker off the beat, a little stronger on it")
+	var round_trip: Array = CatsScript.ALL.keys().map(func(id): return CatsScript.next(CatsScript.next(id, 1), -1))
+	check(round_trip == CatsScript.ALL.keys() and CatsScript.next(CatsScript.ALL.keys()[-1], 1) == "shmitten", "14: the arrows go round")
+	game.cat = "shmitten"
+	game.unlocked_level = 1
+	game.set_cat("echo")
+	check(game.cat == "shmitten", "14: Echo is locked until planet 2 is cleared")
+	var toasts: int = game._toasts
+	game.record_level_clear(1)
+	check(game.unlocked_level == 2 and game.cat_unlocked("echo") and game._toasts == toasts + 1, "14: clearing planet 2 unlocks her and says so")
+	game.record_level_clear(1)
+	check(game._toasts == toasts + 1, "14: ...once")
+
+	# --- the title screen
+	game.unlocked_level = 0
+	change_scene_to_file("res://scenes/ui/title.tscn")
+	await frames(3)
+	check(current_scene.find_child("CatPicker", true, false) == null, "14: a first-time player sees no choice of cats")
+	game.unlocked_level = 1
+	reload_current_scene()
+	await frames(3)
+	var picker = current_scene.get_node("CatPicker")
+	picker.get_node("NextCat").pressed.emit()
+	check(picker.shown == "echo" and game.cat == "shmitten" and picker.what.text.contains("planet 2") and picker.who.text == "???", "14: a locked cat is a shape with what unlocks her")
+	game.unlocked_level = 7
+	game.tips_seen.erase("cat_echo")
+	reload_current_scene()
+	await frames(3)
+	picker = current_scene.get_node("CatPicker")
+	check(picker.what.text.contains("NEW CAT"), "14: the title points to the new cat")
+	picker.get_node("PreviousCat").pressed.emit()
+	check(game.cat == "echo" and current_scene.cat.texture == CatsScript.sheet("echo") and current_scene.cat.modulate == Color.WHITE and picker.who.text == "ECHO", "14: an arrow picks her")
+	picker.get_node("NextCat").pressed.emit()
+	check(game.cat == "shmitten" and not picker.what.text.contains("NEW CAT"), "14: ...and Shmitten is back; no longer new")
+	var release = InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	picker.get_node("NextCat").grab_focus()
+	picker._on_arrow_input(release)
+	await frames(1)
+	check(current_scene.start.has_focus(), "14: after a click on an arrow SPACE is START again")
+	var boxes = picker.find_children("*", "Button", true, false).map(func(b): return b.get_global_rect())
+	check(boxes.all(func(r): return r.get_center().distance_to(Vector2(640, 340)) > 80.0 and r.end.y < 408.0), "14: the arrows are clear of the cat (petting) and of the menu")
+
+	# --- in play
+	game.cat = "echo"
+	await _start_main()
+	conductor.stop()
+	game.assist = 0
+	game.tips_seen["shadow"] = true
+	var gun = cat.get_node("Gun")
+	check(cat.sprite.texture == CatsScript.sheet("echo"), "14: Echo flies")
+	game.tutorial_mode = true
+	check(game.cat_in_play() == "shmitten" and game.cat_data().echo == 0.0, "14: the tutorial is Shmitten's")
+	game.tutorial_mode = false
+	var shots = func(): return main.get_children().filter(func(n): return is_instance_of(n, PlayerShot) and not n.is_queued_for_deletion())
+	var shadows = func(): return get_nodes_in_group("shadows").filter(func(n): return not n.is_queued_for_deletion())
+	var wipe = func():
+		for n in shots.call() + shadows.call():
+			n.free()
+	var spb: float = conductor.seconds_per_beat
+	game.aim_override = Vector2(1000, 360)
+	cat.position = Vector2(300, 360)
+	game.set_weapon(game.Weapon.LASER)
+	game.gun_level = 2
+	wipe.call()
+
+	conductor.time_override = 20.0 * spb
+	gun.click()
+	var own = shots.call()
+	check(own.size() == 1 and own[0].echo_of == -1 and shadows.call().size() == 1, "14: an on-beat tap shoots and leaves a shadow")
+	var unit: float = gun.CLICK_DAMAGE * gun.JUDGEMENT_DAMAGE[J.PERFECT] * gun.power(game.Weapon.LASER, 2) * gun.LASER_CRIT
+	check(is_equal_approx(own[0].damage, unit * echo.tap), "14: her own shot is weaker (%s)" % own[0].damage)
+	gun.click()
+	check(shadows.call().size() == 1, "14: a double tap leaves one shadow")
+	wipe.call()
+	# a tap a little early belongs to the beat that comes: the shadow waits for the one after
+	gun._shadow_beat = game.NO_BEAT
+	gun._shadow = null
+	conductor.time_override = 20.0 * spb - 0.02
+	gun.click()
+	var shadow = shadows.call()[0]
+	for s in shots.call():
+		s.free()
+	cat.position = Vector2(200, 600)
+	game.aim_override = Vector2(400, 100)
+	game.gun_level = 5
+	game.set_weapon(game.Weapon.FISH)
+	shadow._on_beat(20)
+	check(shots.call().is_empty() and not shadow.fired, "14: not on the beat of the tap itself")
+	conductor.time_override = 21.0 * spb
+	shadow._on_beat(21)
+	var again = shots.call()
+	check(again.size() == 1 and again[0].echo_of == J.PERFECT and again[0].judgement == -1 and again[0].kind == PlayerShot.Kind.LASER and again[0].tap == 20, "14: on the next beat it fires the tap's shot again")
+	check(again[0].position.distance_to(Vector2(300, 360) + gun.position) < 2.0 and again[0].velocity.normalized().dot((Vector2(400, 100) - again[0].position).normalized()) > 0.999, "14: ...from where she stood, toward where she aims now")
+	check(is_equal_approx(again[0].damage, unit * echo.echo), "14: ...with the gun level of the tap (%s)" % again[0].damage)
+	shadow._on_beat(22)
+	check(shots.call().size() == 1, "14: ...once")
+	shadow._process(1.0)
+	check(shadow.is_queued_for_deletion(), "14: ...and fades")
+	wipe.call()
+	# through the Conductor's own signal, from a tap that came a little late; and while a spell is drawn
+	conductor.time_override = 25.0 * spb + 0.02
+	gun.click()
+	for s in shots.call():
+		s.free()
+	game.aim_override = Vector2(900, 200)
+	gun._process(0.0)
+	game.drawing = true
+	game.aim_override = Vector2(100, 700)
+	gun._process(0.0)
+	conductor.beat.emit(25)
+	check(shots.call().is_empty(), "14: a late tap: not on its own beat")
+	conductor.beat.emit(26)
+	game.drawing = false
+	again = shots.call()
+	check(again.size() == gun.FISH_COUNT[5] and again[1].velocity.normalized().dot((Vector2(900, 200) - again[1].position).normalized()) > 0.999, "14: while a spell is drawn the shadow aims where she did before it")
+	wipe.call()
+	# a GOOD and then a PERFECT on one beat: one shadow, the better one
+	gun._leave_shadow(J.GOOD)   # (its beat is taken)
+	check(shadows.call().is_empty(), "14: one shadow a beat")
+	conductor.time_override = 27.0 * spb
+	gun._leave_shadow(J.GOOD)
+	var weaker: float = shadows.call()[0].damage
+	gun._leave_shadow(J.PERFECT)
+	check(shadows.call().size() == 1 and shadows.call()[0].damage > weaker and shadows.call()[0].judgement == J.PERFECT, "14: a PERFECT makes the beat's shadow better")
+	wipe.call()
+	game.run = load("res://scripts/zoomies_run.gd").create(1, 8)
+	game.run.treats.append("claws")
+	conductor.time_override = 28.0 * spb
+	gun._leave_shadow(J.PERFECT)
+	check(is_equal_approx(shadows.call()[0].damage, gun.JUDGEMENT_DAMAGE[J.PERFECT] * 1.25 * echo.echo), "14: SHARP CLAWS counts once for a shadow")
+	game.run = null
+	wipe.call()
+	# the hint for a player who only holds
+	game.tips_seen.erase("shadow_held")
+	var hints: Array = []
+	var on_hint = func(text): hints.append(text)
+	game.hint.connect(on_hint)
+	Input.action_press("shoot")
+	gun.last_click_msec = -100000
+	cat.mech_time = 5.0
+	for i in gun.HOLD_HINT_AFTER + 3:
+		gun.pulse()
+	cat.mech_time = 0.0
+	check(hints.is_empty(), "14: no hint about shadows in the mech")
+	for i in gun.HOLD_HINT_AFTER + 3:
+		gun.pulse()
+	Input.action_release("shoot")
+	game.hint.disconnect(on_hint)
+	check(hints.size() == 1 and hints[0].contains("no shadow"), "14: holding SPACE as Echo: one hint to tap")
+	wipe.call()
+	# no shadow: off the beat, held fire, the mech, and Shmitten
+	conductor.time_override = 30.5 * spb
+	gun.click()
+	gun.fire(gun.HELD_DAMAGE)
+	check(shots.call().size() == 2 * gun.shots_per_fire() and shadows.call().is_empty(), "14: off the beat and held shots leave none")
+	conductor.time_override = 31.0 * spb
+	cat.mech_time = 5.0
+	gun.click()
+	cat.mech_time = 0.0
+	check(shadows.call().is_empty(), "14: nor does the mech")
+	game.cat = "shmitten"
+	conductor.time_override = 32.0 * spb
+	gun.click()
+	check(shadows.call().is_empty(), "14: nor does Shmitten")
+	game.cat = "echo"
+	conductor.time_override = 33.0 * spb
+	gun.click()
+	conductor.track_started.emit("level1")
+	check(shadows.call().is_empty() and gun._shadow_beat == game.NO_BEAT, "14: a new song takes the shadow away")
+	conductor.time_override = 34.0 * spb
+	gun.click()
+	game.is_game_over = true
+	shadows.call()[0]._on_beat(35)
+	check(shadows.call().is_empty(), "14: ...and so does a game over")
+	game.is_game_over = false
+	wipe.call()
+
+	# --- what an echo hits
+	var make = func(kind: int, of: int, dmg := 2.0):
+		var s = PlayerShot.create(Vector2(500, 300), Vector2.RIGHT, dmg, -1, kind)
+		s.echo_of = of
+		main.add_child(s)
+		return s
+	var tank = await _make_boss("res://scenes/enemies/bosses/mecha_tank.gd")
+	tank.phase = 1
+	tank.armor = 0.0
+	tank.stunned_beats = 0
+	var health: float = tank.health
+	make.call(PlayerShot.Kind.LASER, J.GOOD)._on_area_entered(tank)
+	check(is_equal_approx(tank.health, health - 2.0), "14: an echo hurts a boss like an on-beat hit")
+	tank.stunned_beats = 2
+	health = tank.health
+	make.call(PlayerShot.Kind.LASER, J.GOOD)._on_area_entered(tank)
+	check(is_equal_approx(tank.health, health - 2.0 * tank.STUN_DAMAGE), "14: ...and a stunned one more, once")
+	tank.stunned_beats = 0
+	tank.phase = 2
+	tank.armor = 3.0
+	health = tank.health
+	make.call(PlayerShot.Kind.LASER, J.GOOD)._on_area_entered(tank)
+	check(tank.health == health and tank.armor == 3.0, "14: beat armour stops the echo of a GOOD tap")
+	make.call(PlayerShot.Kind.LASER, J.PERFECT)._on_area_entered(tank)
+	check(is_equal_approx(tank.health, health - 2.0) and tank.armor == 3.0, "14: ...not of a PERFECT one; neither cracks it")
+	tank.queue_free()
+	var plated = load("res://scenes/enemies/shield_mouse.tscn").instantiate()
+	plated.position = Vector2(900, 300)
+	main.add_child(plated)
+	health = plated.health
+	make.call(PlayerShot.Kind.LASER, J.GOOD, 0.5)._on_area_entered(plated)
+	check(is_equal_approx(plated.health, health - 0.5), "14: a plate doesn't stop an echo")
+	plated.queue_free()
+	var courier = await _courier_here()
+	var echo_shot = make.call(PlayerShot.Kind.FISH, J.PERFECT)
+	echo_shot._on_area_entered(courier)
+	check(courier.cargo.size() == 5 and courier.nags == 0, "14: an echo takes no cheese from the courier, and is not told off")
+	courier.queue_free()
+	var pellet = make.call(PlayerShot.Kind.BOLT, J.PERFECT)
+	check(pellet.collision_mask & game.LAYER_ENEMY_SHOT == 0, "14: an echo's pellets pass through bullets")
+	wipe.call()
+
+	# --- best times are her own, and the choice is saved
+	var Rush = load("res://scripts/boss_rush.gd")
+	check(Rush.key_for(4, true) == "rush4_hard_echo", "14: Echo has her own BOSS RUSH times")
+	game.cat = "shmitten"
+	check(Rush.key_for(4, true) == "rush4_hard", "14: ...and Shmitten keeps hers")
+	game.persist = true
+	game.unlocked_level = 7
+	game.set_cat("echo")
+	game.persist = false
+	game.cat = "shmitten"
+	game.load_settings()
+	check(game.cat == "echo", "14: the chosen cat is saved")
+	game.persist = true
+	game.unlocked_level = 1
+	game.save_settings()
+	game.persist = false
+	game.load_settings()
+	check(game.cat == "shmitten", "14: a save with a cat that isn't open yet starts with Shmitten")
+
+	game.aim_override = null
+	game.set_weapon(keep[4])
+	game.cat = keep[0]
+	game.unlocked_level = keep[1]
+	game.tips_seen = keep[2]
+	game.gun_level = keep[3]
+	game.assist = keep[5]
+	game.cheese = keep[6]
+	conductor.time_override = -1.0
+	await _start_main()

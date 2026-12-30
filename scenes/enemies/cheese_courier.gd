@@ -173,7 +173,7 @@ func tapped(shot: PlayerShot) -> bool:
 		_used_taps[shot.tap] = true
 		_knock()
 		return true
-	if here and not is_dead and not shot.from_bowl:
+	if here and not is_dead and not shot.from_bowl and shot.echo_of < 0:
 		if shot.judgement == -1:
 			_nag("LET GO, THEN TAP!")
 		elif shot.judgement == Conductor.Judgement.MISS:

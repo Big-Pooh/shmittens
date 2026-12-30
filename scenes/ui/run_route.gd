@@ -7,7 +7,6 @@ class_name RunRoute
 
 const STEP = 210.0
 const RADIUS = 24.0
-const CAT_SHEET = preload("res://Art/Popo-AnimationSheet.png")
 
 var run: ZoomiesRun
 var cleared: int = 0   # stops behind you
@@ -29,7 +28,7 @@ func _x(i: int) -> float:
 
 func _ready():
 	cat = Sprite2D.new()
-	cat.texture = CAT_SHEET
+	cat.texture = Game.cat_sheet()
 	cat.hframes = 10
 	cat.vframes = 5
 	cat.position = Vector2(_x(mini(cleared, run.stops - 1)) - 46.0, -14.0)

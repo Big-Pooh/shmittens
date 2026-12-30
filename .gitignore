@@ -8,6 +8,7 @@
 montecarlo/runs/
 montecarlo/panel_runs/
 montecarlo/focus/
+montecarlo/cat_*/
 
 # exported builds (published as GitHub Releases / Pages)
 build/

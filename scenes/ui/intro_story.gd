@@ -6,7 +6,6 @@ extends Control
 # Shown before the first NEW GAME; the title's STORY button replays it.
 
 const MAIN_SCENE = "res://scenes/main.tscn"
-const CAT_SHEET = preload("res://Art/Popo-AnimationSheet.png")
 const SHO = preload("res://Art/Generated/boss_sho.png")
 const PRINCESS = preload("res://Art/Generated/queen.png")
 const GRUNT = preload("res://Art/Generated/grunt.png")
@@ -59,7 +58,7 @@ func _ready():
 
 
 func _show():
-	text.text = PANELS[panel]
+	text.text = PANELS[panel].replace("SHMITTEN", Game.cat_data().name)
 	text.modulate.a = 0.0
 	create_tween().tween_property(text, "modulate:a", 1.0, 0.4)
 	time = 0.0
@@ -103,7 +102,7 @@ func _tex(texture: Texture2D, at: Vector2, scale: float, frame_rect := Rect2(), 
 
 func _cat(at: Vector2, scale: float):
 	var frame = int(time * 12.0) % 10
-	_tex(CAT_SHEET, at, scale, Rect2(frame * 64, 0, 64, 48))
+	_tex(Game.cat_sheet(), at, scale, Rect2(frame * 64, 0, 64, 48))
 
 
 func _planet(at: Vector2, radius: float, color: Color):

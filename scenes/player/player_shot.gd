@@ -34,6 +34,10 @@ var tap: int = 0     # the beat its tap was for: everything one tap throws has t
 # A fish thrown by FISH BOWL (a ZOOMIES RUN treat): plates don't stop it and a boss takes its full damage,
 # but it is no on-beat hit: a shield's worth of them must not break a boss's armour or pay in cheese (QA).
 var from_bowl: bool = false
+# Fired by ECHO's shadow (shadow_cat.gd). It hurts like the tap it repeats, but only the tap itself is an
+# on-beat hit: an echo cracks no beat armour, knocks out no courier's cheese and erases no bullets. Plates
+# don't stop it, and a mouse it pops drops one cheese.
+var echo_of: int = -1   # the judgement of that tap; -1: not an echo
 var pierce = false          # FEVER shots go through enemies (each enemy hit once)
 var already_hit = {}
 
@@ -57,7 +61,7 @@ static func create(at: Vector2, direction: Vector2, dmg: float = 1.0, judged: in
 
 func _ready():
 	collision_layer = Game.LAYER_PLAYER_SHOT
-	collision_mask = Game.LAYER_ENEMY | (Game.LAYER_ENEMY_SHOT if kind == Kind.BOLT else 0)
+	collision_mask = Game.LAYER_ENEMY | (Game.LAYER_ENEMY_SHOT if kind == Kind.BOLT and echo_of < 0 else 0)
 	var sprite = Sprite2D.new()
 	sprite.texture = TEXTURES[kind]
 	sprite.scale = Vector2.ONE * SPRITE_SCALE
@@ -71,6 +75,8 @@ func _ready():
 	elif judgement == Conductor.Judgement.GOOD:
 		sprite.scale *= 1.3
 		sprite.modulate = Color(1.3, 1.3, 0.8)
+	if echo_of >= 0:
+		sprite.modulate = Color(0.8, 1.05, 1.15, 0.7)   # see-through like the shadow, never like a mouse's bullet
 	add_child(sprite)
 	var shape = CollisionShape2D.new()
 	var rect = RectangleShape2D.new()
@@ -122,7 +128,7 @@ func _on_area_entered(area):
 			spent = true
 			queue_free()
 		return
-	if area is EnemyBase and crit and not area.is_dead and not already_hit.has(area):
+	if area is EnemyBase and crit and echo_of < 0 and not area.is_dead and not already_hit.has(area):
 		_crit_popup(area.global_position)
 	if area is EnemyShot:
 		area.queue_free()   # spread pellets erase bullets and keep going...
@@ -134,8 +140,8 @@ func _on_area_entered(area):
 	if area is EnemyBase and not area.is_dead and pierce:
 		if not already_hit.has(area):
 			already_hit[area] = true
-			if from_bowl:
-				_bowl_hit(area)
+			if from_bowl or echo_of >= 0:
+				_quiet_hit(area)
 			else:
 				# (in FEVER pellets pierce, and slip around plates as ever)
 				if area is ShieldMouse:
@@ -146,8 +152,8 @@ func _on_area_entered(area):
 		return
 	if area is EnemyBase and not area.is_dead:
 		spent = true
-		if from_bowl:
-			_bowl_hit(area)
+		if from_bowl or echo_of >= 0:
+			_quiet_hit(area)
 			queue_free()
 			return
 		var dmg = damage_now()
@@ -161,10 +167,20 @@ func _on_area_entered(area):
 		queue_free()
 
 
-func _bowl_hit(enemy: EnemyBase):
+# The hit of a shot nobody tapped for: around plates, and a boss takes all of its damage but hardly loses armour.
+func _quiet_hit(enemy: EnemyBase):
+	var dmg: float = damage_now()
+	if kind == Kind.BOLT and not pierce and (enemy is ShieldMouse or enemy is Turret):
+		dmg *= 1.5   # (as a pellet of her own)
+	if enemy is Boss:
+		if echo_of >= 0:
+			enemy.take_echo(dmg, echo_of)
+		else:
+			enemy.take_hit(dmg / Boss.OFFBEAT_ARMOR, velocity)
+		return
 	if enemy is ShieldMouse:
 		enemy._hit_by_pellet = true
-	enemy.take_hit(damage / Boss.OFFBEAT_ARMOR if enemy is Boss else damage, velocity)
+	enemy.take_hit(dmg, velocity, Conductor.Judgement.GOOD if echo_of >= 0 else -1)
 	if enemy is ShieldMouse:
 		enemy._hit_by_pellet = false
 

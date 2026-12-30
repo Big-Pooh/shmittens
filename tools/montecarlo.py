@@ -15,6 +15,7 @@ on, lives); --cold keeps the old cold start (gun FOCUS_GUN, no charges, no assis
 Gameplay timers run on the simulated clock, so the same seed replays the same run on the same build:
 seeds are 1..runs, so two builds are compared on paired seeds. Focus reports give standard errors.
 --model notebar,offaxis switches bot-model variants on (see tests/persona_bot.gd).
+--cat echo plays as another cat (backlog 14, scripts/cats.gd); saved under montecarlo/cat_<id>/.
 
 Each run is tests/playthrough.gd (headless, --fixed-fps 60, ~100x real time) with a different
 seed. Raw results are saved to montecarlo/runs/<persona>_<seed>.json; the report goes to
@@ -482,9 +483,12 @@ def main():
     ap.add_argument("--cold", action="store_true",
                     help="focus run from a boss: the old cold start (FOCUS_GUN, no charges, no assist)")
     ap.add_argument("--model", default="", help="bot-model switches, comma-separated: notebar, offaxis")
+    ap.add_argument("--cat", default="", help="play as this cat (an id of scripts/cats.gd); default: Shmitten")
     args = ap.parse_args()
     if (args.boss or args.gun) and not args.planet:
         ap.error("--boss and --gun need --planet")
+    if args.cat and '"%s": {"name"' % args.cat not in open(os.path.join(ROOT, "scripts", "cats.gd")).read():
+        ap.error("--cat must be an id of scripts/cats.gd")
     if args.cold and not args.boss:
         ap.error("--cold needs --planet N --boss")
     models = [m for m in args.model.split(",") if m]
@@ -496,11 +500,13 @@ def main():
     if any(p not in PERSONAS for p in personas):
         ap.error("--personas must be from %s" % ",".join(PERSONAS))
     focus = args.planet > 0
-    base = os.path.join(OUT, "focus") if focus else OUT
+    base = os.path.join(OUT, "cat_" + args.cat) if args.cat else OUT
+    if focus:
+        base = os.path.join(base, "focus")
     runs_dir = os.path.join(base, "runs")
     os.makedirs(runs_dir, exist_ok=True)
     def extra(persona):
-        model = ["model=" + ",".join(models)] if models else []
+        model = (["model=" + ",".join(models)] if models else []) + (["cat=" + args.cat] if args.cat else [])
         if not focus:
             return [args.mode] + model
         out = [args.mode, "planet=%d" % args.planet] + model
