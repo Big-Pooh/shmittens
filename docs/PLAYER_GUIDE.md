@@ -40,6 +40,13 @@ DJ Squeak's music notes jump up or down on every clap (the white arrows show whe
 faint lines; with help on (after a game over, or RELAXED) they stay put. The Big Cheese rolls a cheese
 wheel out of himself; on beat 4 it breaks and its slices fly straight out from the middle: fly through the gaps.
 
+## Cheese delivery
+Once per planet (in Endless once every 5 waves) a mouse in a flying cheese wheel visits in the middle of a wave. She never shoots and
+you can touch her. Every beat on which you hit her with a GOOD or PERFECT tap knocks out one of her 5 cheeses, and on the next beat
+she hops to the dashed ring. A spell, the Overdrive beam, the mech's saber or the giant ball of yarn knocks out one per hop; a spell's
+cheese is lost. The last one is the jackpot: 2000 points times your combo's multiplier, and a battery (+1 spell charge). Off-beat and
+held shots fly through her. She leaves after 6 bars, or when a mid-boss or boss comes.
+
 ## Power-ups and helpers
 - **Cheese:** spell fuel. **Batteries** come from on-beat streaks (every 24 in a row).
 - **Yarn** (+1 gun level): every on-beat tap (one per beat) fills the thin pink bar under your gun level; a full bar (32 taps) is a yarn. An off-beat tap unravels 4, so you don't need a perfect streak. Getting hurt costs a gun level, not yarn. Bosses and mid-bosses also drop a yarn. A game over costs at most one gun level: on NORMAL and RELAXED you try again with the level you had when that wave or the boss began, minus one, but never more than you had before the hit that ended the game (from planet 2 at least level 2). HARD and BULLET HELL start the retry at level 1.

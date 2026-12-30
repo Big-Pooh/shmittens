@@ -1,5 +1,10 @@
 # Changelog
 ## Unreleased
+- **CHEESE DELIVERY!** Once on every planet a mouse in a flying cheese wheel comes by in the middle of a wave. She does no harm, and touching her costs nothing:
+  - tap **on the beat** and hit her: every beat knocks out one of her five cheeses, a note higher each time. Then she hops away, to the spot marked with a dashed ring. Chase her!
+  - the last cheese is the **JACKPOT**: 2000 points (times your combo) and a battery, which is one more spell;
+  - off-beat and held shots fly straight through her to the mice behind. A spell knocks out one cheese too;
+  - after six bars, or when a boss comes, she flies home with what she has left. What you grabbed is yours. In ZOOMIES RUN, the DAILY RUN and Endless as well.
 - **Your combo takes a break when you do:** between two planets nothing could hurt you and a miss cost nothing, but every hit still counted, so mashing through an interlude paid 100 combo, 4 spell charges and an OVERDRIVE. Now the combo is **PAUSED** (the counter says so) from the moment a boss falls until **GO** on the next planet:
   - taps neither build it nor break it. They still shoot, pop the party mice and score, and tapping along in a dance break still earns cheese;
   - a FEVER you had going waits too, and comes back at GO. It used to run out with nothing to shoot;

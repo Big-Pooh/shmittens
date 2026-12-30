@@ -2967,3 +2967,42 @@ About one free battery less per planet, and no fewer charges or guns at the boss
 **Tests:** 1567 passing (42 more than phase 60's 1525).
 
 **Not proven:** no human has played it. Whether PAUSED feels fair to someone who taps on the beat all through an interlude is the owner's call.
+
+## Phase 62: a cheese delivery on every planet, backlog item 4, first slice (auto-iteration loop, branch `auto/2026-12-30-1057-cheese-saucer`)
+**Item:** new content (the last run was a fix). No new owner comments.
+
+**Step 0 of this run:** no open loop PRs, nothing to merge.
+
+**Why:** the owner's "the gameplay doesn't change". A planet was ten waves and a boss, every time. Item 4 asks for a rare bonus event to chase.
+
+**Change:**
+- `CheeseCourier` (`scenes/enemies/cheese_courier.gd`, new picture and sound from the repo's generators): a mouse in a flying cheese wheel drops in on the "one" of the second bar of one wave per planet (waves 7, 6, 9, 8, 7, 6, 9, 8) and stays six bars. In runs once per planet, in Endless once per stage.
+- Every beat on which a GOOD or PERFECT tap hits it knocks out one of 5 cheeses (200 points, 1 cheese), up the song's chord; it hops to a spot marked with a dashed ring on the next beat. The fifth is a jackpot: 2000 points and a battery.
+- Harmless: no shots, no contact. Off-beat and held shots fly through it to the mice behind; twice a visit a text says why.
+- It holds no wave open, and leaves when a mid-boss or the boss comes. Companions, mouse talk and FISH BOWL ignore it; lightning goes for mice first.
+- `PlayerShot.tap`: the beat a shot was fired for, so that everything one tap throws counts once.
+- The bots chase it with a chance per persona (0.5 / 0.7 / 0.9) and don't dodge it.
+
+**Decisions:** controls, judgement windows and spells are unchanged. A spell's cheese is lost: with it, a spell on the last cheese gave back 16 cheese for 15. The name is "CHEESE DELIVERY", because planet 2's boss already is THE CHEESE SAUCER. The second half of the item, a mouse that steals the combo, waits.
+
+**Bot playthroughs** (NORMAL, full games), main → branch:
+
+| Bot | Runs each | Deaths a planet | Game overs a run | Spells cast a planet | Charges at the boss | Minutes a run |
+|---|---|---|---|---|---|---|
+| noob | 4 | 4.94 → 4.88 | 8.00 → 7.75 | 11.9 → 12.5 | 0.79 → 0.82 | 60 → 60 (time limit) |
+| average | 12 | 1.47 → 1.62 | 1.67 → 1.75 | 17.2 → 17.7 | 0.67 → 0.59 | 40.9 → 41.2 |
+| speedrunner | 4 | 0.00 → 0.03 | 0 → 0 | 22.6 → 23.5 | 1.44 → 1.47 | 18.0 → 17.5 |
+
+With the usual 4 seeds the average bot looked worse (1.19 → 1.66 deaths a planet, 4 → 10 game overs in all), so it got 8 more paired seeds: +1.25 ± 1.13 deaths a run over 12. In the courier's wave and the next one its deaths went down (−0.42 ± 0.19 a run); the rest is where the courier never is. A small rise can't be ruled out.
+
+**Reviewer panel** (6 independent agents on the first version, qa-bug-hunter again on the rework; all six said fix first):
+- rhythm-specialist, senior-game-designer, qa-bug-hunter: one FISH tap at gun Lv 5 knocked out two or three cheeses. Now one per beat.
+- game-balance: LIVE WIRE cracked it alone, for 1 charge and with 1.33 back; a spell on the last cheese paid back more than it cost. Both fixed. The overdrive beam now needs a hop between two cheeses.
+- godot-code-reviewer, qa-bug-hunter: it stayed beside planet 4's mid-boss. Fixed. The bots fixated on it. Fixed.
+- first-time-player: the name clash; shots at the hanging cheeses missed; a long hint in front of it; the jackpot's number without the multiplier, under a speech bubble. All fixed.
+- QA re-check: merge; a zigzag near it did nothing if a mouse was alive far away, and the beam could take two from one spot. Both fixed afterwards, with tests, and not re-checked by an agent.
+- Not done: the follow-ups under item 4.
+
+**Tests:** 1651 passing (84 more than phase 61's 1567).
+
+**Not proven:** no human has played it. Whether it is fun to chase, and whether a FISH player (the fish find it alone) notices more than a banner, is for a playtest.
