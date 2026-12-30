@@ -38,6 +38,7 @@ func _go() -> void:
 	await frames(3)
 	await _judging()
 	await _breath()
+	await _memory()
 	await _thumb()
 	await _dodging()
 	await _reviewed()
@@ -280,6 +281,149 @@ func _breath() -> void:
 			old = b.turn
 		check(full and b.stats.turns >= 3, "every turn starts with a full breath")
 		check((b.stats.winded == 0) if mash == 0.0 else (b.stats.winded >= 3 and b.stats.perfect_turns == 0), "taps a second %d: out of breath %d times" % [int(mash), b.stats.winded])
+	g.bot = {}
+	g._end_fight()
+
+
+# FROM MEMORY: after a perfect turn the next circles melt before they are played (2026-12-30: with the
+# answer always on the track, nobody had to listen to the tune he was dodging).
+func _memory() -> void:
+	var s = g.song.spb
+	var b = _turn("0.3.5.7.")
+	Save.data.level = 1
+	b.in_boss = true
+	var by_streak = []
+	for job in [[4, 0], [4, 1], [4, 2], [4, 6], [1, 3], [7, 3], [0, 3]]:   # planet, perfect turns in a row
+		b.planet = job[0]
+		b.streak = job[1]
+		by_streak.append(b._melting(4.0, ""))
+	check(by_streak == [0.0, 2.0, 3.0, 3.0, 2.0, 3.0, 0.0], "circles melt after a perfect turn, earlier with every one and on every planet, never on the first (%s)" % [by_streak])
+	b.planet = 7
+	b.streak = 3
+	check(b._melting(2.0, "") == 1.5, "a short tune has a short count-in: they go later")
+	check(b._melting(8.0, "") == 3.0, "two bars like one")
+	b.in_boss = false
+	check(b._melting(4.0, "") == 0.0, "the mice's circles stay")
+	b.in_boss = true
+	b.hearts = 2
+	check(b._melting(4.0, "") == 0.0, "on the last two hearts the circles stay")
+	b.hearts = 5
+	b.melt_rest = true
+	check(b._melting(4.0, "") == 0.0, "the turn after a mistake has its circles")
+	b.melt_rest = false
+	for w in range(1, 8):
+		check(b.MELT[w] <= b.MELT_MOST and b.MELT[w] >= b.MELT[w - 1], "never less on a later planet, and a first note can always be seen in the count-in (%d)" % w)
+	check(b._melting(4.0, "blind") == 0.0 and b._melting(4.0, "reverse") == 0.0, "not on top of another twist")
+	b.own_turn = true
+	check(b._melting(4.0, "") == 0.0, "nor in the cat's own tune")
+	b.own_turn = false
+	b.level = 0
+	check(b._melting(4.0, "") == 0.0, "CHILL always shows them")
+	b.level = 2
+	b.planet = 1
+	check(b._melting(4.0, "") == 3.0, "EXPERT one beat earlier")
+	for what in ["jam", "lesson"]:
+		b.kind = what
+		check(b._melting(4.0, "") == 0.0, "never in the " + what)
+	b = _turn("0.3.5.7.")
+	check(b.seen(b.notes[3], -4.0) == 1.0 and b.seen(b.notes[3], 2.9) == 1.0, "without it a circle stays")
+	b.melt = 2.0
+	var n = b.notes[3]
+	check(b.seen(n, 0.0) == 1.0 and b.seen(n, 0.6) < 1.0 and b.seen(n, 0.6) > 0.0 and b.seen(n, 1.0) == 0.0 and b.seen(n, 3.0) == 0.0, "with it, it is gone two beats before its time")
+	check(b.seen(n, 3.0 + 0.2 / s) > 0.0, "and shows where it was once it is too late")
+	# worth more, and nothing to lose
+	var got = []
+	for melt in [0.0, 3.0]:
+		b = _turn("0.3.5.7.")
+		b.boss = b.singers[0]
+		b.in_boss = true
+		b.hp_max = 100.0
+		b.hp = 100.0
+		b.melt = melt
+		for t in [100.0, 101.0, 102.0, 103.0]:
+			b.tap(t)
+		var score = b.score
+		b._judge_turn()
+		got.append([100.0 - b.hp, b.score - score, b.stats.memory, b.streak])
+	check(absf(got[1][0] - got[0][0] * b.MELT_HIT) < 0.001 and got[1][1] == got[0][1] + 400 and got[0][2] == 0 and got[1][2] == 4 and got[1][3] == 1, "notes from memory hit harder and pay more (%s)" % [got])
+	for job in [[0.0, 1], [3.0, 1], [3.0, 3], [0.0, 3]]:   # melt, notes hit of four
+		b = _turn("0.3.5.7.")
+		b.planet = 4
+		b.clean = false
+		b.streak = 5
+		b.combo = 9
+		b.melt = job[0]
+		b._breathe()
+		g.ui.clear()
+		b.tap(100.5)
+		b.tap(100.51)
+		for k in job[1]:
+			b.tap(100.0 + k)
+		for x in b.notes:
+			if x.state == "sung":
+				b._miss(x)
+		b._judge_turn()
+		var free = job[0] > 0.0
+		check(b.melt_rest == free and b.streak == (2 if free and job[1] == 3 else 0), "a mistake brings the circles back; from memory half the streak stays (%s: %d)" % [job, b.streak])
+		check(b.hearts == (5 if free or job[1] == 3 else 4) and b.combo == (9 + job[1] if free else 0), "and it costs no heart and no combo (%s: %d hearts, %d in a row)" % [job, b.hearts, b.combo])
+		check(absf(b._result().accuracy - (1.0 if free and job[1] == 3 else job[1] / 4.0)) < 0.001, "a slip is free for the stars, not playing isn't (%s: %.2f)" % [job, b._result().accuracy])
+		if free:
+			check(g.ui.pops.filter(func(p): return "NICE TRY" in p.t).size() == 1 and not g.ui.pops.any(func(p): return p.has("stays")), "with a kind word instead of a scolding")
+	b = _turn("0.3.5.7.")
+	b.melt = 3.0
+	b.forgive = 1
+	for t in [100.0, 101.0, 102.0]:
+		b.tap(t)
+	b._miss(b.notes[3])
+	g.ui.clear()
+	b._judge_turn()
+	check(g.ui.pops.any(func(p): return p.t == "FROM MEMORY!  +300"), "a note SECOND CHANCE forgave isn't paid as remembered")
+	g.bot = {}
+	b = _turn("0.3.5.7.")
+	b.melt = 3.0
+	b.drift.clear()
+	b.tap(100.0 + 0.28 / s)
+	b.tap(101.0 + 0.1 / s)
+	check(b.drift.size() == 1, "a rhythm remembered wrong is not taken for a slow phone")
+	# whole fights: a perfect bot on planets 2 and 1, and on planet 2 on CHILL
+	for job in [[1, 1], [0, 1], [1, 0]]:   # planet, level
+		Save.data.level = job[1]
+		Save.data.told = []
+		g.planet = job[0]
+		g.bot = {"sd": 0.0, "miss": 0.0, "dodge": 1.0, "seed": 5}
+		g.fight("planet", {"powers": []})
+		b = g.battle
+		var melted = 0
+		var plain = 0
+		var said = 0
+		var fine = true
+		var start = -1.0
+		var bang = null
+		for f in 60 * 80:
+			await process_frame
+			if g.battle != b or b.over:
+				break
+			b.hearts = 5
+			for x in g.ui.bigs:
+				if x.t == "FROM MEMORY!" and not is_same(x, bang):
+					bang = x
+					said += 1
+					fine = fine and x.len >= 5.0 and g.ui.bigs.size() == 1
+			if b.turn == "theirs" and b.turn_start != start and b.mode != "call":
+				start = b.turn_start
+				if b.melt > 0.0:
+					melted += 1
+					fine = fine and b.streak > 0 and b.in_boss and not b.own_turn
+				else:
+					plain += 1
+			if b.turn == "mine" and b.mode == "call":
+				fine = fine and b.melt == 0.0
+		if job == [1, 1]:
+			check(melted >= 2 and plain >= 1 and said == 1 and fine and b.stats.memory > 0 and "memory" in Save.data.told, "a perfect player gets circles that melt, explained once, with time to read it (%d of %d turns, %d times)" % [melted, melted + plain, said])
+		else:
+			check(melted == 0 and said == 0 and plain >= 2, "planet %d, level %d: they never melt" % [job[0] + 1, job[1]])
+	Save.data.level = 1
+	Save.data.told = []
 	g.bot = {}
 	g._end_fight()
 
@@ -705,6 +849,7 @@ func _call() -> void:
 			if job == "misses" and b.in_boss and b.stats.turns >= 1 and b.turn == "mine":
 				b.hp = b.hp_max * 0.5
 				b.hearts = 1
+				b.melt = 0.0   # a turn from memory costs no heart
 				b.bot_plan.clear()
 			if job == "explained" and b.showing:   # pausing and leaving while he shows his weak spot
 				g.press("pause")

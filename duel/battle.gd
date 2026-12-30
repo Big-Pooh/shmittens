@@ -14,6 +14,7 @@ const PINK: Color = Color(1.0, 0.42, 0.75)
 const MINT: Color = Color(0.45, 1.0, 0.82)
 const GOLD: Color = Color(1.0, 0.84, 0.36)
 const ICE: Color = Color(0.6, 0.85, 1.0)
+const LILAC: Color = Color(0.8, 0.68, 1.0)
 
 const PERFECT: float = 0.07          # seconds either side of a note
 const GOOD: Array[float] = [0.21, 0.17, 0.12]      # chill, normal, expert
@@ -41,6 +42,12 @@ const OWN_NOTES: int = 3             # LAST CHORUS: a called tune this long is w
 const OWN_HIT: float = 1.5           # ...and how much harder its notes hit
 const TRIP_HIT: float = 0.06         # a trip in CALL THE TUNE, as a share of his health...
 const TRIP_HITS: Array[float] = [1.6, 4.0]           # ...but never less or more than this
+# FROM MEMORY: after a perfect turn the circles of the next tune are gone this many beats before they are
+# played. One more with every perfect turn, up to this, by planet; a mistake brings them back. Never more than
+# 3: the count-in is 4 beats, and a first note that isn't there when it starts would look like a rest.
+const MELT: Array[float] = [0.0, 2.0, 2.0, 3.0, 3.0, 3.0, 3.0, 3.0]
+const MELT_MOST: float = 3.0
+const MELT_HIT: float = 1.25         # ...and how much harder those notes hit
 const SOLO_TAPS: Array[float] = [8.0, 9.0, 10.0, 10.5, 11.0, 11.5]
 
 var game                       # game.gd: song, ui, touch
@@ -55,7 +62,7 @@ var rng = RandomNumberGenerator.new()      # looks, cards, bots
 var maker = RandomNumberGenerator.new()    # the jam's tunes only: the same seed must give everybody the same jam
 
 # bots: {"sd": timing spread (s), "miss": share of notes skipped, "dodge": 0..1, "mash": taps a second
-# instead of playing the notes}; empty = a player
+# instead of playing the notes, "ear": share of notes forgotten when circles melt 4 beats early}; empty = a player
 var bot: Dictionary = {}
 var bot_plan: Array = []
 var bot_dodges: bool = true
@@ -85,6 +92,8 @@ var called: bool = false       # once per boss
 var own: String = ""           # the tune the cat called: the boss plays it in the last chorus
 var own_turn: bool = false     # ...now
 var learned: bool = false      # ...and has played it at least once
+var melt: float = 0.0          # FROM MEMORY: a circle is gone this many beats before its time; 0: they stay
+var melt_rest: bool = false    # ...and they stay for the turn after a mistake
 
 # the player
 var cat = Sprite2D.new()
@@ -107,7 +116,7 @@ var streak: int = 0            # perfect turns in a row
 var combo: int = 0
 var score: int = 0
 var kos: int = 0
-var stats: Dictionary = {"perfect": 0, "good": 0, "miss": 0, "turns": 0, "perfect_turns": 0, "hurt": 0, "best_combo": 0, "calls": 0, "trips": 0, "winded": 0, "extra": 0}
+var stats: Dictionary = {"perfect": 0, "good": 0, "miss": 0, "turns": 0, "perfect_turns": 0, "hurt": 0, "best_combo": 0, "calls": 0, "trips": 0, "winded": 0, "extra": 0, "memory": 0}
 
 # the enemies
 var singers: Array = []
@@ -329,7 +338,39 @@ func _count_in(length: float) -> float:
 	return 2.0 if length < 4.0 else 4.0
 
 
+# The better you play, the more you have to listen: with the circles always there, nobody needs the tune he
+# just dodged. Bosses only: a mouse whose note was forgotten stays and shoots again (clumsy bots won
+# 33% and 25% instead of 45% and 41% on planets 6 and 8). Never on CHILL, never on the first planet. Forgetting some of it costs nothing: no heart, no star,
+# no combo, and half the streak stays (_judge_turn).
+func _melting(length: float, how: String) -> float:
+	if streak < 1 or level == 0 or not in_boss or kind != "planet" or how != "" or own_turn or encore or melt_rest:
+		return 0.0
+	if hearts <= 2:   # in trouble: all the help there is
+		return 0.0
+	var most = MELT_MOST if side_b else MELT[planet]
+	if level == 2 and most > 0.0:
+		most = minf(most + 1.0, MELT_MOST)
+	return minf(1.0 + streak, most) * minf(length, 4.0) / 4.0
+
+
+# How much of a circle can still be seen at beat `t` of the cat's turn. One that went by comes back, faintly.
+func seen(note: Dictionary, t: float) -> float:
+	if melt <= 0.0:
+		return 1.0
+	if t > note.m + good_window() / song.spb:
+		return 0.45
+	return clampf((note.m - t - melt) / 0.75, 0.0, 1.0)
+
+
 func _phrase(tune: Array, length: float = 4.0, how: String = "") -> void:
+	var fades = _melting(length, how)
+	if fades > 0.0 and not "memory" in DuelSave.data.told:
+		if ui.bigs.is_empty():   # the first time: a moment to read it
+			_soon(6.0)   # told once such a turn has been played (_judge_turn)
+			var b = song.beat()
+			ui.big("FROM MEMORY!", b, next_beat - 0.3 - b, LILAC, "Bonus! The circles disappear: remember the tune! Mistakes cost no hearts.")
+		else:
+			fades = 0.0
 	_soon(1.0 if planet <= 1 or not lesson.is_empty() else 0.0)
 	var b0 = next_beat
 	var mine = b0 + length + _count_in(length)
@@ -343,6 +384,7 @@ func _phrase(tune: Array, length: float = 4.0, how: String = "") -> void:
 	await until(b0 - 0.12)
 	notes = tune
 	mode = how
+	melt = fades
 	turn_len = length
 	turn_start = b0
 	mine_start = mine
@@ -390,7 +432,7 @@ func _phrase(tune: Array, length: float = 4.0, how: String = "") -> void:
 		await get_tree().process_frame
 	if held != null:
 		release(mine + held.m + held.hold)
-	var laugh = true
+	var laugh = melt <= 0.0   # a bonus: nobody laughs
 	for note in tune:
 		if note.state == "sung" and not note.fake:
 			_miss(note, laugh)   # they all end here: one buzz is enough
@@ -431,7 +473,15 @@ func _judge_turn() -> void:
 	var real = notes.filter(func(x): return not x.fake)
 	var hits = real.filter(func(x): return x.state in ["perfect", "good"]).size()
 	var poor = hits * 2 < real.size() or (winded and hits * 4 < real.size() * 3)
-	stats.extra += maxi(strays - 1, 0)   # taps next to the beat are mistakes too; one a turn is free
+	melt_rest = false
+	if melt > 0.0:
+		if poor:   # a few forgotten notes are free, not playing at all isn't
+			stats.miss += real.size() - hits
+		if not "memory" in DuelSave.data.told:
+			DuelSave.data.told.append("memory")
+			DuelSave.write()
+	else:
+		stats.extra += maxi(strays - 1, 0)   # taps next to the beat are mistakes too; one a turn is free
 	if winded:
 		drift.resize(mini(drift_from, drift.size()))   # mashing says nothing about the player's delay
 	if clean and not poor and turn_len >= 4.0:   # both halves of the duel: dodge it, then play it
@@ -447,12 +497,21 @@ func _judge_turn() -> void:
 			song.play("cheer", -10.0)
 			boss.hurt = 1.0
 			_burst(boss.position, GOLD, 24)
+		elif melt > 0.0:
+			var known = real.filter(func(x): return x.has("got")).size()   # not the one SECOND CHANCE forgave
+			score += 100 * known
+			ui.pop("FROM MEMORY!  +%d" % (100 * known), Vector2(640, 485), LILAC, 46, 1.1)
+			song.play("cheer", -13.0)
 		elif turn_len >= 4.0:
 			ui.pop("PERFECT TURN!" + (" x%d" % streak if streak > 1 else ""), Vector2(640, 485), GOLD, 46, 1.1)
 			song.play("cheer", -13.0)
 	else:
-		streak = 0
-		if poor and not (in_boss and hp <= 0.0) and kind == "planet" and planet > 3 and level > 0 and not encore:
+		melt_rest = melt > 0.0
+		streak = streak / 2 if melt_rest and not poor else 0
+		if melt_rest:
+			ui.unhint()
+			ui.pop("NICE TRY!", Vector2(640, 485), LILAC, 42, 1.6)
+		elif poor and not (in_boss and hp <= 0.0) and kind == "planet" and planet > 3 and level > 0 and not encore:
 			ui.unhint()
 			ui.pop("OUT OF BREATH  -1 HEART" if winded else "TOO MANY MISSES  -1 HEART", Vector2(640, 485), PINK, 38, 1.4)
 			_lose_heart()
@@ -464,6 +523,8 @@ func _music(mine: bool = false) -> void:
 	var m = {"drums_" + k: 0.8 if mine else 1.0, "bass_" + k: 1.0}
 	if streak >= 1 or in_boss:
 		m["lead_" + k] = 0.6 if mine else 0.45
+		if mine and melt > 0.0:   # its melody would talk over the tune in your head
+			m["lead_" + k] = 0.2
 	song.mix(m)
 
 
@@ -697,7 +758,7 @@ func tap(b: float = -INF) -> void:
 		return
 	breath -= 1
 	cat_kick = 1.0
-	if best != null and not best.fake and gap < 0.32 and bot.is_empty():
+	if best != null and not best.fake and gap < (0.32 if melt <= 0.0 else good_window()) and bot.is_empty():   # a forgotten rhythm is no delay
 		drift.append((b - mine_start - best.m) * song.spb)
 	if nothing:
 		if forgive > 0:
@@ -707,7 +768,8 @@ func tap(b: float = -INF) -> void:
 			return
 		wrong = true
 		strays += 1
-		combo = 0
+		if melt <= 0.0:
+			combo = 0
 		song.play("buzz", -8.0)
 		if best != null and best.fake and gap <= good_window():
 			best.state = "miss"
@@ -781,7 +843,7 @@ func release(b: float = -INF) -> void:
 	else:
 		note.state = "sung"
 		ui.hint("HOLD the long ones!", PINK, 40, 1.0)
-		_miss(note)
+		_miss(note, melt <= 0.0)
 		return
 	note.at = b
 	_strike(note)
@@ -808,6 +870,8 @@ func _tune_in() -> void:
 
 func _strike(note: Dictionary) -> void:
 	stats[note.state] += 1
+	if melt > 0.0:
+		stats.memory += 1
 	combo += 1
 	stats.best_combo = maxi(stats.best_combo, combo)
 	score += int((100 if note.state == "perfect" else 60) * (1.0 + minf(combo, 50.0) / 25.0) * (1.0 + note.hold))
@@ -849,6 +913,8 @@ func _attack(note: Dictionary, strong: bool, force: float = 1.0) -> void:
 			amount *= 1.0 + 0.15 * mini(streak, 4)
 		if own_turn:
 			amount *= OWN_HIT
+		if melt > 0.0:
+			amount *= MELT_HIT
 		_hurt_boss(amount * force)
 	else:
 		_check_beaten(note)
@@ -880,8 +946,9 @@ func _miss(note: Dictionary, aloud: bool = true) -> void:
 		return
 	note.state = "miss"
 	note.at = song.beat()
-	stats.miss += 1
-	combo = 0
+	if melt <= 0.0:   # from memory: see _judge_turn
+		stats.miss += 1
+		combo = 0
 	if not aloud:
 		return
 	var a = _singer(note)
@@ -1090,6 +1157,7 @@ func _call_the_tune() -> void:
 	stats.calls += 1
 	notes = []
 	mode = "call"
+	melt = 0.0
 	var way = DuelWorlds.TRIPS[world.boss.trip]
 	var first = not DuelSave.data.called
 	var explain = first or not "trip_" + world.boss.trip in DuelSave.data.told
@@ -1718,6 +1786,8 @@ func _bot_learn(tune: Array, mine: float) -> void:
 		return
 	for note in tune:
 		if note.fake or rng.randf() < bot.miss * (2.0 if mode == "" and note.hold > 0.0 else 1.0):
+			continue
+		if melt > 0.0 and rng.randf() < bot.get("ear", 0.0) * melt / 4.0:   # forgot this one
 			continue
 		var b = mine + note.m + rng.randfn(0.0, bot.sd) / song.spb
 		bot_plan.append([b, "tap"])

@@ -1,6 +1,6 @@
 extends SceneTree
 # Real screenshots (needs a display or xvfb): OUT=dir $GODOT --rendering-driver opengl3 --audio-driver Dummy
-#   --fixed-fps 60 --resolution 1560x720 --path . -s duel/tests/shots.gd -- menus | fights | call | chorus | breath | hud
+#   --fixed-fps 60 --resolution 1560x720 --path . -s duel/tests/shots.gd -- menus | fights | call | chorus | memory | breath | hud
 var g
 func _initialize(): _go.call_deferred()
 func snap(n):
@@ -68,6 +68,18 @@ func _go():
 			if b.over and f % 45 == 0: await snap("chorus_%05d_won" % f)
 			if b.own_turn and not b.over and f % 25 == 0: own += 1; await snap("chorus_%05d_%s" % [f, b.turn])
 			if own > 40: b.hp = minf(b.hp, 1.0)
+		RenderingServer.render_loop_enabled = true
+	if "memory" in what:   # FROM MEMORY: the first explanation, then circles that melt, some forgotten; PLANET=2-8
+		g.planet = maxi(int(OS.get_environment("PLANET")), 2) - 1; g.bot = {"sd": 0.02, "miss": 0.0, "dodge": 1.0, "seed": 4, "ear": 0.5}
+		g.fight("planet", {"powers": []})
+		var shot = 0
+		for f in 60 * 90:
+			await physics_frame
+			var b = g.battle
+			if b == null or b.over or shot > 40: break
+			var on = b.melt > 0.0 or g.ui.bigs.any(func(x): return x.t == "FROM MEMORY!")
+			RenderingServer.render_loop_enabled = on   # much faster; needs --fixed-fps
+			if on and f % 25 == 0: shot += 1; await snap("memory_p%d_%05d_%s" % [g.planet + 1, f, b.turn])
 		RenderingServer.render_loop_enabled = true
 	if "breath" in what:   # mashing: the warning, out of breath, and the tips it leads to
 		for job in [[4, "planet"], [5, "planet"], [0, "lesson"]]:
