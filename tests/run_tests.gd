@@ -8627,8 +8627,4 @@ func _paused_combo_tests():
 	for k in 60:
 		game.register_judgement(J.PERFECT)
 	check(game.combo == 0 and game.overdrive == 0 and main.hud.combo_label.text != "" and not main.hud.combo_label.visible, "34: no combo from mashing at the treat card")
-	game.end_run()
-	game.run = null
-	await _clear_world()
 	await _start_main()
-
