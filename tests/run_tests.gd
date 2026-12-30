@@ -8244,11 +8244,11 @@ func _fresh_start_tests():
 
 	# --- every way into a game from the title screen
 	for way in [["NEW GAME", func(): current_scene._begin_new_game()], ["CONTINUE", func(): current_scene.start_level(6)],
-			["ENDLESS", func(): current_scene.start_endless()], ["STORY", func(): current_scene.play_story()]]:
+			["ENDLESS", func(): current_scene.start_endless()]]:
 		await open.call(way[1])
 		check(fresh.call(), "33: %s starts with nothing banked and no help left over" % way[0])
 		check(game.ranks.is_empty(), "33: ...and without the last game's ranks (%s)" % way[0])
-		check((game.planet_game_overs == 0) == (way[0] == "NEW GAME") or way[0] in ["STORY", "ENDLESS"], "33: a new story has all its twists, CONTINUE is as kind as before (%s)" % way[0])
+		check((game.planet_game_overs == 0) == (way[0] == "NEW GAME") or way[0] == "ENDLESS", "33: a new story has all its twists, CONTINUE is as kind as before (%s)" % way[0])
 		if way[0] == "CONTINUE":
 			check(not main.hud.overdrive_label.visible, "33: ...and the HUD offers no overdrive")
 

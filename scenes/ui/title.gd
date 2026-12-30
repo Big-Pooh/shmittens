@@ -315,16 +315,6 @@ func _begin_new_game():
 	get_tree().change_scene_to_file(INTRO_SCENE if not Game.skip_intro else MAIN_SCENE)
 
 
-func play_story():
-	Game.endless_mode = false
-	Game.tutorial_mode = false
-	Game.ranks.clear()
-	Game.start_level = 0
-	Game.start_wave = 0
-	Game.clear_assist()
-	get_tree().change_scene_to_file(INTRO_SCENE)
-
-
 func start_level(index: int):
 	Game.endless_mode = false
 	Game.tutorial_mode = false
