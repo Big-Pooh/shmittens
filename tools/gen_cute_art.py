@@ -842,6 +842,31 @@ def interlude_props():
     c.save("rubber_duck.png")
 
 
+def cheese_courier():
+    # surprise visitor (backlog 4): a flying cheese wheel with a mouse under a glass dome
+    c = Canvas(44, 30)
+    c.ellipse(22, 11, 10, 10, GLASS)                             # dome
+    c.ellipse(22, 11, 8.6, 8.6, SKY_L)
+    c.ellipse(17.5, 7, 2.6, 2.6, LILAC)                          # the pilot: ears, head, nose
+    c.ellipse(17.5, 7, 1.4, 1.4, PINK)
+    c.ellipse(25.5, 7, 2.6, 2.6, LILAC)
+    c.ellipse(25.5, 7, 1.4, 1.4, PINK)
+    c.ellipse(21.5, 12, 6, 5, LILAC)
+    c.eye(18, 10)
+    c.eye(23, 10)
+    c.set(21, 13, PINK_D)
+    c.set(17, 14, BLUSH)
+    c.set(26, 14, BLUSH)
+    c.line(27, 4, 29, 6, WHITE)                                  # a glint on the glass
+    c.ellipse(22, 20, 21, 6, GOLD)                               # hull: a cheese wheel on its side
+    c.ellipse(22, 18, 17, 2.8, CREAM)
+    for x, y, r in ((8, 20, 1.6), (15, 23, 1.8), (24, 22, 1.4), (31, 23, 2.0), (38, 20, 1.5)):
+        c.ellipse(x, y, r, r, GOLD_D)
+    c.rect(18, 26, 25, 27, ORANGE)                               # the engine
+    c.outline()
+    c.save("cheese_courier.png")
+
+
 def main():
     mouse("grunt.png", LILAC, LILAC_L, accessory=grunt_bits)
     mouse("gunner.png", PEACH, PEACH_L, accessory=gunner_bits)
@@ -880,6 +905,7 @@ def main():
     mech_core()
     hats()
     headband()
+    cheese_courier()
     print("wrote cute sprites to", os.path.normpath(OUT))
 
 

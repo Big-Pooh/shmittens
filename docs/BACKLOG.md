@@ -203,7 +203,15 @@ E. `owner-only` decisions from PR #3: click-rate limit (input change), whether c
      - Code: one `_spawn_group()` for the two spawn loops in `level_runner.gd`; `_say()` to `EnemyBase` when a second mouse talks (code reviewer).
    - For the owner's playtest: do you see that the bullets follow you, and is "PSYCH!" seen before the dashers are popped? World 1, and so the demo, has no trained mice: should its last planet get some?
 3. `merged into 0.C` **Set-piece waves:** 4 Chicken-Invaders-style formation entries (swoop-in, spiral, marching line, split-and-converge) mixed into waves 4–10.
-4. `open` **Mid-planet surprise events:** a rare bonus event per planet (cheese UFO to chase, a mouse heist that steals your combo until you catch it), about once per planet.
+4. `open`, slice 1 done (PR #57 phase 62) **Mid-planet surprise events:** a rare bonus event per planet (cheese UFO to chase, a mouse heist that steals your combo until you catch it), about once per planet.
+   - Slice 1 done: **CHEESE DELIVERY**, a harmless cheese courier once per planet; every beat you hit it on knocks out a cheese, the fifth is a jackpot (`scenes/enemies/cheese_courier.gd`).
+   - **Next slice:** the mouse heist (the designer would wait for a human playtest of this one first; item 5 or 14 are the other new content).
+   - Follow-ups of slice 1 (panel, not done):
+     - Play each knock's note on the next 8th, so that the five make a melody in the groove (rhythm).
+     - Most cracks took under 12 beats: 16 instead of 24 (`STAY_BEATS`) if it turns out too easy (game-balance). FISH find it by themselves: does a FISH player notice the visit at all?
+     - `Shield`'s FISH BOWL and the other `is CheeseCourier` checks could become one method of `EnemyBase` (code reviewer).
+     - The jingle and the spell-chain notes elsewhere are not in the song's key (rhythm, older). PERFECT INTERLUDE shows its bonus without the multiplier (QA, older). Pop-up texts are small and fade after 0.3 s (first-time player, older).
+     - `PlayerShot.tap` could also fix item 11 (SPREAD cracks armour per pellet) and make the steel plate's "same click" exact (designer, rhythm).
 5. `open` **3 more interludes** (there are 3), so a full story run rarely repeats one.
 6. `merged into 13` **Between-planet upgrade choice:** pick 1 of 3 small run perks after each boss (e.g. +1 companion shot, wider PERFECT sparkle radius, cheese magnet). Off in BULLET HELL mode.
 

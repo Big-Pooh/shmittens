@@ -41,6 +41,8 @@ func _on_beat(n: int):
 	bolt_beat = -1
 	zaps.clear()
 	for enemy in get_tree().get_nodes_in_group("enemies"):
+		if enemy is CheeseCourier:
+			continue   # the bolt knocks out one cheese; a zap a beat would pay for the spell and more
 		if enemy.is_dead or ChainLightning.distance_to_stroke(enemy.global_position, stroke) > REACH:
 			continue
 		zaps.append([ChainLightning.closest_on_stroke(enemy.global_position, stroke), enemy.global_position])

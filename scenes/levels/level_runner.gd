@@ -290,6 +290,8 @@ func _next_wave():
 	Game.set_dancing(false)
 	spares_this_wave = 0
 	checkpoint_gun = Game.gun_level
+	if Levels.wave_shape(waves[wave_index]) == "midboss":
+		_send_courier_off()
 	var twist = PlanetTwists.for_wave(level(), wave_index)
 	if twist != "" and Game.twist != twist:
 		Game.set_twist(twist)   # the HUD shows the banner and the chip
@@ -307,6 +309,8 @@ func _next_wave():
 			get_tree().current_scene.add_child.call_deferred(enemy)
 			if enemy is Boss:
 				boss_spawned.emit.call_deferred(enemy)   # mid-boss: health bar, banter
+	if CheeseCourier.visits(level(), wave_index, level_index):
+		_invite_courier(level_index)
 	wave_started.emit(wave_index, waves.size())
 
 
@@ -328,8 +332,19 @@ func _on_enemy_gone():
 	# the next wave starts on the next bar (handled in _on_bar)
 
 
+# SURPRISE VISITOR (backlog 4). Not one of the wave's mice: it never holds a wave open.
+func _invite_courier(route: int) -> void:
+	get_tree().current_scene.add_child.call_deferred(CheeseCourier.create(route))
+
+
+func _send_courier_off() -> void:
+	for visitor in get_tree().get_nodes_in_group("visitors"):
+		visitor.leave()
+
+
 func _start_boss_intro():
 	state = State.BOSS_INTRO
+	_send_courier_off()
 	checkpoint_gun = Game.gun_level
 	bars_to_wait = BOSS_INTRO_BARS
 	Game.set_twist("")   # twists are for the mice; bosses keep their own spell cards
@@ -366,6 +381,7 @@ func _next_endless_wave():
 	Game.set_wave(wave_index + 1)
 	Game.set_dancing(false)
 	if Endless.is_boss_wave(wave_index):
+		_send_courier_off()
 		state = State.BOSS
 		boss = Levels.create_boss(stage)
 		boss.max_health *= Endless.boss_health_scale(wave_index)
@@ -378,6 +394,8 @@ func _next_endless_wave():
 			enemy.tree_exited.connect(_on_enemy_gone)
 			alive += 1
 			get_tree().current_scene.add_child.call_deferred(enemy)
+	if Endless.has_courier(wave_index):
+		_invite_courier(wave_index)
 	wave_started.emit(wave_index, 0)
 
 
@@ -436,7 +454,7 @@ func _twist_bar(n: int):
 # tip is up everything left pops (a splitter's minis fly on after the wave is cleared).
 func _pop_leftovers(spares_only: bool = false):
 	for enemy in get_tree().get_nodes_in_group("enemies"):
-		if enemy is EnemyBase and (enemy.is_spare or not spares_only) and not enemy.is_dead:
+		if enemy is EnemyBase and not enemy is CheeseCourier and (enemy.is_spare or not spares_only) and not enemy.is_dead:
 			enemy.drops = false
 			enemy.is_elite = false   # no farewell ring of bullets
 			enemy.score_value = 0

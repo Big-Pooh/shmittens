@@ -19,6 +19,11 @@ static func is_boss_wave(wave: int) -> bool:
 	return (wave + 1) % BOSS_EVERY == 0
 
 
+# The cheese courier comes once per stage, in the middle of it.
+static func has_courier(wave: int) -> bool:
+	return wave % BOSS_EVERY == 2
+
+
 static func wave_groups(wave: int) -> Array:
 	var pool = []
 	for level in Levels.LEVELS.slice(0, Levels.playable_count()):   # clearing the demo opens Endless too

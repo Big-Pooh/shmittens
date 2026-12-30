@@ -337,7 +337,7 @@ func _on_hitbox_area_entered(area):
 	if area is EnemyShot:
 		if hit("shot", area.source):
 			area.queue_free()
-	elif area is EnemyBase and not area is Boss:   # bosses: _check_boss_contact
+	elif area is EnemyBase and not area is Boss and not area is CheeseCourier:   # bosses: _check_boss_contact
 		if hit("ram", area.source_name() + ".ram"):
 			area.die()   # a mouse pops when it rams the cat (a boss doesn't)
 

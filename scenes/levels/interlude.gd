@@ -113,11 +113,11 @@ func finish() -> bool:
 	return perfect
 
 
-static func pop_text(parent: Node, text: String, at: Vector2):
+static func pop_text(parent: Node, text: String, at: Vector2, color := Color(1, 0.7, 0.88), size: int = 20):
 	var l = Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", 20)
-	l.add_theme_color_override("font_color", Color(1, 0.7, 0.88))
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
 	l.add_theme_color_override("font_outline_color", Color(0.25, 0.1, 0.25))
 	l.add_theme_constant_override("outline_size", 5)
 	l.position = at + Vector2(-40, -40)

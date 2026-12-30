@@ -258,6 +258,7 @@ func _run():
 	await _trained_mice_tests()
 	await _fresh_start_tests()
 	await _paused_combo_tests()
+	await _cheese_courier_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -8683,3 +8684,310 @@ func _paused_combo_tests():
 		game.register_judgement(J.PERFECT)
 	check(game.combo == 0 and game.overdrive == 0 and main.hud.combo_label.text != "" and not main.hud.combo_label.visible, "34: no combo from mashing at the treat card")
 	await _start_main()
+
+
+# ---------------------------------------------------------------- Backlog 4: the cheese courier
+
+func _courier(route := 0):
+	var courier = load("res://scenes/enemies/cheese_courier.gd").create(route)
+	main.add_child(courier)
+	_deafen(courier)
+	return courier
+
+
+# A courier that has arrived and sits still at its first spot (n = 4, a "one").
+func _courier_here(route := 0):
+	var courier = _courier(route)
+	await frames(1)
+	_courier_beats(courier, 1, 4)
+	courier._hop.custom_step(10.0)
+	return courier
+
+
+func _courier_beats(courier, first: int, count: int) -> void:
+	for i in count:
+		courier._on_conductor_beat(first + i)
+
+
+func _deafen(enemy) -> void:
+	root.get_node("Conductor").beat.disconnect(enemy._on_conductor_beat)   # only the beats sent by the test
+
+
+# A shot of the given tap, about to touch the courier. Returns whether it knocked out a cheese.
+func _tap(courier, judged: int, tap: int, kind := 1) -> bool:
+	var shot = PlayerShot.create(courier.position, Vector2.RIGHT, 1.0, judged, kind)
+	shot.tap = tap
+	var had: int = courier.cargo.size()
+	main.add_child(shot)
+	shot._on_area_entered(courier)
+	shot.queue_free()
+	return courier.cargo.size() < had
+
+
+func _cheese_courier_tests():
+	var Courier = load("res://scenes/enemies/cheese_courier.gd")
+	var Zoomies = load("res://scripts/zoomies_run.gd")
+	var Endless = load("res://scenes/levels/endless.gd")
+	var conductor = root.get_node("Conductor")
+	var J = conductor.Judgement
+
+	# --- when it comes: once per planet, never early, beside or right before a mid-boss, or right before the boss
+	var visits: Array = []
+	for i in Levels.LEVELS.size():
+		var level: Dictionary = Levels.LEVELS[i]
+		var waves = range(level.waves.size()).filter(func(w): return Courier.visits(level, w, i))
+		visits.append(waves)
+		check(waves.size() == 1 and waves[0] > level.get("twist_from", 2) and waves[0] < level.waves.size() - 1, "4: planet %d has one visit, not early and not in the last wave (%s)" % [i + 1, waves])
+		check(Levels.wave_shape(level.waves[waves[0]]) != "midboss" and Levels.wave_shape(level.waves[waves[0] + 1]) != "midboss", "4: ...nowhere near the mid-boss")
+	check(visits.map(func(w): return w[0]).reduce(func(seen, w): return seen if w in seen else seen + [w], []).size() >= 4, "4: ...not in the same wave everywhere (%s)" % [visits])
+	var trip_ok = true
+	for trip_seed in 30:
+		var trip = Zoomies.create(trip_seed, 8)
+		for i in trip.planets.size():
+			trip.stop = i
+			var waves = range(6).filter(func(w): return Courier.visits(trip.level(), w, trip.planets[i]))
+			trip_ok = trip_ok and waves.size() == 1 and Levels.wave_shape(trip.level().waves[waves[0]]) != "midboss"
+	check(trip_ok, "4: a ZOOMIES RUN has one on every planet too")
+	check(range(20).filter(func(w): return Endless.has_courier(w)) == [2, 7, 12, 17], "4: Endless: once per stage, never in a boss wave")
+	for i in Courier.SPOTS.size():
+		check(Courier.SPOTS[i].distance_to(Courier.SPOTS[(i + 1) % Courier.SPOTS.size()]) >= 190.0, "4: hop %d is worth a chase" % i)
+		check(absf(Courier.SPOTS[i].y - 317.0) > 70.0, "4: spot %d is not behind the banners" % i)
+
+	await _start_main()
+	await _clear_world()
+	conductor.stop()   # only the beats sent here
+	conductor.seconds_per_beat = 0.5
+	var keep = [game.assist, game.tips_seen.duplicate(), game.score, game.charges, game.cheese, game.combo, game.elite_counter]
+	var hints: Array = []
+	var on_hint = func(t): hints.append(t)
+	game.hint.connect(on_hint)
+	game.tips_seen.erase("courier")
+	game.set_twist("")
+	game.combo = 0   # (points as they are)
+	cat.position = Vector2(150, 650)
+	conductor.time_override = 0.0
+
+	# --- arrival
+	var courier = _courier()
+	await frames(1)
+	check(not courier.is_in_group("enemies") and not _tap(courier, J.PERFECT, 1), "4: nothing can hit it before it is there")
+	_courier_beats(courier, 1, 3)
+	check(not courier.here, "4: it waits for the next bar")
+	courier._on_conductor_beat(4)
+	check(courier.here and courier.is_in_group("enemies") and hints == [Courier.HINT], "4: it arrives on a one, and the first ever says what to do")
+	courier._hop.custom_step(10.0)
+	check(courier.position == Courier.SPOTS[0] and courier.cargo.size() == 5, "4: it flies in with five cheeses")
+
+	# --- harmless
+	var lives: int = game.lives
+	cat.is_invulnerable = false
+	cat._on_hitbox_area_entered(courier)
+	check(game.lives == lives and not cat.is_dead and not courier.is_dead, "4: touching it costs nothing")
+
+	# --- off-beat and held shots fly through to the mice behind it
+	var grunt = _spawn_grunt(Vector2(1000, Courier.SPOTS[0].y), 5)
+	await frames(2)
+	for judged in [-1, J.MISS]:
+		main.add_child(PlayerShot.create(Courier.SPOTS[0] - Vector2(200, 0), Vector2.RIGHT, 1.0, judged, PlayerShot.Kind.BOLT))
+	await wait(0.7)
+	check(courier.cargo.size() == 5 and grunt.health < 5.0, "4: off-beat and held shots fly through it and hit the mouse behind (%.1f)" % grunt.health)
+	check(courier.nags == 1, "4: ...and it says once what works")
+	var held_fish = PlayerShot.create(Courier.SPOTS[0] + Vector2(0, 150), Vector2.LEFT, 1.0, -1, PlayerShot.Kind.FISH)
+	var beat_fish = PlayerShot.create(Courier.SPOTS[0] + Vector2(0, 150), Vector2.LEFT, 1.0, J.GOOD, PlayerShot.Kind.FISH)
+	grunt.position = Courier.SPOTS[0] + Vector2(-150, 330)
+	for fish in [held_fish, beat_fish]:
+		main.add_child(fish)
+		fish.set_physics_process(false)
+		fish._home(0.05)
+	check(held_fish.velocity.y > 0.0, "4: a held fish seeks the mouse (%s)" % held_fish.velocity)
+	check(beat_fish.velocity.y < 0.0, "4: an on-beat fish seeks the courier, which is nearer (%s)" % beat_fish.velocity)
+	courier._used_taps[beat_fish.tap] = true
+	beat_fish._home(0.2)
+	check(beat_fish.velocity.y > 0.0, "4: ...unless another fish of the same tap was quicker")
+	held_fish.free()
+	beat_fish.free()
+	courier._used_taps.clear()
+
+	# --- mashing: two taps for one beat share a number, two for neighbouring beats don't
+	var number = func(beat): conductor.time_override = beat * 0.5; var s = PlayerShot.create(Vector2.ZERO, Vector2.RIGHT, 1.0, J.GOOD); var t = s.tap; s.free(); return t
+	check(number.call(7.8) == number.call(8.2) and number.call(8.4) != number.call(8.6), "4: a beat's taps count once, a late one and the next beat's early one twice")
+	conductor.time_override = 0.0
+
+	# --- on the beat: one cheese per tap, whenever its shots arrive, then it hops
+	var before: int = game.score
+	main.add_child(PlayerShot.create(Courier.SPOTS[0] - Vector2(150, 0), Vector2.RIGHT, 1.0, J.GOOD, PlayerShot.Kind.LASER))
+	await wait(0.3)
+	check(courier.cargo.size() == 4 and game.score == before + Courier.KNOCK_SCORE, "4: a GOOD tap knocks out one cheese")
+	grunt.queue_free()
+	conductor.time_override = 2.0
+	check(_tap(courier, J.PERFECT, 7001, PlayerShot.Kind.FISH) and not _tap(courier, J.PERFECT, 7001, PlayerShot.Kind.FISH), "4: two fish of one tap: one cheese")
+	conductor.time_override = 2.5
+	check(not _tap(courier, J.PERFECT, 7001, PlayerShot.Kind.FISH), "4: ...also when the second comes a beat later")
+	check(_tap(courier, J.GOOD, 7002) and courier.cargo.size() == 2, "4: the next tap counts at once")
+	check(courier._marked, "4: it marks where it will hop")
+	courier._on_conductor_beat(5)
+	courier._hop.custom_step(10.0)
+	check(courier.position == Courier.SPOTS[1] and not courier._marked, "4: on the next beat it is there")
+	courier.offbeat_repeat = true
+	courier.hop_due = true
+	courier.on_beat(5)
+	courier.offbeat_repeat = false
+	courier.hop_due = false
+	check(courier.spot == 1, "4: DOUBLE TIME doesn't hurry it")
+	_courier_beats(courier, 6, 2)
+	check(courier.spot == 1 and courier._marked, "4: left alone it marks its next spot on the four")
+	courier._on_conductor_beat(8)
+	check(courier.spot == 2, "4: ...and hops there on the one")
+
+	# --- the last cheese is the jackpot, with the combo's multiplier
+	game.combo = 6
+	check(game.multiplier() == 2 and _tap(courier, J.PERFECT, 7003), "4: one left")
+	await _clear_pickups()
+	before = game.score
+	_tap(courier, J.PERFECT, 7004)
+	await frames(2)
+	check(courier.is_dead and game.score == before + 2 * (Courier.KNOCK_SCORE + Courier.JACKPOT), "4: the last one cracks it open for the jackpot (%d)" % (game.score - before))
+	var labels = main.get_children().filter(func(c): return c is Label and "JACKPOT" in c.text)
+	check(labels.size() == 1 and "+4000" in labels[0].text, "4: ...and the text says what it was worth")
+	var dropped = get_nodes_in_group("pickups").map(func(p): return p.type)
+	dropped.sort()
+	check(dropped == [CHEESE, BATTERY], "4: ...with a battery (%s)" % [dropped])
+	check(not _tap(courier, J.PERFECT, 7005), "4: a cracked one is done")
+	courier.leave()
+	check(not courier.leaving, "4: ...and doesn't leave as well")
+	await wait(0.4)
+	check(not is_instance_valid(courier), "4: ...but is gone")
+	game.combo = 0
+
+	# --- whatever isn't a tap: one per hop. Spells pay no cheese, so none gives back more than it cost
+	courier = await _courier_here()
+	await _clear_pickups()
+	conductor.time_override = 10.0
+	courier.take_skill_damage(50.0, "shockwave")
+	await frames(2)
+	check(courier.cargo.size() == 4 and not courier.is_dead and get_nodes_in_group("pickups").is_empty(), "4: a spell knocks out one, however strong, and its cheese is lost")
+	conductor.time_override = 10.5
+	courier.take_hit(9.0, Vector2.RIGHT, J.PERFECT)
+	check(courier.cargo.size() == 4, "4: the overdrive beam gets none before the next hop")
+	courier._on_conductor_beat(5)
+	courier.take_hit(9.0, Vector2.RIGHT, J.PERFECT)
+	check(courier.cargo.size() == 4, "4: ...nor while it hops")
+	conductor.time_override = 10.9
+	courier.take_hit(9.0, Vector2.RIGHT, -1)
+	check(courier.cargo.size() == 4, "4: Kiwi's wave gets none")
+	courier.take_hit(9.0, Vector2.RIGHT, J.PERFECT)
+	check(courier.cargo.size() == 3, "4: ...the beam one after it")
+	courier._on_conductor_beat(6)
+	courier._hop.custom_step(10.0)
+	conductor.time_override = 20.0
+	var wire = load("res://scenes/gestures/skills/live_wire.gd").create(PackedVector2Array([courier.position, courier.position + Vector2(50, 0)]), false)
+	main.add_child(wire)
+	for i in 8:
+		conductor.time_override += 0.5
+		wire._on_beat(100 + i)
+	check(courier.cargo.size() == 3, "4: LIVE WIRE doesn't milk it")
+	var mouse = _spawn_grunt(courier.position + Vector2(70, 0), 50)
+	await frames(1)
+	var bolt = ChainLightning.new()
+	check(bolt._nearest([courier, mouse], courier.position, 500.0) == mouse and bolt._nearest([courier], courier.position, 500.0) == courier, "4: lightning goes for mice first")
+	mouse.position += Vector2(700, 0)
+	check(bolt._nearest([courier, mouse], courier.position, 500.0) == courier, "4: ...but not past the courier for one out of reach")
+	mouse.position -= Vector2(700, 0)
+	bolt.free()
+	check(main.companions._nearest(courier.position) == mouse, "4: companions leave it alone")
+	mouse.queue_free()
+	courier.flex()
+	check(not courier.flexed, "4: it doesn't flex")
+	courier.queue_free()
+
+	# --- the same for everybody
+	game.assist = 2
+	game.elite_counter = 0
+	courier = _courier()
+	check(courier.cargo.size() == 5 and not courier.is_elite and game.elite_counter == 0, "4: help and crowns change nothing")
+	courier.queue_free()
+	game.assist = 0
+
+	# --- it leaves by itself, and the second visit has a short banner
+	hints.clear()
+	courier = _courier(1)
+	await frames(1)
+	_courier_beats(courier, 1, Courier.ARRIVE_BEAT + Courier.STAY_BEATS - 1)
+	check(courier.here and not courier.leaving and hints == [Courier.BANNER], "4: it stays for six bars")
+	courier._on_conductor_beat(28)
+	check(courier.leaving and not _tap(courier, J.PERFECT, 7100) and not courier.is_in_group("enemies"), "4: ...then flies off, out of reach")
+	courier._hop.custom_step(10.0)
+	await frames(2)
+	check(not is_instance_valid(courier), "4: ...and is gone")
+
+	# --- the runner: it comes with its wave, holds none open, survives the pop of leftovers, and
+	# leaves when a mid-boss or the boss comes
+	var runner = main.level_runner
+	runner.level_index = 0
+	runner.state = runner.State.WAVES
+	runner.wave_index = visits[0][0] - 1
+	runner._next_wave()
+	await frames(2)
+	var visitors = get_nodes_in_group("visitors")
+	check(visitors.size() == 1 and runner.alive == get_nodes_in_group("enemies").size(), "4: it comes with its wave, and is not one of its mice (%d)" % runner.alive)
+	courier = visitors[0]
+	_deafen(courier)
+	_courier_beats(courier, 1, 4)
+	for e in get_nodes_in_group("enemies"):
+		if e != courier:
+			e.queue_free()
+	await frames(2)
+	check(runner.alive == 0 and game.dancing, "4: the wave is over although the courier is still there")
+	runner._pop_leftovers()
+	check(not courier.is_dead and courier.here, "4: it doesn't pop with the leftovers")
+	runner._next_wave()
+	await frames(2)
+	check(get_nodes_in_group("visitors").size() == 1 and courier.here, "4: the next wave brings no second one")
+	await _clear_world()
+	courier = await _courier_here(2)
+	runner.level_index = 3
+	runner.wave_index = 3
+	runner._next_wave()
+	check(courier.leaving, "4: it leaves when a mid-boss comes")
+	await _clear_world()
+	courier = await _courier_here(2)
+	runner._start_boss_intro()
+	check(courier.leaving, "4: ...and when the boss comes")
+	runner.boss.free()
+	runner.stop()
+
+	# --- Endless
+	await _start_main()
+	conductor.stop()
+	runner = main.level_runner
+	game.endless_mode = true
+	runner.endless = true
+	runner.state = runner.State.WAVES
+	runner.wave_index = 1
+	runner._next_wave()
+	await frames(2)
+	visitors = get_nodes_in_group("visitors")
+	check(visitors.size() == 1, "4: Endless brings one in the third wave")
+	runner.wave_index = 3
+	runner._next_wave()
+	check(visitors[0].leaving, "4: ...and its boss wave sends it off")
+	runner.stop()
+	game.endless_mode = false
+
+	game.hint.disconnect(on_hint)
+	game.assist = keep[0]
+	game.tips_seen = keep[1]
+	game.score = keep[2]
+	game.charges = keep[3]
+	game.cheese = keep[4]
+	game.combo = keep[5]
+	game.elite_counter = keep[6]
+	conductor.time_override = -1.0
+	await _start_main()
+
+
+func _clear_pickups():
+	await frames(2)   # (what was just dropped comes a moment later)
+	for pickup in get_nodes_in_group("pickups"):
+		pickup.queue_free()
+	await frames(2)
