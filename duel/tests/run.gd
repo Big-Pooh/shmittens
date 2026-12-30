@@ -41,6 +41,7 @@ func _go() -> void:
 	await _memory()
 	await _thumb()
 	await _dodging()
+	await _ammo()
 	await _reviewed()
 	_weak_spots()
 	await _call()
@@ -547,6 +548,101 @@ func _dodging() -> void:
 		else:
 			check(healed >= 2, "dodging a whole turn wins a heart back (%d times)" % healed)
 		check(spoiled == 0, "and only then")
+	g.bot = {}
+	g._end_fight()
+
+
+# YOUR BULLETS NOW: one bullet for every note the cat got past, thrown back by that note.
+func _ammo() -> void:
+	var b = _turn("0.3.x.5.")
+	b.turn = "theirs"
+	b.cat_pos = b.CAT_HOME
+	for i in b.notes.size():
+		b.notes[i].n = i
+		if not b.notes[i].fake:
+			b._fire(Vector2(900, 230), b.notes[i])
+	check(b.bullets.all(func(s): return s.n in [0, 1, 3]), "every bullet knows its note")
+	b._step_bullets(0.05)
+	b.bullets = b.bullets.filter(func(s): return s.n != 0)   # the first volley has left the screen
+	b.lost.append(1)   # the second one hit the cat
+	b._take_bullets()
+	check(b.ammo.map(func(a): return a.n) == [0, 3], "one for each volley, also when it is gone from the screen; not the one that hit, none for a fake")
+	b._bullets_to_sparks()
+	check(b.bullets.is_empty() and b.ammo.size() == 2, "they stay when the others burst")
+	check("ammo" in Save.data.told, "said once")
+	g.ui.pops.clear()
+	b._take_bullets()
+	check(g.ui.pops.is_empty(), "...and never again")
+	b.turn = "mine"
+	var at = b.ammo_at(0, 3)
+	b.ammo[0].b = g.song.beat() - 5.0
+	b._step_ammo(0.01, g.song.beat())
+	check(b.ammo[0].p.distance_to(at) < 1.0, "they line up in front of the cat")
+	b.steering = false
+	b.score = 0
+	b.tap(100.0)
+	var thrown = b.score
+	check(b.ammo[0].state == "thrown" and b.ammo[1].state == "mine" and b.ammo[0].to == b.singers[0].position, "a note throws its own bullet at the one who shot it")
+	b.tap(101.0)
+	check(b.notes[1].state == "perfect" and b.ammo[1].state == "mine", "a note whose bullet hit the cat still counts, but throws nothing")
+	check(thrown == int(100 * (1.0 + 1.0 / 25.0)) + b.AMMO_SCORE and b.score - thrown == int(100 * (1.0 + 2.0 / 25.0)), "a bullet thrown back pays %d" % b.AMMO_SCORE)
+	b._step_ammo(b.AMMO_THROW + 0.01, 0.0)
+	check(b.ammo.size() == 1, "and is gone when it lands")
+	b._drop_ammo()
+	check(b.ammo[0].state == "dropped", "the ones that were not played fall")
+	b._step_ammo(0.7, 0.0)
+	check(b.ammo.is_empty(), "...out of sight")
+	# always on the screen, off the hearts and the bar, one next to the other
+	for of in range(1, 13):
+		var ok = true
+		for cat in [b.AREA.position, b.AREA.end, Vector2(b.AREA.position.x, b.AREA.end.y), b.CAT_HOME]:
+			b.cat_pos = cat
+			for i in of:
+				var p = b.ammo_at(i, of)
+				ok = ok and p.y - 21.0 > 100.0 and p.y + 21.0 < g.ui.TRACK_AT.position.y - 42.0 and p.x > 100.0 and p.x < 860.0
+				ok = ok and (i == 0 or p.distance_to(b.ammo_at(i - 1, of)) > 26.0)
+		check(ok, "%d bullets fit in front of the cat, wherever it is" % of)
+	# held and back to front
+	b = _turn("0==.3...", "reverse")
+	for i in 2:
+		b.notes[i].n = i
+		b._fire(Vector2(900, 230), b.notes[i])
+	b._step_bullets(0.01)
+	b._take_bullets()
+	check(b.ammo.map(func(a): return a.n) == [1, 0], "back to front they line up as they are played")
+	b.tap(100.0)
+	b.tap(101.0)
+	check(b.ammo[1].state == "mine" and b.held != null, "a held note keeps its bullet")
+	b.release(102.0)
+	check(b.ammo[1].state == "thrown", "...until it is let go")
+	# a whole planet: as many bullets as notes when nothing hit, all of them back after a turn without a miss
+	for job in [[0, 1.0, 0.0], [0, 0.0, 0.0], [3, 1.0, 0.3]]:   # planet, dodges, misses
+		Save.data.level = 1
+		g.planet = job[0]
+		g.bot = {"sd": 0.0, "miss": job[2], "dodge": job[1], "seed": 5}
+		g.fight("planet")
+		b = g.battle
+		var full = 0
+		var short = 0
+		var wrong = 0
+		var left = 0
+		var old = ""
+		for f in 60 * 40:
+			await process_frame
+			if g.battle != b or b.choosing:
+				break
+			b.hearts = 5
+			if b.turn == "ready" and old == "theirs":
+				var real = b.notes.filter(func(x): return not x.fake).size()
+				full += 1 if b.ammo.size() == real else 0
+				short += 1 if b.ammo.size() == real - 1 else 0
+				wrong += 1 if b.ammo.size() != real - (0 if b.clean else 1) else 0
+			if b.turn == "" and old == "mine":
+				left += b.ammo.filter(func(a): return a.state == "mine").size()
+				if job[2] == 0.0:
+					left += b.ammo.filter(func(a): return a.state == "dropped").size()
+			old = b.turn
+		check(wrong == 0 and left == 0 and (full if job[1] == 1.0 else short) >= 3, "planet %d, dodge %.0f: %d full turns, %d with one missing, %d wrong, %d left over" % [job[0] + 1, job[1], full, short, wrong, left])
 	g.bot = {}
 	g._end_fight()
 

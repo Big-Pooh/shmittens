@@ -1,6 +1,6 @@
 extends SceneTree
 # Real screenshots (needs a display or xvfb): OUT=dir $GODOT --rendering-driver opengl3 --audio-driver Dummy
-#   --fixed-fps 60 --resolution 1560x720 --path . -s duel/tests/shots.gd -- menus | fights | call | chorus | memory | breath | hud | cards
+#   --fixed-fps 60 --resolution 1560x720 --path . -s duel/tests/shots.gd -- menus | fights | call | chorus | memory | breath | hud | cards | ammo
 var g
 func _initialize(): _go.call_deferred()
 func snap(n):
@@ -97,6 +97,20 @@ func _go():
 		for at in [-1.6, -0.8, -0.1, 0.06, 0.3, 1.0]:
 			await b.until(b.cards_open + at); await snap("cards_p%d_%+.2f" % [g.planet + 1, at])
 		b.choose(1); await wait(20); await snap("cards_p%d_taken" % (g.planet + 1))
+	if "ammo" in what:   # YOUR BULLETS NOW: they freeze, line up, are thrown back, fall; PLANET=1-8, BOSS=1, MISS=share of notes missed, TURNS=how many
+		g.planet = maxi(int(OS.get_environment("PLANET")), 1) - 1; g.bot = {"sd": 0.02, "miss": float(OS.get_environment("MISS")), "dodge": 1.0, "seed": 4}
+		g.fight("planet", {"powers": []} if OS.get_environment("BOSS") != "" else {})
+		var b = g.battle
+		RenderingServer.render_loop_enabled = false   # much faster; needs --fixed-fps
+		for turn in maxi(int(OS.get_environment("TURNS")), 1):
+			while b.turn != "ready": await physics_frame
+			RenderingServer.render_loop_enabled = true
+			var n = 0
+			while b.turn != "" or n % 6 != 0 or not b.ammo.is_empty():
+				if n % 6 == 0: await snap("ammo_p%d_%d_%03d_%s" % [g.planet + 1, turn, n, b.turn])
+				await physics_frame; n += 1
+			RenderingServer.render_loop_enabled = false
+		RenderingServer.render_loop_enabled = true
 	if "breath" in what:   # mashing: the warning, out of breath, and the tips it leads to
 		for job in [[4, "planet"], [5, "planet"], [0, "lesson"]]:
 			g.planet = job[0]; g.bot = {"sd": 0.0, "miss": 0.0, "dodge": 1.0, "seed": 4, "mash": 7.0}
