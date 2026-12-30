@@ -842,7 +842,7 @@ def interlude_props():
     c.save("rubber_duck.png")
 
 
-def cheese_saucer():
+def cheese_courier():
     # surprise visitor (backlog 4): a flying cheese wheel with a mouse under a glass dome
     c = Canvas(44, 30)
     c.ellipse(22, 11, 10, 10, GLASS)                             # dome
@@ -864,7 +864,7 @@ def cheese_saucer():
         c.ellipse(x, y, r, r, GOLD_D)
     c.rect(18, 26, 25, 27, ORANGE)                               # the engine
     c.outline()
-    c.save("cheese_saucer.png")
+    c.save("cheese_courier.png")
 
 
 def main():
@@ -905,7 +905,7 @@ def main():
     mech_core()
     hats()
     headband()
-    cheese_saucer()
+    cheese_courier()
     print("wrote cute sprites to", os.path.normpath(OUT))
 
 

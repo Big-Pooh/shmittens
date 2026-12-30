@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://duhjt0vtdtgpn"
-path="res://.godot/imported/cheese_saucer.png-c455dc292c299930897acf58a0ec1da0.ctex"
+uid="uid://dggqjyu7l1nr0"
+path="res://.godot/imported/cheese_courier.png-02eec481a2e4c815d32aa7c4e699b2c9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Art/Generated/cheese_saucer.png"
-dest_files=["res://.godot/imported/cheese_saucer.png-c455dc292c299930897acf58a0ec1da0.ctex"]
+source_file="res://Art/Generated/cheese_courier.png"
+dest_files=["res://.godot/imported/cheese_courier.png-02eec481a2e4c815d32aa7c4e699b2c9.ctex"]
 
 [params]
 

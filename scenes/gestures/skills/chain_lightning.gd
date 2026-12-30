@@ -72,7 +72,7 @@ func _strike_along():
 	for e in candidates:
 		var d = distance_to_stroke(e.global_position, stroke)
 		if d <= STRIKE_RADIUS:
-			near.append([d, e])
+			near.append([d + (STRIKE_RADIUS if e is CheeseCourier else 0.0), e])   # mice first
 	near.sort_custom(func(a, b): return a[0] < b[0])
 	for pair in near.slice(0, strikes):
 		targets.append(pair[1])
@@ -115,6 +115,8 @@ func _nearest(candidates: Array, to: Vector2, max_distance: float):
 	var best = null
 	var best_distance = max_distance
 	for enemy in candidates:
+		if enemy is CheeseCourier and candidates.size() > 1:
+			continue   # mice first
 		var d = enemy.global_position.distance_to(to)
 		if d < best_distance:
 			best = enemy

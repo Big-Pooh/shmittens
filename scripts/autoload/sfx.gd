@@ -27,7 +27,7 @@ const SOUNDS = {
 	"armor_ping": preload("res://Audio/armor_ping.wav"),
 	"armor_crack": preload("res://Audio/armor_crack.wav"),
 	"armor_break": preload("res://Audio/armor_break.wav"),
-	"saucer": preload("res://Audio/saucer.wav"),
+	"courier": preload("res://Audio/courier.wav"),
 	"dance": preload("res://Audio/dance.wav"),
 	"meow_1": preload("res://Audio/meow_1.wav"),
 	"meow_2": preload("res://Audio/meow_2.wav"),

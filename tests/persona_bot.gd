@@ -18,7 +18,7 @@ const PERSONAS = {
 		"hold_prob": 0.55, "reaction": 0.40, "dodge_chance": 0.7, "pickup_radius": 150.0,
 		"aim_error": 45.0, "home_x": 220.0, "gesture_min_charges": 2, "gesture_noise": 0.16,
 		"gesture_mess_chance": 0.25, "draw_time": 1.3, "release_on_beat": false, "release_sigma": 0.2,
-		"weapon_sense": 0.35, "focus_skill": 0.15, "bomb_panic": 0.35,
+		"chase": 0.5, "weapon_sense": 0.35, "focus_skill": 0.15, "bomb_panic": 0.35,
 	},
 	# average re-fit to the human sessions (design review: the bot was ~30x less likely to die
 	# than the real tester on Flexor): dodge 0.95 -> 0.88, aim 15 -> 28 px, clicks 0.75 -> 0.65
@@ -27,14 +27,14 @@ const PERSONAS = {
 		"hold_prob": 0.25, "reaction": 0.24, "dodge_chance": 0.88, "pickup_radius": 320.0,
 		"aim_error": 28.0, "home_x": 260.0, "gesture_min_charges": 1, "gesture_noise": 0.07,
 		"gesture_mess_chance": 0.05, "draw_time": 0.8, "release_on_beat": true, "release_sigma": 0.07,
-		"weapon_sense": 0.85, "focus_skill": 0.6, "bomb_panic": 0.2,
+		"chase": 0.7, "weapon_sense": 0.85, "focus_skill": 0.6, "bomb_panic": 0.2,
 	},
 	"speedrunner": {
 		"timing_sigma": 0.025, "timing_bias": 0.0, "click_prob": 0.98, "spam_per_sec": 0.0,
 		"hold_prob": 0.05, "reaction": 0.12, "dodge_chance": 0.99, "pickup_radius": 450.0,
 		"aim_error": 5.0, "home_x": 420.0, "gesture_min_charges": 1, "gesture_noise": 0.04,
 		"gesture_mess_chance": 0.0, "draw_time": 0.5, "release_on_beat": true, "release_sigma": 0.03,
-		"weapon_sense": 1.0, "focus_skill": 0.95, "bomb_panic": 0.05,
+		"chase": 0.9, "weapon_sense": 1.0, "focus_skill": 0.95, "bomb_panic": 0.05,
 	},
 }
 const DANGER_RADIUS = 46.0
@@ -168,10 +168,28 @@ func _release_all():
 
 
 func _enemies() -> Array:
-	return get_tree().get_nodes_in_group("enemies").filter(func(e): return not e.is_dead and Game.SCREEN.has_point(e.global_position))
+	return get_tree().get_nodes_in_group("enemies").filter(func(e): return not e.is_dead and not e is CheeseCourier and Game.SCREEN.has_point(e.global_position))
+
+
+# The cheese courier (backlog 4) is harmless: never dodged, and chased or not, decided once per visit
+# (with dice of its own, so that the rest of the run stays comparable).
+var chased = {}   # instance id -> bool
+
+func _courier():
+	for e in get_tree().get_nodes_in_group("visitors"):
+		if not e.here or e.is_dead:
+			continue
+		if not chased.has(e.get_instance_id()):
+			chased[e.get_instance_id()] = absi(hash([rng.seed, chased.size(), "courier"])) % 100 < p.chase * 100.0
+		if chased[e.get_instance_id()]:
+			return e
+	return null
 
 
 func _pick_target():
+	var courier = _courier()
+	if courier:
+		return courier
 	var best = null
 	var best_score = INF
 	for e in _enemies():

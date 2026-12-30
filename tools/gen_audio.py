@@ -60,7 +60,7 @@ def tri(phase):
     return 4 * abs((phase % 1.0) - 0.5) - 1
 
 
-def saucer():
+def courier():
     """Backlog 4: a cheese saucer arrives. A theremin-like A and E, wobbling (the game pitches it to the song's key)."""
     out, ph = [], 0.0
     n = int(0.7 * RATE)
@@ -108,7 +108,7 @@ def main():
     write("armor_crack.wav", mix(sweep(0.18, 1500, 700, 0.18, square, 3.0), noise(0.12, 0.2, 3)))
     write("armor_break.wav", mix(sweep(0.5, 900, 120, 0.25, square, 1.0), noise(0.5, 0.3, 4)))
     write("dance.wav", sweep(0.07, 1319, 1319, 0.16, tri, 2.0))
-    write("saucer.wav", saucer())
+    write("courier.wav", courier())
     write_meows()
     print("wrote sounds to %s" % os.path.normpath(OUT))
     write_music()

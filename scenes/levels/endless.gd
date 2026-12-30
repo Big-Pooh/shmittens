@@ -19,8 +19,8 @@ static func is_boss_wave(wave: int) -> bool:
 	return (wave + 1) % BOSS_EVERY == 0
 
 
-# The cheese saucer comes once per stage, in the middle of it.
-static func has_saucer(wave: int) -> bool:
+# The cheese courier comes once per stage, in the middle of it.
+static func has_courier(wave: int) -> bool:
 	return wave % BOSS_EVERY == 2
 
 
