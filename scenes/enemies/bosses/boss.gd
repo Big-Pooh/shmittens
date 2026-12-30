@@ -322,6 +322,15 @@ func take_hit(amount: float, _direction: Vector2, judgement: int = -1):
 	take_damage(amount * factor, judgement)
 
 
+# ECHO's shadow repeats a tap (PlayerShot.echo_of): as much damage as an on-beat hit does, but no crack. The
+# tap itself has cracked the beat armour already.
+func take_echo(amount: float, of: int) -> void:
+	if card_intro > 0 or (is_armored() and of != Conductor.Judgement.PERFECT):
+		_ping()
+		return
+	take_damage(amount * (STUN_DAMAGE if is_stunned() else 1.0))
+
+
 # Spells (playtest 3: they barely scratched bosses): at least SKILL_MIN_FRACTION of the boss's
 # health per cast; against beat armour they crack SKILL_ARMOR_CRACK pips (and do half damage);
 # STUN_DAMAGE x while stunned.

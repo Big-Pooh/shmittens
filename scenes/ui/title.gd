@@ -4,7 +4,6 @@ extends Control
 
 const MAIN_SCENE = "res://scenes/main.tscn"
 const INTRO_SCENE = "res://scenes/ui/intro_story.tscn"
-const CAT_SHEET = preload("res://Art/Popo-AnimationSheet.png")
 const GOLD = Color(1, 0.82, 0.25)
 
 var cat: Sprite2D
@@ -38,7 +37,7 @@ func _ready():
 	add_child(subtitle)
 
 	cat = Sprite2D.new()
-	cat.texture = CAT_SHEET
+	cat.texture = Cats.sheet(Game.cat)
 	cat.hframes = 10
 	cat.vframes = 5
 	cat.scale = Vector2(3, 3)
@@ -54,6 +53,8 @@ func _ready():
 			return
 		var p = "res://Art/Generated/%s.png" % id
 		hat.texture = load(p) if id != "none" and ResourceLoader.exists(p) else null)
+	if Game.unlocked_level > 0:   # (a first-time player has one cat and enough to read)
+		add_child(CatPicker.create(cat))
 
 	# two columns so every button fits on screen (playtest 4 added STORY + more levels)
 	var buttons = GridContainer.new()

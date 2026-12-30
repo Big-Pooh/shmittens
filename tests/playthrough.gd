@@ -18,6 +18,7 @@ extends SceneTree
 # open, treats picked at random by the seed; it ends with the trip or the ninth life.
 # rush=4 or rush=8 plays a BOSS RUSH (backlog 15) with that many bosses.
 # daily=2026-12-29 plays that day's DAILY RUN (all eight planets open; with world1, only the first four).
+# cat=echo plays as that cat (scripts/cats.gd, backlog 14).
 # Every death records what dealt it and the assist level ("killers": "frostbite.curtain|c1|a0",
 # "gunner|w3|a1"); "volleys" counts what was fired the same way, for deaths per 100 volleys.
 # Gameplay timers run on the simulated clock (Conductor.ticks_msec), so a seed replays the same run.
@@ -54,6 +55,7 @@ var zoomies = false      # play one ZOOMIES RUN
 var rush = 0             # ...or one BOSS RUSH with this many bosses
 var daily = ""           # ...or the DAILY RUN of this date
 var daily_world1 = false # ...drawn from world 1's planets only
+var cat = ""             # who plays, an id of Cats.ALL
 var bot_model = []       # bot-model switches: "notebar", "offaxis"
 var seen_volleys = {}    # volley ids counted in the current level
 var row_mark = [0.0, 0.0, 0.0]   # 0.D5 step 3: Game.session boss-card / row / band seconds when this level began
@@ -63,7 +65,7 @@ var row_mark = [0.0, 0.0, 0.0]   # 0.D5 step 3: Game.session boss-card / row / b
 # after the seed. "boss" without a planet means planet 1.
 static func parse_args(args: Array) -> Dictionary:
 	var out = {"persona": "average", "seed": 1, "mode": "normal", "planet": 0, "boss": false, "gun": 0,
-		"charges": 0, "lives": 0, "assist": -1, "guardian": false, "model": [], "zoomies": false, "rush": 0, "daily": "", "world1": false}
+		"charges": 0, "lives": 0, "assist": -1, "guardian": false, "model": [], "zoomies": false, "rush": 0, "daily": "", "world1": false, "cat": Cats.DEFAULT}
 	var positional = []
 	for arg in args:
 		var text = str(arg)
@@ -84,6 +86,8 @@ static func parse_args(args: Array) -> Dictionary:
 		elif text.begins_with("daily="):
 			out.daily = text.trim_prefix("daily=")
 			out.zoomies = true
+		elif text.begins_with("cat="):
+			out.cat = text.trim_prefix("cat=") if Cats.ALL.has(text.trim_prefix("cat=")) else Cats.DEFAULT
 		elif text == "world1":
 			out.world1 = true
 		elif text.begins_with("rush="):
@@ -124,6 +128,7 @@ func _initialize():
 	rush = args.rush
 	daily = args.daily
 	daily_world1 = args.world1
+	cat = args.cat
 	seed(seed_value)
 	_run.call_deferred()
 
@@ -203,6 +208,7 @@ func _run():
 	conductor.sim_clock = true
 	conductor.time_override = 0.0
 	game.tutorial_mode = false
+	game.cat = cat
 	# the bots don't read: a one-time tip would hold the next wave (LevelRunner.hold_break), and which
 	# tips are left would depend on the settings file of the machine
 	var hud_script = load("res://scenes/ui/hud.gd")

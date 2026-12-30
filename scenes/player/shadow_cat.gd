@@ -1,0 +1,83 @@
+extends Node2D
+
+class_name ShadowCat
+
+# ECHO's shadow (backlog 14, scripts/cats.gd): an on-beat tap leaves it where the cat was. On the beat after
+# the tap's own it fires the same shot again, toward where the player aims by then, and fades.
+# The gun level and the weapon are the tap's. Its shots are echoes (PlayerShot.echo_of).
+
+const COLOR = Color(0.75, 0.5, 1.0)
+const FADE = 0.25        # s, after it has fired
+const WAIT_MAX = 2.0     # s: the music stopped or changed under it, so its beat never comes
+
+var gun: Node2D          # the cat's gun (gun.gd) fires for it
+var tap: int = 0         # the beat of the tap
+var weapon: int = 0
+var gun_level: int = 1
+var damage: float = 1.0  # what the tap itself did, times the cat's echo share
+var judgement: int = 0   # of the tap
+var fired: bool = false
+var time: float = 0.0
+var sprite: Sprite2D
+
+
+# at: the cat; her picture is copied as it is right now.
+static func create(cat: Shmitten, beat: int, dmg: float, judged: int) -> ShadowCat:
+	var shadow = ShadowCat.new()
+	shadow.position = cat.global_position
+	shadow.gun = cat.get_node("Gun")
+	shadow.tap = beat
+	shadow.weapon = Game.weapon
+	shadow.gun_level = Game.gun_level
+	shadow.damage = dmg
+	shadow.judgement = judged
+	shadow.sprite = Sprite2D.new()
+	shadow.sprite.texture = cat.sprite.texture
+	shadow.sprite.hframes = cat.sprite.hframes
+	shadow.sprite.vframes = cat.sprite.vframes
+	shadow.sprite.frame = cat.sprite.frame
+	shadow.sprite.scale = cat.sprite.scale
+	shadow.sprite.modulate = Color(COLOR, 0.5)
+	shadow.add_child(shadow.sprite)
+	return shadow
+
+
+func _ready():
+	z_index = -1   # behind the cat
+	add_to_group("shadows")
+	Conductor.beat.connect(_on_beat)
+	Conductor.track_started.connect(_on_track)   # beats count from 0 again
+
+
+func _on_track(_track: String):
+	queue_free()
+
+
+func _on_beat(n: int):
+	if fired or n <= tap or not is_inside_tree() or is_queued_for_deletion():
+		return
+	if Game.is_game_over:
+		queue_free()
+		return
+	fired = true
+	time = 0.0
+	sprite.modulate = Color(1.6, 1.3, 2.0, 0.9)
+	gun.shadow_volley(self, global_position + gun.position)
+	Game.track("echo_shots")
+
+
+func _process(delta: float):
+	time += delta
+	if fired:
+		sprite.modulate.a = 0.9 * (1.0 - time / FADE)
+	if time >= (FADE if fired else WAIT_MAX):
+		queue_free()
+	queue_redraw()
+
+
+# A ring closes in on it, as on the cat: it lands when the shadow fires.
+func _draw():
+	if fired or not Conductor.playing:
+		return
+	var left: float = clampf(tap + 1 - Conductor.beat_position(), 0.0, 1.0)
+	draw_arc(Vector2(4, 4), 26.0 + 22.0 * left, 0, TAU, 36, Color(COLOR, 0.65 * (1.0 - left)), 2.0)

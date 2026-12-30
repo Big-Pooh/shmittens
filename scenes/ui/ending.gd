@@ -3,7 +3,6 @@ extends Control
 # Rescue ending: the cat and the Queen together, final score. Click, any key or gamepad button -> title.
 
 const TITLE_SCENE = "res://scenes/ui/title.tscn"
-const CAT_SHEET = preload("res://Art/Popo-AnimationSheet.png")
 const QUEEN = preload("res://Art/Generated/queen.png")
 const GOLD = Color(1, 0.82, 0.25)
 const MIN_SECONDS = 2.5   # players still tap the beat when this opens
@@ -27,7 +26,7 @@ func _ready():
 		add_child(_label("...but Sho escaped with the Star of Pisitania. The chase continues in the full game!", 24, Color(0.9, 0.9, 1), 220))
 	else:
 		add_child(_label("THE STAR SHINES AGAIN!", 72, GOLD, 120))
-		add_child(_label("Shmitten, Pip, Nori, Kiwi and the Princess brought the Star of Pisitania home.", 24, Color(0.9, 0.9, 1), 220))
+		add_child(_label("%s, Pip, Nori, Kiwi and the Princess brought the Star of Pisitania home." % Game.cat_data().called, 24, Color(0.9, 0.9, 1), 220))
 		add_child(_label("Sho has been sentenced to 1000 hours of cardio.", 20, Color(1, 0.75, 0.85), 470))
 	# the last planet's captured spell cards, small, under the heroes
 	var won = Game.level_cards_won.slice(0, 6)
@@ -57,7 +56,7 @@ func _ready():
 	else:
 		add_child(_label("Thanks for playing!  -  click to return to the title", 18, Color(0.7, 0.7, 0.8), 640))
 	cat = Sprite2D.new()
-	cat.texture = CAT_SHEET
+	cat.texture = Game.cat_sheet()
 	cat.hframes = 10
 	cat.vframes = 5
 	cat.scale = Vector2(3, 3)

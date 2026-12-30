@@ -34,7 +34,7 @@ const BOSS_DEFEAT = {
 }
 const CAT_COMBO = ["Purr-fect!", "Meow-velous!", "Claw-some!", "Paws-itively rhythmic!", "Hiss-terical!", "Fur real?!", "Un-fur-gettable!", "The cat's pajamas!"]
 const GAME_OVER = [
-	"Shmitten used one of her nine lives. (She only had three. Math is hard.)",
+	"She used one of her nine lives. (She only had three. Math is hard.)",
 	"Even superheroes need a cat nap.",
 	"The mice are doing a little victory dance. Rude.",
 	"Somewhere, a mouse is writing this down in its diary.",
@@ -118,9 +118,6 @@ func say_at(at: Vector2, text: String, color: Color, seconds: float = 1.8):
 	label.position = at + Vector2(-40, -70)
 
 
-const CAT_SHEET = preload("res://Art/Popo-AnimationSheet.png")
-
-
 # Speech bubble with an animated PORTRAIT of the speaker (presentation pass): the speaker's own
 # sprite (the cat's flying frames) in a little frame that bobs and blinks while it talks.
 func _bubble(text: String, color: Color, target, offset: Vector2, seconds: float) -> Control:
@@ -163,7 +160,7 @@ func _portrait(target) -> Control:
 	var tex: Texture2D = null
 	var region = Rect2()
 	if target is Shmitten:
-		tex = CAT_SHEET
+		tex = Game.cat_sheet()
 		region = Rect2(0, 0, 64, 48)
 	elif "sprite" in target and target.sprite and target.sprite.texture:
 		tex = target.sprite.texture

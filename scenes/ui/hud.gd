@@ -8,7 +8,6 @@ class_name Hud
 const BATTERY = preload("res://Art/Generated/battery.png")
 const CHEESE = preload("res://Art/Generated/cheese.png")
 const YARN = preload("res://Art/Generated/yarn.png")
-const CAT_SHEET = preload("res://Art/Popo-AnimationSheet.png")
 const GOLD = Color(1, 0.82, 0.25)
 
 var lives_box: HBoxContainer
@@ -448,7 +447,7 @@ func _on_lives(lives: int):
 		child.queue_free()
 	for i in (1 if lives > MAX_LIFE_ICONS else lives):
 		var atlas = AtlasTexture.new()
-		atlas.atlas = CAT_SHEET
+		atlas.atlas = Game.cat_sheet()
 		atlas.region = Rect2(0, 0, 64, 48)
 		lives_box.add_child(_icon(atlas, Vector2(48, 36)))
 	if lives > MAX_LIFE_ICONS:   # a ZOOMIES RUN starts with 9: the row would reach the score
