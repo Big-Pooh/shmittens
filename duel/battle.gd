@@ -137,7 +137,7 @@ var streak: int = 0            # perfect turns in a row
 var combo: int = 0
 var score: int = 0
 var kos: int = 0
-var stats: Dictionary = {"perfect": 0, "good": 0, "miss": 0, "turns": 0, "perfect_turns": 0, "hurt": 0, "best_combo": 0, "calls": 0, "trips": 0, "winded": 0, "extra": 0, "memory": 0, "medal": 0, "lit": 0}
+var stats: Dictionary = {"perfect": 0, "good": 0, "miss": 0, "turns": 0, "perfect_turns": 0, "hurt": 0, "best_combo": 0, "calls": 0, "trips": 0, "winded": 0, "extra": 0, "memory": 0, "medal": 0, "lit": 0, "tunes": 0, "dodged": 0}
 
 # the enemies
 var singers: Array = []
@@ -451,6 +451,7 @@ func _phrase(tune: Array, length: float = 4.0, how: String = "") -> void:
 	if own_turn:
 		await _last_bullets(b0 + length)
 	turn = "ready"
+	_count_dodge()
 	if clean:
 		meter = minf(meter + 2.0, METER_FULL)
 		if lesson.is_empty() and not encore:
@@ -818,6 +819,19 @@ func _ouch() -> void:
 		_lose_heart()
 
 
+# For the third star: the tunes he shot at the cat, and how many it got through without a scratch.
+func _count_dodge() -> void:
+	if encore or over or not lesson.is_empty():
+		return
+	stats.tunes += 1
+	stats.dodged += 1 if clean else 0
+
+
+# Half of them is enough. A cat that never moves gets past 0-20%, an average player 65-80% (bots.py).
+static func dodged_enough(s: Dictionary) -> bool:
+	return s.get("dodged", 0) * 2 >= s.get("tunes", 0)
+
+
 func _gentle() -> bool:   # the first worlds: fewer bullets, shorter bosses, a safer last heart
 	return kind == "planet" and planet <= 3 and not side_b
 
@@ -865,7 +879,7 @@ func _result() -> Dictionary:
 	var accuracy = float(stats.perfect + stats.good) / played
 	return {"won": true, "planet": planet, "kind": kind, "score": score, "accuracy": accuracy, "stats": stats.duplicate(), "kos": kos, "side_b": side_b,
 		"wave": jam_wave, "encore": false, "seconds": int(fought + song.time), "hearts": hearts, "powers": powers, "at_boss": false,
-		"stars": 1 + (1 if accuracy >= 0.75 else 0) + (1 if accuracy >= 0.9 and kos == 0 else 0)}
+		"stars": 1 + (1 if accuracy >= 0.75 else 0) + (1 if accuracy >= 0.9 and kos == 0 and dodged_enough(stats) else 0)}
 
 
 # ------------------------------------------------------------------ playing back
@@ -1548,6 +1562,8 @@ func _call_verdict() -> void:
 	elif not notes.is_empty():
 		line = DuelWorlds.TRIPS[world.boss.trip].phew
 	var booms = notes.filter(func(x): return x.state == "sung").size()
+	if booms > 0:
+		_count_dodge()
 	if clean and booms > 0:
 		ui.pop("DODGED!", _over_cat(), MINT, 32, 0.8)
 		if booms >= 2:

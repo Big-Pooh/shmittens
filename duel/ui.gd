@@ -428,9 +428,13 @@ func _results() -> void:
 		star(p, 58.0, Color(1, 1, 1, 0.16))
 		if i < r.stars and t > 0.0:
 			star(p, 58.0 * (1.0 + 0.8 * pow(1.0 - t, 2.0)), GOLD, (1.0 - t) * 2.0)
+	# both halves of the duel, gold when it is good enough for the third star
+	var dodged = DuelBattle.dodged_enough(r.stats)
+	words("Dodged %d of %d tunes" % [r.stats.get("dodged", 0), r.stats.get("tunes", 0)], Vector2(410, 318), 32, GOLD if dodged else Color.WHITE)
+	words("Played %d%% of the notes" % int(r.accuracy * 100.0), Vector2(850, 318), 32, GOLD if r.accuracy >= 0.9 else Color.WHITE)
 	var extra = r.stats.get("extra", 0)
-	words("%d%% of the notes" % int(r.accuracy * 100.0) + ("  (%d extra taps count as misses)" % extra if extra > 1 else ""), Vector2(640, 318), 32, Color.WHITE)
-	words("%d perfect turns   -   best streak %d notes" % [r.stats.perfect_turns, r.stats.best_combo] + ("   -   %d from memory" % r.stats.memory if r.stats.get("memory", 0) > 0 else ""), Vector2(640, 364), 26, Color(1, 1, 1, 0.9))
+	fit("%d perfect turns   -   best streak %d notes" % [r.stats.perfect_turns, r.stats.best_combo] + ("   -   %d from memory" % r.stats.memory if r.stats.get("memory", 0) > 0 else "")
+		+ ("   -   %d extra taps count as misses" % extra if extra > 1 else ""), Vector2(640, 364), 26, 1200.0, Color(1, 1, 1, 0.9))
 	words("SCORE  %d" % int(r.score * clampf(k * 0.8, 0.0, 1.0)), Vector2(640, 420), 42, MINT)
 	if game.better:
 		words("NEW BEST!", Vector2(960, 420), 28, PINK)
@@ -450,10 +454,17 @@ func _results() -> void:
 	elif r.stars < 2:
 		tip = "2 stars: play back 75% of the notes"
 	elif r.stars < 3:
-		tip = "3 stars: 90% of the notes, without a knock-out"
+		var todo = []   # only what is still missing
+		if not dodged:
+			todo.append("dodge half of the tunes")
+		if r.accuracy < 0.9:
+			todo.append("play 90% of the notes")
+		if r.kos > 0:
+			todo.append("no knock-out")
+		tip = "3 stars: " + ", ".join(todo)
 	elif game.new_hat != "":
 		tip = "New hat: %s!" % game.new_hat
-	words(tip, Vector2(640, 474), 23, GOLD, 6)
+	fit(tip, Vector2(640, 474), 27, 1200.0, GOLD, 6)
 	button("next", Rect2(660, 540, 300, 96), "NEXT", MINT, 40)
 	button("retry_all", Rect2(320, 540, 300, 96), "PLAY AGAIN", Color(0.8, 0.72, 1.0), 30)
 	if rematch:
