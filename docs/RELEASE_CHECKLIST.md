@@ -6,6 +6,8 @@
 - ✅ CI runs the 341-check headless test suite on every push (`.github/workflows/tests.yml`)
 - ✅ The tests never touch the player's save (snapshot and byte-for-byte restore)
 - ✅ Demo build flag (`demo` export feature): the story stops after world 1, then a wishlist and feedback screen
+- ✅ Two web presets: **Web** is the demo (planets 1-4, without the music of planets 5-8), **Web full game** has everything (from the command line: `mkdir -p build/web-full` first). Don't make one from the other by hand: planets 5-8 would be silent
+- 👤 `tools/release.sh` empties `gh-pages` and publishes the demo there: keep `/duel/` and `/musical-duel/`, and decide whether `/` is the demo or the full game
 - ✅ **Performance** (`tests/perf_test.gd`, debug build, M1):
   - a real BULLET HELL fight against Sho MAXIMUM FLEX peaks at **53 bullets**, at **4.3 ms average** (12.8 ms p95) of game processing per frame;
   - the synthetic worst case of 600 bullets is 22 ms (over budget). That's about 10× more than any pattern spawns.

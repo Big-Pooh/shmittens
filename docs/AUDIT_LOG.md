@@ -3083,3 +3083,34 @@ Shmitten herself, main → branch: 12 of 12 bot runs identical
 **Tests:** 1725 passing (49 more than phase 63's 1676).
 
 **Not proven:** no human has played her. The designer doubts that she feels different enough with FISH and LASER; the owner should play LASER with both cats.
+
+## Phase 65: a smaller web demo, backlog item 36 (auto-iteration loop, branch `auto/2026-12-30-1957-lighter-web-demo`)
+**Item:** a fix (the last run was new content). No new owner comments.
+
+**Step 0 of this run:** no open loop PRs, nothing to merge.
+
+**Why:** the demo is planets 1-4, but its download held the music of all eight: 21.3 of 44.9 MB of imported files that nobody could hear.
+
+**Change:**
+- `export_presets.cfg`, preset Web: the exclude filter names the songs of planets 5-8 and their bosses (32 files).
+- New preset **Web full game**: no `demo` feature, all the music. The page at `/` has been the full game since 2026-12-07 (owner's request, see the `gh-pages` commits), exported from the Web preset with the demo flag taken out by hand. With the new filter that would have left planets 5-8 silent.
+- `Conductor.play()` writes a console warning when a layer is missing. It used to be silent in both senses; the beat goes on either way.
+- `_demo_music_tests`: every preset keeps exactly the songs its build can play; Endless, the title, the story, the tutorial and the endings use world 1's songs; a ZOOMIES RUN in the demo stays on planets 1-4.
+
+**Checked:**
+- The test fails for each of seven deliberate mistakes: demo flag removed by hand, a pattern missing, a needed song excluded, the title on a planet 5 song, `DEMO_COUNT` 5, the run's limit removed, a file missing.
+- Bots played the demo with those 32 files deleted: the whole story, a ZOOMIES RUN, a DAILY RUN and a BOSS RUSH. Every song that started had its four layers.
+- `tools/montecarlo.py --runs 4`, main → branch: 12 of 12 bot runs identical.
+
+**Reviewer panel** (5 independent agents on the first version; four said merge, the designer fix first; qa-bug-hunter again on the rework: merge). game-balance and gtm-lead were not asked: no balance and no store text.
+- senior-game-designer: the live web build is the full game. Confirmed on `gh-pages`, fixed with the second preset.
+- qa-bug-hunter, godot-code-reviewer, rhythm-specialist: the test took the title's song for granted, and was longer than needed; a missing song should say so. Fixed.
+- qa-bug-hunter (re-check): the new preset needs its folder made first. In the release checklist.
+- first-time-player and senior-game-designer: the next step is a loading page of our own. Under item 36.
+- Not done: the test doesn't look at `include_filter` or songs named in other scripts (QA, low); the follow-ups under item 36.
+
+**For the owner:** `tools/release.sh` empties `gh-pages` before it publishes. The next release would delete `/duel/` and `/musical-duel/` and put the demo where the full game is now. The loop may not edit that script.
+
+**Tests:** 1748 passing (23 more than phase 64's 1725).
+
+**Not proven:** no export was made (the loop may not), so the real download size is an estimate: about 21 instead of 31 MB: the live page compressed (20.4 MB of game, 10.1 MB of engine) less these files compressed (9.5 MB).

@@ -127,6 +127,8 @@ func play(track_name: String, layers: int = 2):
 		var path = "res://Audio/Music/%s_%s.wav" % [track_name, LAYERS[i]]
 		if ResourceLoader.exists(path):
 			_stream.set_sync_stream(i, load(path))
+		else:
+			push_warning("missing music, this layer is silent: " + path)   # left out of this export?
 	_player.stream = _stream
 	_layer_count = -1
 	set_layers(layers)

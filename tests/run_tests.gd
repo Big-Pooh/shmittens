@@ -261,6 +261,7 @@ func _run():
 	await _paused_combo_tests()
 	await _cheese_courier_tests()
 	await _cat_tests()
+	_demo_music_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -9343,3 +9344,67 @@ func _cat_tests():
 	game.cheese = keep[6]
 	conductor.time_override = -1.0
 	await _start_main()
+
+
+# ---------------------------------------------------------------- backlog 36: a smaller web demo
+# The demo's export leaves out the music of the planets it doesn't have. A missing song is only silence
+# and a line in the console, so what each export keeps is compared with what that build can play.
+func _demo_music_tests():
+	const MUSIC = "res://Audio/Music/"
+	var layers = root.get_node("Conductor").LAYERS
+	var files_of = func(songs):
+		var files = []
+		for song in songs:
+			for layer in layers:
+				files.append("%s%s_%s.wav" % [MUSIC, song, layer])
+		files.sort()
+		return files
+	var songs_of = func(planets):
+		var songs = {}
+		for level in planets:
+			songs[level.track] = true
+			songs[level.boss_track] = true
+		return songs.keys()
+	var music = Array(DirAccess.get_files_at(MUSIC)).filter(func(f): return f.ends_with(".wav")).map(func(f): return MUSIC + f)
+	music.sort()
+	check(music == files_of.call(songs_of.call(Levels.LEVELS)), "36: every planet and boss has its song, in four layers")
+
+	var demo_songs = songs_of.call(Levels.LEVELS.slice(0, Levels.DEMO_COUNT))
+	var presets = ConfigFile.new()
+	check(presets.load("res://export_presets.cfg") == OK, "36: the export presets can be read")
+	var builds = {}
+	for section in presets.get_sections():
+		if not presets.has_section_key(section, "exclude_filter"):
+			continue   # a preset's options
+		var build = presets.get_value(section, "name")
+		var demo = "demo" in presets.get_value(section, "custom_features")
+		builds[build] = demo
+		# as Godot does it: each pattern is tried with and without res://
+		var patterns = Array(presets.get_value(section, "exclude_filter").split(",")).map(func(p): return p.strip_edges())
+		var kept = func(path): return not patterns.any(func(p): return path.matchn(p) or path.trim_prefix("res://").matchn(p))
+		var has = music.filter(kept)
+		var needs = files_of.call(demo_songs) if demo else music
+		check(needs.all(func(f): return f in has), "36: %s has every song it can play (missing: %s)" % [build, needs.filter(func(f): return f not in has)])
+		check(has.all(func(f): return f in needs), "36: %s has no song it can't play (extra: %s)" % [build, has.filter(func(f): return f not in needs)])
+		check(["res://Audio/shoot.wav", "res://scenes/main.tscn", "res://scripts/music_patterns.gd"].all(kept), "36: %s has the rest of the game" % build)
+	check(builds == {"Web": true, "Web full game": false, "macOS": false, "Windows": false}, "36: only the Web preset is the demo (%s)" % builds)
+
+	# songs outside the planets: Endless, and those named in the code (title, story, tutorial, endings)
+	check(load("res://scenes/levels/endless.gd").TRACKS.all(func(t): return t in demo_songs), "36: Endless plays world 1's songs")
+	var named = RegEx.create_from_string("Conductor\\.play\\(\"(\\w+)\"")
+	var found = []
+	for script in ["res://scenes/main.gd", "res://scenes/tutorial.gd", "res://scenes/ui/title.gd", "res://scenes/ui/intro_story.gd", "res://scenes/ui/ending.gd"]:
+		var here = named.search_all(FileAccess.get_file_as_string(script)).map(func(m): return m.get_string(1))
+		check(not here.is_empty(), "36: %s names its song" % script)
+		found.append_array(here)
+	check(found.all(func(t): return t in demo_songs), "36: ...and so do the title, the story, the tutorial and the endings (%s)" % [found])
+
+	# a ZOOMIES RUN in the demo stays there, whatever the save says (the other two runs have their own tests)
+	var keep = [game.demo_override, game.unlocked_level]
+	game.demo_override = true
+	game.unlocked_level = 7
+	game.begin_run(1)
+	check(game.run.planets.max() < Levels.DEMO_COUNT, "36: a ZOOMIES RUN in the demo visits only its planets")
+	game.end_run()
+	game.demo_override = keep[0]
+	game.unlocked_level = keep[1]
