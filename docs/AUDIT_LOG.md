@@ -2852,3 +2852,37 @@ All within about one standard error. In the 4 full games the average bot died mo
 **Tests:** 1441 passing (57 more than phase 57's 1384).
 
 **Not proven:** no human has played it. The bots react to a bullet or a line, not to a headband, and roll their dodge once per bullet of a burst but once per fan, so their numbers for trained gunners are on the harsh side.
+
+## Phase 59: every new game starts fresh, backlog item 33 (auto-iteration loop, branch `auto/2026-12-30-0157-fresh-start`)
+**Item:** a fix (the last run was new content). No new owner comments.
+
+**Step 0 of this run:** no open loop PRs, nothing to merge.
+
+**Why:** audit 2026-12-27, finding 6: things leaked from one game into the next, each confirmed with a probe there.
+
+**Change:**
+- `Game.forget_banked()`: no banked OVERDRIVE or mech parts in a new game. Called by `Game.end_run()` (the title screen, so every way into a game from there), when a run mode begins, on R in Endless and at the end of the tutorial. A story checkpoint retry keeps the overdrive, as before.
+- `Game.end_run()` also clears the ranks: the way through the tutorial kept the last game's.
+- Game overs on a planet (two switch its twist off): no longer counted in Endless, and reset by NEW GAME and the tutorial.
+- `Game.pad_aim` replaces `Shmitten.using_pad`: who has the aim now outlives the cat. A new cat aims ahead until the stick moves; mouse movement takes over everywhere.
+- The tutorial begins with `Game.set_level(0, 0)`: planet 1's bullet speed, backdrop and a bomb.
+- Endless: `Game.set_stage()` at every new stage (5 waves): a new bomb, the planet's backdrop, a banner, and a cast grace for the new song's tempo. A second mech only once per round of three stages.
+- Removed `Title.play_story()`: nothing called it.
+
+**Decisions:** quitting to the title gives up the overdrive and the mech parts, also for CONTINUE, which restarts the planet and already cleared the help. CONTINUE keeps a planet's game-over count, so its twist stays off for a player who struggles there. Old Endless bests stay.
+
+**Bot playthroughs** (`--runs 4`): all 12 result files byte-identical to main. The bots play one story game from start to end, so this only shows that nothing else moved.
+
+Endless, measured by game-balance on the first version (own bot, 3 seeds, 30 minutes at most), main → branch: speedrunner NORMAL 1 → 14-15 mechs a game, score +6%; HARD 1 → 14 mechs, +3%; average bot identical. 14 mechs is not "very rare" (playtest 6), so a mech now comes once per 15 waves: 5-6 by estimate, not measured again.
+
+**Reviewer panel** (6 independent agents on the first version, qa-bug-hunter again on the fixes):
+- senior-game-designer: merge; the game-over count from Endless, and a banner that promised a bomb without the charges for it. Both fixed.
+- qa-bug-hunter: merge; the ranks through the tutorial, the game-over count. Fixed. 18 mutations: 14 caught by the new tests, 1 by older ones; 2 of the other 3 have a check now. Its re-check: merge.
+- first-time-player and godot-code-reviewer: fix first: the banner's text, the ranks. Fixed.
+- rhythm-specialist: merge; no combo grace when Endless changes its tempo (older). Fixed, and the banner now lasts 3 beats.
+- game-balance: merge; the mechs. Done as proposed.
+- Not done: the follow-ups under item 33.
+
+**Tests:** 1472 passing (31 more than phase 58's 1441).
+
+**Not proven:** no real gamepad. Whether hiding the cursor on a retry sends a mouse movement that takes the aim is guarded for (movements of zero are ignored), not tried.

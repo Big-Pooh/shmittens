@@ -15,7 +15,7 @@ var time = 0.0
 
 func _ready():
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	Game.end_run()   # every way out of a ZOOMIES RUN leads here
+	Game.end_run()   # every way out of a game leads here
 	call_deferred("_maybe_auto_tutorial")
 	Engine.time_scale = 1.0
 	Conductor.play("level1", 1)
@@ -305,6 +305,7 @@ func choose_difficulty(difficulty: String):
 
 func _begin_new_game():
 	Game.endless_mode = false
+	Game.planet_game_overs = 0   # (CONTINUE keeps them: its planet twist stays off for a struggling player)
 	Game.ranks.clear()
 	Game.start_level = 0
 	Game.start_wave = 0
@@ -312,14 +313,6 @@ func _begin_new_game():
 	Game.tutorial_mode = not Tutorial.is_done()
 	# playtest 5: every NEW GAME opens with the story (Esc skips it)
 	get_tree().change_scene_to_file(INTRO_SCENE if not Game.skip_intro else MAIN_SCENE)
-
-
-func play_story():
-	Game.endless_mode = false
-	Game.tutorial_mode = false
-	Game.start_level = 0
-	Game.start_wave = 0
-	get_tree().change_scene_to_file(INTRO_SCENE)
 
 
 func start_level(index: int):
@@ -392,6 +385,7 @@ func start_endless():
 
 func start_tutorial():
 	Game.endless_mode = false
+	Game.start_level = 0
 	Game.start_wave = 0
 	Game.clear_assist()
 	Game.tutorial_mode = true

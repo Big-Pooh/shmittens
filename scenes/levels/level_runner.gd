@@ -19,6 +19,7 @@ signal boss_spawned(boss: Boss)
 signal level_cleared(index: int)
 signal all_levels_cleared
 signal halfway_1up
+signal stage_started(index: int, bomb_back: bool)   # Endless moved on to its next planet
 signal interlude_started(interlude: Interlude)
 signal interlude_ended(perfect: bool)
 # Backlog 0.G count-in: 3, 2, 1 on the last beats of a planet's intro, then 0 ("GO!") on the
@@ -354,8 +355,11 @@ func _spawn_boss():
 func _next_endless_wave():
 	var stage = Endless.stage(wave_index)
 	if Game.level != stage:
-		Game.level = stage
+		var bomb_back: bool = Game.bomb_used_this_level
+		Game.set_stage(stage)
 		Conductor.play(Endless.TRACKS[stage], Game.multiplier() + 1)
+		Game.start_cast_grace()   # the next song has its own tempo: a miss while finding it keeps the combo
+		stage_started.emit(stage, bomb_back)
 	Game.set_wave(wave_index + 1)
 	Game.set_dancing(false)
 	if Endless.is_boss_wave(wave_index):

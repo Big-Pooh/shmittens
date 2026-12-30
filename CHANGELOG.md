@@ -1,5 +1,11 @@
 # Changelog
 ## Unreleased
+- **Every new game starts fresh:** things used to come along from the last game. Now NEW GAME, CONTINUE, a planet from the map, Endless and the tutorial all start clean:
+  - no OVERDRIVE and no mech parts saved up from before (also when you go back to the title in the middle of a planet). Trying again after a game over in the story still keeps your overdrive;
+  - replaying the tutorial after a late planet no longer gives you that planet's faster bullets, and the ranks of your last game no longer show up at the end of the next one;
+  - game overs in Endless no longer switch off a story planet's special rule.
+- **Endless travels:** every 5 waves the music moved on, but the picture never did, and you had one bomb and one mech for the whole game. Now you arrive at the next planet, with its own backdrop and a **new CATNIP BOMB**, and a mech can come again after every third planet. A miss while you find the new song's beat no longer costs your combo.
+- **Gamepad and mouse:** if you aimed with a gamepad and then tried again, the new cat kept shooting at one spot and the mouse could not take over. Now she aims straight ahead until you move the stick, and moving the mouse always takes the aim back.
 - **The mice have been training** (owner playtest: "the mice never get stronger"). From the second half of planet 5 on, some mice wear a **red headband** and know a second trick:
   - gunners with a headband shoot their 3 bullets one by one, on the off-beats, each aimed at where you are right then: keep moving. The others still fire their fan on the "one", so the two take turns;
   - dashers with a headband fake their first charge: two dashed lines, a lunge, "PSYCH!". Then they jump to your row, show a solid line and mean it. Dodge the solid line; you get as much warning as always;

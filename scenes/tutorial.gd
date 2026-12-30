@@ -85,6 +85,7 @@ func _gestures() -> GestureInput:
 
 func _ready():
 	_build_ui()
+	Game.set_level(0, 0)   # not the planet played before: its bullet speed, its used-up bomb
 	Conductor.play("level1", 2)
 	Conductor.beat.connect(_on_beat)
 	Game.judged.connect(_on_judged)
@@ -396,4 +397,6 @@ func _start_story():
 	Game.start_level = 0
 	Game.start_wave = 0
 	Game.clear_assist()
+	Game.planet_game_overs = 0
+	Game.forget_banked()
 	get_tree().reload_current_scene()
