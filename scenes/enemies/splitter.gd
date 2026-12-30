@@ -101,6 +101,8 @@ func _drop_dash_line() -> void:
 func die():
 	_drop_dash_line()
 	if not is_dead and not is_mini:
+		if trained:
+			MouseTricks.announce(source_name())   # (popped by ramming the cat, never hit)
 		for i in (1 if Game.assist > 0 else MINIS):   # beginner care: one mini when assisted
 			var m = SPLIT_SCENE.instantiate()
 			m.is_mini = true
@@ -117,4 +119,6 @@ func die():
 
 
 func is_off_screen_left() -> bool:
-	return global_position.x < -80 or global_position.y < -80 or global_position.y > 800 or (is_mini and global_position.x > Game.SCREEN.end.x + 80)
+	if dash_beat >= 0 and global_position.x > Game.SCREEN.end.x + 80:
+		return true   # dashed at a cat on its right (others may have popped out there, on their way in)
+	return global_position.x < -80 or global_position.y < -80 or global_position.y > 800

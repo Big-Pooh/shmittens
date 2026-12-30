@@ -7978,6 +7978,10 @@ func _steel_plate_tests():
 	check(mouse.health == 98.0 and not mouse.steel, "2: one PERFECT breaks it and goes through")
 	mouse.queue_free()
 	mouse = make.call(true)
+	mouse.health = 1.0
+	mouse.take_hit(2.0, Vector2.RIGHT, J.PERFECT)
+	check(mouse.is_dead and not mouse.get_children().any(func(c): return c is Label), "2: ...and a mouse it pops says nothing")
+	mouse = make.call(true)
 	mouse.take_hit(1.0, Vector2(0.3, 1), -1)
 	mouse.take_skill_damage(1.0)
 	mouse._hit_by_pellet = true
@@ -8036,6 +8040,8 @@ func _trained_mini_tests():
 	check(minis.size() == 2 and minis.all(func(m): return m.band == null), "2: a plain splitter's minis wear nothing")
 	minis[0]._on_conductor_beat(1)
 	check(minis[0].dash_beat < 0 and lines.call(minis[0]).is_empty() and minis[0].mini_velocity.length() > 100.0, "2: ...and just fly on")
+	minis[0].position = Vector2(1400, 300)
+	check(not minis[0].is_off_screen_left(), "2: ...also in from beyond the right edge, if it popped there")
 	for m in minis:
 		m.queue_free()
 	await frames(2)
@@ -8336,7 +8342,12 @@ func _trained_mice_tests():
 	pops.take_damage(1.0)
 	pops.take_damage(1.0)
 	check(hints == [Tricks.HINTS.splitter], "2: ...the first hit on it brings it, once (%s)" % [hints])
-	pops.queue_free()
+	hints.clear()
+	game.tips_seen.erase("trained_splitter")
+	pops.die()   # rammed the cat
+	check(hints == [Tricks.HINTS.splitter], "2: ...or its pop, if nothing hit it before")
+	await frames(2)
+	await _clear_world()
 	main.hud.banner_queue.clear()
 	main.hud.banner_busy = 5.0
 	game.hint.emit("ARMOURED MICE!")
