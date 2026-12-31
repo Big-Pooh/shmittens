@@ -102,8 +102,8 @@ func _go():
 		for at in [-1.6, -0.8, -0.1, 0.06, 0.3, 1.0]:
 			await b.until(b.cards_open + at); await snap("cards_p%d_%+.2f" % [g.planet + 1, at])
 		b.choose(1); await wait(20); await snap("cards_p%d_taken" % (g.planet + 1))
-	if "ammo" in what:   # YOUR BULLETS NOW: they freeze, line up, are thrown back, fall; PLANET=1-8, BOSS=1, MISS=share of notes missed, STILL=1 the cat gets hit, TURNS=how many
-		g.planet = maxi(int(OS.get_environment("PLANET")), 1) - 1; g.bot = {"sd": 0.02, "miss": float(OS.get_environment("MISS")), "dodge": 1.0 if OS.get_environment("STILL") == "" else 0.0, "seed": 4}
+	if "ammo" in what:   # YOUR BULLETS NOW: they freeze, line up, are thrown back, fall; PLANET=1-8, BOSS=1, MISS=share of notes missed, STILL=1 the cat gets hit, SEED, TURNS=how many
+		g.planet = maxi(int(OS.get_environment("PLANET")), 1) - 1; g.bot = {"sd": 0.02, "miss": float(OS.get_environment("MISS")), "dodge": 1.0 if OS.get_environment("STILL") == "" else 0.0, "seed": maxi(int(OS.get_environment("SEED")), 1) if OS.get_environment("SEED") != "" else 4}
 		g.fight("planet", {"powers": []} if OS.get_environment("BOSS") != "" else {})
 		var b = g.battle
 		RenderingServer.render_loop_enabled = false   # much faster; needs --fixed-fps

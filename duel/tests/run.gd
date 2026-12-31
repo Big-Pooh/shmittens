@@ -958,7 +958,7 @@ func _boomed() -> bool:
 func _giant() -> void:
 	Save.data.told = ["ammo"]
 	var b = _line_up("0.3.x.5.")
-	check(b.giant and Save.data.told.count("giant") == 1 and g.ui.pops.any(func(p): return "GIANT" in p.t), "a tune dodged: the last bullet is chosen, and the cat is told")
+	check(b.giant and Save.data.told.count("giant") == 1 and g.ui.pops.any(func(p): return "gold one" in p.t), "a tune dodged: the last bullet is chosen, and the cat is told")
 	g.song.time = (100.0 + 0.0) * g.song.spb + g.song.offset
 	b.tap(100.0)
 	check(b.giant_grown(100.1) == 0.5 and not _boomed(), "it grows with every note")
@@ -975,8 +975,6 @@ func _giant() -> void:
 	check(last.state == "thrown" and last.big and b.stats.giants == 1 and _boomed() and not b.giant, "the last note throws THE GIANT")
 	check(b.score - score == int(100 * (1.0 + 3.0 / 25.0)) + b.AMMO_SCORE + 3 * b.GIANT_SCORE + 200, "...and it pays")
 	b._step_ammo(b.AMMO_THROW + 0.01, 103.2)
-	check(last in b.ammo, "it is heavy: still on its way")
-	b._step_ammo(b.GIANT_THROW, 103.4)
 	check(not last in b.ammo and b.shake > 20.0, "it lands")
 	# what costs it: a hit, a stray tap, a missed note, a short tune; what doesn't: a forgiven tap
 	b = _line_up("0.3...5.", true)
@@ -1014,6 +1012,65 @@ func _giant() -> void:
 	check(not _boomed() and b.giant and b.held != null, "a held note: not before it is let go")
 	b.release(103.0)
 	check(_boomed() and b.stats.giants == 1, "...then it flies")
+	# the last one is held, but not to its end: nothing stays behind
+	for job in [[102.2, false, "miss"], [102.2, true, "good"], [102.6, false, "good"]]:   # let go, SECOND CHANCE, what the note is worth
+		b = _line_up("0.3.5==.")
+		b.forgive = 1 if job[1] else 0
+		for k in 3:
+			b.tap(100.0 + k)
+		b._step_ammo(1.0, 102.1)
+		b.release(job[0])
+		b._step_ammo(1.0, 102.7)
+		check(not b.giant and not _boomed() and b.notes[2].state == job[2] and b.ammo.all(func(a): return a.grow < 0.05), "a last note let go early (%s): no giant, none left standing" % str(job))
+	# SECOND CHANCE forgives one missed note, here too
+	b = _line_up("0.3.5.3.")
+	b.forgive = 1
+	b.tap(100.0)
+	b.tap(102.0)
+	b._step_ammo(1.0, 102.1)
+	check(b.giant and b.giant_grown(102.1) == 1.0, "SECOND CHANCE: a missed note is forgiven")
+	g.song.time = 103.0 * g.song.spb + g.song.offset
+	b.tap(103.0)
+	check(_boomed() and b.flew == 4 * b.GIANT_SCORE, "...and the giant flies")
+	# a stray just before the last note: that bullet is an ordinary one at once
+	b = _line_up("0.3.5.3.")
+	for k in 3:
+		b.tap(100.0 + k)
+	b._step_ammo(1.0, 102.3)
+	b.tap(102.55)
+	g.song.time = 103.0 * g.song.spb + g.song.offset
+	b.tap(103.0)
+	check(not _boomed() and b.ammo[-1].state == "thrown" and b.ammo[-1].grow == 0.0, "spoiled at the last moment: an ordinary bullet flies")
+	# one headline for one thing
+	b = _line_up("0.3.5.3.")
+	for k in 4:
+		g.song.time = (100.0 + k) * g.song.spb + g.song.offset
+		b.tap(100.0 + k)
+	b._judge_turn()
+	check(g.ui.pops.any(func(p): return p.t.begins_with("GIANT HIT!  +200")) and not g.ui.pops.any(func(p): return "ALL SENT" in p.t), "it has its own headline")
+	# he stays up for it; if it never comes he falls when the turn ends; a floor of the fight holds as before
+	for job in [["all", 0.0], ["lost", 0.0], ["none", 0.0], ["lost", 1.0]]:
+		b = _line_up("0.3.5.3.")
+		b.in_boss = true
+		b.boss = b.singers[0]
+		b.hp_max = 100.0
+		b.hp = 2.0
+		b.hp_floor = job[1]
+		for k in 3:
+			b.tap(100.0 + k)
+		check(b.hp == 1.0 and b.spared == (job[1] == 0.0), "nearly down: he waits for the giant")
+		if job[0] == "all":
+			g.song.time = 103.0 * g.song.spb + g.song.offset
+			b.tap(103.0)
+			check(b.hp == 0.0 and _boomed(), "...it beats him")
+		else:
+			if job[0] == "lost":
+				b.wrong = true
+				b._step_ammo(0.1, 102.5)
+			b._fall()
+			check(b.hp == job[1], "...or he falls at the end of the turn, unless the fight keeps him up")
+		b.in_boss = false
+		b.boss = null
 	# what it does to a boss: a little more than the same notes without it
 	var hurt = []
 	for hit in [false, true]:
@@ -1036,13 +1093,13 @@ func _giant() -> void:
 		for cat in [b.AREA.position, b.AREA.end, Vector2(b.AREA.position.x, b.AREA.end.y), b.CAT_HOME]:
 			b.cat_pos = cat
 			var p = b.ammo_at(of - 1, of) + b._giant_room({"i": of - 1, "of": of, "grow": 1.0})
-			var r = b.AMMO_SIZE * b.GIANT_SIZE * 0.62
+			var r = b.AMMO_SIZE * b._giant_size(of) * 0.62 * 1.14
 			ok = ok and p.y + r < g.ui.TRACK_AT.position.y and p.x + r < 950.0 and p.y - r > 100.0
 		check(ok, "a giant of %d notes has room" % of)
 	# not in the lesson; told twice, then never again
-	Save.data.told = ["ammo", "giant", "giant"]
+	Save.data.told = ["ammo", "giant", "boom"]
 	b = _line_up("0.3...5.")
-	check(b.giant and Save.data.told.count("giant") == 2 and g.ui.pops.is_empty(), "told twice, then never again")
+	check(b.giant and Save.data.told.count("giant") == 1 and g.ui.pops.is_empty(), "told until one has flown, then never again")
 	b.lesson = {"step": 4}
 	b._take_bullets()
 	check(not b.giant, "not in the lesson")

@@ -68,10 +68,10 @@ const AMMO_SCORE: int = 25
 # THE GIANT: a tune dodged without a scratch puts a gold ring around the last bullet of the line. Every note that is
 # played makes it bigger, and the last one throws it. One mistake, and it is a bullet like the others.
 const GIANT_NOTES: int = 3            # no giant for a shorter tune
-const GIANT_SIZE: float = 2.7         # how big it gets
+const GIANT_SIZE: Array[float] = [1.8, 0.15, 2.7]   # how big it gets: this, more for every note of the tune, never more than this
+const GIANT_METER: float = 4.0        # from the mice, who have no health to lose: a bit of POWER SOLO
 const GIANT_HIT: float = 0.3          # what it adds for every note of the tune (a PERFECT is 1.5)
 const GIANT_SCORE: int = 50           # ...and pays
-const GIANT_THROW: float = 0.16       # it is heavy: longer on its way than AMMO_THROW
 const AMMO_LOOK: String = "shader_type canvas_item;
 varying vec4 tone;
 void vertex() { tone = COLOR; }
@@ -168,6 +168,8 @@ var ammo: Array = []           # the bullets that are the cat's now: {"n": its n
 var shots: Dictionary = {}     # the last bullet seen of every note of this turn, by the note's "n"
 var lost: Array = []           # ...and the notes whose bullet hit the cat
 var giant: bool = false        # the last bullet of the line may still become THE GIANT
+var flew: int = 0              # ...it did, this turn: what it paid
+var spared: bool = false       # he should be down, but THE GIANT is still to come
 var jam_wave: int = 0
 
 # choosing, solo
@@ -441,6 +443,8 @@ func _phrase(tune: Array, length: float = 4.0, how: String = "") -> void:
 		tune[i].n = i
 	shots.clear()
 	lost.clear()
+	flew = 0
+	spared = false
 	mode = how
 	melt = fades
 	turn_len = length
@@ -519,6 +523,8 @@ func _last_bullets(end: float) -> void:
 # The cat's own tune is played to its end before it beats him; a note SECOND CHANCE forgave ("got" is
 # only there after a tap) is no hit.
 func _fall() -> void:
+	if spared and hp_floor <= 0.0:   # he only stood for THE GIANT, and it never came
+		hp = 0.0
 	if own_turn and hp <= hp_floor and notes.any(func(x): return x.has("got") and x.state in ["perfect", "good"]):
 		hp = 0.0
 
@@ -566,10 +572,10 @@ func _judge_turn() -> void:
 			ui.pop("FROM MEMORY!  +%d" % (100 * known), Vector2(640, 485), LILAC, 46, 1.1)
 			song.play("cheer", -13.0)
 		elif turn_len >= 4.0:
-			var back = clean and not encore and not shots.is_empty()   # both halves of the duel: dodged it all, played it all
+			var back = clean and not encore and not shots.is_empty() and flew == 0   # both halves of the duel: dodged it all, played it all
 			if back:
 				_burst(boss.position if in_boss else Vector2(940, 300), GOLD, 30)
-			ui.pop(("ALL SENT BACK!" if back else "PERFECT TURN!") + (" x%d" % streak if streak > 1 else ""), Vector2(640, 485), GOLD, 52 if back else 46, 1.1)
+			ui.pop(("GIANT HIT!  +%d" % flew if flew > 0 else "ALL SENT BACK!" if back else "PERFECT TURN!") + ("  x%d" % streak if streak > 1 else ""), Vector2(640, 485), GOLD, 52 if back else 46, 1.1)
 			song.play("cheer", -13.0)
 	else:
 		melt_rest = melt > 0.0
@@ -820,11 +826,15 @@ func _take_bullets() -> void:
 		DuelSave.data.told.append("ammo")
 		DuelSave.write()
 		ui.pop("Tap to throw their bullets back!", Vector2(640, 140), MINT, 42, 2.4)   # far from the 3-2-1
-	elif giant and DuelSave.data.told.count("giant") < 2:   # the first two times
+	elif giant and DuelSave.data.told.count("giant") < 4 and not "boom" in DuelSave.data.told:   # until the first one flies
 		DuelSave.data.told.append("giant")
 		DuelSave.write()
 		ui.pops = ui.pops.filter(func(p): return p.t != "DODGED!")   # this says it too, in the same place
-		ui.pop("All dodged! Play EVERY note for a GIANT hit!", Vector2(640, 140), GOLD, 42, 2.4)
+		ui.pop("No hits! Play EVERY note to grow the gold one!", Vector2(640, 140), GOLD, 42, 2.4)
+	if giant:
+		for p in ui.pops:
+			if p.t == "DODGED!":
+				p.color = GOLD
 
 
 # An arc in front of the cat, in the order they are played. It says how many notes there are, not when.
@@ -844,6 +854,14 @@ func _ammo_of(note: Dictionary):
 	return null
 
 
+func _last_note():
+	var last = null
+	for note in notes:
+		if not note.fake and (last == null or note.m > last.m):
+			last = note
+	return last
+
+
 # How far THE GIANT has grown (0..1): the share of the notes before the last one that are played. -1: there is none.
 func giant_grown(b: float) -> float:
 	if not giant or wrong:
@@ -852,11 +870,15 @@ func giant_grown(b: float) -> float:
 	before.sort_custom(func(x, y): return x.m < y.m)
 	before.pop_back()
 	var hits = 0.0
+	var spare = forgive   # SECOND CHANCE: a missed note is forgiven at the end of the turn, and counts here already
 	for note in before:
 		if note.state in ["perfect", "good"]:
 			hits += 1.0
 		elif note.state == "miss" or (note.state == "sung" and (b - mine_start - note.m) * song.spb > good_window()):
-			return -1.0
+			spare -= 1
+			hits += 1.0
+	if spare < 0:
+		return -1.0
 	return hits / before.size()
 
 
@@ -869,6 +891,23 @@ func _throw(a: Dictionary, to: Vector2, tone: Color) -> void:
 	a.age = 0.0
 	score += AMMO_SCORE
 	rings.append({"p": to, "r": 24.0, "life": 0.8, "color": tone})
+
+
+# The last bullet is one like the others again.
+func _lose_giant() -> void:
+	giant = false
+	for a in ammo:
+		if a.i == a.of - 1 and a.state == "mine":
+			for k in 14:
+				sparks.append({"p": a.p, "v": Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(80, 260), "life": 0.7, "color": Color(0.75, 0.72, 0.85), "s": 9.0})
+			if DuelSave.data.told.count("shrunk") < 3:
+				DuelSave.data.told.append("shrunk")
+				DuelSave.write()
+				ui.pop("Giant lost!", screen(a.p + Vector2(70, -70)), Color(0.88, 0.83, 0.95), 34, 1.0)
+
+
+func _giant_size(of: int) -> float:
+	return minf(GIANT_SIZE[0] + GIANT_SIZE[1] * of, GIANT_SIZE[2])
 
 
 func _land_giant(a: Dictionary) -> void:
@@ -898,7 +937,7 @@ func _drop(a: Dictionary) -> void:   # its note was not played: it falls down
 func _step_ammo(delta: float, b: float) -> void:
 	var grown = giant_grown(b) if turn == "mine" and giant else 0.0
 	if grown < 0.0:
-		giant = false
+		_lose_giant()
 	for a in ammo:
 		a.age += delta
 		if a.state == "mine":
@@ -917,10 +956,9 @@ func _step_ammo(delta: float, b: float) -> void:
 				a.p = a.from.lerp(by, k).lerp(by.lerp(to, k), k)
 				a.turn = lerp_angle(a.turn, 0.0, 1.0 - pow(0.02, delta))
 			"thrown":
-				var time = GIANT_THROW if a.big else AMMO_THROW
-				a.p = a.from.lerp(a.to, minf(0.1 + 0.9 * a.age / time, 1.0))
+				a.p = a.from.lerp(a.to, minf(0.1 + 0.9 * a.age / AMMO_THROW, 1.0))
 				a.turn += delta * (12.0 if a.big else 30.0)
-				if a.age >= time:
+				if a.age >= AMMO_THROW:
 					_burst(a.to, a.tone, 4)
 					if a.big:
 						_land_giant(a)
@@ -1146,11 +1184,15 @@ func release(b: float = -INF) -> void:
 		note.state = note.got
 	elif (b - mine_start - note.m) >= note.hold * 0.5:
 		note.state = "good"
+		if giant and note == _last_note():   # it would fly off the beat
+			_lose_giant()
 		ui.hint("hold a bit longer", Color(0.88, 0.83, 0.95), 38, 0.9)
 	else:
 		note.state = "sung"
 		ui.hint("HOLD the long ones!", PINK, 40, 1.0)
 		_miss(note, melt <= 0.0)
+		if giant and note == _last_note():
+			_lose_giant()
 		return
 	note.at = b
 	_strike(note)
@@ -1205,8 +1247,13 @@ func _attack(note: Dictionary, strong: bool, force: float = 1.0) -> void:
 			giant = false
 			back.big = true
 			stats.giants += 1
-			score += GIANT_SCORE * back.of
-			song.play("giant", -3.0)
+			flew = GIANT_SCORE * back.of
+			score += flew
+			if not "boom" in DuelSave.data.told:
+				DuelSave.data.told.append("boom")
+				DuelSave.write()
+		else:
+			back.grow = 0.0
 	else:
 		_shot(cat_pos + Vector2(60, 0), to, tone, width * (0.4 if note.get("n", -2) in lost else 1.0))   # nothing to throw: it looks weaker, and isn't
 	if has("singers"):
@@ -1225,7 +1272,7 @@ func _attack(note: Dictionary, strong: bool, force: float = 1.0) -> void:
 	_burst(to, tone, (16 if strong else 9) * (2 if long else 1))
 	shake = maxf(shake, 5.0 if note.w == "ba" else 9.0)
 	if huge:
-		ui.pop("KA-BOOM!", screen(to + Vector2(-20, -110 if in_boss else -60)), GOLD, 72, 0.9)
+		ui.pop("KA-BOOM!", screen(to + Vector2(-20, -145 if in_boss else -105)), GOLD, 72, 0.9)
 	else:
 		ui.pop(note.w + "!", screen(to + Vector2(rng.randf_range(-50, 10), -110 if in_boss else -60)), tone, int((40 if note.w == "ba" else 58) * (1.3 if own_turn else 1.0)), 0.5)
 	meter = minf(meter + (2.0 if strong else 1.2) * (1.6 if has("mic") else 1.0), METER_FULL)
@@ -1243,7 +1290,11 @@ func _attack(note: Dictionary, strong: bool, force: float = 1.0) -> void:
 			amount += GIANT_HIT * back.of
 		_hurt_boss(amount * force)
 	else:
+		if huge:
+			meter = minf(meter + GIANT_METER, METER_FULL)
 		_check_beaten(note)
+	if huge and not (in_boss and hp <= 0.0):   # his fall has a slam of its own
+		song.play("giant", -7.0)
 
 
 # A mouse is beaten when every one of its notes has landed (forgiven ones too).
@@ -1259,7 +1310,8 @@ func _check_beaten(note: Dictionary) -> void:
 
 func _hurt_boss(amount: float) -> void:
 	if in_boss:
-		hp = maxf(hp - amount, hp_floor)
+		spared = spared or (giant and hp - amount <= 0.0 and hp_floor <= 0.0)
+		hp = maxf(hp - amount, maxf(hp_floor, minf(hp, 1.0) if giant else 0.0))   # THE GIANT is what beats him
 		ui.hp_shock = 1.0
 
 
@@ -2388,8 +2440,8 @@ func _draw_ammo() -> void:
 	for a in line:
 		c.draw_set_transform(Vector2.ZERO)   # the last one's is still on
 		var tone = Color(0.86, 0.88, 1.0, 0.9)
-		var full = a.s * lerpf(1.0, GIANT_SIZE * AMMO_SIZE / (a.s * a.t.get_width()), a.grow)
-		var size = full * (1.0 + 0.16 * pulse)
+		var full = a.s * lerpf(1.0, _giant_size(a.of) * AMMO_SIZE / (a.s * a.t.get_width()), a.grow)
+		var size = full * (1.0 + 0.16 * lerpf(1.0, 0.35, a.grow) * pulse)   # big and pulsing hard it would say "tap now"
 		var chosen = giant and a.i == a.of - 1
 		match a.state:
 			"thrown":
@@ -2406,14 +2458,14 @@ func _draw_ammo() -> void:
 			"mine":
 				if held != null and a.n == held.get("n", -1):
 					tone = GOLD
-					size = full * (1.35 - 0.25 * a.grow + 0.12 * sin(b * 30.0))
+					size = full * (1.35 - 0.25 * a.grow + lerpf(0.12, 0.05, a.grow) * sin(b * TAU * 4.0))
 				elif chosen:
 					tone = tone.lerp(_giant_gold(), 0.3 + 0.7 * a.grow)
 				var rim = GOLD if chosen or tone == GOLD else MINT   # the colour of your turn
 				var r = full * a.t.get_width() * 0.62
 				c.draw_circle(a.p, r, Color(rim, 0.22))
 				if a.grow > 0.95:   # ready
-					c.draw_circle(a.p, r * (1.12 + 0.1 * pulse), Color(GOLD, 0.25))
+					c.draw_circle(a.p, r * 1.14, Color(GOLD, 0.25))
 				c.draw_arc(a.p, r, 0, TAU, 28, Color(rim, 0.8), 2.5 + (2.0 + 2.0 * a.grow if chosen else 0.0))
 		var sz = a.t.get_size() * size
 		c.draw_set_transform(a.p, a.turn)

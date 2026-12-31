@@ -345,10 +345,10 @@ def trip():   # a note that slides off its pitch with a wobble, and a bump at th
 
 def giant():   # everything they shot, back in one piece: a boom without a pitch, so it fits every song
     t = T(0.8)
-    x = 1.1 * np.sin(2 * np.pi * np.cumsum(38 + 150 * np.exp(-t * 16)) / SR) * np.exp(-t * 4.5)
+    x = 0.5 * np.sin(2 * np.pi * np.cumsum(38 + 150 * np.exp(-t * 16)) / SR) * np.exp(-t * 7)
     noise = np.random.default_rng(7).standard_normal(len(t))
     x += 0.45 * np.sin(2 * np.pi * np.cumsum(170 + 420 * np.exp(-t * 22)) / SR) * np.exp(-t * 14)   # the part a phone can play
-    x += 0.5 * lp(noise, 1600) * np.exp(-t * 9) + 0.16 * (noise - lp(noise, 5000)) * np.exp(-t * 30)
+    x += 0.7 * lp(noise, 1600) * np.exp(-t * 6) + 0.16 * (noise - lp(noise, 5000)) * np.exp(-t * 30)
     return np.tanh(1.7 * x) * env(t, 0.8, 0.002, 0.2)
 
 
