@@ -223,6 +223,13 @@ func _threats() -> Array:
 		var v = shot.velocity
 		var t = clamp(-rel.dot(v) / max(v.length_squared(), 1.0), 0.0, HORIZON)
 		var closest = rel + v * t
+		if shot is SnakeShot or shot is LobbedBomb:   # they don't fly straight: the nearest of a few looks ahead
+			for t_ahead in LOOKAHEAD:
+				var at: Vector2 = shot.ahead(t_ahead) - cat.global_position
+				if at.length() < closest.length():
+					closest = at
+			if shot is LobbedBomb and shot.target.distance_to(cat.global_position) < BOMB_CLEARANCE + 15.0:
+				closest = shot.target - cat.global_position
 		if closest.length() < DANGER_RADIUS and _noticed(shot, now):
 			out.append(closest)
 	for node in get_tree().current_scene.get_children():
@@ -237,6 +244,10 @@ func _threats() -> Array:
 		if e.global_position.distance_to(cat.global_position) < 110.0 and _noticed(e, now):
 			out.append(e.global_position - cat.global_position)
 	return out
+
+
+# A trained bomber's bomb bursts on its target: stay this far off it.
+const BOMB_CLEARANCE = 60.0
 
 
 # A trained splitter's minis aim behind a line, then dash along it: [from, direction, mini].
@@ -297,16 +308,18 @@ const LOOKAHEAD = [0.1, 0.2, 0.3, 0.45, 0.6]
 
 func _safest_direction(goal: Vector2) -> Vector2:
 	var now = sim_time
-	var shots = []
+	var shots = []   # each one's places at the LOOKAHEAD times
+	var bodies = []
 	for shot in get_tree().get_nodes_in_group("enemy_shots"):
 		if _noticed(shot, now):
-			shots.append([shot.global_position, shot.velocity])
+			shots.append(LOOKAHEAD.map(func(t): return shot.ahead(t)))
+			if shot is LobbedBomb:
+				bodies.append(shot.target)
 	var beams = []
 	for node in get_tree().current_scene.get_children():
 		if node is EnemyBeam and _noticed(node, now):
 			beams.append([node.global_position.y, node.right_x, node.warn_time - node.time, node.warn_time + node.active_time - node.time])
 	var dash_lines = _dash_lines().filter(func(line): return _noticed(line[2], now))
-	var bodies = []
 	for e in _enemies():
 		if _noticed(e, now):
 			bodies.append(e.global_position)
@@ -325,10 +338,11 @@ func _safest_direction(goal: Vector2) -> Vector2:
 		if i == 8 and k >= 9:
 			continue
 		var clearance = 200.0
-		for t in LOOKAHEAD:
+		for look in LOOKAHEAD.size():
+			var t: float = LOOKAHEAD[look]
 			var pos = (cat.global_position + dir * speed * t).clamp(lo, hi)
 			for s in shots:
-				clearance = min(clearance, pos.distance_to(s[0] + s[1] * t))
+				clearance = min(clearance, pos.distance_to(s[look]))
 			for b in beams:
 				if t >= b[2] - 0.1 and t <= b[3] and pos.x <= b[1]:
 					clearance = min(clearance, absf(pos.y - b[0]) - EnemyBeam.WIDTH / 2.0)

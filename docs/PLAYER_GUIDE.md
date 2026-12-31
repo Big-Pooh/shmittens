@@ -36,6 +36,8 @@ game overs on a planet, or one on RELAXED):
 - **Dasher:** two **dashed** lines are a bluff. A moment later it jumps to your row and shows a **solid** line: dodge that one.
 - **Shield mouse** (from planet 6): a **steel** plate. One PERFECT breaks it; a GOOD hit cracks it, a second one breaks it. Then it has no plate left and every shot hurts it, but it marches faster. Spells, SPREAD and shots from above or below get past the plate, as always.
 - **Splitter** (from planet 6): its two minis stop, then one after the other they aim at you (a red line) and dash along it on the next beat. Pop them while they aim, or get off the line.
+- **Weaver** (from planet 6): its bullets swing up and down as it does; the red tail shows the bend. Let them come close, then dodge.
+- **Bomber** (from planet 7): throws its bomb at the spot where you are, marked by a **red target**. It lands on beat 1, when the brackets have closed, and bursts into 8 bullets. Get well away; the ticks on the target show their ways, and up, down, left and right are free. SPREAD gets no charges out of this ring. (Without a headband: the bomb just sinks, glows for a beat and bursts on beat 1.)
 
 ## Bosses and spell cards
 Bosses attack in named **spell cards**. Each card has a timer and a slice of the health bar. Empty the slice,

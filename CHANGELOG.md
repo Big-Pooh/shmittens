@@ -1,5 +1,11 @@
 # Changelog
 ## Unreleased
+- **Two more kinds of mice have been training.** Look for the red headband:
+  - **Weavers** (from planet 6) fire bullets that swing up and down like they do, with a red tail that shows the bend. Let them come close, then dodge;
+  - **Bombers** (from planet 7) throw their bomb right at you. A red target marks the spot, and four brackets close on it with the beats: be far away when they meet. The ticks on it show where the 8 bullets will fly, so you can wait in a gap;
+  - several of them take turns, so there is never more than one target a bar.
+- **The bomb mouse's bomb is a bomb at last.** It used to burst in the moment it was dropped. Now it sinks for a bar, glows on the last beat and goes off on the "one", with a pop.
+- **Weavers warn you:** they glow orange for a beat before they shoot, and a group shoots together. With help they now shoot too, half as often; they never did.
 - **The star for "Capture every card" can be won.** It never could: the boss's last card was counted a moment too late. Capture every card on a planet and it's yours:
   - the planet-clear card shows the last card with the others, counts them ("SPELL CARDS WON: 2 OF 3") and says how to win the missing ones. The 3000 points for it now count for the planet's best score too;
   - stars from before can't be given back, because only single cards were saved. Play the planet again from wave 1.
