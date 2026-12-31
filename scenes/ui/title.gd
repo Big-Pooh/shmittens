@@ -5,12 +5,16 @@ extends Control
 const MAIN_SCENE = "res://scenes/main.tscn"
 const INTRO_SCENE = "res://scenes/ui/intro_story.tscn"
 const GOLD = Color(1, 0.82, 0.25)
+const ACCEPT_GUARD = 1.0   # who taps A or SPACE through the ending must not start a new game with the next tap
 
 var cat: Sprite2D
+var hat: Sprite2D
 var settings: SettingsMenu
 var start: Button
+var controls: Label
 var rush_button: Button
 var time = 0.0
+var accept_from = ACCEPT_GUARD
 
 
 func _ready():
@@ -44,16 +48,11 @@ func _ready():
 	cat.scale = Vector2(3, 3)
 	cat.position = Vector2(640, 340)
 	add_child(cat)
-	var hat = Sprite2D.new()
+	hat = Sprite2D.new()
 	hat.position = Vector2(14, -17)
-	var hat_path = "res://Art/Generated/%s.png" % Game.hat
-	hat.texture = load(hat_path) if Game.hat != "none" and ResourceLoader.exists(hat_path) else null
+	_show_hat(Game.hat)
 	cat.add_child(hat)
-	Game.hat_changed.connect(func(id):
-		if not is_instance_valid(hat):
-			return
-		var p = "res://Art/Generated/%s.png" % id
-		hat.texture = load(p) if id != "none" and ResourceLoader.exists(p) else null)
+	Game.hat_changed.connect(_show_hat)
 	# two columns so every button fits on screen (playtest 4 added STORY + more levels)
 	var buttons = GridContainer.new()
 	buttons.columns = 2
@@ -158,7 +157,7 @@ func _ready():
 	version.size = Vector2(170, 20)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(version)
-	var controls = _label("WASD move  ·  mouse aims  ·  SPACE on the beat to shoot  ·  hold a mouse button and draw to cast spells  ·  Esc pause", 16, Color(0.7, 0.7, 0.8))
+	controls = _label("", 16, Color(0.7, 0.7, 0.8))
 	controls.position = Vector2(0, 670)
 	add_child(controls)
 
@@ -170,6 +169,11 @@ func _maybe_auto_tutorial():
 	if Game.auto_start_tutorial and not Game.tutorial_auto_started and not Tutorial.is_done():
 		Game.tutorial_auto_started = true
 		start_tutorial()
+
+
+func _show_hat(id: String):
+	var path = "res://Art/Generated/%s.png" % id
+	hat.texture = load(path) if id != "none" and ResourceLoader.exists(path) else null
 
 
 func _label(text: String, size: int, color: Color) -> Label:
@@ -239,6 +243,22 @@ func _relayout(grid: GridContainer):
 	grid.queue_free()
 	layout.custom_minimum_size = Vector2(760, 0)
 	layout.position = Vector2(640 - 380, 412 - 24 * max(middle.size() - 1, 0))
+	_keep_to_rows(top.get_children(), top.get_child_count())
+	_keep_to_rows(rest.get_children(), rest.columns)
+
+
+# Left and right stay in the row: by itself Godot picks the nearest button, so right of PLANETS was NEW GAME.
+func _keep_to_rows(buttons: Array, columns: int):
+	for i in buttons.size():
+		var column: int = i % columns
+		var before: Control = buttons[i - 1] if column > 0 else buttons[i]
+		var after: Control = buttons[i + 1] if column < columns - 1 and i + 1 < buttons.size() else buttons[i]
+		buttons[i].focus_neighbor_left = buttons[i].get_path_to(before)
+		buttons[i].focus_neighbor_right = buttons[i].get_path_to(after)
+
+
+func menu_focus(_asked: bool) -> Control:
+	return start
 
 
 func open_planets():
@@ -252,10 +272,14 @@ func open_planets():
 # (v0.12 playtest: it didn't work - the menu layout swallowed the click; now checked in _input
 # unless a button is under the mouse)
 func _input(event):
+	if time < accept_from and event.is_action_pressed("ui_accept"):
+		accept_from = time + ACCEPT_GUARD   # still tapping
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and cat and event.position.distance_to(cat.position) < 80.0:
 		if get_viewport().gui_get_hovered_control() is BaseButton:
 			return
-		if get_tree().get_nodes_in_group("overlay_menus").is_empty() and not (settings and settings.is_open()):
+		if get_tree().get_nodes_in_group("overlay_menus").is_empty():
 			pet_cat()
 
 
@@ -284,6 +308,8 @@ func _process(delta):
 	time += delta
 	cat.frame = int(time * 12.0) % 10
 	cat.position.y = 340 + sin(time * 2.0) * 8.0
+	controls.text = Game.btn("WASD move  ·  mouse aims  ·  SPACE on the beat to shoot  ·  hold a mouse button and draw to cast spells  ·  Esc pause",
+		"left stick moves  ·  right stick aims  ·  A on the beat to shoot  ·  hold LT and draw with the right stick to cast spells  ·  START pause")
 
 
 # First time: the tutorial runs before Level 1 (it can be skipped with Tab).

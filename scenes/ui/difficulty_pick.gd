@@ -26,7 +26,7 @@ func _ready():
 	add_to_group("overlay_menus")
 	add_background()
 	add_child(line("HOW DO YOU WANT TO PLAY?", 44, UiTheme.GOLD, 120))
-	var pause: String = Game.btn("Esc", "START")
+	var pause: String = Game.btn("Esc", "B" if can_cancel else "START")
 	var note: String = "You can change it at any time in SETTINGS   ·   %s goes back" if can_cancel else "Planet 1 comes next. You can change this at any time (HARD is there too): %s, then Settings"
 	add_child(line(note % pause, 20, Color(0.9, 0.9, 1), 190))
 	var width: float = CARD.x if offers.size() <= 3 else 270.0

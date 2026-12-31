@@ -27,6 +27,7 @@ const GRUNT = preload("res://scenes/enemies/grunt.tscn")
 const GOLD = Color(1, 0.82, 0.25)
 
 var step = 0
+var _pad_texts = false   # the texts name the gamepad's buttons
 var moved = 0.0
 var last_cat_position: Vector2
 var beat_clicks = 0
@@ -118,21 +119,26 @@ func _build_ui():
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_label.add_theme_font_size_override("font_size", 16)
 	hint_label.add_theme_color_override("font_color", Color(0.75, 0.75, 0.85))
-	hint_label.text = "TUTORIAL  -  press TAB to skip"
 	layer.add_child(hint_label)
 	guide = GestureGuide.new()
 	layer.add_child(guide)
 
 
+func _write_hint():
+	_pad_texts = Game.using_pad
+	hint_label.text = "TUTORIAL  -  press %s to skip" % Game.btn("TAB", "BACK")
+
+
 func _show_step():
 	step_changed.emit(step)
+	_write_hint()
 	guide.show_focus("")
 	# the boss step's text goes below the boss's health bar and card line, and smaller: it is long
 	panel_label.position.y = 160.0 if step == STEP_CARD else 100.0
 	panel_label.add_theme_font_size_override("font_size", 22 if step == STEP_CARD else 30)
 	match step:
 		0:
-			panel_label.text = "STEP 1/7   Fly around with  W A S D\n(hold SHIFT to FOCUS: slower, and shows your tiny hitbox)"
+			panel_label.text = "STEP 1/7   Fly around with  %s\n(hold %s to FOCUS: slower, and shows your tiny hitbox)" % [Game.btn("W A S D", "the left stick"), Game.btn("SHIFT", "B")]
 		1:
 			var needed = _beat_clicks_needed()
 			var tip = ""
@@ -140,22 +146,22 @@ func _show_step():
 				tip = "\nClose enough - the game is kinder than this! %d in a row will do." % needed
 			elif beat_misses > 0 and beat_clicks == 0:
 				tip = "\nOff the beat - the streak starts again. Tap along with the drum!"
-			panel_label.text = "STEP 2/7   Watch the beat bar: press SPACE when the markers meet the ring\n%d ON-BEAT TAPS IN A ROW (%d/%d)   (GOOD or PERFECT both count)%s" % [needed, beat_clicks, needed, tip]
+			panel_label.text = "STEP 2/7   Watch the beat bar: press %s when the markers meet the ring\n%d ON-BEAT TAPS IN A ROW (%d/%d)   (GOOD or PERFECT both count)%s" % [Game.btn("SPACE", "A"), needed, beat_clicks, needed, tip]
 		2:
-			panel_label.text = "STEP 3/7   HOLD SPACE: Shmitten keeps firing to the beat by herself (%d/%d)" % [held_beats, HELD_BEATS_NEEDED]
+			panel_label.text = "STEP 3/7   HOLD %s: Shmitten keeps firing to the beat by herself (%d/%d)" % [Game.btn("SPACE", "A"), held_beats, HELD_BEATS_NEEDED]
 		STEP_WEAPONS:
 			weapons_tried[Game.weapon] = true   # the one you're holding counts
 			var names = []
 			for w in Game.WEAPON_NAMES.size():
 				names.append(("[%s]" if weapons_tried.has(w) else "%s") % Game.WEAPON_NAMES[w])
-			panel_label.text = "STEP 4/7   Try all three weapons: press 1, 2, 3 (or Q / E, or the mouse wheel)\nFISH home in by themselves, the LASER hits hardest if you aim, SPREAD is a close-range blast\n%s" % "   ".join(names)
+			panel_label.text = "STEP 4/7   Try all three weapons: press %s\nFISH home in by themselves, the LASER hits hardest if you aim, SPREAD is a close-range blast\n%s" % [Game.btn("1, 2, 3 (or Q / E, or the mouse wheel)", "LB or RB"), "   ".join(names)]
 		STEP_MICE:
 			panel_label.text = "STEP 5/7   Shoot the practice mice ON THE BEAT.\nOn-beat kills drop cheese, and cheese fills your SPELL CHARGES (bottom left). Pop them all!"
 			_spawn_practice_mice()
 		STEP_GESTURES:
 			Game.add_charge(Game.MAX_CHARGES)   # free charges for practice
 			var skill = GESTURE_ORDER[gesture_index]
-			panel_label.text = "STEP 6/7   HOLD RIGHT-CLICK and trace the shape (time slows down), release to cast:\n%s   (%d/%d)" % [GESTURE_HINTS[skill], gesture_index + 1, GESTURE_ORDER.size()]
+			panel_label.text = "STEP 6/7   %s (time slows down), release to cast:\n%s   (%d/%d)" % [Game.btn("HOLD RIGHT-CLICK and trace the shape", "HOLD LT and trace the shape with the right stick"), GESTURE_HINTS[skill], gesture_index + 1, GESTURE_ORDER.size()]
 			guide.show_focus(SHAPE_FOR_SKILL[skill], Vector2(640, 400), 110.0)
 			if get_tree().get_nodes_in_group("enemies").size() < 3:
 				_spawn_practice_mice()
@@ -167,7 +173,7 @@ func _show_step():
 			card_text_time = 0.0
 			_spawn_practice_boss()
 		STEP_READY:
-			panel_label.text = "YOU'RE READY!\nRelease a spell ON THE BEAT to empower it.  X = emergency CATNIP BOMB (uses all charges).\n50 on-beat hits in a row = OVERDRIVE (press F).  Between waves: DANCE on the beat!\nNow go save the Princess!"
+			panel_label.text = "YOU'RE READY!\nRelease a spell ON THE BEAT to empower it.  X = emergency CATNIP BOMB (uses all charges).\n50 on-beat hits in a row = OVERDRIVE (press %s).  Between waves: DANCE on the beat!\nNow go save the Princess!" % Game.btn("F", "Y")
 
 
 func _spawn_practice_mice():
@@ -187,6 +193,10 @@ func _process(delta):
 			pick.done = true   # answered in Settings, under the pause menu: the cards must not undo it
 			_start_story()
 		return
+	if Game.using_pad != _pad_texts:   # the game opens here, before any button is pressed
+		_write_hint()
+		if step <= STEP_WEAPONS:   # (the later steps also bring mice, charges and a boss)
+			_show_step()
 	var cat = _cat()
 	if step == 0 and cat:
 		moved += cat.global_position.distance_to(last_cat_position)
@@ -357,7 +367,7 @@ func _finish_later():
 
 
 func _unhandled_input(event):
-	if event is InputEventKey and event.pressed and event.physical_keycode == KEY_TAB:
+	if (event is InputEventKey and event.pressed and event.physical_keycode == KEY_TAB) or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_BACK):
 		finish()
 
 

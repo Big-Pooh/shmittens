@@ -25,6 +25,7 @@ var weapon_hint: Label
 var dance_label: Label
 var armor_label: Label
 var card_label: Label
+const OVERDRIVE_TEXT = "OVERDRIVE READY - press F!"
 var overdrive_label: Label
 var current_boss: Boss
 var mech_label: Label
@@ -75,6 +76,7 @@ func _ready():
 	boss_box.add_child(armor_label)
 	Game.overdrive_changed.connect(func(state):
 		overdrive_label.visible = state == 1
+		overdrive_label.text = _for_device(OVERDRIVE_TEXT)
 		if state == 1:
 			ask_tip("overdrive"))
 	Game.combo_changed.connect(func(combo, _m):
@@ -372,7 +374,7 @@ func _build():
 	card_label = _label("", 20, Color(1, 0.75, 0.95))
 	card_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
-	overdrive_label = _label("OVERDRIVE READY - press F!", 22, Color(1, 0.6, 0.9))
+	overdrive_label = _label(_for_device(OVERDRIVE_TEXT), 22, Color(1, 0.6, 0.9))
 	overdrive_label.position = Vector2(0, 574)   # clear of the timing popups (602-628)
 	overdrive_label.size = Vector2(1280, 30)
 	overdrive_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -640,7 +642,7 @@ var spell_nag: Label
 
 func _nag(delta: float):
 	if spell_nag == null:
-		spell_nag = _label("CHARGES FULL!  HOLD RIGHT-CLICK and draw a spell over the mice  (spells SHATTER boss armour)", 18, Color(0.6, 0.95, 1))
+		spell_nag = _label(_for_device("CHARGES FULL!  HOLD RIGHT-CLICK and draw a spell over the mice  (spells SHATTER boss armour)"), 18, Color(0.6, 0.95, 1))
 		spell_nag.position = Vector2(0, 548)
 		spell_nag.size = Vector2(1280, 24)
 		spell_nag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -726,6 +728,11 @@ var _break_started = false
 var _rest_break = false   # the last break had a tip: the next one is a plain dance break again
 
 
+# F and the right mouse button are Y and LT on a gamepad (X is the bomb on both).
+func _for_device(text: String) -> String:
+	return text.replace("ress F ", "ress Y ").replace("ress F!", "ress Y!").replace("RIGHT-CLICK", "LT") if Game.using_pad else text
+
+
 func ask_tip(id: String) -> void:
 	if not Game.tutorial_mode and not Game.tips_seen.has(id) and not tips_asked.has(id):
 		tips_asked.append(id)
@@ -777,7 +784,7 @@ func _show_asked_tip() -> bool:
 		if _tip_holds(id):
 			tips_asked.erase(id)
 			Game.first_time(id)
-			show_tip(TIPS[id])
+			show_tip(_for_device(TIPS[id]))
 			return true
 	return false
 

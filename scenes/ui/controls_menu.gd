@@ -17,24 +17,29 @@ var buttons = {}
 
 func _ready():
 	layer = 97
+	add_to_group("overlay_menus")
+	process_mode = Node.PROCESS_MODE_ALWAYS   # the pause menu opens it too
 	var bg = ColorRect.new()
 	bg.color = UiTheme.BG
 	bg.size = Game.SCREEN.size
 	add_child(bg)
 	var title = Label.new()
-	title.text = "CONTROLS  -  click an action, then press a key"
+	title.text = Game.btn("CONTROLS  -  click an action, then press a key", "KEYBOARD CONTROLS  -  the gamepad's buttons stay as they are  -  B goes back")
 	title.position = Vector2(0, 30)
 	title.size = Vector2(1280, 40)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 28)
 	title.add_theme_color_override("font_color", Color(1, 0.82, 0.35))
 	add_child(title)
+	var page = Control.new()   # the gamepad moves between the buttons of one page
+	page.size = Game.SCREEN.size
+	add_child(page)
 	var grid = GridContainer.new()
 	grid.columns = 2
 	grid.position = Vector2(390, 100)
 	grid.add_theme_constant_override("h_separation", 20)
 	grid.add_theme_constant_override("v_separation", 8)
-	add_child(grid)
+	page.add_child(grid)
 	for a in ACTIONS:
 		var l = Label.new()
 		l.text = a[1]
@@ -42,13 +47,13 @@ func _ready():
 		grid.add_child(l)
 		var b = Button.new()
 		b.custom_minimum_size = Vector2(240, 40)
-		b.pressed.connect(func(): waiting = a[0]; b.text = "press a key..."; get_viewport().gui_release_focus())
+		b.pressed.connect(func(): waiting = a[0]; b.text = Game.btn("press a key...", "press a key (B: back)"); get_viewport().gui_release_focus())
 		grid.add_child(b)
 		buttons[a[0]] = b
 	var row = HBoxContainer.new()
 	row.position = Vector2(470, 630)
 	row.add_theme_constant_override("separation", 20)
-	add_child(row)
+	page.add_child(row)
 	var reset = Button.new()
 	reset.text = "RESET DEFAULTS"
 	reset.pressed.connect(func(): Game.reset_bindings(); _refresh())
@@ -73,6 +78,14 @@ func _input(event):
 			Game.rebind(waiting, event.physical_keycode)
 		waiting = ""
 		_refresh()
-	elif waiting == "" and event.is_action_pressed("ui_cancel"):
+	elif event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
-		queue_free()
+		if waiting != "":   # (B: Esc is a key, see above)
+			waiting = ""
+			_refresh()
+		else:
+			queue_free()
+
+
+func menu_focus(_asked: bool) -> Control:
+	return buttons["move_up"] if waiting == "" else null

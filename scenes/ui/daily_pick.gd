@@ -41,7 +41,7 @@ func _ready():
 	add_child(play)
 	cards.append(play)
 	chosen = 0   # there is only one thing to take
-	add_child(line("%s goes back" % Game.btn("Esc", "START"), 16, Color(0.75, 0.75, 0.9), 540))
+	add_child(line("%s goes back" % Game.btn("Esc", "B"), 16, Color(0.75, 0.75, 0.9), 540))
 	add_child(DayStrip.create(trip.date, Vector2(640, 612)))
 	add_child(line("gold paw: you finished the trip      pink paw: you played", 15, Color(0.75, 0.75, 0.9), 664))
 

@@ -8,6 +8,8 @@ class_name LevelSelect
 signal chosen(index: int)
 signal closed
 
+var first: Button   # planet 1
+
 
 func _ready():
 	layer = 60
@@ -24,7 +26,9 @@ func _ready():
 	title.add_theme_font_size_override("font_size", 36)
 	title.add_theme_color_override("font_color", UiTheme.GOLD)
 	add_child(title)
-	var first: Button
+	var page = Control.new()   # the gamepad and the arrow keys move between the buttons of one page
+	page.size = Game.SCREEN.size
+	add_child(page)
 	for world in 2:
 		var label = Label.new()
 		label.text = ["WORLD 1 ~ rescue the Princess", "WORLD 2 ~ the Star of Pisitania"][world]
@@ -37,7 +41,7 @@ func _ready():
 		var row = HBoxContainer.new()
 		row.position = Vector2(110, 150 + world * 260)
 		row.add_theme_constant_override("separation", 20)
-		add_child(row)
+		page.add_child(row)
 		for k in 4:
 			var i = world * 4 + k
 			if i >= Levels.count():
@@ -61,9 +65,13 @@ func _ready():
 	back.custom_minimum_size = Vector2(200, 44)
 	back.position = Vector2(540, 640)
 	back.pressed.connect(_close)
-	add_child(back)
+	page.add_child(back)
 	if first:
 		first.grab_focus()
+
+
+func menu_focus(_asked: bool) -> Control:
+	return first
 
 
 func _close():

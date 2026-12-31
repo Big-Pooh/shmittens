@@ -107,6 +107,10 @@ func choose(i: int):
 	for k in cards.size():
 		cards[k].scale = Vector2.ONE * (1.06 if k == i else 1.0)
 		cards[k].z_index = int(k == i)
+		if k == i:
+			cards[k].add_theme_stylebox_override("normal", UiTheme.box(UiTheme.LILAC, UiTheme.GOLD, 5))
+		else:
+			cards[k].remove_theme_stylebox_override("normal")
 
 
 func take(i: int):
@@ -133,10 +137,10 @@ func _process(delta: float):
 		choose(posmod(chosen + step, offers.size()) if chosen >= 0 else (0 if step > 0 else offers.size() - 1))
 
 
-# For cards over a menu: Esc cancels (if it may), ENTER takes the chosen card, and Tab goes nowhere, as
+# For cards over a menu: Esc (START, B) cancels (if it may), ENTER takes the chosen card, and Tab goes nowhere, as
 # these would reach the menu behind the cards. True when the event was one of them.
 func menu_key(event: InputEvent) -> bool:
-	if can_cancel and not done and event.is_action_pressed("pause"):
+	if can_cancel and not done and (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")):
 		get_viewport().set_input_as_handled()
 		done = true
 		cancelled.emit()

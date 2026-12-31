@@ -23,7 +23,7 @@ func _ready():
 	add_to_group("overlay_menus")
 	add_background()
 	add_child(line("BOSS RUSH", 44, UiTheme.GOLD, 120))
-	add_child(line("The bosses back to back, against the clock   ·   %s goes back" % Game.btn("Esc", "START"), 20, Color(0.9, 0.9, 1), 190))
+	add_child(line("The bosses back to back, against the clock   ·   %s goes back" % Game.btn("Esc", "B"), 20, Color(0.9, 0.9, 1), 190))
 	for bosses in offers:
 		var last: int = int(bosses) - 1   # its last boss is the picture
 		var card = add_card(BossRush.portrait(last), TITLES[bosses], "%s bosses in a row, %d lives for all of them" % [bosses, BossRush.lives_for(int(bosses))], WIDTH)

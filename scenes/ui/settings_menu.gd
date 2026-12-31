@@ -124,6 +124,17 @@ func is_open() -> bool:
 	return panel.visible
 
 
+func menu_focus(_asked: bool) -> Control:
+	return music
+
+
+# Esc or B goes back one step. (Over the pause menu START still goes all the way back to the game.)
+func _input(event: InputEvent) -> void:
+	if is_open() and (event.is_action_pressed("ui_cancel") or (event.is_action_pressed("pause") and not get_tree().paused)):
+		get_viewport().set_input_as_handled()
+		close()
+
+
 func open():
 	music.set_value_no_signal(Game.music_volume)
 	sfx.set_value_no_signal(Game.sfx_volume)
@@ -136,8 +147,10 @@ func open():
 	calibrate.text = "Tune the beat: from the title screen's Settings" if calibrate.disabled else "Tune the beat (tap along)..."
 	calibrate.tooltip_text = "The music is paused here." if calibrate.disabled else ""
 	panel.show()
+	MenuFocus.opened(self)
 
 
 func close():
 	panel.hide()
+	MenuFocus.closed(self)
 	closed.emit()

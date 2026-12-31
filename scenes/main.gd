@@ -17,6 +17,7 @@ const ENDING_DELAY = 3.5
 
 var queen_cage: QueenCage
 var shake_strength = 0.0
+var _game_over_msec: int = 0
 var game_over_checkpoint = 0   # saved before the runner stops
 var game_over_gun: int = 1     # gun level when that checkpoint began (0.D5 step 2)
 var kept_gun: int = 0          # > 0: this scene is a retry that started above gun level 1 (banner, once)
@@ -145,7 +146,7 @@ func _on_boss_incoming(boss_name: String):
 	var explained = hud.show_card_tip()
 	if explained:
 		level_runner.hold_break()
-	var tip = "" if explained or Game.weapon == Game.Weapon.LASER else "\nTip: press 2 for the LASER POINTER - made for bosses"
+	var tip = "" if explained or Game.weapon == Game.Weapon.LASER else "\nTip: %s for the LASER POINTER - made for bosses" % Game.btn("press 2", "LB / RB")
 	hud.show_message("WARNING!\n%s%s" % [boss_name, tip])
 	Sfx.play("siren")
 
@@ -316,6 +317,7 @@ func _best_note(is_best: bool) -> String:
 
 
 func _on_game_over():
+	_game_over_msec = Time.get_ticks_msec()
 	if Game.run:
 		Game.track(Game.run.stat_key() + "_game_overs")
 		_end_run()
@@ -326,7 +328,7 @@ func _on_game_over():
 		level_runner.stop()
 		Conductor.stop()
 		crosshair.set_captured(false)
-		hud.show_message("GAME OVER - wave %d\nscore %d%s\nR - play again     Esc - title" % [Game.wave, Game.score, _best_note(best)])
+		hud.show_message("GAME OVER - wave %d\nscore %d%s\n%s - play again     %s - title" % [Game.wave, Game.score, _best_note(best), Game.btn("R", "A"), Game.btn("Esc", "START")])
 		return
 	game_over_checkpoint = level_runner.checkpoint()
 	game_over_gun = Game.game_over_gun(level_runner.checkpoint_gun, Game.gun_level)
@@ -337,7 +339,7 @@ func _on_game_over():
 	Game.save_session("game_over")
 	var relax = ""
 	if offers_relaxed():
-		relax = "\nT - too hard? Try again on RELAXED: %s (rank C at best)" % ("more help now, and on every planet" if Game.assist == 0 else "help on every planet")
+		relax = "\n%s - too hard? Try again on RELAXED: %s (rank C at best)" % [Game.btn("T", "Y"), "more help now, and on every planet" if Game.assist == 0 else "help on every planet"]
 	var retry_gun = Game.retry_gun(game_over_gun, Game.level)
 	var with: Array = []
 	if retry_gun > 1:
@@ -345,7 +347,7 @@ func _on_game_over():
 	if Game.challenge == Game.Challenge.NORMAL:   # (retry() adds a level of help)
 		with.append("a little help")
 	var bring = (" with " + " and ".join(with)) if not with.is_empty() else ""
-	hud.show_message("GAME OVER\n%s\nscore %d\nR - try again from here%s     Esc - title%s" % [Banter.pick(Banter.GAME_OVER), Game.score, bring, relax])
+	hud.show_message("GAME OVER\n%s\nscore %d\n%s - try again from here%s     %s - title%s" % [Banter.pick(Banter.GAME_OVER), Game.score, Game.btn("R", "A"), bring, Game.btn("Esc", "START"), relax])
 
 
 # Beginner care (playtest 3): offer Relaxed in one key press, from the first game over on (backlog 31).
@@ -363,12 +365,20 @@ func switch_to_relaxed():
 func _unhandled_input(event):
 	if not Game.is_game_over:
 		return
-	if event.is_action_pressed("restart"):
+	var pad: int = _pad_choice(event)
+	if event.is_action_pressed("restart") or pad == JOY_BUTTON_A:
 		retry()
-	elif event.is_action_pressed("relax") and offers_relaxed():
+	elif (event.is_action_pressed("relax") or pad == JOY_BUTTON_Y) and offers_relaxed():
 		switch_to_relaxed()
 	elif event.is_action_pressed("pause"):
 		get_tree().change_scene_to_file(TITLE_SCENE)
+
+
+# A gamepad has no R and T: A and Y, once the player has stopped tapping the beat (-1: none).
+func _pad_choice(event: InputEvent) -> int:
+	if event is InputEventJoypadButton and event.pressed and Time.get_ticks_msec() - _game_over_msec >= RunSummary.PAD_GUARD * 1000.0:
+		return event.button_index
+	return -1
 
 
 # Game over -> retry from the checkpoint with one more assist level (beginner care).

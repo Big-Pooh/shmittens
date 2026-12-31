@@ -3226,3 +3226,42 @@ Within noise.
 **Tests:** 1839 passing (27 more than phase 67's 1812).
 
 **Not proven:** no human has played it. HARD and BULLET HELL were only simulated by game-balance, for the first version.
+
+## Phase 69: a gamepad works in every menu, backlog item 28 (auto-iteration loop, branch `auto/2026-12-31-0757-pad-menus`)
+**Item:** fix (the last run was new content). No new owner comments.
+
+**Step 0 of this run:** no open loop PRs, nothing to merge.
+
+**Why:** `ui_accept` had only Enter, Keypad Enter and Space, so a gamepad player could fly the cat but was stuck on the title, in the pause menu and after a game over.
+
+**Change:**
+- `project.godot`: A joins `ui_accept`, B joins `ui_cancel` (the keys stay). Gamepads are ignored while another window is in front (desktop only: Godot's web build doesn't report that).
+- `scripts/menu_focus.gd` (`MenuFocus`, a child of `Game`): finds the menu on top and keeps a button selected there while a gamepad is in use: the one the player was last on, or the menu's first. With keys nothing is selected until an arrow asks, because SPACE is also the beat. It also tracks the device in use, now in the pause menu too.
+- Every menu names its first button (`menu_focus(asked)`); planets, wardrobe and controls keep their buttons in one page, so the selection moves between rows and not to what is behind. Album cards can be selected.
+- A tap meant for the beat presses nothing: Resume is selected one and a half beats after START, the title takes A or SPACE only after a second without a tap, WISHLIST is selected only once the D-pad or stick is pushed, and A alone doesn't leave the demo's ending.
+- Game over: A tries again and Y tries again on RELAXED, after the same 2.5 s as the end cards of the runs. BACK skips the tutorial.
+- Texts: title, tutorial, tips, overdrive, laser tip, controls and sound check name the gamepad's buttons.
+- The selected button has a gold frame. The old style laid a shadow over it, so it looked switched off.
+
+**Found on the way, older:**
+- the controls screen opened over the pause menu was dead, with the mouse too (it slept with the game; confirmed on main);
+- title screens stayed connected to `Game.hat_changed` after they were gone.
+
+**Behaviour change with keys:** Esc in Settings goes back one step. Over the pause menu it used to resume the game at once.
+
+**Bot playthroughs** (NORMAL, full games, 3 bots, 4 seeds each): 12 of 12 runs byte-identical to main. A first comparison differed in 8 runs, because a reviewer's test had saved a beat offset of +65 ms in the shared settings file while it ran. It was repeated with its own settings folder. Two small menu guards changed after it (title, pause).
+
+**Reviewer panel** (5 independent agents on the first version: first-time-player "merge", the other four "fix first"; qa-bug-hunter again on the rework: merge). No game-balance: no numbers changed.
+- All four: a stick still held from the fight got past the guards, so Resume or WISHLIST could be pressed by a tap for the beat. The tests only sent buttons. Fixed, with stick tests.
+- qa-bug-hunter: A or ENTER on WISHLIST left the ending instead of pressing it. Fixed.
+- rhythm-specialist: the pause guard (0.5 s) was shorter than a beat in every song; the stick moved the beat offset on its way past. Both fixed.
+- rhythm-specialist, godot-code-reviewer, qa-bug-hunter: tapping on through the ending started a new game. Fixed.
+- first-time-player, senior-game-designer: the first tutorial step and the tips named keys. Fixed.
+- first-time-player: toggles that are on looked selected, the chosen card hardly stood out. Both fixed.
+- first-time-player, serious, older: **the crosshair ignores the right stick.** Not fixed here; it is the next fix (item 41).
+- Not done: the follow-ups under item 28.
+- The other four did not see the rework.
+
+**Tests:** 1901 passing (62 more than phase 68's 1839). One older test changed: B, not A, leaves the demo's ending.
+
+**Not proven:** no real gamepad and no browser was used; the tests send the events themselves. Screenshots of the title, difficulty cards, settings, pause menu, tutorial and ending were checked.

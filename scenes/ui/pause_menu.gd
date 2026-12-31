@@ -12,6 +12,7 @@ var panel: PanelContainer
 var offset_label: Label
 var offset_slider: HSlider
 var settings: SettingsMenu
+var resume: Button
 var quit: Button
 var restart: Button   # BOSS RUSH and DAILY RUN only
 var away: Label       # says why the game paused by itself
@@ -20,6 +21,10 @@ var away: Label       # says why the game paused by itself
 const CLICK_GUARD_MSEC = 250
 const CLICK_GUARD_FRAMES = 3
 const AWAY = 1_000_000_000
+# A is also the shoot button, tapped on every beat: until this many beats after START no button is
+# selected for it, so the next tap can't resume.
+const PAD_GUARD_BEATS = 1.5
+var _opened_msec: int = 0
 var _click_guard_until: int = 0
 var _click_guard_frame: int = 0
 
@@ -50,8 +55,7 @@ func _build():
 	away.add_theme_font_size_override("font_size", 18)
 	away.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(away)
-	var resume = Button.new()
-	resume.text = "Resume (Esc)"
+	resume = Button.new()
 	resume.pressed.connect(toggle)
 	box.add_child(resume)
 	offset_label = Label.new()
@@ -62,6 +66,8 @@ func _build():
 	offset_slider.max_value = 200
 	offset_slider.step = 5
 	offset_slider.value_changed.connect(set_beat_offset)
+	# on the way from Resume to Settings the stick would change it: only the D-pad does
+	offset_slider.gui_input.connect(func(e): if e is InputEventJoypadMotion and (e.is_action("ui_left") or e.is_action("ui_right")): offset_slider.accept_event())
 	box.add_child(offset_slider)
 	var hint = Label.new()
 	hint.text = "If on-beat shots feel early, move right; if late, move left.\nOr let the game set it: Title screen > Settings > Tune the beat."
@@ -128,13 +134,18 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event):
-	if event.is_action_pressed("pause") and not Game.is_game_over:
+	if (event.is_action_pressed("pause") or (is_open() and event.is_action_pressed("ui_cancel"))) and not Game.is_game_over:
 		toggle()
 		get_viewport().set_input_as_handled()
 
 
 func is_open() -> bool:
 	return panel.visible
+
+
+func menu_focus(_asked: bool) -> Control:
+	var early: bool = Time.get_ticks_msec() - _opened_msec < PAD_GUARD_BEATS * Conductor.seconds_per_beat * 1000.0
+	return null if early and Game.using_pad else resume
 
 
 func toggle():
@@ -144,8 +155,12 @@ func toggle():
 	away.hide()
 	if paused:
 		Conductor.hold()
+		_opened_msec = Time.get_ticks_msec()
+		resume.text = "Resume (%s)" % Game.btn("Esc", "START")
+		MenuFocus.opened(self)
 	if not paused:
 		settings.close()
+		MenuFocus.closed(self)
 	if paused:
 		var same_again: bool = Game.run is BossRush or Game.run is DailyRun
 		restart.visible = same_again and not Game.run.finished

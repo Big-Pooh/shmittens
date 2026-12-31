@@ -7,6 +7,8 @@ class_name Wardrobe
 
 signal closed
 
+var worn: Button   # the hat she has on
+
 
 func _ready():
 	layer = 60
@@ -23,12 +25,15 @@ func _ready():
 	title.add_theme_font_size_override("font_size", 32)
 	title.add_theme_color_override("font_color", Color(1, 0.82, 0.35))
 	add_child(title)
+	var page = Control.new()   # the gamepad moves between the buttons of one page
+	page.size = Game.SCREEN.size
+	add_child(page)
 	var hats = GridContainer.new()
 	hats.columns = 2
 	hats.position = Vector2(60, 80)
 	hats.add_theme_constant_override("h_separation", 10)
 	hats.add_theme_constant_override("v_separation", 10)
-	add_child(hats)
+	page.add_child(hats)
 	for h in Progression.HATS:
 		var b = Button.new()
 		var ok = Progression.hat_unlocked(Game, h[0])
@@ -40,6 +45,8 @@ func _ready():
 			b.expand_icon = false
 		b.pressed.connect(func(): Game.set_hat(h[0]); _refresh())
 		hats.add_child(b)
+		if Game.hat == h[0]:
+			worn = b
 	var list = VBoxContainer.new()
 	list.position = Vector2(640, 80)
 	list.add_theme_constant_override("separation", 2)
@@ -62,7 +69,11 @@ func _ready():
 	back.position = Vector2(590, 660)
 	back.custom_minimum_size = Vector2(100, 40)
 	back.pressed.connect(_close)
-	add_child(back)
+	page.add_child(back)
+
+
+func menu_focus(_asked: bool) -> Control:
+	return worn
 
 
 func _refresh():

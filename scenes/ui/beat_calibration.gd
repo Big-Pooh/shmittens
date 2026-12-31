@@ -126,7 +126,7 @@ func _ready():
 	box.add_child(row)
 	_use = _button(row, "Keep it (%s)" % Game.btn("SPACE", "A"), apply)
 	_again = _button(row, "Try again", restart)
-	_button(row, "Skip (Esc)", close)
+	_button(row, "Skip (%s)" % Game.btn("Esc", "B"), close)
 	restart()
 
 
@@ -162,7 +162,7 @@ func restart():
 		_info.text = "The music has to be playing: use Settings on the title screen."
 		_count.text = ""
 		return
-	_info.text = "A quick check so your shots match the music on your speakers.\nListen, and tap %s (or click) on each big BOOM of the drum.\nNo need to watch the screen. Not now? Esc skips; it's in Settings any time." % Game.btn("SPACE", "A")
+	_info.text = "A quick check so your shots match the music on your speakers.\nListen, and tap %s (or click) on each big BOOM of the drum.\nNo need to watch the screen. Not now? %s skips; it's in Settings any time." % [Game.btn("SPACE", "A"), Game.btn("Esc", "B")]
 	_count.text = "Get ready..."
 
 

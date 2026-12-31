@@ -1,5 +1,11 @@
 # Changelog
 ## Unreleased
+- **A gamepad works everywhere now.** Until now it could fly the cat, but not press a single button in the menus:
+  - **A** presses the selected button, **B** goes back, and the stick or the D-pad moves. What is selected has a gold frame, and in the card album the card stands out;
+  - after a game over, **A** tries again and **Y** tries again on RELAXED. BACK skips the tutorial;
+  - a tap meant for the beat presses nothing by accident: Resume waits a moment after START, and so do the title and the endings;
+  - the title, the tutorial, the tips and the prompts name the gamepad's buttons as soon as you use one.
+- **Smaller fixes in the menus:** the controls screen was dead when you opened it from the pause menu. Esc in Settings goes back one step instead of closing everything. The arrow keys find a button in every menu, and the selected one no longer looks switched off.
 - **Sho throws dumbbells!** The bullets of his big ring now fly in pairs, as the two plates of a dumbbell:
   - they flip over on every beat, so on the beat all of them stand upright together. Only the plates hurt, and they never leave the ring drawn around them: keep outside it;
   - shoot one plate and the other flies straight on, without turning;
