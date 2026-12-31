@@ -295,7 +295,7 @@ E. `owner-only` decisions from PR #3: click-rate limit (input change), whether c
      - After Resume, light the beat ring for two beats without punishing a miss, so the player finds the beat again (rhythm; an idea).
      - ENTER twice on "Controls" opens two controls screens (QA, low; older; `settings_menu.gd`).
      - In a browser Godot itself doesn't hold a gamepad back while another tab is open (code reviewer, from Godot's source): try it when somebody has a gamepad and the web build.
-41. `done (PR #PRNUM, AUDIT_LOG phase 71)` **A gamepad player sees where they aim.** The crosshair stands where the stick aims (always on the screen), and at the pen while the stick draws. The aim keeps its direction when the stick is let go; the pen has room for a whole shape; the tutorial teaches the aiming stick.
+41. `done (PR #72, AUDIT_LOG phase 71)` **A gamepad player sees where they aim.** The crosshair stands where the stick aims (always on the screen), and at the pen while the stick draws. The aim keeps its direction when the stick is let go; the pen has room for a whole shape; the tutorial teaches the aiming stick.
    - Follow-ups from the panel (not done):
      - After a spell the aim stays where the stroke ended, often behind the cat: keep the old aim until the stick has been let go once (designer, medium; older; `shmitten.gd` `aim_with_stick`). The same for a mouse that aimed before LT and the stick drew: the aim should go back to the mouse (QA, rare).
      - A stick still held when LT is pulled draws a stray first line; from 0.2 s of leftover push most circles fail (designer, simulated; older). Hold the pen until the stick turns or is let go, at most 0.15 s. Changes how drawing feels: try it on a real gamepad.
