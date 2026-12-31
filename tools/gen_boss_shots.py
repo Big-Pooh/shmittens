@@ -168,6 +168,17 @@ def gym():
     c.outline(PLUM)
     c.save("shot_gym_orb.png")
 
+    # one end of Sho's dumbbells (backlog H2, scenes/enemies/dumbbell.gd): a hex plate seen
+    # from the side, the handle comes in from the left. The hitbox is the bullet's, over the middle.
+    c = Canvas(8, 10)
+    c.poly([(1, 2), (2.4, 0.6), (5.4, 0.6), (6.8, 2), (6.8, 8), (5.4, 9.4), (2.4, 9.4), (1, 8)], MAGENTA)
+    c.rect(2, 1, 2, 8, MAGENTA_D)
+    c.rect(5, 2, 5, 4, (245, 160, 230, 255))
+    c.set(5, 2, WHITE)
+    c.rect(7, 4, 7, 5, GREY_L)
+    c.outline(PLUM)
+    c.save("shot_gym_bell.png")
+
 
 # ---- ice: CAPTAIN FROSTBITE --------------------------------------------------------------------
 def ice():

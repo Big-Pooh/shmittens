@@ -3,12 +3,15 @@ extends Boss
 class_name ShoMax
 
 # World 2 finale, Mount Flexmore: SHO, MAXIMUM FLEX - the rematch. Four cards using everything:
-#   0 "Flex Supreme"                      - rose + aimed triple + butterfly wings.
+#   0 "Flex Supreme"                      - a rose of DUMBBELLS (longer than in
+#                                           his first fight) + aimed triple + butterfly wings.
 #   1 "Protein Tsunami"                   - walls with a moving gap + cheese-orb rain.
 #   2 "Gainz Galaxy"                      - accelerating galaxy + reversing sun spirals.
 #   3 "Final Form (For Real This Time)"  - BEAT ARMOUR: flower + split orbs + crossing spirals.
 
 const TEXTURE = preload("res://Art/Generated/boss_sho_max.png")
+
+const DUMBBELL_REACH = 38.0   # Sho's: 26
 
 var counter_angle = 0.0
 
@@ -31,7 +34,11 @@ func on_beat(n: int):
 	match card:
 		0:
 			if beat == 0:
-				rose(18, 190.0, 5, bar * 0.2)
+				hint_dumbbells(bar)
+				if signature_bar(bar):
+					dumbbells(18, 190.0, 5, bar * 0.2, EnemyShot.Kind.RICE, DUMBBELL_REACH)
+				else:
+					rose(18, 190.0, 5, bar * 0.2)
 			if beat == 2:
 				aimed(3, 230.0, 7.0)
 			if beat == 3 and bar % 2 == 1:

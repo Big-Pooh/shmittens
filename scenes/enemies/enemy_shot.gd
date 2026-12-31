@@ -123,6 +123,7 @@ var wheel_beat: float = 0.0        # the launch beat
 var wheel_out: Vector2             # its wedge's velocity after the break
 var wheel_cut: float = NAN         # the cut before its wedge, as an angle from its own rim angle;
 var wheel_mates: Array = []        # drawn by the first bullet of the wedge (wheel_mates) still flying
+var dumbbell: Dumbbell = null   # backlog H2 (Sho): one plate of a turning dumbbell
 var windy = false      # SUMMIT WINDS (PlanetTwists): the gust pushes it up or down
 # Backlog 0.D5 step 3: a boss melody note (Boss.staff_note) is tinted lilac like the stave lines
 # and drawn with a stem and a flag, so it reads as a note flying straight along its line.
@@ -443,6 +444,8 @@ func _draw():
 		var warn = clampf(beats - (WHEEL_BEATS - 1.0), 0.0, 1.0)
 		var color = HIGH_CONTRAST_LINE if Game.high_contrast else WHEEL_CUT.lerp(WHEEL_CUT_WARN, warn)
 		draw_line(hub, hub + d * rim * 0.85, color, 3.0 + 2.0 * warn)
+	if dumbbell != null and dumbbell.ends[0] == self:
+		dumbbell.draw_on(self)
 	if not note:
 		return
 	var color = HIGH_CONTRAST_LINE if Game.high_contrast else NOTE_STEM
@@ -479,6 +482,17 @@ func _physics_process(delta):
 	age += delta
 	if step != 0.0:
 		_tick()
+	if dumbbell != null:
+		if not BOUNDS.has_point(dumbbell.center):
+			queue_free()   # both plates leave together
+			return
+		if dumbbell.fly(self, delta):
+			_swell()
+			_check_graze()
+			return
+		dumbbell = null   # the other plate is gone: this one flies straight on
+		_face()
+		queue_redraw()
 	if stop_after >= 0.0 and age >= stop_after:
 		if age < stop_after + stop_for:
 			# frozen: shiver a little so it reads as "about to go"

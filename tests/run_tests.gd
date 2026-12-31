@@ -244,6 +244,7 @@ func _run():
 	await _split_orb_tests()
 	await _signature_pattern_tests()
 	await _cheese_wheel_tests()
+	await _dumbbell_tests()
 	await _wall_gap_note_tests()
 	await _tip_tests()
 	_symbol_tests()
@@ -5378,12 +5379,17 @@ func _count_card_shots(path: String, card: int, track: String, first_bar: int, b
 # before H2 (phase 42). The signatures may move bullets, never add or remove one.
 const SIGNATURE_COUNTS = {
 	0: {"dj_squeak": [[528, 0, 0], [272, 48, 0], [80, 416, 0]], "frostbite": [[48, 0, 298], [48, 288, 0], [96, 256, 144]],
-		"big_cheese": [[376, 0, 0], [210, 64, 0], [72, 320, 112]]},
+		"big_cheese": [[376, 0, 0], [210, 64, 0], [72, 320, 112]],
+		"sho": [[140, 288, 0], [92, 256, 210], [120, 240, 96], [296, 744, 0]],
+		"sho_max": [[140, 336, 0], [220, 0, 74], [120, 256, 0], [120, 896, 48]]},
 	1: {"dj_squeak": [[296, 0, 0], [136, 48, 0], [40, 320, 0]], "frostbite": [[24, 0, 256], [24, 238, 0], [72, 208, 112]],
-		"big_cheese": [[340, 0, 0], [162, 64, 0], [36, 272, 104]]},
+		"big_cheese": [[340, 0, 0], [162, 64, 0], [36, 272, 104]],
+		"sho": [[94, 192, 0], [46, 208, 190], [60, 240, 64], [156, 552, 0]],
+		"sho_max": [[94, 240, 0], [167, 0, 65], [60, 256, 0], [60, 656, 48]]},
 }
 # (The Big Cheese's counts were measured on main before his wheel, phase 43. "Cheese Grater" fires
-# fewer candies since phase 44: its melody notes rest in the wall's gap, 0.D5 step 3b.)
+# fewer candies since phase 44: its melody notes rest in the wall's gap, 0.D5 step 3b. Sho's and Sho
+# MAX's were measured on main before the dumbbells, phase 68.)
 
 
 # Backlog H2 (phase 43): The Big Cheese's rolling cheese wheel replaces the downbeat ring of
@@ -5522,6 +5528,176 @@ func _cheese_wheel_tests():
 	await _clear_world()
 
 
+# Backlog H2 (phase 68): Sho's dumbbells replace the roses of "Flex Parade", "Muscle Supernova" and
+# Sho MAX's "Flex Supreme" (same bullets: the count test).
+func _dumbbell_tests():
+	await _start_main()
+	await _clear_world()
+	var conductor = root.get_node("Conductor")
+	var saved_assist = game.assist
+	var saved_challenge = game.challenge
+	var saved_offset = conductor.offset_ms
+	var saved_tip = game.tips_seen.has("dumbbells")
+	game.challenge = game.Challenge.NORMAL
+	game.assist = 0
+	conductor.offset_ms = 0.0
+	cat.position = Vector2(200, 360)
+	cat.is_invulnerable = true
+	var spb = conductor.seconds_per_beat
+	var hints = []
+	var on_hint = func(t): hints.append(t)
+	game.hint.connect(on_hint)
+	game.tips_seen.erase("dumbbells")
+	var sho = await _make_boss("res://scenes/enemies/bosses/sho.gd", Vector2(1000, 360))
+	sho.card = 0
+	sho.mirror = 1.0
+
+	# which bars: the plain rose in the calm bars and on odd bars of the first A section
+	var bars = []
+	for bar in [2, 3, 4, 5, 6, 12, 13, 20, 24, 25]:
+		conductor.time_override = bar * 4 * spb
+		var seen = _shot_ids()
+		sho.on_beat(bar * 4)
+		var fired = _new_enemy_shots(seen)
+		if fired.size() == 18 and fired.all(func(x): return x.dumbbell != null and x.source == "sho.dumbbells"):
+			bars.append(bar)
+		elif fired.size() != 18 or not fired.all(func(x): return x.dumbbell == null and x.source == "sho.rose"):
+			bars.append(-bar)
+		if bar == 2:
+			check(hints.is_empty(), "H2: no dumbbell tip two bars ahead")
+		elif bar == 3:
+			check(hints == [sho.DUMBBELL_HINT], "H2: the dumbbell tip comes in the bar before the first ones")
+	check(bars == [4, 6, 12, 13, 24, 25], "H2: Sho throws dumbbells when the song builds up, plain roses in its calm bars (%s)" % [bars])
+	check(hints.size() == 1, "H2: the dumbbell tip comes once")
+	await _clear_world()
+
+	# a pair: upright on every beat, half a turn between two beats, by the music clock
+	sho = await _make_boss("res://scenes/enemies/bosses/sho.gd", Vector2(1000, 360))
+	sho.card = 0
+	var launch = 12 * 4
+	conductor.time_override = launch * spb
+	var before = _shot_ids()
+	sho.on_beat(launch)
+	var plates = _new_enemy_shots(before)
+	var bells = {}
+	for x in plates:
+		bells[x.dumbbell] = bells.get(x.dumbbell, 0) + 1
+	var pair = plates[0].dumbbell.ends
+	var ok = bells.size() == 9 and bells.values().all(func(v): return v == 2)
+	for x in plates:
+		ok = ok and x.kind == EnemyShot.Kind.RICE and x.skin == "gym" and x.sprite.texture == x.dumbbell.HEAD and x.edible()
+	check(ok, "H2: the 18 bullets of the rose are the plates of 9 dumbbells")
+	var upright = func(b): return absf(b.ends[0].position.x - b.ends[1].position.x) < 0.5 and is_equal_approx(b.ends[0].position.distance_to(b.ends[1].position), 2.0 * sho.DUMBBELL_REACH)
+	check(bells.keys().all(upright), "H2: dumbbells leave upright")
+	var top = pair[0].position.y < pair[1].position.y
+	conductor.time_override = (launch + 0.5) * spb
+	var saved_scale = Engine.time_scale
+	Engine.time_scale = 0.3   # drawing a spell: the plates still turn with the music
+	for x in plates:
+		x._physics_process(0.0)
+	Engine.time_scale = saved_scale
+	check(not bells.keys().any(upright) and pair[0].position.distance_to(pair[1].position) > 51.9, "H2: between two beats the plates are turning")
+	conductor.time_override = (launch + 1) * spb
+	for x in plates:
+		x._physics_process(0.0)
+	check(bells.keys().all(upright) and (pair[0].position.y < pair[1].position.y) != top, "H2: on the next beat every dumbbell stands upright again, flipped over")
+	# the middle flies straight, as far as any boss bullet; the plates stay on their circle
+	var bell = pair[0].dumbbell
+	var from = bell.center
+	conductor.frame_phase = 0.25
+	var on_circle = true
+	for i in 20:
+		conductor.time_override = (launch + 1 + i * 0.05) * spb
+		for x in pair:
+			x._physics_process(0.016)
+			on_circle = on_circle and absf(x.position.distance_to(bell.center) - sho.DUMBBELL_REACH) < 0.01
+	var flown = bell.velocity * (0.7 + 0.9 * 0.75 * 0.75) * 0.32
+	check(on_circle and bell.center.distance_to(from + flown) < 0.05, "H2: the middle of a dumbbell flies straight on, the plates never leave the circle around it")
+	# no music (a game over): no jump
+	var at = pair[1].position
+	var was_playing = conductor.playing
+	conductor.time_override = -1.0
+	conductor.playing = false
+	pair[0]._physics_process(0.0)
+	pair[1]._physics_process(0.0)
+	check(pair[1].position.is_equal_approx(at), "H2: dumbbells hold still in their turn when the music stops")
+	conductor.playing = was_playing
+	conductor.time_override = (launch + 2) * spb
+	# one plate shot: the other flies straight on, on its own
+	var out = bell.velocity
+	at = pair[1].position
+	pair[0].queue_free()
+	pair[1]._physics_process(0.01)
+	var step = pair[1].position - at
+	check(pair[1].dumbbell == null and not pair[1].is_queued_for_deletion() and step.length() < 6.0 and absf(step.angle_to(out)) < 0.01,
+		"H2: when one plate is shot the other flies straight on (%.1f px in a frame)" % step.length())
+	var second = plates[2].dumbbell.ends
+	at = second[0].position
+	second[1].queue_free()
+	second[0]._physics_process(0.01)
+	check(second[0].dumbbell == null and second[0].position.distance_to(at) < 6.0, "H2: ...whichever of the two is shot")
+	# both leave the screen together
+	var third = plates[4].dumbbell
+	third.center = Vector2(-60, 360)
+	for x in third.ends:
+		x._physics_process(0.0)
+	check(third.ends.all(func(x): return x.is_queued_for_deletion()), "H2: both plates of a dumbbell leave the screen together")
+	await _clear_world()
+
+	# the gaps: from where the cat can be, two dumbbells side by side never close the way between them
+	for boss in [["sho", 0, 0, 26.0], ["sho", 3, 2, 26.0], ["sho_max", 0, 0, 38.0]]:
+		sho = await _make_boss("res://scenes/enemies/bosses/%s.gd" % boss[0], Vector2(1000, 360))
+		sho.card = boss[1]
+		conductor.time_override = (launch + boss[2]) * spb
+		before = _shot_ids()
+		sho.on_beat(launch + boss[2])
+		var middles = {}
+		for x in _new_enemy_shots(before):
+			if x.dumbbell:
+				middles[x.dumbbell] = true
+		var gap = INF
+		for a in middles:
+			for b in middles:
+				if a != b:
+					gap = minf(gap, 450.0 * absf(a.velocity.angle_to(b.velocity)) - 2.0 * (a.reach + 5.0))
+		check(middles.size() == (7 if boss[1] == 3 else 9) and middles.keys().all(func(b): return b.reach == boss[3]) and gap > 6.0 * cat.core_radius,
+			"H2: %s card %d throws dumbbells with room between them (%.0f px at 450 px from the boss)" % [boss[0], boss[1] + 1, gap])
+		sho.queue_free()
+		await _clear_world()
+
+	# HARD: 25 bullets are 12 dumbbells and one bullet of the plain rose
+	game.challenge = game.Challenge.HARD
+	sho = await _make_boss("res://scenes/enemies/bosses/sho.gd", Vector2(1000, 360))
+	sho.card = 0
+	conductor.time_override = launch * spb
+	before = _shot_ids()
+	sho.on_beat(launch)
+	var hard = _new_enemy_shots(before)
+	check(hard.size() == 25 and hard.filter(func(x): return x.dumbbell == null).size() == 1, "H2: on HARD an odd bullet flies next to 12 dumbbells (%d)" % hard.size())
+	await _clear_world()
+
+	# high contrast keeps the plain bullets
+	game.challenge = game.Challenge.NORMAL
+	game.high_contrast = true
+	sho = await _make_boss("res://scenes/enemies/bosses/sho.gd", Vector2(1000, 360))
+	sho.card = 0
+	before = _shot_ids()
+	sho.on_beat(launch)
+	check(_new_enemy_shots(before).all(func(x): return x.dumbbell != null and x.sprite.texture == EnemyShot.TEXTURES[EnemyShot.Kind.RICE]), "H2: in high contrast the plates are plain bright bullets")
+	game.high_contrast = false
+	await _clear_world()
+
+	game.hint.disconnect(on_hint)
+	if not saved_tip:
+		game.tips_seen.erase("dumbbells")
+	conductor.time_override = -1.0
+	conductor.offset_ms = saved_offset
+	game.assist = saved_assist
+	game.challenge = saved_challenge
+	cat.is_invulnerable = false
+	await _clear_world()
+
+
 func _signature_pattern_tests():
 	await _start_main()
 	await _clear_world()
@@ -5535,14 +5711,14 @@ func _signature_pattern_tests():
 	var report = []
 	for assist in [0, 1]:
 		game.assist = assist
-		for boss in [["dj_squeak", "boss6"], ["frostbite", "boss7"], ["big_cheese", "boss5"]]:
-			for card in 3:
+		for boss in [["dj_squeak", "boss6"], ["frostbite", "boss7"], ["big_cheese", "boss5"], ["sho", "boss4"], ["sho_max", "boss8"]]:
+			for card in SIGNATURE_COUNTS[assist][boss[0]].size():
 				var c = await _count_card_shots("res://scenes/enemies/bosses/%s.gd" % boss[0], card, boss[1], 4, 16)
 				var got = [c[EnemyShot.Kind.CANDY], c[EnemyShot.Kind.RICE], c[EnemyShot.Kind.ORB]]
 				if got != SIGNATURE_COUNTS[assist].get(boss[0], [[], [], []])[card]:
 					same = false
 					report.append("a%d %s c%d %s" % [assist, boss[0], card, str(got)])
-	check(same, "H2: DJ Squeak, Frostbite and The Big Cheese fire the same bullets per card and kind as before (%s)" % ", ".join(report))
+	check(same, "H2: DJ Squeak, Frostbite, The Big Cheese and both Shos fire the same bullets per card and kind as before (%s)" % ", ".join(report))
 
 	# DJ Squeak's notes: the octave each pitch jumps to, never while assisted, not for other bosses
 	var boss_script = load("res://scenes/enemies/bosses/boss.gd")

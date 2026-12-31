@@ -675,14 +675,62 @@ func freeze_ring(count: int, speed: float, then_speed: float, kind: int = EnemyS
 # so it blooms into `petals` petals as it expands.
 func rose(count: int, speed: float, petals: int, offset: float = 0.0, kind: int = EnemyShot.Kind.RICE):
 	var outer = _tag("rose")
-	count = dense(count)
-	if Game.assist >= 1:
-		count = max(count - 6, 8)
+	count = rose_count(count)
 	for i in count:
 		var a = offset + TAU * i / count
-		var k = 0.45 + 0.55 * absf(cos(petals * a / 2.0))
-		fire_shot(Vector2.from_angle(a), speed * k, kind)
+		fire_shot(Vector2.from_angle(a), speed * _petal(petals, a), kind)
 	shot_tag = outer
+
+
+# Bullets in a rose for this challenge and assist (also Sho's dumbbells).
+static func rose_count(count: int) -> int:
+	count = dense(count)
+	if Game.assist >= 1:
+		count = maxi(count - 6, 8)
+	return count
+
+
+# The share of a rose's speed that a bullet at angle `a` flies with.
+static func _petal(petals: int, a: float) -> float:
+	return 0.45 + 0.55 * absf(cos(petals * a / 2.0))
+
+
+# DUMBBELLS (backlog H2, Sho's signature): rose()'s bullets, two neighbours at a time joined into a
+# dumbbell (dumbbell.gd) that flies between their two directions at their mean speed, its plates
+# `reach` px from the middle. An odd bullet left over flies as in the rose.
+func dumbbells(count: int, speed: float, petals: int, offset: float, kind: int, reach: float) -> void:
+	var outer = _tag("dumbbells")
+	count = rose_count(count)
+	for i in range(0, count, 2):
+		var a = offset + TAU * i / count
+		if i + 1 >= count:
+			fire_shot(Vector2.from_angle(a), speed * _petal(petals, a), kind)
+			break
+		var b = offset + TAU * (i + 1) / count
+		var out = Vector2.from_angle((a + b) / 2.0)
+		var mean = speed * (_petal(petals, a) + _petal(petals, b)) / 2.0
+		var plates = [fire_shot(out, mean, kind), fire_shot(out, mean, kind)]
+		Dumbbell.join(plates[0], plates[1], plates[0].position, plates[0].velocity, reach, mirror)
+	shot_tag = outer
+
+
+# Once ever, in the bar before the first dumbbells (or with them, if there is no such bar).
+const DUMBBELL_HINT = "DODGE THE DUMBBELLS!  they flip over on every beat - stay out of the circles"
+
+func hint_dumbbells(bar: int) -> void:
+	if (signature_bar(bar) or signature_bar(bar + 1)) and not Game.tutorial_mode and Game.first_time("dumbbells"):
+		Game.hint.emit(DUMBBELL_HINT)
+
+
+# The bars a boss plays its signature pattern in (backlog H2: it builds with the song). Not in the
+# calm bars (intro, bridge), and in the first A section only on even bars.
+const FIRST_A = Vector2i(4, 12)   # [first, end) loop bars (EnemyShot.HOP_BEAT4_BARS)
+
+static func signature_bar(bar: int) -> bool:
+	if PlanetTwists.calm_bar(bar):
+		return false
+	var loop_bar = bar % MusicPatterns.BARS
+	return bar % 2 == 0 or loop_bar < FIRST_A.x or loop_bar >= FIRST_A.y
 
 
 # CURTAIN ("rain"): bullets drop from the top edge across the screen in columns, with a
