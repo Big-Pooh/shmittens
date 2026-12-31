@@ -294,7 +294,7 @@ func _map() -> void:
 		button("side", Rect2(170, 20, 170, 56), "SIDE B" if game.side_b else "SIDE A", GOLD if game.side_b else MINT, 24)
 	if DuelSave.data.flops.max() > 0:
 		medal(Vector2(868, 50), 15.0, DuelSave.medals() > 0)
-		words("%d / %d" % [DuelSave.medals(), 8 if DuelSave.data.ended else 7], Vector2(924, 48), 24, Color.WHITE)   # planet 1 only has a call on SIDE B
+		words("%d / 8" % DuelSave.medals(), Vector2(924, 48), 24, Color.WHITE)
 	for i in 7:
 		var on = i < DuelSave.data.unlocked
 		draw_dashed_line(node_at(i), node_at(i + 1), Color(GOLD if on else Color.WHITE, 0.8 if on else 0.25), 5.0, 14.0)
@@ -311,7 +311,7 @@ func _map() -> void:
 			var boss_art = art(w.boss.art)
 			pic(boss_art, p + Vector2(0, sin(clock * 3.0 + i) * 3.0 if chosen else 0.0), r * 1.5 / maxf(boss_art.get_width(), boss_art.get_height()))
 			stars(p + Vector2(0, r + 20.0), got[i], 11.0, 24.0)
-			if DuelSave.data.flops[i] > (0 if i > 0 or game.side_b else 1):
+			if DuelSave.data.flops[i] > 0:
 				medal(p + Vector2(0.8, -0.62) * r, 17.0, DuelSave.data.flops[i] > 1)
 			buttons.append(["planet%d" % i, Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0)])
 		else:
@@ -320,7 +320,7 @@ func _map() -> void:
 	panel(Rect2(130, 548, 1020, 146), INK, GOLD, 4, 24)
 	fit("%d. %s" % [game.planet + 1, w.name], Vector2(400, 586), 36, 480.0, GOLD)
 	fit("%s   vs. %s" % ["NEW TUNES" if game.side_b else w.twist, w.boss.name], Vector2(400, 626), 23, 500.0, Color.WHITE, 6)
-	if DuelSave.data.flops[game.planet] == 1 and (game.planet > 0 or game.side_b) and (best == 0 or fmod(clock, 6.0) < 3.5):   # takes turns with the best score
+	if DuelSave.data.flops[game.planet] == 1 and "trip_" + w.boss.trip in DuelSave.data.told and (best == 0 or fmod(clock, 6.0) < 3.5):   # takes turns with the best score
 		medal(Vector2(176, 668), 14.0, false)
 		fit("Trip him TWICE in the dark: win a medal!", Vector2(420, 664), 23, 456.0, LILAC, 5)
 	else:
@@ -669,9 +669,14 @@ func _track(f) -> void:
 					star(p, r * 1.35 * stamp, GOLD, 0.1)
 				else:
 					draw_arc(p, r, 0, TAU, 32, GOLD if f._trips(note) else PINK, 5.0)
+			"gap":
+				hole(p, r, GOLD)
 			"trip":
 				draw_circle(p, r * 1.7 * stamp, Color(GOLD, 0.3))
-				star(p, r * 1.5 * stamp, GOLD, (beat - note.at) * 3.0)
+				if note.has("gap"):   # not a star: nobody tapped here
+					hole(p, r * 1.3 * stamp, GOLD)
+				else:
+					star(p, r * 1.5 * stamp, GOLD, (beat - note.at) * 3.0)
 			"sung":
 				if blind:
 					continue
@@ -749,7 +754,8 @@ func _track(f) -> void:
 	elif f.mode == "call" and not f.showing:
 		text = {"theirs": "THE BOSS COPIES - DODGE", "ready": "YOU GO FIRST - GET READY", "mine": "TRIP HIM IN THE DARK!" if f.dark and f.level > 0 else DuelWorlds.TRIPS[f.world.boss.trip].short}[f.turn]
 		if f.dark and f.hinted and f.turn == "ready":   # a last reminder, then it is up to you (not on CHILL)
-			text = DuelWorlds.TRIPS[f.world.boss.trip].short
+			var way = DuelWorlds.TRIPS[f.world.boss.trip]
+			text = way.get("dark", way.short).to_upper()
 	elif f.own_turn:
 		text = {"theirs": "YOUR OWN TUNE - DODGE", "ready": "YOUR OWN TUNE - GET READY", "mine": "YOUR OWN TUNE - PLAY IT!"}[f.turn]
 	elif blind:
@@ -766,7 +772,8 @@ func _track(f) -> void:
 
 
 # CALL THE TUNE: the empty spots (white on the beat, small and gold between) and the notes left. The
-# circles where the boss would trip light up. Before that he shows one way to do it, and it stays as a ghost.
+# circles where the boss would trip light up; where he trips over an empty beat there is a hole instead: don't
+# tap that one. Before that he shows one way to do it, and it stays as a ghost.
 func _call_track(f, mine: bool, x0: float, span: float, y: float) -> void:
 	if not mine:
 		return
@@ -777,7 +784,12 @@ func _call_track(f, mine: bool, x0: float, span: float, y: float) -> void:
 	if rule in ["loops", "mirror"]:   # two halves
 		var mid = x0 + span * 3.5 / 8.0
 		draw_line(Vector2(mid, y - 34), Vector2(mid, y + 34), Color(ICE, 0.9), 4.0)
-	for k in 8:
+	var gaps = DuelWorlds.gaps(rule)
+	if gaps:   # the holes in his example, then the ones the cat has made; they stay when the notes are used up
+		_gap_track(f, demo, now, x0, span, y)
+		_notes_left(f)
+		return
+	for k in range(0, 8, DuelWorlds.TRIPS[rule].get("step", 1)):
 		var p = Vector2(x0 + span * k / 8.0, y)
 		if f.notes.any(func(x): return x.b == k * 0.5):
 			continue
@@ -797,11 +809,47 @@ func _call_track(f, mine: bool, x0: float, span: float, y: float) -> void:
 			draw_circle(p, r * 0.72, Color(PINK, 0.85))
 		if rule == "claps" and k % 2 == 0:
 			words(str(k / 2 + 1), p, 26, Color.WHITE, 6)
+	_notes_left(f)
+
+
+# Tanky: circles on the beat only. In his example he falls into the holes; in the count-in they say what to do.
+func _gap_track(f, demo: Array, now: float, x0: float, span: float, y: float) -> void:
+	var rule = f.world.boss.trip
+	var holes = DuelWorlds.stumbles(rule, demo)
+	for k in range(0, 8, DuelWorlds.TRIPS[rule].step):
+		var p = Vector2(x0 + span * k / 8.0, y)
+		if f.notes.any(func(x): return x.b == k * 0.5):
+			continue
+		if f.showing and k in holes and now >= k:
+			hole(p, 31.0, LILAC)
+			words("OOF!", Vector2(p.x, 568), 26, LILAC, 7)
+		elif not f.showing and (k in holes or (demo.is_empty() and not f.dark and f.trap(k))):
+			hole(p, 37.0, LILAC)   # lilac, not mint: mint circles are the ones to tap
+			words("SKIP", p, 26, LILAC, 7)
+		else:
+			draw_arc(p, 25.0, 0, TAU, 32, Color(1, 1, 1, 0.85), 4.0)
+			if f.showing and k in demo and now >= k:
+				draw_circle(p, 18.0, Color(PINK, 0.85))
+			elif not f.showing and k in demo:
+				words("TAP", p, 26, Color.WHITE, 7)
+
+
+func _notes_left(f) -> void:
 	if f.showing:
 		return
-	for i in f.CALL_NOTES:
+	if f.turn == "mine" and not f.dark and DuelWorlds.gaps(f.world.boss.trip) and DuelWorlds.stumbles(f.world.boss.trip, f._eighths()).size() >= 2:
+		words("GOT HIM! NOW WAIT!", Vector2(640, 538), 26, GOLD, 6)   # one more note would fill a hole
+		return
+	for i in f.call_most():
 		star(Vector2(660 + i * 38, 536), 17.0, GOLD if i < f.call_left else Color(1, 1, 1, 0.2))
 	words("NOTES LEFT" if f.call_left > 0 else "THAT'S ALL!", Vector2(555, 538), 26, Color.WHITE, 6)
+
+
+# Nothing to stand on: black, with a broken rim.
+func hole(p: Vector2, r: float, rim: Color) -> void:
+	draw_circle(p, r, Color(0.02, 0.0, 0.04))
+	for k in 6:
+		draw_arc(p, r, TAU * k / 6.0, TAU * (k + 0.55) / 6.0, 8, rim, 5.0)
 
 
 func _trace(f) -> void:

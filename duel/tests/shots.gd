@@ -31,7 +31,7 @@ func _go():
 			g.better = job[5] == 3
 			g.result = {"won": true, "planet": 7, "kind": "planet", "score": 28498, "accuracy": job[1], "stats": {"perfect_turns": 11, "best_combo": 48, "memory": 16, "extra": 12 if job[1] < 0.9 else 0, "tunes": job[3], "dodged": job[2]}, "stars": job[5], "kos": job[4], "at_boss": true, "side_b": false, "encore": true, "powers": []}
 			g.show_screen("results"); await wait(200); await snap("results_star_" + job[0])
-		g.planet = 2; g._to_map(); await wait(10); await snap("map_lights")
+		g.planet = 2; S.data.told = ["trip_claps"]; g._to_map(); await wait(10); await snap("map_lights")
 	if "fights" in what:
 		for job in [[0, 0, 0], [4, 1, 0]]:   # planet, boss?
 			g.planet = job[0]; g.bot = {"sd": 0.02, "miss": 0.1, "dodge": 1.0, "seed": 4}
@@ -53,9 +53,9 @@ func _go():
 				if done.get("_" + key, 0) < (25 if key != "held" else 12): done["_" + key] = done.get("_" + key, 0) + 1; continue
 				done[key] = true; await snap("p%d_%s" % [job[0] + 1, key])
 	if OS.get_environment("LEVEL") != "": S.data.level = int(OS.get_environment("LEVEL"))
-	if "call" in what:   # CALL THE TUNE, every boss's weak spot; PLANET=2-8 for one of them, DARK=1 with the lights out (2: he has the medal), LEVEL=0-2
-		for p in ([int(OS.get_environment("PLANET")) - 1] if OS.get_environment("PLANET") != "" else range(1, 8)):
-			g.planet = p; S.data.called = p != 1; S.data.flops[p] = int(OS.get_environment("DARK")); S.data.told = ["trip_" + load("res://duel/worlds.gd").LIST[p].boss.trip] if S.data.flops[p] > 0 else []; g.bot = {"sd": 0.02, "miss": 0.0, "dodge": 1.0, "seed": 4, "call": 5}
+	if "call" in what:   # CALL THE TUNE, every boss's weak spot; PLANET=1-8 for one of them, DARK=1 with the lights out (2: he has the medal), LEVEL=0-2
+		for p in ([int(OS.get_environment("PLANET")) - 1] if OS.get_environment("PLANET") != "" else range(8)):
+			g.planet = p; S.data.called = p > 0; S.data.flops[p] = int(OS.get_environment("DARK")); S.data.told = ["trip_" + load("res://duel/worlds.gd").LIST[p].boss.trip] if S.data.flops[p] > 0 else []; g.bot = {"sd": 0.02, "miss": 0.0, "dodge": 1.0, "seed": 4, "call": 5}
 			g.fight("planet", {"powers": []})
 			for f in 60 * 130:
 				await physics_frame
