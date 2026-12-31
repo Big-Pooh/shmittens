@@ -65,7 +65,7 @@ func _on_bar(_n: int):
 
 # Returns how many mice the slash hit.
 func saber_slash() -> int:
-	var aim = Game.aim_override if Game.aim_override != null else get_global_mouse_position()
+	var aim = aim_now()
 	var facing = (aim - global_position).angle()
 	var hits = 0
 	for e in get_tree().get_nodes_in_group("enemies"):
@@ -121,7 +121,7 @@ func _unhandled_input(event):
 # The off-beat 8th notes (the on-beat ones come from the Conductor's beat signal).
 func _process(delta):
 	if not Game.drawing:
-		_aim_point = Game.aim_override if Game.aim_override != null else get_global_mouse_position()
+		_aim_point = aim_now()
 	if not saber_fx.is_empty():
 		saber_fx.time -= delta
 		queue_redraw()
@@ -188,7 +188,7 @@ func _throw_big_one():
 	if beat_index % Conductor.BEATS_PER_BAR != 0 or beat_index == _big_one_beat:
 		return
 	_big_one_beat = beat_index
-	var aim = Game.aim_override if Game.aim_override != null else get_global_mouse_position()
+	var aim = aim_now()
 	get_tree().current_scene.add_child(YarnBall.create(global_position, aim - global_position))
 
 
@@ -226,28 +226,58 @@ func _leave_shadow(judgement: int) -> void:
 func shadow_volley(shadow: ShadowCat, at: Vector2) -> void:
 	var direction: Vector2 = _aim_point - at if Game.drawing and _aim_point.distance_to(at) >= 1.0 else _aim_from(at)
 	var shots: Array[PlayerShot] = _volley(at, direction, shadow.weapon, shadow.gun_level, shadow.damage, -1, shadow.judgement == Conductor.Judgement.PERFECT)
-	_crossfire.add(shadow.tap + 1, shots, shadow.judgement)
+	_crossfire.add_echo(shadow.tap + 1, shots, shadow.judgement)
 	for shot in shots:
 		shot.echo_of = shadow.judgement
 		shot.tap = shadow.tap
 		get_tree().current_scene.add_child(shot)
 	_shadows_fired += 1
 	if _shadows_fired >= Crossfire.HINT_AFTER:
-		Crossfire.teach()
+		Crossfire.teach("crossfire")
+	if _shadows_fired >= 3 * Crossfire.HINT_AFTER and not Game.tips_seen.has("crossfire_done"):
+		Crossfire.teach("crossfire_again")
 	Sfx.play(SOUNDS[shadow.weapon], -16.0)
 
 
-# A tap now and the shadow standing there would meet at the crosshair from two sides.
-func crossing(shadow_at: Vector2) -> bool:
-	return not player.is_mech() and player.can_shoot() and Crossfire.two_sides(global_position, shadow_at, aim_point())
+# Where a tap on the beat and this shadow's shot would meet in a mouse from two sides; INF: nowhere.
+func crossing(shadow: ShadowCat) -> Vector2:
+	if Game.cat_data().cross <= 0.0 or player.is_mech() or not player.can_shoot():
+		return Vector2.INF
+	var shadow_at: Vector2 = shadow.global_position + position
+	var mouse: EnemyBase = _mouse_for(global_position, Game.weapon)
+	if mouse == null or mouse != _mouse_for(shadow_at, shadow.weapon) or not Crossfire.two_sides(global_position, shadow_at, mouse.global_position):
+		return Vector2.INF
+	return mouse.global_position
 
 
-func aim_point() -> Vector2:
+# The mouse that a shot from here goes for: a fish the nearest one, the others the one at the crosshair.
+const AT_CROSSHAIR = 60.0        # px
+const AT_CROSSHAIR_BOSS = 110.0
+
+func _mouse_for(from: Vector2, weapon: int) -> EnemyBase:
+	var fish: bool = weapon == Game.Weapon.FISH
+	var to: Vector2 = from if fish else aim_now()
+	var best: EnemyBase = null
+	var best_d: float = INF
+	for enemy in get_tree().get_nodes_in_group("enemies"):
+		if enemy.is_dead or enemy is Visitor or enemy is InterludeTarget:
+			continue
+		var d: float = enemy.global_position.distance_to(to)
+		var reach: float = PlayerShot.FISH_SEEK_RANGE if fish else (AT_CROSSHAIR_BOSS if enemy is Boss else AT_CROSSHAIR)
+		if weapon == Game.Weapon.SPREAD and enemy.global_position.distance_to(from) > PlayerShot.BOLT_RANGE:
+			continue
+		if d < best_d and d <= reach:
+			best_d = d
+			best = enemy
+	return best
+
+
+func aim_now() -> Vector2:
 	return Game.aim_override if Game.aim_override != null else get_global_mouse_position()
 
 
 func _aim_from(at: Vector2) -> Vector2:
-	var aim: Vector2 = aim_point()
+	var aim: Vector2 = aim_now()
 	return aim - at if aim.distance_to(at) >= 1.0 else Vector2.RIGHT
 
 
@@ -272,7 +302,7 @@ func fire(damage: float = CLICK_DAMAGE, judgement: int = -1):
 	if Game.cat_data().cross > 0.0 and judgement > Conductor.Judgement.MISS:
 		# (SPREAD: one pellet's worth. Up close its many pellets are strong enough.)
 		var whole: float = shots[0].damage * (1 if Game.weapon == Game.Weapon.SPREAD else shots.size())
-		_crossfire.add(shots[0].tap, shots, judgement, whole * Game.cat_data().cross)
+		_crossfire.add_tap(shots[0].tap, shots, judgement, whole * Game.cat_data().cross)
 	for shot in shots:
 		scene.add_child(shot)
 	Sfx.play(SOUNDS[Game.weapon], -4.0 if judgement == Conductor.Judgement.PERFECT else -8.0)

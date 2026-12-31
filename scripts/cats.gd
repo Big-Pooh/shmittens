@@ -16,8 +16,9 @@ const DEFAULT = "shmitten"
 const ALL = {
 	"shmitten": {"name": "SHMITTEN", "called": "Shmitten", "text": "The superhero.\nStrong shots, on the beat or off it.",
 		"sheet": "res://Art/Popo-AnimationSheet.png", "tap": 1.0, "echo": 0.0, "cross": 0.0, "unlock": 0},
-	# 0.65 + 0.5: 15% ahead of Shmitten when every shot is an on-beat tap, 35% behind with held fire only
-	"echo": {"name": "ECHO", "called": "Echo", "text": "Tap ON THE BEAT: her shadow stays and shoots at your cursor one beat later. Her own shots are weaker.\nFly between taps to hit a mouse from two sides: CROSSFIRE!",
+	# 0.65 + 0.5: 15% ahead of Shmitten when every shot is an on-beat tap, 35% behind with held fire only.
+	# A crossfire on every beat would make it 41% (bots manage one in four or five: about 7% more)
+	"echo": {"name": "ECHO", "called": "Echo", "text": "Tap ON THE BEAT: one beat later her shadow shoots too. Her own shots are weaker.\nFly between taps for a CROSSFIRE!",
 		"sheet": "res://Art/Generated/cat_echo.png", "tap": 0.65, "echo": 0.5, "cross": 0.4,
 		"unlock": 2, "news": "Pick her on the title screen"},
 }

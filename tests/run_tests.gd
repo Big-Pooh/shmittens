@@ -9680,6 +9680,7 @@ func _crossfire_tests():
 	var Mark = load("res://scenes/player/cross_mark.gd")
 	var gun = cat.get_node("Gun")
 	var spb: float = conductor.seconds_per_beat
+	conductor.set_process(false)   # after a hitch it catches up on old 8th notes, and a mark would go off early
 	var shots = func(): return main.get_children().filter(func(n): return is_instance_of(n, PlayerShot) and not n.is_queued_for_deletion())
 	var marks = func(): return get_nodes_in_group("cross_marks").filter(func(n): return not n.is_queued_for_deletion())
 	var mouse_at = func(at: Vector2, hp: float, scene := "grunt"):
@@ -9744,7 +9745,7 @@ func _crossfire_tests():
 	flown[0][0]._on_area_entered(near)
 	await frames(1)
 	check(marks.call().size() == 1 and marks.call()[0].mouse == mouse, "14b: both on one mouse, from two sides: a cross on it, once a beat")
-	check(hints.size() == 1 and hints[0].contains("TWO SIDES"), "14b: the first one is explained")
+	check(hints.size() == 1 and hints[0].contains("CROSSFIRE"), "14b: the first one is explained")
 	var mark = marks.call()[0]
 	check(is_equal_approx(mark.damage, whole * load("res://scripts/cats.gd").ALL.echo.cross), "14b: it is worth a share of her tap (%s)" % mark.damage)
 	mouse.position += Vector2(30, 0)
@@ -9849,10 +9850,29 @@ func _crossfire_tests():
 	tank.armor = 3.0
 	tank.stunned_beats = 0
 	var none = Array([], TYPE_OBJECT, "Area2D", PlayerShot)
-	gun._crossfire.add(80, none, J.PERFECT)
-	gun._crossfire.add(80, none, J.GOOD, 1.0)
-	check(gun._crossfire.volleys[80].judgement == J.GOOD, "14b: a crossfire is as good as the worse of the two taps")
-	gun._crossfire.add(80 + Rules.KEEP_BEATS + 1, none, J.GOOD)
+	var rules = Rules.new()
+	var spy = PlayerShot.create(up, Vector2.RIGHT)
+	main.add_child(spy)
+	for case in [[80, J.PERFECT, [J.GOOD], J.GOOD], [81, J.GOOD, [J.PERFECT], J.GOOD], [82, J.PERFECT, [J.PERFECT, J.GOOD], J.PERFECT]]:
+		rules.add_echo(case[0], none, case[1])
+		for judged in case[2]:
+			rules.add_tap(case[0], none, judged, 1.0)
+		spy.cross_beat = case[0]
+		rules._cross(rules.volleys[case[0]], spy, spot, up, down)
+		await frames(1)
+		check(marks.call()[-1].judgement == case[3], "14b: a crossfire is as good as the worse of the two taps, and a second tap on the beat spoils nothing (%d)" % case[0])
+	check(rules.in_a_row == 3, "14b: three in a row")
+	for case in [[84, 1], [83, 1], [85, 2]]:
+		rules.add_tap(case[0], none, J.GOOD, 1.0)
+		spy.cross_beat = case[0]
+		rules._cross(rules.volleys[case[0]], spy, spot, up, down)
+		check(rules.in_a_row == case[1], "14b: a slow fish that lands late breaks no row (%d)" % case[0])
+	spy.free()
+	await frames(1)
+	for m in marks.call():
+		m.free()
+	gun._crossfire.add_tap(80, none, J.GOOD, 1.0)
+	gun._crossfire.add_tap(80 + Rules.KEEP_BEATS + 1, none, J.GOOD, 1.0)
 	check(not gun._crossfire.volleys.has(80), "14b: old volleys are forgotten")
 	var health: float = tank.health
 	for judged in [J.GOOD, J.PERFECT]:
@@ -9886,12 +9906,19 @@ func _crossfire_tests():
 	game.tips_seen.erase("crossfire")
 	gun._shadows_fired = 0
 	cat.position = up
-	for i in Rules.HINT_AFTER:
-		check(hints.is_empty(), "14b: not yet a word about crossfire (%d)" % i)
+	game.tips_seen.erase("crossfire_again")
+	game.tips_seen.erase("crossfire_done")
+	for i in 4 * Rules.HINT_AFTER:
 		conductor.time_override = (100 + i) * spb
 		gun.click()
 		gun._shadow._on_beat(101 + i)
-	check(hints.size() == 1 and hints[0].contains("CROSSFIRE"), "14b: twelve shadows without one: a hint")
+		for n in shots.call() + get_nodes_in_group("shadows"):
+			n.free()
+		var expected: int = 0 if i + 1 < Rules.HINT_AFTER else (1 if i + 1 < 3 * Rules.HINT_AFTER else 2)
+		if hints.size() != expected:
+			check(false, "14b: %d hints after %d shadows" % [hints.size(), i + 1])
+			break
+	check(hints.size() == 2 and hints[0].contains("CROSSFIRE"), "14b: a hint after a while without a crossfire, and once more")
 
 	# --- what the shadow shows before it fires
 	clear.call()
@@ -9900,11 +9927,67 @@ func _crossfire_tests():
 	conductor.time_override = 120 * spb
 	gun.click()
 	var waiting = gun._shadow
-	check(not gun.crossing(waiting.global_position + gun.position), "14b: next to her shadow nothing will cross")
 	cat.position = down
-	check(gun.crossing(waiting.global_position + gun.position), "14b: ...from the other side it will")
+	check(gun.crossing(waiting) == Vector2.INF, "14b: no cross over empty space")
+	mouse = mouse_at.call(spot + Vector2(20, 0), 1000.0)
+	check(gun.crossing(waiting) == mouse.position, "14b: a cross on the mouse at the crosshair")
+	cat.position = up
+	check(gun.crossing(waiting) == Vector2.INF, "14b: ...not next to her shadow")
+	cat.position = down
+	game.aim_override = spot + Vector2(0, -200)
+	check(gun.crossing(waiting) == Vector2.INF, "14b: ...nor when she aims past it")
+	game.set_weapon(game.Weapon.FISH)
+	waiting.weapon = game.Weapon.FISH
+	check(gun.crossing(waiting) == mouse.position, "14b: fish find it by themselves")
+	near = mouse_at.call(Vector2(500, 560), 1000.0)
+	far = mouse_at.call(Vector2(500, 160), 1000.0)
+	check(gun.crossing(waiting) == Vector2.INF, "14b: ...but not when each side has a mouse of its own nearer")
+	near.free()
+	far.free()
+	game.aim_override = Vector2(1200, 360)
+	mouse.position = game.aim_override
+	game.set_weapon(game.Weapon.SPREAD)
+	waiting.weapon = game.Weapon.SPREAD
+	check(gun.crossing(waiting) == Vector2.INF, "14b: SPREAD doesn't reach that far")
+	game.set_weapon(game.Weapon.LASER)
+	waiting.weapon = game.Weapon.LASER
+	check(gun.crossing(waiting) == mouse.position, "14b: ...LASER does")
+	conductor.playing = true
+	waiting._process(0.0)
+	check(waiting.meets == mouse.position, "14b: the shadow shows it")
+	game.drawing = true
+	waiting._process(0.0)
+	game.drawing = false
+	conductor.playing = false
+	check(waiting.meets == Vector2.INF, "14b: ...not while a spell is drawn")
+
+	# --- every weapon again, with shots that really fly; visitors stay out of it
+	game.gun_level = 5   # (seven pellets: one flies straight)
+	for w in [game.Weapon.FISH, game.Weapon.SPREAD, game.Weapon.LASER]:
+		for hp in [1000.0, 0.1]:
+			clear.call()
+			game.set_weapon(w)
+			game.aim_override = Vector2(700, 360)
+			mouse = mouse_at.call(game.aim_override, hp)
+			await frames(2)
+			pair.call(up, down, 130)
+			for i in 90:
+				await frames(1)
+				if not marks.call().is_empty():
+					break
+			if hp > 1.0 or w == game.Weapon.LASER:   # (a fish or pellet may turn away or miss the spot of a popped one)
+				check(marks.call().size() == 1, "14b: weapon %d crosses in flight (health %s)" % [w, hp])
+	clear.call()
+	game.set_weapon(game.Weapon.LASER)
+	var courier = await _courier_here()
+	last = Mark.create(courier.position, up, down, 2.0, J.PERFECT)
+	main.add_child(last)
+	conductor.eighth.emit(9)
+	check(last.gone_off and courier.cargo.size() == 5 and not courier.is_dead, "14b: the cross leaves the courier alone")
+	courier.free()
 	game.hint.disconnect(on_hint)
 	clear.call()
+	conductor.set_process(true)
 
 
 # Backlog 14: the playable cats, and ECHO's shadow.
@@ -9953,6 +10036,11 @@ func _cat_tests():
 	check(picker.what.text.contains("NEW CAT"), "14: the title points to the new cat")
 	picker.get_node("PreviousCat").pressed.emit()
 	check(game.cat == "echo" and current_scene.cat.texture == CatsScript.sheet("echo") and current_scene.cat.modulate == Color.WHITE and picker.who.text == "ECHO", "14: an arrow picks her")
+	for id in CatsScript.ALL:
+		picker.show_cat(id)
+		await frames(2)
+		check(picker.what.get_global_rect().end.y <= current_scene.start.get_global_rect().position.y, "14: the text about %s ends above the menu (%s)" % [id, picker.what.get_global_rect().end.y])
+	picker.show_cat("echo")
 	picker.get_node("NextCat").pressed.emit()
 	check(game.cat == "shmitten" and not picker.what.text.contains("NEW CAT"), "14: ...and Shmitten is back; no longer new")
 	var release = InputEventMouseButton.new()

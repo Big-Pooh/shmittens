@@ -54,12 +54,12 @@ func _on_eighth(_n: int):
 	for enemy in get_tree().get_nodes_in_group("enemies"):
 		if enemy.is_dead or enemy is Visitor or enemy is InterludeTarget:
 			continue
-		if enemy == mouse or enemy.global_position.distance_to(global_position) <= RADIUS:
+		if enemy.global_position.distance_to(global_position) <= RADIUS:
 			if enemy is Boss:
 				enemy.take_echo(damage, judgement)
 			else:
-				enemy.take_damage(damage)   # (around plates, as an echo)
-	Sfx.play_in_key("chain_%d" % mini(in_a_row, NOTES), -12.0)
+				enemy.take_damage(damage)   # (around plates, as an echo; what it pops pays cheese as held fire does)
+	Sfx.play_in_key("chain_%d" % mini(in_a_row, NOTES), -8.0)
 	_popup()
 	queue_redraw()
 
@@ -89,7 +89,7 @@ func _popup():
 	label.position = (global_position + Vector2(-60, -74)).clamp(Vector2(10, 60), Vector2(1100, 640))
 	label.z_index = 45
 	get_tree().current_scene.add_child(label)
-	var tween = label.create_tween()
+	var tween = label.create_tween().set_ignore_time_scale()
 	tween.tween_property(label, "position:y", label.position.y - 24, 0.45)
 	tween.parallel().tween_property(label, "modulate:a", 0.0, 0.45).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	tween.tween_callback(label.queue_free)

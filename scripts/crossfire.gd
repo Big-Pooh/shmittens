@@ -14,13 +14,30 @@ class_name Crossfire
 
 const ANGLE = 0.3       # radians: 17 degrees
 const APART = 100.0     # px
-const HINT = "Fly up or down between taps: you and your shadow hit from TWO SIDES = CROSSFIRE!"
-const HINT_AFTER = 12   # shadows, for whoever has not made one by chance
 const NEAR = 36.0       # px: about a mouse
 const KEEP_BEATS = 8    # a slow fish lands long before that
+const HINT = "Fly up or down, then TAP when an X marks a mouse: CROSSFIRE!"
+const HINT_AFTER = 24   # shadows, for whoever has not made one by chance; again after three times as many
 
-var volleys: Dictionary = {}   # beat -> {"damage", "judgement", "hit": {mouse id -> {echo? -> origin}},
-                               #          "popped": [[where, its origin, echo?]], "done"}
+
+# The two volleys that fly on one beat.
+class Volley:
+	var damage: float = 0.0     # what the cross will do
+	var tap: int = Conductor.Judgement.MISS    # her tap on this beat (the better of two)
+	var echo: int = Conductor.Judgement.MISS   # the tap that the shadow repeats
+	var tap_hits: Dictionary = {}    # mouse id -> where the shot that hurt it was fired
+	var echo_hits: Dictionary = {}
+	var popped: Array[Popped] = []
+	var done: bool = false
+
+
+class Popped:
+	var at: Vector2
+	var origin: Vector2   # of the shot
+	var by_echo: bool
+
+
+var volleys: Dictionary = {}   # beat -> Volley
 var last_beat: int = Game.NO_BEAT   # of the latest crossfire
 var in_a_row: int = 0               # crossfires on beats in a row
 
@@ -29,63 +46,78 @@ static func two_sides(a: Vector2, b: Vector2, mouse: Vector2) -> bool:
 	return a.distance_to(b) >= APART and absf((mouse - a).angle_to(mouse - b)) >= ANGLE
 
 
-# A volley that can cross flies on this beat. Her own: damage is what the cross will do, and it is only as
-# good as the worse of the two taps.
-func add(beat: int, shots: Array[PlayerShot], judgement: int, damage: float = 0.0) -> void:
+# Her own tap on this beat; damage is what a crossfire with it does.
+func add_tap(beat: int, shots: Array[PlayerShot], judgement: int, damage: float) -> void:
+	var volley: Volley = _volley(beat, shots)
+	volley.damage = maxf(volley.damage, damage)
+	volley.tap = maxi(volley.tap, judgement)
+
+
+# The shadow's shots on this beat, which repeat a tap judged like that.
+func add_echo(beat: int, shots: Array[PlayerShot], judgement: int) -> void:
+	_volley(beat, shots).echo = judgement
+
+
+func _volley(beat: int, shots: Array[PlayerShot]) -> Volley:
 	for old in volleys.keys():
 		if beat - old > KEEP_BEATS:
 			volleys.erase(old)
-	var volley: Dictionary = volleys.get_or_add(beat, {"damage": 0.0, "judgement": judgement, "hit": {}, "popped": [], "done": false})
-	volley.damage = maxf(volley.damage, damage)
-	if judgement != Conductor.Judgement.PERFECT:
-		volley.judgement = judgement
 	for shot in shots:
 		shot.crossfire = self
 		shot.cross_beat = beat
+	if not volleys.has(beat):
+		volleys[beat] = Volley.new()
+	return volleys[beat]
 
 
 # This shot has just hurt this mouse.
 func hit(shot: PlayerShot, mouse: EnemyBase) -> void:
-	var volley: Dictionary = volleys.get(shot.cross_beat, {})
-	if volley.is_empty() or volley.done:
+	var volley: Volley = volleys.get(shot.cross_beat)
+	if volley == null or volley.done:
 		return
 	var is_echo: bool = shot.echo_of >= 0
-	var from: Dictionary = volley.hit.get_or_add(mouse.get_instance_id(), {})
-	from[is_echo] = shot.origin
-	if from.has(not is_echo) and two_sides(from[true], from[false], mouse.global_position):
-		_cross(volley, shot, mouse.global_position, from[false], from[true], mouse)
+	var id: int = mouse.get_instance_id()
+	(volley.echo_hits if is_echo else volley.tap_hits)[id] = shot.origin
+	if volley.tap_hits.has(id) and volley.echo_hits.has(id) and two_sides(volley.tap_hits[id], volley.echo_hits[id], mouse.global_position):
+		_cross(volley, shot, mouse.global_position, volley.tap_hits[id], volley.echo_hits[id], mouse)
 	elif mouse.is_dead:
-		volley.popped.append([mouse.global_position, shot.origin, is_echo])
+		var popped = Popped.new()
+		popped.at = mouse.global_position
+		popped.origin = shot.origin
+		popped.by_echo = is_echo
+		volley.popped.append(popped)
 
 
 # Every physics frame of a shot that can cross: does it fly through a spot where the other side popped a mouse?
 func fly(shot: PlayerShot, step: Vector2) -> void:
-	var volley: Dictionary = volleys.get(shot.cross_beat, {})
-	if volley.is_empty() or volley.done:
+	var volley: Volley = volleys.get(shot.cross_beat)
+	if volley == null or volley.done:
 		return
 	var is_echo: bool = shot.echo_of >= 0
 	for popped in volley.popped:
-		if popped[2] == is_echo or not two_sides(popped[1], shot.origin, popped[0]):
+		if popped.by_echo == is_echo or not two_sides(popped.origin, shot.origin, popped.at):
 			continue
-		var closest: Vector2 = Geometry2D.get_closest_point_to_segment(popped[0], shot.global_position - step, shot.global_position)
-		if closest.distance_to(popped[0]) <= NEAR:
-			_cross(volley, shot, popped[0], popped[1] if is_echo else shot.origin, shot.origin if is_echo else popped[1])
+		var closest: Vector2 = Geometry2D.get_closest_point_to_segment(popped.at, shot.global_position - step, shot.global_position)
+		if closest.distance_to(popped.at) <= NEAR:
+			_cross(volley, shot, popped.at, popped.origin if is_echo else shot.origin, shot.origin if is_echo else popped.origin)
 			return
 
 
-func _cross(volley: Dictionary, shot: PlayerShot, at: Vector2, cat: Vector2, shadow: Vector2, mouse: EnemyBase = null) -> void:
+func _cross(volley: Volley, shot: PlayerShot, at: Vector2, cat: Vector2, shadow: Vector2, mouse: EnemyBase = null) -> void:
 	volley.done = true
-	in_a_row = in_a_row + 1 if shot.cross_beat == last_beat + 1 else 1
-	last_beat = shot.cross_beat
+	if shot.cross_beat > last_beat:   # (a slow fish may land after the next beat's crossfire)
+		in_a_row = in_a_row + 1 if shot.cross_beat == last_beat + 1 else 1
+		last_beat = shot.cross_beat
 	Game.track("crossfires")
-	teach()
-	var mark = CrossMark.create(at, cat, shadow, volley.damage, volley.judgement, in_a_row, mouse)
+	teach("crossfire")
+	Game.first_time("crossfire_done")
+	var mark = CrossMark.create(at, cat, shadow, volley.damage, mini(volley.tap, volley.echo), in_a_row, mouse)
 	shot.get_tree().current_scene.add_child.call_deferred(mark)   # (we are inside a physics callback)
 
 
-# Once ever: at the first crossfire, or after a while without one.
-static func teach() -> void:
-	if not Game.combo_paused() and Game.first_time("crossfire"):
+# At the first crossfire, or after a while without one (gun.gd). Each tip is shown once ever.
+static func teach(tip: String) -> void:
+	if not Game.combo_paused() and Game.first_time(tip):
 		Game.hint.emit(HINT)
 
 
