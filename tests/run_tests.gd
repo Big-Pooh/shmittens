@@ -1392,6 +1392,9 @@ func _tutorial_tests():
 	var gestures = main.get_node("GestureInput")
 	gestures.cast_skill("laser", false, Vector2.RIGHT)
 	check(tutorial.gesture_index == 0, "wrong gesture doesn't advance")
+	game.charges = 0
+	gestures.cast_skill("laser", false, Vector2.RIGHT)
+	check(tutorial.gesture_index == 0 and game.charges == game.MAX_CHARGES, "41: ...and never leaves you without charges")
 	for skill in ["shockwave", "laser", "lightning", "shield"]:
 		gestures.cast_skill(skill, false, Vector2.RIGHT)
 	check(tutorial.step == 6 and tutorial.practice_boss != null, "after the spells comes the spell-card step (a practice boss)")
@@ -10582,25 +10585,73 @@ func _pad_crosshair_tests():
 	cat.aim_with_stick(Vector2.ZERO)
 	check(crosshair.aim_position().distance_to(Vector2(950, 360)) < 1.0, "41: the crosshair doesn't shake with the world (%s)" % crosshair.aim_position())
 	main.position = Vector2.ZERO
+	cat.position = Vector2(1000, 360)
+	cat.aim_with_stick(Vector2.ZERO)
+	var still: Vector2 = crosshair.aim_position()
+	main.position = Vector2(12, -9)
+	cat.aim_with_stick(Vector2.ZERO)
+	check(crosshair.aim_position().distance_to(still) < 1.0, "41: ...nor at the edge of the screen (%s, %s)" % [still, crosshair.aim_position()])
+	main.position = Vector2.ZERO
 
-	# --- Echo's shadow shoots at the crosshair, also when the aim is outside the screen
+	# --- it doesn't hide the beat bar
+	cat.position = Vector2(640, 300)
+	cat.aim_with_stick(Vector2.DOWN)
+	await process_frame
+	await process_frame
+	check(crosshair.BEAT_BAR.has_point(crosshair.sprite.position) and crosshair.sprite.self_modulate.a < 0.5, "41: over the beat bar the crosshair is see-through")
+	game.pad_aim = false
+	check(crosshair._alpha() == 1.0, "41: ...but never the mouse's")
+	game.pad_aim = true
+
+	# --- she shoots where she did before: at the edge too, also Echo's shadow
+	cat.position = Vector2(1240, 360)
+	cat.aim_with_stick(Vector2.RIGHT)
+	check(gun._aim_from(gun.global_position).x > 0.0 and gun._aim_from(Vector2(1000, 300)).x > 400.0, "41: at the right edge the shots don't turn round")
 	cat.position = Vector2(1000, 300)
 	cat.aim_with_stick(Vector2.RIGHT)
-	gun._process(0.0)
-	check(gun._aim_point.distance_to(crosshair.aim_position()) < 1.0, "41: the shadow aims at the crosshair")
 
 	# --- the pen
 	_trigger(0.8)
-	check(gestures.drawing and gestures.points.size() == 1 and gestures.points[0].distance_to(Vector2(safe.end.x, 302)) < 3.0, "41: the pen starts at the crosshair, never outside the screen (%s)" % gestures.points)
+	check(gestures.drawing and gestures.points.size() == 1 and gestures.points[0].distance_to(Vector2(1280 - gestures.PEN_ROOM, 302)) < 3.0, "41: near an edge the pen starts far enough inside for a whole shape (%s)" % gestures.points)
 	gestures.pad_pen = Vector2(700, 200)
-	check(crosshair.aim_position() == Vector2(700, 200), "41: the crosshair is at the pen while the stick draws")
+	main.position = Vector2(12, -9)
+	check(crosshair.aim_position() == Vector2(700, 200), "41: the crosshair is at the pen while the stick draws, and steady")
+	main.position = Vector2.ZERO
 	var points: int = gestures.points.size()
 	root.push_input(move)
 	check(gestures.points.size() == points, "41: a nudged mouse doesn't tear the stroke")
 	gestures.cancel()
 	_trigger(0.0)
-	check(at_mouse.call(), "41: ...but it has the aim back afterwards")
+	cat.aim_with_stick(Vector2.ZERO)
+	check(game.pad_aim and game.aim_override == Vector2(1450, 300), "41: ...nor does it take the aim")
 	game.aim_override = null
+	cat.aim_with_stick(Vector2.ZERO)
+	check(game.aim_override == Vector2(1450, 300), "41: (an aim that got lost comes back)")
+
+	# LT with a mouse or a trackpad that aims: it draws from where the crosshair is
+	cat.position = Vector2(500, 360)
+	cat.aim_with_stick(Vector2.RIGHT)
+	_trigger(0.8)
+	check(gestures.points[0].distance_to(crosshair.aim_position()) < 1.0 and gestures.points[0].distance_to(Vector2(950, 360)) < 1.0, "41: the pen starts at the crosshair")
+	gestures.cancel()
+	_trigger(0.0)
+	game.pad_aim = false
+	game.aim_override = null
+	game.mouse_aimed = true
+	_trigger(0.8)
+	check(gestures.points[0] == gestures.get_global_mouse_position(), "41: LT and a mouse that aims: the pen starts at the mouse")
+	gestures.pad_pen = Vector2(700, 200)
+	root.push_input(move)
+	check(gestures.pad_pen == gestures.get_global_mouse_position(), "41: ...and the mouse draws")
+	gestures.cancel()
+	_trigger(0.0)
+	_right_click(Vector2(600, 300), true)
+	_trigger(0.8)
+	check(gestures.drawing and not gestures.pad_drawing, "41: LT doesn't take over what the mouse draws")
+	gestures.cancel()
+	_trigger(0.0)
+	_right_click(Vector2(600, 300), false)
+	game.mouse_aimed = false
 	cat.position = Vector2(1240, 360)
 	_trigger(0.8)
 	check(safe.grow(0.01).has_point(gestures.points[0]), "41: without an aim the pen starts on the screen too")
@@ -10626,6 +10677,11 @@ func _pad_crosshair_tests():
 	await process_frame
 	check(crosshair.sprite.self_modulate.a == 1.0, "41: ...with the mouse there is, it points at them")
 	menu.free()
+	game.pad_aim = true
+	await _start_run(5)
+	await process_frame
+	check(main.crosshair.sprite.self_modulate.a == 0.0, "41: ...nor over a trip's treat cards")
+	await _start_main()
 
 	# --- the tutorial tells how to aim
 	game.using_pad = true
@@ -10634,10 +10690,46 @@ func _pad_crosshair_tests():
 	for i in 3:
 		await process_frame
 	var tutorial = current_scene.get_node("Tutorial")
-	check("aim with  the right one" in tutorial.panel_label.text, "41: the tutorial's first step names the stick that aims")
+	var narrow = func(): return tutorial.panel_label.get_combined_minimum_size().x <= 1270.0
+	var tutorial_cat = get_first_node_in_group("player")
+	tutorial.moved = tutorial.MOVE_DISTANCE
+	await process_frame
+	check(tutorial.step == 0, "41: with a gamepad, step 1 also waits for the stick that aims")
+	tutorial_cat.aim_with_stick(Vector2.UP)
+	check("aim with the right stick" in tutorial.panel_label.text and narrow.call(), "41: the tutorial's first step names the stick that aims")
 	tutorial.step = tutorial.STEP_MICE
 	tutorial._show_step()
-	check("Aim with the right stick" in tutorial.panel_label.text, "41: ...and says it again when there is something to hit")
+	check("Aim with the right stick" in tutorial.panel_label.text and narrow.call(), "41: ...and says it again when there is something to hit (%d px)" % tutorial.panel_label.get_combined_minimum_size().x)
+	var mice: int = get_nodes_in_group("enemies").size()
+	game.using_pad = false
+	await process_frame
+	check("the mouse" in tutorial.panel_label.text and get_nodes_in_group("enemies").size() == mice, "41: ...for whichever device, without more mice")
+	tutorial.step = tutorial.STEP_GESTURES
+	for pad in [false, true]:
+		game.using_pad = pad
+		for i in 4:
+			tutorial.gesture_index = i
+			tutorial._show_step()
+			check(narrow.call(), "41: step 6's text fits on the screen (%d px)" % tutorial.panel_label.get_combined_minimum_size().x)
+	# what the outline shows can be traced from where the pen starts: for each shape, wherever she is and aims
+	var pen = current_scene.get_node("GestureInput")
+	var Guide = load("res://scenes/gestures/gesture_guide.gd")
+	var traced: int = 0
+	var outside: int = 0
+	for at in [Vector2(180, 360), Vector2(900, 100), Vector2(1200, 650)]:
+		for way in [Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+			tutorial_cat.position = at
+			tutorial_cat.aim_with_stick(way)
+			for i in 4:
+				tutorial.gesture_index = i
+				tutorial._place_outline()
+				var shape: String = tutorial.guide.focus_shape
+				var stroke = PackedVector2Array()
+				for p in Guide.points_for(shape):
+					stroke.append(tutorial.guide.focus_at + p * tutorial.guide.focus_size)
+				outside += int(Array(stroke).any(func(p): return not game.SCREEN.has_point(p)))
+				traced += int(stroke[0].distance_to(pen.pen_start()) < 1.0)
+	check(traced == 36 and outside == 0, "41: with a gamepad the outline begins where the pen does, on the screen (%d of 36, %d outside)" % [traced, outside])
 	tutorial.done = true
 	game.using_pad = keep[0]
 	game.pad_aim = keep[1]

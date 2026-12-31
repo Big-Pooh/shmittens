@@ -29,6 +29,8 @@ const GOLD = Color(1, 0.82, 0.25)
 var step = 0
 var _pad_texts = false   # the texts name the gamepad's buttons
 var moved = 0.0
+var aim_wait: float = 0.0   # step 1, gamepad: seconds since she has flown far enough
+const AIM_WAIT_MAX = 8.0
 var last_cat_position: Vector2
 var beat_clicks = 0
 var beat_misses = 0   # off-beat taps in step 2 (shows a tip)
@@ -138,7 +140,7 @@ func _show_step():
 	panel_label.add_theme_font_size_override("font_size", 22 if step == STEP_CARD else 30)
 	match step:
 		0:
-			panel_label.text = "STEP 1/7   Fly around with  %s\n(hold %s to FOCUS: slower, and shows your tiny hitbox)" % [Game.btn("W A S D", "the left stick,  aim with  the right one"), Game.btn("SHIFT", "B")]
+			panel_label.text = "STEP 1/7   %s\n(hold %s to FOCUS: slower, and shows your tiny hitbox)" % [Game.btn("Fly around with  W A S D", "Fly around with the left stick, aim with the right stick"), Game.btn("SHIFT", "B")]
 		1:
 			var needed = _beat_clicks_needed()
 			var tip = ""
@@ -154,15 +156,14 @@ func _show_step():
 			var names = []
 			for w in Game.WEAPON_NAMES.size():
 				names.append(("[%s]" if weapons_tried.has(w) else "%s") % Game.WEAPON_NAMES[w])
-			panel_label.text = "STEP 4/7   Try all three weapons: press %s\nFISH home in by themselves, the LASER hits hardest if you aim, SPREAD is a close-range blast\n%s" % [Game.btn("1, 2, 3 (or Q / E, or the mouse wheel)", "LB or RB"), "   ".join(names)]
+			panel_label.text = "STEP 4/7   Try all three weapons: press %s\nFISH home in, the LASER hits hardest if you aim, SPREAD is a close-range blast\n%s" % [Game.btn("1, 2, 3 (or Q / E, or the mouse wheel)", "LB or RB"), "   ".join(names)]
 		STEP_MICE:
-			panel_label.text = "STEP 5/7   Aim with %s and shoot the practice mice ON THE BEAT.\nOn-beat kills drop cheese, and cheese fills your SPELL CHARGES (bottom left). Pop them all!" % Game.btn("the mouse", "the right stick")
+			panel_label.text = _mice_text()
 			_spawn_practice_mice()
 		STEP_GESTURES:
 			Game.add_charge(Game.MAX_CHARGES)   # free charges for practice
-			var skill = GESTURE_ORDER[gesture_index]
-			panel_label.text = "STEP 6/7   %s (time slows down), release to cast:\n%s   (%d/%d)" % [Game.btn("HOLD RIGHT-CLICK and trace the shape", "HOLD LT and trace the shape with the right stick"), GESTURE_HINTS[skill], gesture_index + 1, GESTURE_ORDER.size()]
-			guide.show_focus(SHAPE_FOR_SKILL[skill], Vector2(640, 400), 110.0)
+			panel_label.text = _gesture_text()
+			_place_outline()
 			if get_tree().get_nodes_in_group("enemies").size() < 3:
 				_spawn_practice_mice()
 		STEP_CARD:
@@ -174,6 +175,27 @@ func _show_step():
 			_spawn_practice_boss()
 		STEP_READY:
 			panel_label.text = "YOU'RE READY!\nRelease a spell ON THE BEAT to empower it.  X = emergency CATNIP BOMB (uses all charges).\n50 on-beat hits in a row = OVERDRIVE (press %s).  Between waves: DANCE on the beat!\nNow go save the Princess!" % Game.btn("F", "Y")
+
+
+func _mice_text() -> String:
+	return "STEP 5/7   Aim with %s and shoot the practice mice ON THE BEAT.\nOn-beat kills drop cheese. Cheese fills your SPELL CHARGES (bottom left)!" % Game.btn("the mouse", "the right stick")
+
+
+func _gesture_text() -> String:
+	return "STEP 6/7   %s\n%s   (%d/%d)" % [Game.btn("HOLD RIGHT-CLICK and trace the shape (time slows down), release to cast:", "HOLD LT, trace the shape with the right stick, let go of LT to cast:"), GESTURE_HINTS[GESTURE_ORDER[gesture_index]], gesture_index + 1, GESTURE_ORDER.size()]
+
+
+# The outline to trace. A mouse can go and get it; a stick's pen starts at the crosshair, so for a gamepad the
+# outline's start dot is there, and stays put while the player draws.
+const OUTLINE = 110.0
+const OUTLINE_PAD = 90.0   # its longest side fits into GestureInput.PEN_ROOM
+
+func _place_outline():
+	var shape: String = SHAPE_FOR_SKILL[GESTURE_ORDER[gesture_index]]
+	if not Game.using_pad:
+		guide.show_focus(shape, Vector2(640, 400), OUTLINE)
+	elif not Game.drawing or guide.focus_shape != shape:
+		guide.show_focus(shape, _gestures().pen_start() - GestureGuide.points_for(shape)[0] * OUTLINE_PAD, OUTLINE_PAD)
 
 
 func _spawn_practice_mice():
@@ -197,11 +219,19 @@ func _process(delta):
 		_write_hint()
 		if step <= STEP_WEAPONS:   # (the later steps also bring mice, charges and a boss)
 			_show_step()
+		elif step == STEP_MICE:
+			panel_label.text = _mice_text()
+		elif step == STEP_GESTURES:
+			panel_label.text = _gesture_text()
+	if step == STEP_GESTURES:
+		_place_outline()
 	var cat = _cat()
 	if step == 0 and cat:
 		moved += cat.global_position.distance_to(last_cat_position)
 		last_cat_position = cat.global_position
-		if moved >= MOVE_DISTANCE:
+		# a gamepad's right stick is as new as the left one: wait until it was tried (not forever: there may be none)
+		aim_wait += delta if moved >= MOVE_DISTANCE else 0.0
+		if moved >= MOVE_DISTANCE and (not Game.using_pad or cat.stick_aimed or aim_wait >= AIM_WAIT_MAX):
 			advance()
 	elif step == STEP_MICE and (Game.charges >= 1 or get_tree().get_nodes_in_group("enemies").is_empty()):
 		# balance pass: 6 practice mice can't fill a 20-cheese charge, so clearing them earns one
@@ -282,7 +312,11 @@ func _on_beat(_n: int):
 
 
 func _on_cast(skill: String, _empowered: bool):
-	if step != STEP_GESTURES or skill != GESTURE_ORDER[gesture_index]:
+	if step != STEP_GESTURES:
+		return
+	if skill != GESTURE_ORDER[gesture_index]:
+		if Game.charges == 0:
+			Game.add_charge(Game.MAX_CHARGES)   # three wrong shapes, and nothing could be cast any more
 		return
 	gesture_index += 1
 	if gesture_index >= GESTURE_ORDER.size():

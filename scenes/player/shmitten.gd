@@ -172,6 +172,7 @@ func _process(delta):
 # GAMEPAD AIM (right stick): when a pad is connected and the stick is pushed, aim that way.
 const PAD_AIM_DISTANCE = 450.0
 var pad_direction: Vector2 = Vector2.RIGHT   # kept when the stick is let go, wherever she flies
+var stick_aimed: bool = false   # the player has found the stick (tutorial step 1)
 
 
 func _pad_aim():
@@ -190,10 +191,11 @@ func _aim_ahead():
 func aim_with_stick(v: Vector2):
 	if v.length() > 0.3:
 		Game.pad_aim = true
+		stick_aimed = true
 		if not Game.drawing:
 			pad_direction = v.normalized()
 			Game.aim_override = global_position + pad_direction * PAD_AIM_DISTANCE
-	elif Game.pad_aim and not Game.drawing and Game.aim_override != null:
+	elif Game.pad_aim and not Game.drawing:
 		Game.aim_override = global_position + pad_direction * PAD_AIM_DISTANCE
 	elif Game.using_pad and not Game.mouse_aimed and not Game.drawing and Game.aim_override == null:
 		_aim_ahead()

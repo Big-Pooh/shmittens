@@ -36,19 +36,29 @@ func _ready():
 func _process(_delta):
 	sprite.position = aim_position()
 	sprite.scale = Vector2.ONE * pulse_scale()
-	# with a gamepad nothing points at a menu's cards: their gold frame shows what is selected
-	sprite.self_modulate.a = 0.0 if Game.pad_aim and not get_tree().get_nodes_in_group(MenuFocus.GROUP).is_empty() else 1.0
+	sprite.self_modulate.a = _alpha()
+
+
+# The stick parks the crosshair in places where a mouse only passes: it must not hide the beat bar, and over
+# cards it points at nothing (the selected one stands out by itself).
+const BEAT_BAR = Rect2(410, 650, 460, 70)
+
+func _alpha() -> float:
+	if not Game.pad_aim:
+		return 1.0
+	if CardPick.open_count > 0 or not get_tree().get_nodes_in_group(MenuFocus.GROUP).is_empty():
+		return 0.0
+	return 0.35 if BEAT_BAR.has_point(sprite.position) else 1.0
 
 
 func aim_position() -> Vector2:
 	var mouse: Vector2 = get_viewport().get_mouse_position()
-	var shake: Vector2 = get_parent().position   # the world jitters, the crosshair stays steady
 	if Game.drawing:
-		return gestures.pad_pen - shake if gestures and gestures.pad_drawing else mouse
+		return gestures.pad_pen if gestures and gestures.pad_drawing else mouse
 	if Game.aim_override == null:
 		return mouse
 	var cat: Node2D = Game.player_ref if is_instance_valid(Game.player_ref) else null
-	return Game.aim_on_screen(cat.get_node("Gun").global_position if cat else Game.aim_override) - shake
+	return Game.aim_on_screen(cat.get_node("Gun").global_position if cat else Game.aim_override, get_parent().position)
 
 
 # Biggest on the beat (more on the downbeat), back to BASE_SCALE after PULSE_TIME.
