@@ -54,7 +54,11 @@ From `docs/audits/2026-12-27.md` (evidence, files and lines there), in the order
      - The first minute needs only `level1`: load the other songs in the background (designer; M).
      - World 1's music as Ogg would be smaller again, but risks the beat sync and costs CPU on the web (code reviewer).
      - On the demo's ending, let the song build up: 2 layers, then one more on each of the next bars (rhythm).
-37. `open` **Weavers snap up to 61 px on landing** (audit 13): start the wave from the slot.
+37. `done (PR #65, AUDIT_LOG phase 67)` **Weavers snap up to 61 px on landing** (audit 13; up to 70 px when measured again). The wave keeps its place in the song and grows out of the slot over two beats (`weaver.gd`, `weave_in`); weavers no longer jump when the music stops at a game over either.
+   - Follow-ups from the panel (not done; all older than the fix):
+     - While a spell is drawn everything slows down but the weavers' swing, which follows the song: they look about 3 times as fast as the rest (designer, first-time player, rhythm). Ask at the owner's playtest first.
+     - The weavers of a group count their hats one by one, so in 6 of 20 groups a mouse that landed late shoots on other beats than its group: fire by the song's own count instead (rhythm; together with item 20).
+     - Their shots come without a warning (first-time player). On planet 1 the full swing is hard to hit with an aimed shot: a smaller one there, or a hint to shoot where they are going (first-time player; measure).
 38. `open` **Code health** (audit 14): a performance test that times the frame's work itself (item 9 depends on it); unused code; one path for capturing a card; title screens still connected to `Game.hat_changed`.
 39. `open`, **after a human playtest** (balance): **boss patterns mirror every 4 bars again** (audit 11): `mirror` flips once per 32-bar loop, so most bosses never mirror. Measure it in the boss lab.
 
@@ -192,7 +196,7 @@ E. `owner-only` decisions from PR #3: click-rate limit (input change), whether c
 2. `open`, slices 1 and 2 done (PR #51 phase 58, PR #54 phase 60) **Mice that learn:** each enemy type gets a tier-2 attack from world 2 (planets 5–8), for example gunners fire 3-shot bursts on the off-beat, dashers feint once. The difficulty curve must stay within the persona targets in `docs/KPI.md`.
    - Slice 1 done: trained **gunners** (3 aimed shots one by one on the off-beats) and **dashers** (a feint behind dashed lines, then a second, solid line and the real charge) with a red headband, from planet 5's second half on; `scripts/mouse_tricks.gd`.
    - Slice 2 done: trained **shield mice** (a steel plate: a GOOD hit cracks it, a second one or a PERFECT breaks it; then no plate, and a faster march) and **splitters** (the minis aim behind a line and dash, one after the other), from planet 6's second half on.
-   - **Next slice:** the **weaver**, after item 20 (it never shoots while the player has help). Turret and bomber have no trick yet (nothing proposed).
+   - **Next slice:** the **weaver**, after item 20 (it never shoots while the player has help). The two follow-ups under item 37 about its shots belong with it. Turret and bomber have no trick yet (nothing proposed).
    - Follow-ups of slice 2 (panel, not done):
      - Once its plate is gone, a trained shield mouse is as easy or easier than a plain one for everyone but GOOD-only players (game-balance: average with LASER 4.1 → 3.9 beats to pop, FISH 13.2 → 11.8). It could drift about 12 px a beat towards the cat's row (designer; measure).
      - SPREAD ignores steel, so it needs no timing there: no x1.5 against a steel plate (game-balance; part of the "SPREAD is too strong" problem).
@@ -276,7 +280,7 @@ E. `owner-only` decisions from PR #3: click-rate limit (input change), whether c
    - The title still says the Princess is kidnapped after she is freed, and NEW GAME keeps the focus once the story is finished (first-time player).
    - QUIT on the web probably leaves a dead canvas: hide it there (designer; not checked in a browser).
    - The 3.5 s before the ending cuts the boss song in the middle of a bar: wait for bar lines. FEVER left over from the fight can end on the title and change its music layers (rhythm).
-28. `open` **A gamepad can't press menu buttons** (QA, PR of phase 47; confirmed: `ui_accept` has only Enter, Keypad Enter and Space). A pad player is stuck on the title, and can't use WISHLIST or FEEDBACK on the ending. Add button A to `ui_accept` in the menus and check that it doesn't fire the gun or press a button by accident in play.
+28. `open`, **next fix** (designer, PR of item 37) **A gamepad can't press menu buttons** (QA, PR of phase 47; confirmed: `ui_accept` has only Enter, Keypad Enter and Space). A pad player is stuck on the title, and can't use WISHLIST or FEEDBACK on the ending. Add button A to `ui_accept` in the menus and check that it doesn't fire the gun or press a button by accident in play.
 12. `open` **Show the card's slice on the boss bar** (first-time player, PR #10): a 2 px tick at `card_floor`, so "empty the bar" means something you can see. The tip says "slice", the timeout line says "bar".
 
 ## 3. Long-term depth (owner, 2026-12-07): the streamlined 80/20 path toward a 5–10 h Early Access game

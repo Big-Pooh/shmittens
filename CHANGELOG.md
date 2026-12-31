@@ -1,5 +1,6 @@
 # Changelog
 ## Unreleased
+- **Weavers land softly:** the mice that swing up and down used to jump by up to 70 px in the very moment they arrived. Now they start from where they land and swing out within two beats, so you can aim at them from the start. At a game over they also stay where they are.
 - **Three new interludes** on the way between planets, so of a whole story's seven trips only the last one repeats:
   - **HIDE AND SQUEAK!** (after planet 2) Mice hide in cardboard boxes. A box wiggles, and on the next beat somebody peeks out: shoot whoever it is. At the end they all look out at once, in party hats;
   - **SPACE POPCORN!** (after planet 4) Corn jumps up from below in time with the music. Shoot one kernel and its neighbours pop too. It's cheese flavour;
