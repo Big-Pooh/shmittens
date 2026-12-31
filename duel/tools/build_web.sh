@@ -8,7 +8,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 OUT="$(mkdir -p "$1" && cd "$1" && pwd)"
 WORK="$(mktemp -d)"
-[ -f duel/audio/p8_drop.wav ] && [ -f duel/audio/trip.wav ] || python3 duel/tools/gen_music.py
+[ -f duel/audio/p8_drop.wav ] && [ -f duel/audio/trip.wav ] && [ -f duel/audio/giant.wav ] || python3 duel/tools/gen_music.py
 tar -c --exclude=.git --exclude=montecarlo --exclude=marketing --exclude=docs --exclude=demos --exclude=tests --exclude=Audio/Music . | tar -x -C "$WORK"
 python3 - "$WORK" <<'PY'
 import re, sys

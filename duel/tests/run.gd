@@ -44,6 +44,7 @@ func _go() -> void:
 	await _blind()
 	await _third_star()
 	await _ammo()
+	await _giant()
 	await _reviewed()
 	_weak_spots()
 	_silence()
@@ -929,6 +930,149 @@ func _ammo() -> void:
 			check(b.over and b.ammo.any(func(a): return a.state == "thrown"), "the bullet that beats the boss is seen")
 	g.bot = {}
 	g._end_fight()
+
+
+# THE GIANT: dodge it all, play it all, and the last bullet of the line is a big one.
+func _line_up(tune: String, hit: bool = false, mode: String = ""):
+	var b = _turn(tune, mode)
+	b.steering = false
+	b.cat_pos = b.CAT_HOME
+	b.turn = "ready"
+	b.clean = not hit
+	for i in b.notes.size():
+		b.notes[i].n = i
+		if not b.notes[i].fake:
+			b._fire(Vector2(900, 230), b.notes[i])
+	b._step_bullets(0.01)
+	b.lost = [0] if hit else []
+	b._take_bullets()
+	b._bullets_to_sparks()
+	b.turn = "mine"
+	return b
+
+
+func _boomed() -> bool:
+	return g.ui.pops.any(func(p): return p.t == "KA-BOOM!")
+
+
+func _giant() -> void:
+	Save.data.told = ["ammo"]
+	var b = _line_up("0.3.x.5.")
+	check(b.giant and Save.data.told.count("giant") == 1 and g.ui.pops.any(func(p): return "GIANT" in p.t), "a tune dodged: the last bullet is chosen, and the cat is told")
+	g.song.time = (100.0 + 0.0) * g.song.spb + g.song.offset
+	b.tap(100.0)
+	check(b.giant_grown(100.1) == 0.5 and not _boomed(), "it grows with every note")
+	b._step_ammo(1.0, 100.4)
+	var last = b.ammo.filter(func(a): return a.i == 2)[0]
+	check(last.grow > 0.49 and b.ammo.all(func(a): return a == last or a.grow == 0.0), "...only the last one")
+	var score = b.score
+	b.tap(101.0)
+	b._step_ammo(0.01, 101.1)
+	check(b.giant_grown(101.1) == 1.0 and not _boomed(), "all but the last are played: full size, a fake doesn't count")
+	g.song.time = 103.0 * g.song.spb + g.song.offset
+	score = b.score
+	b.tap(103.0)
+	check(last.state == "thrown" and last.big and b.stats.giants == 1 and _boomed() and not b.giant, "the last note throws THE GIANT")
+	check(b.score - score == int(100 * (1.0 + 3.0 / 25.0)) + b.AMMO_SCORE + 3 * b.GIANT_SCORE + 200, "...and it pays")
+	b._step_ammo(b.AMMO_THROW + 0.01, 103.2)
+	check(last in b.ammo, "it is heavy: still on its way")
+	b._step_ammo(b.GIANT_THROW, 103.4)
+	check(not last in b.ammo and b.shake > 20.0, "it lands")
+	# what costs it: a hit, a stray tap, a missed note, a short tune; what doesn't: a forgiven tap
+	b = _line_up("0.3...5.", true)
+	check(not b.giant, "hit by a bullet: no giant")
+	b = _line_up("0.55")
+	check(not b.giant, "RAPID FIRE: no giant")
+	b = _line_up("0...5...")
+	check(not b.giant, "two notes: no giant")
+	for forgiven in [true, false]:
+		b = _line_up("0.3...5.")
+		b.forgive = 1 if forgiven else 0
+		b.tap(100.0)
+		b.tap(102.0)   # nothing there
+		b.tap(101.0)
+		b._step_ammo(1.0, 101.1)
+		check(b.giant == forgiven and (b.ammo[-1].grow > 0.9) == forgiven, "a stray tap costs it, unless it is forgiven: %s" % forgiven)
+		g.song.time = 103.0 * g.song.spb + g.song.offset
+		b.tap(103.0)
+		check(_boomed() == forgiven and b.stats.giants == (1 if forgiven else 0), "...boom: %s" % forgiven)
+	b = _line_up("0.3...5.")
+	b.tap(100.0)
+	b._step_ammo(1.0, 101.0 + b.good_window() * 0.9 / g.song.spb)
+	check(b.giant, "a note that can still be hit costs nothing yet")
+	b._step_ammo(1.0, 101.0 + b.good_window() * 1.1 / g.song.spb)
+	check(not b.giant and b.ammo.filter(func(a): return a.state == "mine")[0].grow < 0.01, "a missed note: it shrinks back")
+	g.song.time = 103.0 * g.song.spb + g.song.offset
+	b.tap(103.0)
+	check(not _boomed() and b.stats.giants == 0 and b.notes[2].state == "perfect", "...and the last note is a note like the others")
+	# back to front, the last one held
+	b = _line_up("0==.3.5.", false, "reverse")
+	for k in [100.0, 101.0]:
+		b.tap(k)
+	g.song.time = 102.0 * g.song.spb + g.song.offset
+	b.tap(102.0)
+	check(not _boomed() and b.giant and b.held != null, "a held note: not before it is let go")
+	b.release(103.0)
+	check(_boomed() and b.stats.giants == 1, "...then it flies")
+	# what it does to a boss: a little more than the same notes without it
+	var hurt = []
+	for hit in [false, true]:
+		b = _line_up("0.3.5.3.", hit)
+		b.in_boss = true
+		b.boss = b.singers[0]
+		b.hp_max = 100.0
+		b.hp = 100.0
+		b.hp_floor = 0.0
+		for k in 4:
+			g.song.time = (100.0 + k) * g.song.spb + g.song.offset
+			b.tap(100.0 + k)
+		hurt.append(100.0 - b.hp)
+		b.in_boss = false
+		b.boss = null
+	check(absf(hurt[0] - hurt[1] - 4 * b.GIANT_HIT) < 0.001 and hurt[0] < hurt[1] * 1.25, "a giant of 4 notes hits %.1f harder than %.1f" % [hurt[0] - hurt[1], hurt[1]])
+	# full size: on the screen, off the bar below, wherever the cat is
+	for of in range(3, 13):
+		var ok = true
+		for cat in [b.AREA.position, b.AREA.end, Vector2(b.AREA.position.x, b.AREA.end.y), b.CAT_HOME]:
+			b.cat_pos = cat
+			var p = b.ammo_at(of - 1, of) + b._giant_room({"i": of - 1, "of": of, "grow": 1.0})
+			var r = b.AMMO_SIZE * b.GIANT_SIZE * 0.62
+			ok = ok and p.y + r < g.ui.TRACK_AT.position.y and p.x + r < 950.0 and p.y - r > 100.0
+		check(ok, "a giant of %d notes has room" % of)
+	# not in the lesson; told twice, then never again
+	Save.data.told = ["ammo", "giant", "giant"]
+	b = _line_up("0.3...5.")
+	check(b.giant and Save.data.told.count("giant") == 2 and g.ui.pops.is_empty(), "told twice, then never again")
+	b.lesson = {"step": 4}
+	b._take_bullets()
+	check(not b.giant, "not in the lesson")
+	# a whole planet: who dodges and plays gets them, on the beat of the last note; who stands still doesn't
+	for dodge in [1.0, 0.0]:
+		g.planet = 0
+		g.bot = {"sd": 0.0, "miss": 0.0, "dodge": dodge, "seed": 5}
+		g.fight("planet", {"powers": []})
+		b = g.battle
+		var seen = 0
+		var late = 0.0
+		var due = 0
+		var old = ""
+		for f in 60 * 60:
+			await process_frame
+			if g.battle != b or b.over or b.stats.calls > 0:
+				break
+			b.hearts = 5
+			b.hp = maxf(b.hp, b.hp_max * 0.7) if b.in_boss else b.hp
+			b.meter = 0.0
+			if b.turn == "mine" and old == "ready" and b.giant:
+				due += 1
+			if b.stats.giants > seen:
+				seen = b.stats.giants
+				late = maxf(late, absf(g.song.beat() - b.mine_start - b.notes.filter(func(x): return not x.fake).map(func(x): return x.m).max()) * g.song.spb)
+			old = b.turn
+		check((seen >= 3 and due - seen <= 1 and late < 0.04) if dodge == 1.0 else seen == 0, "dodge %.0f: %d giants of %d, %.3f s off the last note" % [dodge, seen, due, late])
+	g.bot = {}
+	g._end_fight()
+	Save.data.told = []
 
 
 func _touch(pressed: bool) -> void:

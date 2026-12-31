@@ -343,8 +343,19 @@ def trip():   # a note that slides off its pitch with a wobble, and a bump at th
     return x
 
 
+def giant():   # everything they shot, back in one piece: a boom without a pitch, so it fits every song
+    t = T(0.8)
+    x = 1.1 * np.sin(2 * np.pi * np.cumsum(38 + 150 * np.exp(-t * 16)) / SR) * np.exp(-t * 4.5)
+    noise = np.random.default_rng(7).standard_normal(len(t))
+    x += 0.45 * np.sin(2 * np.pi * np.cumsum(170 + 420 * np.exp(-t * 22)) / SR) * np.exp(-t * 14)   # the part a phone can play
+    x += 0.5 * lp(noise, 1600) * np.exp(-t * 9) + 0.16 * (noise - lp(noise, 5000)) * np.exp(-t * 30)
+    return np.tanh(1.7 * x) * env(t, 0.8, 0.002, 0.2)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
+    x = giant()
+    wavfile.write(os.path.join(OUT, "giant.wav"), SR, (x * 0.8 / np.abs(x).max() * 32767).astype(np.int16))
     x = trip()
     wavfile.write(os.path.join(OUT, "trip.wav"), SR, (x * 0.7 / np.abs(x).max() * 32767).astype(np.int16))
     for planet in [int(a) for a in sys.argv[1:]] or range(1, 9):
