@@ -2,7 +2,7 @@ extends SceneTree
 
 # Sped-up complete playthroughs with an automated player persona.
 #   Godot --headless --fixed-fps 60 --path . -s tests/playthrough.gd -- <persona> <seed> [mode] [planet=N] [boss] [gun=N]
-#       [charges=N] [lives=N] [assist=N] [guardian] [model=notebar,offaxis]
+#       [charges=N] [lives=N] [assist=N] [guardian] [model=notebar,offaxis,cross]
 # personas: noob, average, speedrunner. Runs as fast as the CPU allows (game time is simulated).
 # mode: normal (default), relaxed or hard.
 # Focus runs (backlog 0.D5, the "boss lab"): planet=N plays only planet N (1-8) and stops when it is
@@ -14,6 +14,7 @@ extends SceneTree
 # state a persona usually reaches that boss with ("arrivals" records it in full runs).
 # model=notebar (the bot reads a bar of staff notes as one pattern) and model=offaxis (at a boss
 # it doesn't park level with it) are bot-model switches for comparing the staff-note deaths.
+# model=cross flies up and down between beats whenever nothing threatens it, for ECHO's CROSSFIRE (backlog 14).
 # zoomies plays ZOOMIES RUNs (backlog 13) instead of the story: one trip per seed, with every planet
 # open, treats picked at random by the seed; it ends with the trip or the ninth life.
 # rush=4 or rush=8 plays a BOSS RUSH (backlog 15) with that many bosses.
@@ -56,7 +57,7 @@ var rush = 0             # ...or one BOSS RUSH with this many bosses
 var daily = ""           # ...or the DAILY RUN of this date
 var daily_world1 = false # ...drawn from world 1's planets only
 var cat = ""             # who plays, an id of Cats.ALL
-var bot_model = []       # bot-model switches: "notebar", "offaxis"
+var bot_model = []       # bot-model switches: "notebar", "offaxis", "cross"
 var seen_volleys = {}    # volley ids counted in the current level
 var row_mark = [0.0, 0.0, 0.0]   # 0.D5 step 3: Game.session boss-card / row / band seconds when this level began
 
@@ -96,7 +97,7 @@ static func parse_args(args: Array) -> Dictionary:
 		elif text == "guardian":
 			out.guardian = true
 		elif text.begins_with("model="):
-			out.model = Array(text.substr(6).split(",", false)).filter(func(m): return m in ["notebar", "offaxis"])
+			out.model = Array(text.substr(6).split(",", false)).filter(func(m): return m in ["notebar", "offaxis", "cross"])
 		else:
 			positional.append(text)
 	if positional.size() > 0:

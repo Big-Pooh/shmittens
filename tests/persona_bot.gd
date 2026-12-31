@@ -66,6 +66,7 @@ var sim_time = 0.0
 #   "offaxis": at a boss, hold a row OFFAXIS_ROW px above or below it instead of parking level with
 #              it (a human aims with the mouse and needn't share the boss's row).
 var model = []
+const CROSS_ROWS = 140.0   # px
 const OFFAXIS_ROW = 150.0
 
 
@@ -270,6 +271,8 @@ func _move(target):
 		goal.y = target.global_position.y
 		if target is Boss and "offaxis" in model:
 			goal.y += OFFAXIS_ROW if target.global_position.y < Game.SCREEN.get_center().y else -OFFAXIS_ROW
+		if "cross" in model:
+			goal.y += CROSS_ROWS * (1 if int(floor(Conductor.beat_position())) % 2 == 0 else -1)
 	var pickup = _nearest_pickup()
 	if pickup:
 		goal = pickup.global_position

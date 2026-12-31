@@ -3343,3 +3343,44 @@ The average bot dies more, and that is a real difference (12 paired seeds). In t
 **Tests:** 2024 passing (47 more than phase 70's 1977).
 
 **Not proven:** no real gamepad was used, here or in phase 69; the tests feed in the stick's values. Screenshots of a fight and of tutorial steps 1, 5 and 6 were checked.
+
+## Phase 72: CROSSFIRE, backlog item 14, second slice (auto-iteration loop, branch `auto/2026-12-31-1657-crossfire`)
+**Item:** new content (the last run was a fix). No new owner comments.
+
+**Step 0 of this run:** no open loop PRs, nothing to merge.
+
+**Why:** the owner's "the gameplay doesn't change". Echo, the second cat, played differently only with SPREAD; with FISH and LASER she was Shmitten with a late second shot. Now where she leaves her shadow matters with every weapon.
+
+**Change:**
+- On every beat two volleys fly: her own tap, and the shadow of the tap before it. When both hurt the same mouse from two sides (17 degrees apart, 100 px between cat and shadow), a cross marks it and goes off on the next 8th note: 40% of her tap's damage to it and to every mouse within 100 px. Once a beat. A mouse that the first shot pops counts if the second flies through the spot. Rules in `scripts/crossfire.gd`, the pop in `scenes/player/cross_mark.gd`.
+- **The X:** while a shadow waits, a gold and purple cross closes on the mouse that both would hit, and lands on the beat; a dashed line shows the shadow's way. It asks what each side would really hit: fish the nearest mouse, LASER and SPREAD the one in the line to the crosshair, SPREAD within its range.
+- Crossfires on beats in a row climb the song's chord ("CROSSFIRE x3!").
+- One hint, at the first crossfire or after 24 shadows without one, and once more after 72. Echo's text on the title names it.
+- `model=cross` for the bots: flies up and down between beats while nothing threatens it.
+
+**Decisions:** controls, judgement windows and spells are unchanged. Only tap and shadow of two different taps cross, because a tap and its own shadow start from the same place. An echo or a crossfire never cracks a boss's armour.
+
+**Bot playthroughs** (NORMAL, full games, 4 seeds each):
+- Shmitten, 3 bots: 12 of 12 runs byte-identical to main. The last commit after them changed only when the X shows, and tests.
+- Echo, main → branch. These bots don't try to cross; differences are within noise at 4 runs:
+
+| Bot | Deaths a run | Game overs a run | Minutes a run |
+|---|---|---|---|
+| average | 11.8 → 13.0 | 1.3 → 1.8 | 40.0 → 40.9 |
+| speedrunner | 0 → 0.3 | 0 → 0 | 18.1 → 17.8 |
+
+- Crossing on purpose (`model=cross`, one planet, 4 seeds; first version, same damage): the average bot on planet 5 made 66 crossfires with 319 shadows, by chance 2 with 338; the speedrunner on planet 7 53 with 187. Planet 7 took Echo 135 s either way, Shmitten 148 s; planet 6's boss (gun 4) 35 s for Echo crossing, 31 s for a Shmitten who flies the same way.
+
+**Reviewer panel** (6 independent agents on the first version; qa-bug-hunter again on the rework):
+- first-time-player, senior-game-designer: the new text on the title was cut off by NEW GAME. Fixed, with a test for every cat's text.
+- senior-game-designer, game-balance, first-time-player: the X promised crossfires that didn't come (over empty space, and with FISH only about half came). Fixed: it needs a mouse that both sides would hit.
+- rhythm-specialist: the X didn't say when to tap, and the pop was too quiet. Fixed: it closes until the beat; 4 dB louder.
+- godot-code-reviewer, rhythm-specialist, qa-bug-hunter: a slow fish that lands late broke a row; a second tap on the same beat made the crossfire worse. Both fixed.
+- qa-bug-hunter: a test that failed after a hitch. Fixed.
+- game-balance: no exploit found; keep the 40% and the 100 px.
+- QA re-check: "fix first": the X still showed when both shots would fly 35 px or more over the mouse, and the cat tests could be skipped without a failure when a scene loaded slowly (older). Both fixed afterwards, with tests, not re-checked by an agent.
+- Not done: the follow-ups under item 14. The other five did not see the rework.
+
+**Tests:** 2084 passing (60 more than phase 71's 2024).
+
+**Not proven:** no human has played it. Whether flying up and down on every beat is fun, and stays compatible with dodging, is for a playtest.

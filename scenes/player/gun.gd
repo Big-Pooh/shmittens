@@ -54,7 +54,7 @@ const SABER_DAMAGE = 6.0
 func _ready():
 	Conductor.beat.connect(_on_beat)
 	Conductor.bar.connect(_on_bar)
-	Conductor.track_started.connect(func(_track): _big_one_beat = -1; _shadow_beat = Game.NO_BEAT)   # beats count from 0 again
+	Conductor.track_started.connect(func(_track): _big_one_beat = -1; _shadow_beat = Game.NO_BEAT; _crossfire.clear())   # beats count from 0 again
 
 
 func _on_bar(_n: int):
@@ -65,7 +65,7 @@ func _on_bar(_n: int):
 
 # Returns how many mice the slash hit.
 func saber_slash() -> int:
-	var aim = Game.aim_override if Game.aim_override != null else get_global_mouse_position()
+	var aim = aim_now()
 	var facing = (aim - global_position).angle()
 	var hits = 0
 	for e in get_tree().get_nodes_in_group("enemies"):
@@ -121,7 +121,7 @@ func _unhandled_input(event):
 # The off-beat 8th notes (the on-beat ones come from the Conductor's beat signal).
 func _process(delta):
 	if not Game.drawing:
-		_aim_point = Game.aim_override if Game.aim_override != null else get_global_mouse_position()
+		_aim_point = aim_now()
 	if not saber_fx.is_empty():
 		saber_fx.time -= delta
 		queue_redraw()
@@ -188,7 +188,7 @@ func _throw_big_one():
 	if beat_index % Conductor.BEATS_PER_BAR != 0 or beat_index == _big_one_beat:
 		return
 	_big_one_beat = beat_index
-	var aim = Game.aim_override if Game.aim_override != null else get_global_mouse_position()
+	var aim = aim_now()
 	get_tree().current_scene.add_child(YarnBall.create(global_position, aim - global_position))
 
 
@@ -201,6 +201,8 @@ var _held_in_a_row: int = 0
 var _aim_point: Vector2 = Vector2.ZERO   # the last aim that was not a spell being drawn
 var _shadow: ShadowCat = null            # the latest one
 var _shadow_beat: int = Game.NO_BEAT
+var _crossfire: Crossfire = Crossfire.new()
+var _shadows_fired: int = 0
 
 func _leave_shadow(judgement: int) -> void:
 	var share: float = Game.cat_data().echo
@@ -223,15 +225,65 @@ func _leave_shadow(judgement: int) -> void:
 # The shadow's shots, on its beat.
 func shadow_volley(shadow: ShadowCat, at: Vector2) -> void:
 	var direction: Vector2 = _aim_point - at if Game.drawing and _aim_point.distance_to(at) >= 1.0 else _aim_from(at)
-	for shot in _volley(at, direction, shadow.weapon, shadow.gun_level, shadow.damage, -1, shadow.judgement == Conductor.Judgement.PERFECT):
+	var shots: Array[PlayerShot] = _volley(at, direction, shadow.weapon, shadow.gun_level, shadow.damage, -1, shadow.judgement == Conductor.Judgement.PERFECT)
+	_crossfire.add_echo(shadow.tap + 1, shots, shadow.judgement)
+	for shot in shots:
 		shot.echo_of = shadow.judgement
 		shot.tap = shadow.tap
 		get_tree().current_scene.add_child(shot)
+	_shadows_fired += 1
+	if _shadows_fired >= Crossfire.HINT_AFTER:
+		Crossfire.teach("crossfire")
+	if _shadows_fired >= 3 * Crossfire.HINT_AFTER and not Game.tips_seen.has("crossfire_done"):
+		Crossfire.teach("crossfire_again")
 	Sfx.play(SOUNDS[shadow.weapon], -16.0)
 
 
+# Where a tap on the beat and this shadow's shot would meet in a mouse from two sides; INF: nowhere.
+func crossing(shadow: ShadowCat) -> Vector2:
+	if Game.cat_data().cross <= 0.0 or player.is_mech() or not player.can_shoot():
+		return Vector2.INF
+	var shadow_at: Vector2 = shadow.global_position + position
+	var mouse: EnemyBase = _mouse_for(global_position, Game.weapon)
+	if mouse == null or mouse != _mouse_for(shadow_at, shadow.weapon) or not Crossfire.two_sides(global_position, shadow_at, mouse.global_position):
+		return Vector2.INF
+	return mouse.global_position
+
+
+# The mouse that a shot from here goes for: a fish the nearest one, the others the one at the crosshair, if
+# the straight way there touches it.
+const AT_CROSSHAIR = 60.0        # px
+const AT_CROSSHAIR_BOSS = 110.0
+const OFF_LINE = 26.0            # px from the middle of the mouse
+const OFF_LINE_BOSS = 80.0
+
+func _mouse_for(from: Vector2, weapon: int) -> EnemyBase:
+	var fish: bool = weapon == Game.Weapon.FISH
+	var to: Vector2 = from if fish else aim_now()
+	var line: Vector2 = from.direction_to(to)
+	var best: EnemyBase = null
+	var best_d: float = INF
+	for enemy in get_tree().get_nodes_in_group("enemies"):
+		if enemy.is_dead or enemy is Visitor or enemy is InterludeTarget:
+			continue
+		var d: float = enemy.global_position.distance_to(to)
+		var reach: float = PlayerShot.FISH_SEEK_RANGE if fish else (AT_CROSSHAIR_BOSS if enemy is Boss else AT_CROSSHAIR)
+		if weapon == Game.Weapon.SPREAD and enemy.global_position.distance_to(from) > PlayerShot.BOLT_RANGE:
+			continue
+		if not fish and absf(line.cross(enemy.global_position - from)) > (OFF_LINE_BOSS if enemy is Boss else OFF_LINE):
+			continue
+		if d < best_d and d <= reach:
+			best_d = d
+			best = enemy
+	return best
+
+
+func aim_now() -> Vector2:
+	return Game.aim_override if Game.aim_override != null else get_global_mouse_position()
+
+
 func _aim_from(at: Vector2) -> Vector2:
-	var aim: Vector2 = Game.aim_override if Game.aim_override != null else get_global_mouse_position()
+	var aim: Vector2 = aim_now()
 	return aim - at if aim.distance_to(at) >= 1.0 else Vector2.RIGHT
 
 
@@ -252,7 +304,12 @@ func fire(damage: float = CLICK_DAMAGE, judgement: int = -1):
 		scene.add_child(rifle)
 		Sfx.play("shoot_laser", -3.0)
 		return
-	for shot in _volley(global_position, direction, Game.weapon, Game.gun_level, damage * Game.cat_data().tap, judgement, judgement == Conductor.Judgement.PERFECT):
+	var shots: Array[PlayerShot] = _volley(global_position, direction, Game.weapon, Game.gun_level, damage * Game.cat_data().tap, judgement, judgement == Conductor.Judgement.PERFECT)
+	if Game.cat_data().cross > 0.0 and judgement > Conductor.Judgement.MISS:
+		# (SPREAD: one pellet's worth. Up close its many pellets are strong enough.)
+		var whole: float = shots[0].damage * (1 if Game.weapon == Game.Weapon.SPREAD else shots.size())
+		_crossfire.add_tap(shots[0].tap, shots, judgement, whole * Game.cat_data().cross)
+	for shot in shots:
 		scene.add_child(shot)
 	Sfx.play(SOUNDS[Game.weapon], -4.0 if judgement == Conductor.Judgement.PERFECT else -8.0)
 
