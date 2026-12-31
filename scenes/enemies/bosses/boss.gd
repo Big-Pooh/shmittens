@@ -383,11 +383,10 @@ func take_bomb(charges: int):
 func take_damage(amount: float, judgement: int = -1):
 	if is_dead or card_intro > 0:
 		return
-	if card >= 0 and is_last_card():
-		if amount >= health:
-			_end_card(card_clean)   # before super(): that one kills it
-	elif card >= 0:
+	if card >= 0:
 		amount = min(amount, health - card_floor)   # damage never spills into the next card
+		if is_last_card() and amount >= health:
+			_end_card(card_clean)   # super() kills it now (or the tutorial has, on card_ended: then super() does nothing)
 	super(amount, judgement)
 	health_changed.emit(max(health, 0.0), max_health)
 	if not is_dead and card >= 0 and not is_last_card() and health <= card_floor + 0.001:

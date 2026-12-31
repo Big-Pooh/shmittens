@@ -117,8 +117,8 @@ func _process(delta):
 	if state == State.WAVES or state == State.BOSS_INTRO or state == State.BOSS:
 		level_seconds += delta
 	if state == State.BOSS and Game.run is BossRush and not Game.is_game_over:
-		# not slowed by drawing (see boss_rush.gd). Never divided by Engine.time_scale: a hit-pause can set
-		# that to 0.05 in the middle of a frame whose delta is still whole
+		# not slowed by drawing (see boss_rush.gd). Not divided by Engine.time_scale: drawing can change
+		# that in the middle of a frame whose delta is already made
 		Game.run.clock += delta / (GestureInput.SLOW_MO_SCALE if Game.drawing else 1.0)
 
 

@@ -107,16 +107,21 @@ func meow(kind: String) -> bool:
 	return true
 
 
-# Pitch that moves an A to the song's root note, up or down to the nearest one.
-func key_pitch() -> float:
-	var semis: int = wrapi(TRACK_ROOT.get(Conductor.track, 57) - 57 + 6, 0, 12) - 6
+# The note (MIDI) of each sound that belongs on the song's root; the others are an A. The jingle is a G major
+# chord: with its root on the song's third note (the songs are in minor) it is part of the song's own chord.
+const SOUND_NOTE = {"jingle": 64}
+
+
+# Pitch that moves a sound with this note to the song's root note, up or down to the nearest one.
+func key_pitch(note: int = 57) -> float:
+	var semis: int = wrapi(TRACK_ROOT.get(Conductor.track, 57) - note + 6, 0, 12) - 6
 	return pow(2.0, semis / 12.0)
 
 
-# A sound that is an A (chain_1), played on the song's root note.
+# A sound with one clear note (chain_1, the jingle), played in the song's key.
 func play_in_key(sound_name: String, volume_db: float = 0.0) -> void:
 	play(sound_name, volume_db)
-	_volleys[sound_name].voice.pitch_scale = key_pitch()
+	_volleys[sound_name].voice.pitch_scale = key_pitch(SOUND_NOTE.get(sound_name, 57))
 
 
 func _play_pitched(sound_name: String, pitch: float):

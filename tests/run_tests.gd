@@ -3367,6 +3367,9 @@ func _designer7_tests():
 	game.drawing = false
 	Engine.time_scale = 1.0
 	game.hit_pause(0.05)
+	check(is_equal_approx(Engine.time_scale, 1.0), "38: a hit-pause waits for the end of the frame, whose delta is already made")
+	for i in 2:
+		await process_frame
 	check(Engine.time_scale < 0.1, "hit-pause freezes the action on big impacts")
 	await create_timer(0.12, true, false, true).timeout
 	check(is_equal_approx(Engine.time_scale, 1.0), "...for a moment only")
@@ -11121,6 +11124,10 @@ func _fight_boss_1(spoiled: Array = [], timeout: bool = false) -> Node:
 	return boss
 
 
+func _clear_card_text() -> String:
+	return " ".join(main.transition_card.get_children().filter(func(c): return c is Label).map(func(c): return c.text))
+
+
 func _reveal_count() -> int:
 	return main.transition_card.get_children().filter(func(c): return c.get_script() and "spell_card_view" in c.get_script().resource_path).size()
 
@@ -11131,7 +11138,7 @@ func _batteries() -> int:
 
 func _every_card_tests():
 	await _start_main()
-	var keep = [game.challenge, game.relaxed_mode, game.unlocked_level, game.reduce_effects, game.score, game.cat]
+	var keep = [game.challenge, game.relaxed_mode, game.unlocked_level, game.reduce_effects, game.score]
 	var saved = [game.planet_records, game.best_scores, game.best_scores_help, game.ranks, game.lifetime, game.card_album, game.level_cards_won]
 	game.planet_records = {}
 	game.best_scores = {}
@@ -11151,11 +11158,14 @@ func _every_card_tests():
 	var boss = await _fight_boss_1()
 	check(game.level_cards_met == 2 and game.level_cards_captured == 2 and boss.is_dead, "38: (both cards of the first boss captured, and it is down)")
 	check(game.planet_records.level1.all_cards, "38: capturing every card, the boss's last one too, earns the star")
-	check("★ Capture every card" in " ".join(main.transition_card.get_children().filter(func(c): return c is Label).map(func(c): return c.text)), "38: ...and the clear card shows it")
+	check("★ Capture every card" in _clear_card_text(), "38: ...and the clear card shows it")
 	check(_reveal_count() == 2 and game.card_album.size() == 2, "38: the clear card reveals the last card with the others (%d)" % _reveal_count())
 	check(game.best_scores.get("level1", 0) == game.score and game.score > 0, "38: the planet's best score has the last capture's bonus (%s of %d)" % [game.best_scores.get("level1", 0), game.score])
-	check(game.lifetime.meows == 1.0 and game.lifetime.hit_pauses == 1.0, "38: the last capture gets its meow and its hit-pause, once (%s, %s)" % [game.lifetime.meows, game.lifetime.hit_pauses])
+	check("SPELL CARDS WON: 2 OF 2" in _clear_card_text() and not "no bomb" in _clear_card_text(), "38: ...and counts them")
+	for i in 2:
+		await process_frame
 	await frames(2)
+	check(game.lifetime.meows == 1.0 and game.lifetime.hit_pauses == 1.0, "38: the last capture gets its meow and its hit-pause, once (%s, %s)" % [game.lifetime.meows, game.lifetime.hit_pauses])
 	check(_batteries() == 3, "38: ...and its battery: one for each card and the boss's own (%d)" % _batteries())
 	Engine.time_scale = 1.0
 
@@ -11168,7 +11178,7 @@ func _every_card_tests():
 	await frames(2)
 	check(not game.planet_records.level1.all_cards and game.level_cards_captured == 1 and boss.is_dead and _batteries() == 2,
 		"38: a hit during the last card costs its capture (%d captured, %d batteries: the first card's and the boss's)" % [game.level_cards_captured, _batteries()])
-	check(_reveal_count() == 1, "38: ...and the clear card shows the one that was won")
+	check(_reveal_count() == 1 and "SPELL CARDS WON: 1 OF 2" in _clear_card_text() and "no hits, no bomb" in _clear_card_text(), "38: ...and the clear card shows the one that was won, and how to win them all")
 
 	# --- the last card runs out of time: ended once, no capture
 	await _start_main()
@@ -11206,7 +11216,38 @@ func _every_card_tests():
 		mid.take_damage(mid.max_health)
 	await frames(2)
 	check(ends.size() == mid.cards.size() and ends.all(func(e): return e[1]) and mid.is_dead, "38: each card of a mid-boss ends once (%s)" % [ends])
-	check(_count("enemy_shots") == 0 and _count("pickups") > _batteries(), "38: a beaten mid-boss leaves cheese, no bullets (%d bullets, %d pickups)" % [_count("enemy_shots"), _count("pickups")])
+	var cheese: int = get_nodes_in_group("pickups").filter(func(p): return p.type == CHEESE).size()
+	check(_count("enemy_shots") == 0 and cheese > 5, "38: a beaten mid-boss's bullets turn into cheese, more than the 5 it always drops (%d bullets, %d cheeses)" % [_count("enemy_shots"), cheese])
+
+	# --- however the last card ends, it ends once: a bomb (no capture), and a tap with its echo and a spell on top
+	for way in ["bomb", "pile"]:
+		await _clear_world()
+		game.set_level(2, 10)
+		game.mech_parts = 0
+		game.lifetime["mech_part_spell_capture"] = 0.0
+		var target = await _make_boss("res://scenes/enemies/bosses/rat_king.gd")
+		target._start_card(target.cards.size() - 1)
+		target.card_intro = 0
+		target.armor = 0.0
+		target.health = 1.0
+		ends = []
+		target.card_ended.connect(func(_i, captured): ends.append(captured))
+		target.died.connect(func(_b): ends.append("died"))
+		if way == "bomb":
+			target.take_bomb(3)
+		else:
+			target.take_skill_damage(50.0, "laser")
+			target.take_hit(50.0, Vector2.RIGHT, root.get_node("Conductor").Judgement.PERFECT)
+			target.take_echo(50.0, root.get_node("Conductor").Judgement.PERFECT)
+		check(ends == [way == "pile", "died"] and game.level_cards_captured == int(way == "pile") and game.lifetime.mech_part_spell_capture == float(way == "pile"),
+			"38: the last card ends once, before the boss is gone (%s: %s)" % [way, ends])
+
+	# --- the capture's jingle is in the song's key: its G lands on the song's minor third
+	var conductor = root.get_node("Conductor")
+	var track = conductor.track
+	conductor.track = "level1"   # in A: the third is a C
+	check(is_equal_approx(root.get_node("Sfx").key_pitch(root.get_node("Sfx").SOUND_NOTE.jingle), pow(2.0, 5.0 / 12.0)), "38: the jingle's G is a C in A minor")
+	conductor.track = track
 
 	Engine.time_scale = 1.0
 	game.planet_records = saved[0]
