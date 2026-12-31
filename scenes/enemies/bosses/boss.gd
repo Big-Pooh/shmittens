@@ -697,9 +697,12 @@ static func _petal(petals: int, a: float) -> float:
 
 # DUMBBELLS (backlog H2, Sho's signature): rose()'s bullets, two neighbours at a time joined into a
 # dumbbell (dumbbell.gd) that flies between their two directions at their mean speed, its plates
-# `reach` px from the middle. An odd bullet left over flies as in the rose.
-func dumbbells(count: int, speed: float, petals: int, offset: float, kind: int, reach: float) -> void:
+# `reach` px from the middle. An odd bullet left over flies as in the rose. `juggled`: neighbours turn
+# in opposite directions (Sho MAX). With help the dumbbells are shorter by as much as they fly slower:
+# they turn with the music, so a slow one would sweep a wider lane (game-balance).
+func dumbbells(count: int, speed: float, petals: int, offset: float, kind: int, reach: float, juggled: bool = false) -> void:
 	var outer = _tag("dumbbells")
+	reach *= 1.0 - Game.assist_slowdown()
 	count = rose_count(count)
 	for i in range(0, count, 2):
 		var a = offset + TAU * i / count
@@ -710,12 +713,13 @@ func dumbbells(count: int, speed: float, petals: int, offset: float, kind: int, 
 		var out = Vector2.from_angle((a + b) / 2.0)
 		var mean = speed * (_petal(petals, a) + _petal(petals, b)) / 2.0
 		var plates = [fire_shot(out, mean, kind), fire_shot(out, mean, kind)]
-		Dumbbell.join(plates[0], plates[1], plates[0].position, plates[0].velocity, reach, mirror)
+		Dumbbell.join(plates[0], plates[1], plates[0].position, plates[0].velocity, reach, -mirror if juggled and i % 4 == 2 else mirror)
 	shot_tag = outer
 
 
-# Once ever, in the bar before the first dumbbells (or with them, if there is no such bar).
-const DUMBBELL_HINT = "DODGE THE DUMBBELLS!  they flip over on every beat - stay out of the circles"
+# Once ever, ahead of any waiting banner (HUD), from the bar before the first dumbbells on. Called on
+# every beat of a card that throws them: a card can begin in the middle of a bar.
+const DUMBBELL_HINT = "DODGE THE DUMBBELLS!  they flip on every beat - keep outside their rings"
 
 func hint_dumbbells(bar: int) -> void:
 	if (signature_bar(bar) or signature_bar(bar + 1)) and not Game.tutorial_mode and Game.first_time("dumbbells"):
@@ -724,7 +728,7 @@ func hint_dumbbells(bar: int) -> void:
 
 # The bars a boss plays its signature pattern in (backlog H2: it builds with the song). Not in the
 # calm bars (intro, bridge), and in the first A section only on even bars.
-const FIRST_A = Vector2i(4, 12)   # [first, end) loop bars (EnemyShot.HOP_BEAT4_BARS)
+const FIRST_A = EnemyShot.HOP_BEAT4_BARS   # [first, end) loop bars
 
 static func signature_bar(bar: int) -> bool:
 	if PlanetTwists.calm_bar(bar):

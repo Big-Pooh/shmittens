@@ -44,8 +44,8 @@ func on_beat(n: int):
 	var bar = n / Conductor.BEATS_PER_BAR
 	match card:
 		0:
+			hint_dumbbells(bar)
 			if beat == 0:
-				hint_dumbbells(bar)
 				if signature_bar(bar):
 					dumbbells(18, 190.0, 5, bar * 0.2, EnemyShot.Kind.RICE, DUMBBELL_REACH)
 				else:
@@ -66,6 +66,8 @@ func on_beat(n: int):
 			if beat == 1 and bar % 2 == 0:
 				freeze_ring(12, 170.0, 220.0, EnemyShot.Kind.ORB, bar * 0.3)
 		_:
+			if bar % 2 == 0:
+				hint_dumbbells(bar)   # (the first card can end before its first dumbbells)
 			if beat == 0:
 				flower(3, 12, 180.0, EnemyShot.Kind.RICE, bar * 0.13)
 			if beat == 2:

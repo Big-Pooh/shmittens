@@ -5557,6 +5557,7 @@ func _dumbbell_tests():
 	for bar in [2, 3, 4, 5, 6, 12, 13, 20, 24, 25]:
 		conductor.time_override = bar * 4 * spb
 		var seen = _shot_ids()
+		main.hud.banner_queue = [["waiting", Color.WHITE, 32, 0.0]]
 		sho.on_beat(bar * 4)
 		var fired = _new_enemy_shots(seen)
 		if fired.size() == 18 and fired.all(func(x): return x.dumbbell != null and x.source == "sho.dumbbells"):
@@ -5566,9 +5567,15 @@ func _dumbbell_tests():
 		if bar == 2:
 			check(hints.is_empty(), "H2: no dumbbell tip two bars ahead")
 		elif bar == 3:
-			check(hints == [sho.DUMBBELL_HINT], "H2: the dumbbell tip comes in the bar before the first ones")
+			check(hints == [sho.DUMBBELL_HINT] and main.hud.banner_queue[0][0] == sho.DUMBBELL_HINT, "H2: the dumbbell tip comes in the bar before the first ones, ahead of waiting banners")
+	main.hud.banner_queue = []
 	check(bars == [4, 6, 12, 13, 24, 25], "H2: Sho throws dumbbells when the song builds up, plain roses in its calm bars (%s)" % [bars])
 	check(hints.size() == 1, "H2: the dumbbell tip comes once")
+	# a first card that ends early: the last card brings the tip
+	game.tips_seen.erase("dumbbells")
+	sho.card = 3
+	sho.on_beat(12 * 4)
+	check(hints.size() == 2, "H2: the last card brings the dumbbell tip if the first one didn't")
 	await _clear_world()
 
 	# a pair: upright on every beat, half a turn between two beats, by the music clock
@@ -5587,6 +5594,15 @@ func _dumbbell_tests():
 	for x in plates:
 		ok = ok and x.kind == EnemyShot.Kind.RICE and x.skin == "gym" and x.sprite.texture == x.dumbbell.HEAD and x.edible()
 	check(ok, "H2: the 18 bullets of the rose are the plates of 9 dumbbells")
+	# each flies between the directions of its two bullets in the rose, at their mean speed
+	var flights_ok = true
+	for k in 9:
+		var a = 12 * 0.2 + TAU * 2.0 * k / 18.0
+		var b = a + TAU / 18.0
+		var speed = 190.0 * game.shot_speed_factor() * (0.9 + 0.55 * (absf(cos(2.5 * a)) + absf(cos(2.5 * b)))) / 2.0
+		flights_ok = flights_ok and plates[2 * k].dumbbell.velocity.distance_to(Vector2.from_angle((a + b) / 2.0) * speed) < 0.1
+	check(flights_ok, "H2: a dumbbell flies between its two bullets' directions at their mean speed")
+	check(plates.all(func(x): return x.dumbbell.turn == 1.0), "H2: Sho's dumbbells all turn the same way")
 	var upright = func(b): return absf(b.ends[0].position.x - b.ends[1].position.x) < 0.5 and is_equal_approx(b.ends[0].position.distance_to(b.ends[1].position), 2.0 * sho.DUMBBELL_REACH)
 	check(bells.keys().all(upright), "H2: dumbbells leave upright")
 	var top = pair[0].position.y < pair[1].position.y
@@ -5601,6 +5617,35 @@ func _dumbbell_tests():
 	for x in plates:
 		x._physics_process(0.0)
 	check(bells.keys().all(upright) and (pair[0].position.y < pair[1].position.y) != top, "H2: on the next beat every dumbbell stands upright again, flipped over")
+	# three quarters of the turn are done halfway to the next beat; a mirrored phrase turns the other way
+	check(is_equal_approx(pair[0].dumbbell.flips(7.5), 7.75) and is_equal_approx(pair[0].dumbbell.flips(8.0), 8.0), "H2: the flip settles into the beat")
+	conductor.time_override = (launch + 0.2) * spb
+	pair[0].dumbbell.turn = -1.0
+	pair[0]._physics_process(0.0)
+	var left_turn = angle_difference(PI / 2.0, pair[0].rotation)
+	pair[0].dumbbell.turn = 1.0
+	pair[0]._physics_process(0.0)
+	check(is_equal_approx(left_turn, -angle_difference(PI / 2.0, pair[0].rotation)) and absf(left_turn) > 1.0, "H2: a mirrored phrase turns the dumbbells the other way")
+	pair[1]._physics_process(0.0)
+	# a spell is being drawn: the plates are pulled in (the turn doesn't slow down with them), then let out
+	game.drawing = true
+	for i in 20:
+		for x in pair:
+			x._physics_process(0.016)
+	var pulled = pair[0].position.distance_to(pair[1].position)
+	game.drawing = false
+	for i in 20:
+		for x in pair:
+			x._physics_process(0.016)
+	check(is_equal_approx(pulled, sho.DUMBBELL_REACH) and is_equal_approx(pair[0].position.distance_to(pair[1].position), 2.0 * sho.DUMBBELL_REACH),
+		"H2: while a spell is drawn the plates are pulled in to half their reach (%.1f px apart)" % pulled)
+	# a plate grazes like any bullet
+	var saved_core = game.player_core
+	game.player_core = pair[1].position + Vector2(0, 20)
+	pair[1].grazed = false
+	pair[1]._physics_process(0.0)
+	check(pair[1].grazed, "H2: a plate that passes close counts as a graze")
+	game.player_core = saved_core
 	# the middle flies straight, as far as any boss bullet; the plates stay on their circle
 	var bell = pair[0].dumbbell
 	var from = bell.center
@@ -5645,7 +5690,7 @@ func _dumbbell_tests():
 	await _clear_world()
 
 	# the gaps: from where the cat can be, two dumbbells side by side never close the way between them
-	for boss in [["sho", 0, 0, 26.0], ["sho", 3, 2, 26.0], ["sho_max", 0, 0, 38.0]]:
+	for boss in [["sho", 0, 0, 26.0], ["sho", 3, 2, 26.0], ["sho_max", 0, 0, 32.0]]:
 		sho = await _make_boss("res://scenes/enemies/bosses/%s.gd" % boss[0], Vector2(1000, 360))
 		sho.card = boss[1]
 		conductor.time_override = (launch + boss[2]) * spb
@@ -5662,8 +5707,23 @@ func _dumbbell_tests():
 					gap = minf(gap, 450.0 * absf(a.velocity.angle_to(b.velocity)) - 2.0 * (a.reach + 5.0))
 		check(middles.size() == (7 if boss[1] == 3 else 9) and middles.keys().all(func(b): return b.reach == boss[3]) and gap > 6.0 * cat.core_radius,
 			"H2: %s card %d throws dumbbells with room between them (%.0f px at 450 px from the boss)" % [boss[0], boss[1] + 1, gap])
+		if boss[0] == "sho_max":
+			var turns = middles.keys().map(func(b): return b.turn)
+			check(turns.count(1.0) == 5 and turns.count(-1.0) == 4, "H2: Sho MAX juggles: neighbours turn opposite ways")
 		sho.queue_free()
 		await _clear_world()
+
+	# with help the dumbbells fly slower, so they are shorter too
+	game.assist = 2
+	sho = await _make_boss("res://scenes/enemies/bosses/sho.gd", Vector2(1000, 360))
+	sho.card = 0
+	conductor.time_override = launch * spb
+	before = _shot_ids()
+	sho.on_beat(launch)
+	var small = _new_enemy_shots(before)
+	check(small.size() == 12 and small.all(func(x): return x.dumbbell != null and is_equal_approx(x.dumbbell.reach, sho.DUMBBELL_REACH * (1.0 - game.assist_slowdown()))), "H2: with help Sho's 6 dumbbells are shorter")
+	game.assist = 0
+	await _clear_world()
 
 	# HARD: 25 bullets are 12 dumbbells and one bullet of the plain rose
 	game.challenge = game.Challenge.HARD
