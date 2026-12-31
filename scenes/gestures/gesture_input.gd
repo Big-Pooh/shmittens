@@ -117,25 +117,33 @@ func _unhandled_input(event):
 	if event.is_action_pressed("draw"):
 		pad_drawing = event is InputEventJoypadMotion or event is InputEventJoypadButton
 		if pad_drawing:
-			var player = _player()
-			pad_pen = Game.aim_override if Game.aim_override != null else (player.global_position + Vector2(300, 0) if player else Vector2(640, 360))
+			pad_pen = _pen_start()
 			begin(pad_pen)
 		else:
 			begin()
 	elif event.is_action_released("draw") and drawing:
 		finish()
-	elif drawing and event is InputEventMouseMotion:
+	elif drawing and not pad_drawing and event is InputEventMouseMotion:   # (a nudged mouse doesn't tear the stick's stroke)
 		add_point(get_global_mouse_position())
 	elif event.is_action_pressed("bomb"):
 		bomb()
 
 
 # GAMEPAD DRAWING: hold LT and trace the shape with the right stick (a virtual pen that starts
-# where you are aiming).
+# at the crosshair).
 const PAD_PEN_SPEED = 900.0
 var pad_pen = Vector2.ZERO
 var pad_drawing = false
 var trigger_held = false
+
+
+# At the crosshair, so on the screen: a pen that started outside began every shape with a stray line.
+func _pen_start() -> Vector2:
+	var player = _player()
+	if Game.aim_override != null:
+		return Game.aim_on_screen(player.get_node("Gun").global_position if player else Game.SCREEN.get_center())
+	var safe: Rect2 = Game.SCREEN.grow(-Game.AIM_MARGIN)
+	return (player.global_position + Vector2(300, 0) if player else safe.get_center()).clamp(safe.position, safe.end)
 
 
 func _process(_delta):

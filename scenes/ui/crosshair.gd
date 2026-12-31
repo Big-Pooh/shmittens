@@ -1,7 +1,8 @@
 extends CanvasLayer
 
 # Replaces the mouse cursor with a crosshair sprite that pulses on every beat and shows
-# PERFECT / GOOD / MISS for each judged click.
+# PERFECT / GOOD / MISS for each judged click. With a gamepad it stands where the right stick aims, and
+# at the pen while the stick draws (backlog 41).
 
 const TEXTURE = preload("res://Art/Generated/crosshair.png")
 const BASE_SCALE = 3.0
@@ -17,11 +18,13 @@ const PROTECTED_MISS_TEXT = "miss (kept)"
 const PROTECTED_MISS_COLOR = Color(0.7, 0.72, 0.8)
 
 var sprite: Sprite2D
+@onready var gestures: GestureInput = get_node_or_null("../GestureInput")
 
 
 func _ready():
 	layer = 100
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	process_priority = 1   # after the cat and the pen have moved
 	sprite = Sprite2D.new()
 	sprite.texture = TEXTURE
 	sprite.scale = Vector2.ONE * BASE_SCALE
@@ -31,8 +34,21 @@ func _ready():
 
 
 func _process(_delta):
-	sprite.position = get_viewport().get_mouse_position()
+	sprite.position = aim_position()
 	sprite.scale = Vector2.ONE * pulse_scale()
+	# with a gamepad nothing points at a menu's cards: their gold frame shows what is selected
+	sprite.self_modulate.a = 0.0 if Game.pad_aim and not get_tree().get_nodes_in_group(MenuFocus.GROUP).is_empty() else 1.0
+
+
+func aim_position() -> Vector2:
+	var mouse: Vector2 = get_viewport().get_mouse_position()
+	var shake: Vector2 = get_parent().position   # the world jitters, the crosshair stays steady
+	if Game.drawing:
+		return gestures.pad_pen - shake if gestures and gestures.pad_drawing else mouse
+	if Game.aim_override == null:
+		return mouse
+	var cat: Node2D = Game.player_ref if is_instance_valid(Game.player_ref) else null
+	return Game.aim_on_screen(cat.get_node("Gun").global_position if cat else Game.aim_override) - shake
 
 
 # Biggest on the beat (more on the downbeat), back to BASE_SCALE after PULSE_TIME.

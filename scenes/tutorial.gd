@@ -138,7 +138,7 @@ func _show_step():
 	panel_label.add_theme_font_size_override("font_size", 22 if step == STEP_CARD else 30)
 	match step:
 		0:
-			panel_label.text = "STEP 1/7   Fly around with  %s\n(hold %s to FOCUS: slower, and shows your tiny hitbox)" % [Game.btn("W A S D", "the left stick"), Game.btn("SHIFT", "B")]
+			panel_label.text = "STEP 1/7   Fly around with  %s\n(hold %s to FOCUS: slower, and shows your tiny hitbox)" % [Game.btn("W A S D", "the left stick,  aim with  the right one"), Game.btn("SHIFT", "B")]
 		1:
 			var needed = _beat_clicks_needed()
 			var tip = ""
@@ -156,7 +156,7 @@ func _show_step():
 				names.append(("[%s]" if weapons_tried.has(w) else "%s") % Game.WEAPON_NAMES[w])
 			panel_label.text = "STEP 4/7   Try all three weapons: press %s\nFISH home in by themselves, the LASER hits hardest if you aim, SPREAD is a close-range blast\n%s" % [Game.btn("1, 2, 3 (or Q / E, or the mouse wheel)", "LB or RB"), "   ".join(names)]
 		STEP_MICE:
-			panel_label.text = "STEP 5/7   Shoot the practice mice ON THE BEAT.\nOn-beat kills drop cheese, and cheese fills your SPELL CHARGES (bottom left). Pop them all!"
+			panel_label.text = "STEP 5/7   Aim with %s and shoot the practice mice ON THE BEAT.\nOn-beat kills drop cheese, and cheese fills your SPELL CHARGES (bottom left). Pop them all!" % Game.btn("the mouse", "the right stick")
 			_spawn_practice_mice()
 		STEP_GESTURES:
 			Game.add_charge(Game.MAX_CHARGES)   # free charges for practice

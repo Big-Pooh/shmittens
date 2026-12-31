@@ -121,7 +121,7 @@ func _unhandled_input(event):
 # The off-beat 8th notes (the on-beat ones come from the Conductor's beat signal).
 func _process(delta):
 	if not Game.drawing:
-		_aim_point = Game.aim_override if Game.aim_override != null else get_global_mouse_position()
+		_aim_point = _crosshair_point()
 	if not saber_fx.is_empty():
 		saber_fx.time -= delta
 		queue_redraw()
@@ -222,12 +222,18 @@ func _leave_shadow(judgement: int) -> void:
 
 # The shadow's shots, on its beat.
 func shadow_volley(shadow: ShadowCat, at: Vector2) -> void:
-	var direction: Vector2 = _aim_point - at if Game.drawing and _aim_point.distance_to(at) >= 1.0 else _aim_from(at)
+	var aim: Vector2 = _aim_point if Game.drawing else _crosshair_point()
+	var direction: Vector2 = aim - at if aim.distance_to(at) >= 1.0 else Vector2.RIGHT
 	for shot in _volley(at, direction, shadow.weapon, shadow.gun_level, shadow.damage, -1, shadow.judgement == Conductor.Judgement.PERFECT):
 		shot.echo_of = shadow.judgement
 		shot.tap = shadow.tap
 		get_tree().current_scene.add_child(shot)
 	Sfx.play(SOUNDS[shadow.weapon], -16.0)
+
+
+# What the shadow aims at. (Seen from the cat it is the same as the aim, seen from the shadow it isn't.)
+func _crosshair_point() -> Vector2:
+	return Game.aim_on_screen(global_position) if Game.aim_override != null else get_global_mouse_position()
 
 
 func _aim_from(at: Vector2) -> Vector2:

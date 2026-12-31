@@ -267,6 +267,7 @@ func _run():
 	await _interlude_tests()
 	await _weaver_landing_tests()
 	await _pad_menu_tests()
+	await _pad_crosshair_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -10506,4 +10507,139 @@ func _pad_menu_tests():
 	game.relaxed_mode = keep[10]
 	game.challenge = keep[11]
 	game.skip_intro = keep[12]
+	await _start_main()
+
+
+# ---------------------------------------------------------------- Backlog 41: the crosshair and the gamepad
+
+func _pad_crosshair_tests():
+	var keep = [game.using_pad, game.pad_aim, game.aim_override]
+	var safe: Rect2 = game.SCREEN.grow(-game.AIM_MARGIN)
+	game.using_pad = false
+	game.pad_aim = false
+	game.aim_override = null
+	await _start_main()
+	await _clear_world()
+	var crosshair = main.crosshair
+	var gestures = main.get_node("GestureInput")
+	var gun = cat.get_node("Gun")
+	var move = InputEventMouseMotion.new()
+	move.relative = Vector2(5, 0)
+	var at_mouse = func(): return crosshair.aim_position() == crosshair.get_viewport().get_mouse_position()
+	var off_the_line = func(point: Vector2):   # px between a point and the way of the shots
+		var way: Vector2 = (game.aim_override - gun.global_position).normalized()
+		return absf((point - gun.global_position).dot(way.orthogonal()))
+
+	# --- nobody has aimed yet
+	check(at_mouse.call(), "41: with keys and the mouse the crosshair is at the mouse")
+	cat.position = Vector2(300, 360)
+	cat.aim_with_stick(Vector2.ZERO)
+	check(game.aim_override == null and not game.pad_aim, "41: a gamepad that is only plugged in takes no aim")
+	game.using_pad = true
+	root.push_input(move)
+	cat.aim_with_stick(Vector2.ZERO)
+	check(game.mouse_aimed and game.aim_override == null, "41: left stick and mouse: the mouse keeps the aim")
+	game.mouse_aimed = false
+	game.aim_override = Vector2(900, 100)
+	cat.aim_with_stick(Vector2.ZERO)
+	check(game.aim_override == Vector2(900, 100) and not game.pad_aim, "41: a bot keeps its aim")
+	game.aim_override = null
+	cat.aim_with_stick(Vector2.ZERO)
+	check(game.pad_aim and game.aim_override == Vector2(750, 360), "41: a gamepad player who hasn't touched the right stick aims ahead, not at a mouse left somewhere")
+	check(crosshair.aim_position() == Vector2(750, 360), "41: ...and the crosshair shows it")
+
+	# --- the stick
+	cat.aim_with_stick(Vector2(0, -1))
+	cat.position = Vector2(400, 600)
+	cat.aim_with_stick(Vector2.ZERO)
+	check(crosshair.aim_position().distance_to(Vector2(400, 150)) < 1.0, "41: the crosshair stands where the stick aims, and flies along with the cat")
+	for y in [500, 300, 600]:
+		cat.position.y = y
+		cat.aim_with_stick(Vector2.ZERO)
+	check(game.aim_override.distance_to(Vector2(400, 150)) < 1.0, "41: flying up and down doesn't turn an aim nobody touches")
+	await process_frame
+	await process_frame
+	check(crosshair.sprite.position.distance_to(crosshair.aim_position()) < 1.0 and crosshair.sprite.self_modulate.a == 1.0, "41: ...on the screen too")
+	var unseen: int = 0
+	var beside: float = 0.0
+	for x in [40, 180, 640, 900, 1200]:
+		for y in [36, 360, 684]:
+			cat.position = Vector2(x, y)
+			for i in 16:
+				cat.aim_with_stick(Vector2.from_angle(TAU * i / 16.0 + 0.05))
+				var point: Vector2 = crosshair.aim_position()
+				unseen += int(not safe.grow(0.01).has_point(point))
+				if safe.has_point(gun.global_position):
+					beside = maxf(beside, off_the_line.call(point))
+	check(unseen == 0, "41: the crosshair never leaves the screen (%d of 240 did)" % unseen)
+	check(beside < 0.5, "41: ...and the shots always fly through it (%.1f px beside)" % beside)
+	cat.position = Vector2(1000, 360)
+	cat.aim_with_stick(Vector2.RIGHT)
+	check(game.aim_override == Vector2(1450, 360) and is_equal_approx(crosshair.aim_position().x, safe.end.x), "41: the aim itself is as far away as before")
+	cat.position = Vector2(500, 360)
+	cat.aim_with_stick(Vector2.RIGHT)
+	main.position = Vector2(12, -9)
+	cat.aim_with_stick(Vector2.ZERO)
+	check(crosshair.aim_position().distance_to(Vector2(950, 360)) < 1.0, "41: the crosshair doesn't shake with the world (%s)" % crosshair.aim_position())
+	main.position = Vector2.ZERO
+
+	# --- Echo's shadow shoots at the crosshair, also when the aim is outside the screen
+	cat.position = Vector2(1000, 300)
+	cat.aim_with_stick(Vector2.RIGHT)
+	gun._process(0.0)
+	check(gun._aim_point.distance_to(crosshair.aim_position()) < 1.0, "41: the shadow aims at the crosshair")
+
+	# --- the pen
+	_trigger(0.8)
+	check(gestures.drawing and gestures.points.size() == 1 and gestures.points[0].distance_to(Vector2(safe.end.x, 302)) < 3.0, "41: the pen starts at the crosshair, never outside the screen (%s)" % gestures.points)
+	gestures.pad_pen = Vector2(700, 200)
+	check(crosshair.aim_position() == Vector2(700, 200), "41: the crosshair is at the pen while the stick draws")
+	var points: int = gestures.points.size()
+	root.push_input(move)
+	check(gestures.points.size() == points, "41: a nudged mouse doesn't tear the stroke")
+	gestures.cancel()
+	_trigger(0.0)
+	check(at_mouse.call(), "41: ...but it has the aim back afterwards")
+	game.aim_override = null
+	cat.position = Vector2(1240, 360)
+	_trigger(0.8)
+	check(safe.grow(0.01).has_point(gestures.points[0]), "41: without an aim the pen starts on the screen too")
+	gestures.cancel()
+	_trigger(0.0)
+	cat.position = Vector2(300, 360)
+	cat.aim_with_stick(Vector2.RIGHT)
+	_right_click(Vector2(600, 300), true)
+	check(gestures.drawing and at_mouse.call(), "41: while the mouse draws the crosshair is at the mouse")
+	gestures.cancel()
+	_right_click(Vector2(600, 300), false)
+
+	# --- a menu over the game
+	game.pad_aim = true
+	var menu = CanvasLayer.new()
+	main.add_child(menu)
+	load("res://scripts/menu_focus.gd").opened(menu)
+	await process_frame
+	await process_frame
+	check(crosshair.sprite.self_modulate.a == 0.0, "41: no crosshair over a menu's cards with a gamepad")
+	game.pad_aim = false
+	await process_frame
+	await process_frame
+	check(crosshair.sprite.self_modulate.a == 1.0, "41: ...with the mouse there is, it points at them")
+	menu.free()
+
+	# --- the tutorial tells how to aim
+	game.using_pad = true
+	game.tutorial_mode = true
+	change_scene_to_file("res://scenes/main.tscn")
+	for i in 3:
+		await process_frame
+	var tutorial = current_scene.get_node("Tutorial")
+	check("aim with  the right one" in tutorial.panel_label.text, "41: the tutorial's first step names the stick that aims")
+	tutorial.step = tutorial.STEP_MICE
+	tutorial._show_step()
+	check("Aim with the right stick" in tutorial.panel_label.text, "41: ...and says it again when there is something to hit")
+	tutorial.done = true
+	game.using_pad = keep[0]
+	game.pad_aim = keep[1]
+	game.aim_override = keep[2]
 	await _start_main()
