@@ -55,6 +55,8 @@ const TRIP_HITS: Array[float] = [1.6, 4.0]           # ...but never less or more
 const MELT: Array[float] = [0.0, 2.0, 2.0, 3.0, 3.0, 3.0, 3.0, 3.0]
 const MELT_MOST: float = 3.0
 const MELT_HIT: float = 1.25         # ...and how much harder those notes hit
+const CARD_STAYS: float = 0.9         # the card that was taken, in beats: then its picture flies to the others,
+const CARD_GONE: float = 1.4          # and the show goes on
 const CARDS_REST: float = 2.0         # the power-ups come up right after a tune: this many beats (about a second) a thumb that is still tapping it takes none
 const CARDS_LIT: float = 0.25         # ...then they light up on the beat; a tap right on it still belongs to the tune, so they are taken a moment later
 # YOUR BULLETS NOW: when the turn flips, one bullet of every volley the cat got past goes grey and lines up in
@@ -1371,7 +1373,7 @@ func _pick_power() -> void:
 		if not bot.is_empty() and song.beat() > b0 + 3.0:
 			choose(rng.randi() % offer.size())
 		await get_tree().process_frame
-	await until(song.beat() + 1.4)
+	await until(song.beat() + CARD_GONE)
 	choosing = false
 	_soon()
 

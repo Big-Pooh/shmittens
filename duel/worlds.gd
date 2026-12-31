@@ -192,17 +192,25 @@ const TRIPS: Dictionary = {
 
 const ENDING = "The STAR OF PISITANIA shines again, and every planet plays its own song.\nThe Princess asks for an encore. Sho asks for drum lessons.\nYou ask for dinner."
 
-# Power-ups: pick 1 of 3 before the boss. "after" = planets to clear before it can show up.
+# Power-ups: pick 1 of 3 before the boss. "after" = planets to clear before it can show up. The text is on the
+# card and on the pause screen; "have" where the pause screen has to say it another way.
 const POWERS: Array[Dictionary] = [
-	{"id": "singers", "name": "BACKUP SINGERS", "text": "Three friends hit\nalong with every note", "icon": "companion_kiwi", "after": 0},
-	{"id": "echo", "name": "ECHO", "text": "Gold-star hits\nstrike twice", "icon": "shot_fish", "after": 0},
-	{"id": "chance", "name": "SECOND CHANCE", "text": "One missed note a turn\nis forgiven", "icon": "yarn", "after": 0},
-	{"id": "lives", "name": "NINE LIVES", "text": "3 more hearts,\nall filled right now", "icon": "cheese", "after": 0},
+	{"id": "singers", "name": "BACKUP SINGERS", "text": "Three friends hit\nwith every note", "icon": "companion_kiwi", "after": 0},
+	{"id": "echo", "name": "ECHO", "text": "Gold star = spot on:\nthat note hits twice", "icon": "shot_fish", "after": 0},
+	{"id": "chance", "name": "SECOND CHANCE", "text": "One mistake a turn\nis forgiven", "icon": "yarn", "after": 0},
+	{"id": "lives", "name": "NINE LIVES", "text": "3 more hearts,\nall filled right now", "have": "3 more hearts than usual", "icon": "cheese", "after": 0},
 	{"id": "metronome", "name": "METRONOME", "text": "More time to hit\nevery note", "icon": "battery", "after": 1},
-	{"id": "mic", "name": "HOT MIC", "text": "Your POWER SOLO\ncharges much faster", "icon": "mech_core", "after": 2},
-	{"id": "tiny", "name": "TINY CAT", "text": "Harder to hit,\nand bullets are slower", "icon": "sock", "after": 3},
-	{"id": "crescendo", "name": "CRESCENDO", "text": "Perfect turns in a row\nhit harder and harder", "icon": "hat_crown", "after": 4},
+	{"id": "mic", "name": "HOT MIC", "text": "Your POWER SOLO\nfills much faster", "icon": "mech_core", "after": 2},
+	{"id": "tiny", "name": "TINY CAT", "text": "Harder to hit, and\nbullets are slower", "icon": "sock", "after": 3},
+	{"id": "crescendo", "name": "CRESCENDO", "text": "Perfect turns in a\nrow hit even harder", "icon": "hat_crown", "after": 4},
 ]
+
+static func power(id: String) -> Dictionary:
+	for p in POWERS:
+		if p.id == id:
+			return p
+	return {}
+
 
 # Hats, earned with stars (3 a planet, 24 in all).
 const HATS: Array[Dictionary] = [

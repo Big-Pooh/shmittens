@@ -53,6 +53,7 @@ func _go() -> void:
 	await _chorus()
 	await _top()
 	await _cards()
+	await _what_powers_do()
 	await _screens()
 	await _stopping()
 	print("%d passed, %d failed" % [passed, failed])
@@ -1342,6 +1343,54 @@ func _cards() -> void:
 	g._down(g.ui.card_rect(2, 3).get_center(), 0)
 	check(f.picked == 2, "and after it they open as always")
 	g._end_fight()
+	g.planet = 0
+
+
+# What a power-up does can be read on its card and, for the whole fight, on the pause screen.
+func _what_powers_do() -> void:
+	var U = load("res://duel/ui.gd")
+	var B = load("res://duel/battle.gd")
+	var wide = func(t, size): return g.ui.bold.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	check(U.POWER_SIZE >= 26, "what a power-up does is big enough for a phone")
+	for p in Worlds.POWERS:
+		var lines = p.text.split("\n")
+		check(lines.size() <= 2 and Array(lines).all(func(l): return wide.call(l, U.POWER_SIZE) <= 270.0) and wide.call(p.name, 27) <= 270.0, "%s fits on its card" % p.name)
+		check(wide.call(U.power_line(p), U.POWER_SIZE) <= U.powers_box(1).size.x - 122.0 - 20.0 and not "\n" in U.power_line(p), "%s fits on the pause screen" % p.name)
+		check(Worlds.power(p.id) == p and U.art(p.icon) != null, "%s is found by its id" % p.name)
+	check(U.power_line(Worlds.power("lives")) != Worlds.power("lives").text.replace("\n", " "), "later on, NINE LIVES doesn't say that the hearts are full")
+	for job in [["planet", []], ["planet", ["echo"]], ["planet", ["singers", "lives"]], ["jam", ["chance", "lives", "metronome", "tiny"]]]:
+		g.bot = {}
+		g.fight(job[0], {"powers": job[1]} if job[0] == "planet" else {})
+		g.battle.powers.assign(job[1])
+		await frames(2)
+		g.press("pause")
+		await frames(2)
+		var box = U.powers_box(job[1].size())
+		var ids = g.ui.buttons.map(func(x): return x[0])
+		check(ids == ["resume", "restart", "quit"] and g.ui.buttons.all(func(x): return x[1].position.x >= 0.0 and x[1].end.x <= 1280.0 and (job[1].is_empty() or not x[1].grow(6.0).intersects(box))), "%d power-ups: the pause buttons are clear of the list" % job[1].size())
+		check(box.position.x >= 0.0 and box.position.y >= 130.0 and box.end.y <= 710.0, "and all of it is on the screen")
+		g._down(g.ui.buttons[0][1].get_center(), 0)
+		check(g.resuming > 0.0, "KEEP PLAYING is where it is drawn")
+		await frames(3)
+		g._end_fight()
+	# taken: its picture lands among the others when the show goes on
+	g.planet = 1
+	g.fight("planet")
+	var b = g.battle
+	b.next_beat = 0.0
+	b._pick_power()
+	while not b.choosing:
+		await process_frame
+	await b.until(b.cards_open + B.CARDS_LIT)
+	check(g.ui.landed_at < g.ui.clock - 5.0, "nothing has landed yet")
+	b.choose(0)
+	var from = g.song.beat()
+	while b.choosing:
+		await process_frame
+	check(g.song.beat() - from < 1.5 and g.ui.clock - g.ui.landed_at < 0.1, "the new power-up lands in its place as the cards go")
+	g._end_fight()
+	g.ui.clear()
+	check(g.ui.landed_at < 0.0, "and not again in the next fight")
 	g.planet = 0
 
 
