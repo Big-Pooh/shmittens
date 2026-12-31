@@ -9301,8 +9301,15 @@ func _combo_thief_tests():
 	await frames(2)
 	var visitors = get_nodes_in_group("visitors")
 	check(visitors.size() == 1 and visitors[0].get_script() == Thief and runner.alive == get_nodes_in_group("enemies").size(), "4b: he comes with his wave and is not one of its mice (%s, %d)" % [visitors, runner.alive])
+	visitors[0].reaching = true
+	runner.alive = 0
+	runner.hold_break()
+	check(visitors[0].held == runner.bars_to_wait * 4 and visitors[0].held > 0 and not visitors[0].reaching, "4b: a tip between two waves holds him (%d beats)" % visitors[0].held)
+	visitors[0].reaching = true
+	visitors[0].here = true
 	runner._invite(Courier.create(0))
-	check(visitors[0].leaving, "4b: one visitor at a time")
+	await frames(2)
+	check(visitors[0].leaving and not visitors[0]._alarm.visible, "4b: one visitor at a time")
 	await _clear_world()
 	for v in get_nodes_in_group("visitors"):
 		v.free()

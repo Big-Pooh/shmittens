@@ -307,7 +307,7 @@ func _way_out() -> Vector2:
 func _process(_delta):
 	if reaching and not _can_rob():
 		reaching = false
-	_alarm.visible = reaching
+	_alarm.visible = reaching and here
 	queue_redraw()
 
 
