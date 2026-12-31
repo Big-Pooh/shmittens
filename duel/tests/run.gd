@@ -1048,7 +1048,7 @@ func _giant() -> void:
 		b.tap(100.0 + k)
 	b._judge_turn()
 	check(g.ui.pops.any(func(p): return p.t.begins_with("GIANT HIT!  +200")) and not g.ui.pops.any(func(p): return "ALL SENT" in p.t), "it has its own headline")
-	# he stays up for it; if it never comes he falls when the turn ends; a floor of the fight holds as before
+	# he stays up for it; when it is lost he falls at once; a floor of the fight holds as before
 	for job in [["all", 0.0], ["lost", 0.0], ["none", 0.0], ["lost", 1.0]]:
 		b = _line_up("0.3.5.3.")
 		b.in_boss = true
@@ -1067,10 +1067,39 @@ func _giant() -> void:
 			if job[0] == "lost":
 				b.wrong = true
 				b._step_ammo(0.1, 102.5)
-			b._fall()
-			check(b.hp == job[1], "...or he falls at the end of the turn, unless the fight keeps him up")
+			else:
+				b._lose_giant()
+			check(b.hp == job[1] and not b.giant, "...or he falls when it is lost, unless the fight keeps him up")
 		b.in_boss = false
 		b.boss = null
+	b = _line_up("0.3.57..")   # the last note before the one before it
+	b.in_boss = true
+	b.boss = b.singers[0]
+	b.hp = 2.0
+	b.hp_floor = 0.0
+	b.tap(100.0)
+	b.tap(101.0)
+	g.song.time = 102.4 * g.song.spb + g.song.offset
+	b.tap(102.4)
+	check(not b.giant and not _boomed() and b.hp == 0.0, "the last note too early: no giant, nobody waits for one")
+	b.in_boss = false
+	b.boss = null
+	# through a real turn: he is down after two notes, the giant never comes, and what is missed after that costs nothing
+	g.planet = 0
+	g.bot = {"sd": 0.0, "miss": 0.0, "dodge": 1.0, "seed": 5}
+	g.fight("planet", {"powers": []})
+	b = g.battle
+	while not (b.turn == "mine" and b.giant):
+		await process_frame
+		b.hearts = 5
+	b.hp = 0.5
+	b.hp_floor = 0.0
+	b.bot_plan = b.bot_plan.slice(0, 1)
+	var missed = b.stats.miss
+	while b.turn == "mine":
+		await process_frame
+	check(b.hp == 0.0 and b.stats.miss == missed and b.stats.giants == 0, "he falls, and the notes after that are no misses")
+	g.bot = {}
 	# what it does to a boss: a little more than the same notes without it
 	var hurt = []
 	for hit in [false, true]:

@@ -498,6 +498,12 @@ func _phrase(tune: Array, length: float = 4.0, how: String = "") -> void:
 		await get_tree().process_frame
 	if held != null:
 		release(mine + held.m + held.hold)
+	if giant:   # the last note was not played
+		_lose_giant()
+	if spared and hp <= 0.0 and flew == 0:   # he was down before the notes that were missed: they don't count
+		turn = ""
+		_drop_ammo()
+		return
 	var laugh = melt <= 0.0   # a bonus: nobody laughs
 	for note in tune:
 		if note.state == "sung" and not note.fake:
@@ -523,8 +529,6 @@ func _last_bullets(end: float) -> void:
 # The cat's own tune is played to its end before it beats him; a note SECOND CHANCE forgave ("got" is
 # only there after a tap) is no hit.
 func _fall() -> void:
-	if spared and hp_floor <= 0.0:   # he only stood for THE GIANT, and it never came
-		hp = 0.0
 	if own_turn and hp <= hp_floor and notes.any(func(x): return x.has("got") and x.state in ["perfect", "good"]):
 		hp = 0.0
 
@@ -896,6 +900,8 @@ func _throw(a: Dictionary, to: Vector2, tone: Color) -> void:
 # The last bullet is one like the others again.
 func _lose_giant() -> void:
 	giant = false
+	if spared and in_boss:   # he only stood for it
+		hp = 0.0
 	for a in ammo:
 		if a.i == a.of - 1 and a.state == "mine":
 			for k in 14:
@@ -1254,6 +1260,8 @@ func _attack(note: Dictionary, strong: bool, force: float = 1.0) -> void:
 				DuelSave.write()
 		else:
 			back.grow = 0.0
+			if giant and back.i == back.of - 1:   # played before the one before it
+				_lose_giant()
 	else:
 		_shot(cat_pos + Vector2(60, 0), to, tone, width * (0.4 if note.get("n", -2) in lost else 1.0))   # nothing to throw: it looks weaker, and isn't
 	if has("singers"):
