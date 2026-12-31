@@ -284,7 +284,7 @@ const LEVELS = [
 		"story": "The summit of Mount Flexmore. Sho, at MAXIMUM FLEX,\nholds the Star of Pisitania. This is it!",
 		"waves": [
 			[{"enemy": "grunt", "formation": "stagger", "columns": 4, "rows": 4, "health": 7},
-			 {"enemy": "weaver", "formation": "line", "count": 3, "health": 5, "x": 840, "trained": "half"}],
+			 {"enemy": "weaver", "formation": "line", "count": 3, "health": 5, "x": 840}],   # (no headbands: the hardest opening for beginners as it is)
 			[{"enemy": "splitter", "formation": "arc", "count": 3, "health": 7, "x": 1060, "trained": "all"},
 			 {"enemy": "turret", "formation": "line", "count": 3, "health": 12, "x": 1190}],
 			[{"enemy": "dasher", "formation": "line", "count": 5, "health": 6, "trained": "all"},

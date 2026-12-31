@@ -8682,6 +8682,8 @@ func _trained_mice_tests():
 				if group.has("trained"):
 					first_seen.get_or_add(group.enemy, [i + 1, w + 1])
 					kinds_ok = kinds_ok and group.enemy in ["gunner", "dasher", "shield", "splitter", "weaver", "bomber"] and group.trained in ["half", "all"]
+				elif [i, w, group.enemy] == [7, 0, "weaver"]:
+					pass   # planet 8 opens hard enough for beginners (phase 74)
 				elif i >= {"dasher": 5, "gunner": 5, "shield": 6, "splitter": 6, "weaver": 5, "bomber": 7}.get(group.enemy, 99):
 					kinds_ok = false
 	check(first_seen == {"dasher": [5, 6], "gunner": [5, 7], "shield": [6, 7], "splitter": [6, 8], "weaver": [6, 1], "bomber": [7, 4]}, "2: one new trick per wave: dashers and gunners after planet 5's mid-boss, weavers as planet 6 opens, shield mice and splitters after its mid-boss, bombers on planet 7 (%s)" % [first_seen])
