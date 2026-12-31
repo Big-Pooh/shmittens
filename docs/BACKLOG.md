@@ -54,7 +54,7 @@ From `docs/audits/2026-12-27.md` (evidence, files and lines there), in the order
      - The first minute needs only `level1`: load the other songs in the background (designer; M).
      - World 1's music as Ogg would be smaller again, but risks the beat sync and costs CPU on the web (code reviewer).
      - On the demo's ending, let the song build up: 2 layers, then one more on each of the next bars (rhythm).
-37. `done (PR #NN, AUDIT_LOG phase 67)` **Weavers snap up to 61 px on landing** (audit 13; up to 70 px when measured again). The wave keeps its place in the song and grows out of the slot over two beats (`weaver.gd`, `weave_in`); weavers no longer jump when the music stops at a game over either.
+37. `done (PR #65, AUDIT_LOG phase 67)` **Weavers snap up to 61 px on landing** (audit 13; up to 70 px when measured again). The wave keeps its place in the song and grows out of the slot over two beats (`weaver.gd`, `weave_in`); weavers no longer jump when the music stops at a game over either.
    - Follow-ups from the panel (not done; all older than the fix):
      - While a spell is drawn everything slows down but the weavers' swing, which follows the song: they look about 3 times as fast as the rest (designer, first-time player, rhythm). Ask at the owner's playtest first.
      - The weavers of a group count their hats one by one, so in 6 of 20 groups a mouse that landed late shoots on other beats than its group: fire by the song's own count instead (rhythm; together with item 20).
