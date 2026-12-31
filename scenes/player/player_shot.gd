@@ -30,12 +30,12 @@ var velocity: Vector2
 var damage = 1.0
 var judgement = -1   # Conductor.Judgement for clicked shots, -1 for auto-fire
 var spent = false
-var tap: int = 0     # the beat its tap was for: everything one tap throws has the same (CheeseCourier)
+var tap: int = 0     # the beat its tap was for: everything one tap throws has the same (Visitor)
 # A fish thrown by FISH BOWL (a ZOOMIES RUN treat): plates don't stop it and a boss takes its full damage,
 # but it is no on-beat hit: a shield's worth of them must not break a boss's armour or pay in cheese (QA).
 var from_bowl: bool = false
 # Fired by ECHO's shadow (shadow_cat.gd). It hurts like the tap it repeats, but only the tap itself is an
-# on-beat hit: an echo cracks no beat armour, knocks out no courier's cheese and erases no bullets. Plates
+# on-beat hit: an echo cracks no beat armour, counts for no visitor and erases no bullets. Plates
 # don't stop it, and a mouse it pops drops one cheese.
 var echo_of: int = -1   # the judgement of that tap; -1: not an echo
 var pierce = false          # FEVER shots go through enemies (each enemy hit once)
@@ -123,7 +123,7 @@ func _crit_popup(at: Vector2):
 
 
 func _on_area_entered(area):
-	if area is CheeseCourier:
+	if area is Visitor:
 		if not spent and area.tapped(self) and not pierce:
 			spent = true
 			queue_free()
@@ -190,7 +190,7 @@ func _home(delta: float):
 	var best: Node2D = null
 	var best_d = FISH_SEEK_RANGE
 	for enemy in get_tree().get_nodes_in_group("enemies"):
-		if enemy.is_dead or (enemy is CheeseCourier and not enemy.wants(self)):
+		if enemy.is_dead or (enemy is Visitor and not enemy.wants(self)):
 			continue
 		var d = enemy.global_position.distance_to(global_position)
 		if d < best_d:

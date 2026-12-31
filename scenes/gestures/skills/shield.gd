@@ -47,7 +47,7 @@ func _process(delta):
 
 
 func _throw_fish(at: Vector2):
-	if get_tree().get_nodes_in_group("enemies").all(func(e): return e is CheeseCourier):
+	if get_tree().get_nodes_in_group("enemies").all(func(e): return e is Visitor):
 		return
 	fish_left -= 1
 	# it leaves the way the bullet came in, then turns toward the nearest mouse

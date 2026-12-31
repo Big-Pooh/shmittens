@@ -3265,3 +3265,49 @@ Within noise.
 **Tests:** 1901 passing (62 more than phase 68's 1839). One older test changed: B, not A, leaves the demo's ending.
 
 **Not proven:** no real gamepad and no browser was used; the tests send the events themselves. Screenshots of the title, difficulty cards, settings, pause menu, tutorial and ending were checked.
+
+## Phase 70: THE COMBO THIEF, backlog item 4, second slice (auto-iteration loop, branch `auto/2026-12-31-1057-combo-thief`)
+**Item:** new content (the last run was a fix). No new owner comments.
+
+**Step 0 of this run:** no open loop PRs, nothing to merge.
+
+**Why:** the owner's "the gameplay doesn't change". The cheese courier brings something to win; the backlog's mouse heist brings something to lose, and it comes to the player instead of waiting to be chased. It was chosen although the designer would have waited for a playtest of the courier: the owner can't playtest now, and items 2 and 14 only had smaller slices left.
+
+**Change:**
+- `ComboThief` (`scenes/enemies/combo_thief.gd`, new pictures and sounds from the repo's generators), once per planet from planet 3 on (waves 7, 6, 9, 8, 7, 6), at least two waves from the courier. In Endless with the first wave of each stage but the first; on trips on every second planet, in the courier's place.
+- **The box:** a step of 120 px a beat towards the cat. An on-beat hit makes it play dead for a beat. With the cat in its ring (92 px) it says "MOVE!" for one beat, then he takes half her combo.
+- **The run:** he leaps away and zigzags off, hopping on beats 1 and 3 to a marked spot, eight hops. Each on-beat hit gives a third back and makes him jump on the next beat; the third catches him: 1500 points times the multiplier, 3 cheeses.
+- Kept off for 20 beats he gives up, for the same prize if the box was hit three times. Below a combo of 6 he leaves a cheese. A boss or the next visitor makes him drop the sack. A miss doesn't touch the sack.
+- He doesn't grab while she draws, blinks, is down or reads a tip, and she always gets a full beat of warning.
+- The music's lead layer is gone while he has the combo (not in FEVER).
+- `Game._pay_milestones()`: what the combo earns at each count. The part he gives back pays what it jumps over, but nothing twice.
+- `Visitor` (`scenes/enemies/visitor.gd`): what he shares with the courier, whose behaviour is unchanged.
+
+**Decisions:** controls, judgement windows and spells are unchanged. A first version pushed the box back with every hit; a perfect player pinned it at the screen's edge and never met the thief, so hits only slow it.
+
+**Bot playthroughs** (NORMAL, full games), main → branch. The bots never step out of his ring, so this is the worst case:
+
+| Bot | Runs each | Deaths a run | Game overs a run | Minutes a run |
+|---|---|---|---|---|
+| noob | 4 | 38.8 → 39.8 (+1.0 ± 3.0) | 7.8 → 8.0 | 60 → 60 (time limit) |
+| average | 12 | 11.9 → 13.8 (+1.9 ± 0.9) | 2.1 → 2.1 | 39.7 → 41.5 |
+| speedrunner | 4 | 0 → 0 | 0 → 0 | 17.7 → 17.8 |
+
+The average bot dies more, and that is a real difference (12 paired seeds). In the waves he visits and the ones after them it is small: 17 → 20 deaths over all 12 runs. Most of it is planet 8's boss (2 → 12 deaths over 12 runs). On main 8 of the 12 runs had a game over just before that boss and met it with help and full lives; on the branch only 3 had. So the boss is met more often without help, not made harder; whether the thief causes that shift or chance does is not settled. Worth watching in the next runs.
+
+**Reviewer panel** (6 independent agents on the first version, all "fix first"; qa-bug-hunter again on the rework: merge):
+- game-balance, qa-bug-hunter, godot-code-reviewer: letting him steal paid batteries, FEVER and overdrives twice. Fixed, with a test over four combos.
+- rhythm-specialist, first-time-player: right after a spell he could grab without a warning. Fixed.
+- first-time-player, senior-game-designer: the hint taught shooting, but at the "!" shots flew through. It says "MOVE!" now, with a sound, and the hints repeat until she has beaten him.
+- senior-game-designer, game-balance: walking away earned the full prize without a shot. Now it takes three hits.
+- qa-bug-hunter: he robbed a player reading a tip or blinking. Fixed.
+- first-time-player, qa-bug-hunter: "+0 COMBO" at combos of 4 and 5. Fixed.
+- rhythm-specialist: hops could land on 2 and 4; the stolen melody was their idea. Both done.
+- senior-game-designer: the same wave on four planets. Fixed.
+- godot-code-reviewer: a test failed now and then. Fixed; five more of their gaps are tested.
+- QA re-check: "MOVE!" stayed up if he was sent off in that beat. Fixed afterwards, with a test, not re-checked by an agent.
+- Not done: the follow-ups under item 4. The other five did not see the rework.
+
+**Tests:** 1977 passing (76 more than phase 69's 1901).
+
+**Not proven:** no human has played it. Whether the box is funny or a nuisance in a full fight, and whether anybody ever loses the chase, is for a playtest.

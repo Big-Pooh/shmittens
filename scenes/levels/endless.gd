@@ -24,6 +24,11 @@ static func has_courier(wave: int) -> bool:
 	return wave % BOSS_EVERY == 2
 
 
+# The combo thief comes with the first wave of every stage but the first.
+static func has_thief(wave: int) -> bool:
+	return wave > 0 and wave % BOSS_EVERY == 0
+
+
 static func wave_groups(wave: int) -> Array:
 	var pool = []
 	for level in Levels.LEVELS.slice(0, Levels.playable_count()):   # clearing the demo opens Endless too

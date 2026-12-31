@@ -165,7 +165,7 @@ func _nearest(from: Vector2):
 	var best = null
 	var best_d = ZAP_RANGE
 	for e in get_tree().get_nodes_in_group("enemies"):
-		if e.is_dead or e is CheeseCourier or not Game.SCREEN.has_point(e.global_position):
+		if e.is_dead or e is Visitor or not Game.SCREEN.has_point(e.global_position):
 			continue
 		var d = e.global_position.distance_to(from)
 		if d < best_d:

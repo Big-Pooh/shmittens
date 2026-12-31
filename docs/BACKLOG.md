@@ -215,9 +215,16 @@ E. `owner-only` decisions from PR #3: click-rate limit (input change), whether c
      - Code: one `_spawn_group()` for the two spawn loops in `level_runner.gd`; `_say()` to `EnemyBase` when a second mouse talks (code reviewer).
    - For the owner's playtest: do you see that the bullets follow you, and is "PSYCH!" seen before the dashers are popped? World 1, and so the demo, has no trained mice: should its last planet get some?
 3. `merged into 0.C` **Set-piece waves:** 4 Chicken-Invaders-style formation entries (swoop-in, spiral, marching line, split-and-converge) mixed into waves 4–10.
-4. `open`, slice 1 done (PR #57 phase 62) **Mid-planet surprise events:** a rare bonus event per planet (cheese UFO to chase, a mouse heist that steals your combo until you catch it), about once per planet.
+4. `done, two slices (PR #57 phase 62, PR #70 phase 70); follow-ups below` **Mid-planet surprise events:** a rare bonus event per planet (cheese UFO to chase, a mouse heist that steals your combo until you catch it), about once per planet.
    - Slice 1 done: **CHEESE DELIVERY**, a harmless cheese courier once per planet; every beat you hit it on knocks out a cheese, the fifth is a jackpot (`scenes/enemies/cheese_courier.gd`).
-   - **Next slice:** the mouse heist (the designer would wait for a human playtest of this one first; item 5 or 14 are the other new content).
+   - Slice 2 done: **THE COMBO THIEF**, from planet 3 on: a box tiptoes at the cat, a masked mouse grabs half her combo; three on-beat hits get it back (`scenes/enemies/combo_thief.gd`; shared rules in `visitor.gd`).
+   - Before a third visitor the owner should play these two (designer).
+   - Follow-ups of slice 2 (panel, not done):
+     - Too easy? No bot's chase failed in game-balance's sample, and circling away from the box is easy without bullets: `STOPS_AT` 40 → 30, or a wider ring (game-balance, designer). Tiring? `BOX_BEATS` 20 → 16 first (designer).
+     - The box soaks up FISH shots, which seek the nearest target (game-balance).
+     - While she draws, his moves are stretched by the slow motion and leave the beat, like the courier's (rhythm): `set_ignore_time_scale()` would fix both, but bring the box right beside her.
+     - After a miss with the sack full, milestones up to the old combo stay unpaid until he is gone (QA, low): on purpose, as the other way round a miss could earn a battery.
+     - Bots don't step out of the ring (designer): let `persona_bot.gd` dodge at "MOVE!" by persona.
    - Follow-ups of slice 1 (panel, not done):
      - Play each knock's note on the next 8th, so that the five make a melody in the groove (rhythm).
      - Most cracks took under 12 beats: 16 instead of 24 (`STAY_BEATS`) if it turns out too easy (game-balance). FISH find it by themselves: does a FISH player notice the visit at all?

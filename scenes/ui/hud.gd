@@ -482,9 +482,14 @@ const COMBO_KEPT_TEXT = "   KEPT"
 const COMBO_KEPT_COLOR = Color(0.65, 0.85, 1)
 # Between two fights hits don't build it either: a counter that stands still without a word looks broken.
 const COMBO_PAUSED_TEXT = "   PAUSED"
+# What THE COMBO THIEF has in his sack (combo_thief.gd).
+const COMBO_STOLEN_TEXT = "   %d STOLEN!"
+const COMBO_STOLEN_COLOR = Color(1, 0.6, 0.7)
 var combo_note: String = ""   # the one shown now
 
 func _combo_note() -> String:
+	if Game.combo_stolen > 0:
+		return COMBO_STOLEN_TEXT % Game.combo_stolen
 	if Game.combo == 0:
 		return ""
 	if Game.combo_paused():
@@ -494,10 +499,12 @@ func _combo_note() -> String:
 
 func _set_combo_text(combo: int, multiplier: int):
 	combo_note = _combo_note()
-	combo_label.visible = combo > 0
+	combo_label.visible = combo > 0 or Game.combo_stolen > 0
 	combo_label.text = "COMBO %d   x%d" % [combo, multiplier] + ("   FEVER!" if Game.is_fever() else "") + combo_note
 	var color = Color(0.6, 1, 0.7)
-	if combo_note != "":
+	if Game.combo_stolen > 0:
+		color = COMBO_STOLEN_COLOR
+	elif combo_note != "":
 		color = COMBO_KEPT_COLOR
 	elif Game.is_fever():
 		color = Color(1, 0.75, 0.2)

@@ -1,5 +1,10 @@
 # Changelog
 ## Unreleased
+- **THE COMBO THIEF!** From planet 3 on, once per planet, a cardboard box tiptoes towards you, one step on every beat. Under it sits a masked mouse who wants your combo:
+  - when the box says "MOVE!", get out of its ring before the next beat, or he grabs half your combo and runs, and the song's melody goes with him;
+  - tap him on the beat to shake it out of his sack, a third with each hit. The third hit catches him: 1500 points times your multiplier and 3 cheeses;
+  - hits on the box make it play dead for a beat ("JUST A BOX..."). Keep it off for five bars with at least three hits and you win the same prize;
+  - he costs no life, and a boss scares him into dropping everything. Without a combo you get a cheese out of pity.
 - **A gamepad works everywhere now.** Until now it could fly the cat, but not press a single button in the menus:
   - **A** presses the selected button, **B** goes back, and the stick or the D-pad moves. What is selected has a gold frame, and in the card album the card stands out;
   - after a game over, **A** tries again and **Y** tries again on RELAXED. BACK skips the tutorial;

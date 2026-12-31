@@ -261,6 +261,7 @@ func _run():
 	await _fresh_start_tests()
 	await _paused_combo_tests()
 	await _cheese_courier_tests()
+	await _combo_thief_tests()
 	await _cat_tests()
 	_demo_music_tests()
 	await _interlude_tests()
@@ -9010,6 +9011,350 @@ func _paused_combo_tests():
 	for k in 60:
 		game.register_judgement(J.PERFECT)
 	check(game.combo == 0 and game.overdrive == 0 and main.hud.combo_label.text != "" and not main.hud.combo_label.visible, "34: no combo from mashing at the treat card")
+	await _start_main()
+
+
+# ---------------------------------------------------------------- Backlog 4, slice 2: the combo thief
+
+# The thief in his box, arrived on a "one", at rest at the right edge.
+func _thief_here(route := 0):
+	var thief = load("res://scenes/enemies/combo_thief.gd").create(route)
+	main.add_child(thief)
+	_deafen(thief)
+	await frames(1)
+	_thief_beats(thief, 4)
+	return thief
+
+
+# Beats, each with its step or hop finished.
+func _thief_beats(thief, count: int) -> void:
+	for i in count:
+		if is_instance_valid(thief) and not thief.is_dead:
+			thief._on_conductor_beat(thief.beats_alive + 1)
+			if thief._hop and thief._hop.is_valid():
+				thief._hop.custom_step(10.0)
+
+
+func _tap_thief(thief, judged: int, tap: int) -> bool:
+	var shot = PlayerShot.create(thief.position, Vector2.RIGHT, 1.0, judged, PlayerShot.Kind.FISH)
+	shot.tap = tap
+	var hit: bool = thief.tapped(shot)
+	shot.free()
+	return hit
+
+
+# He sits in the box right beside the cat and grabs.
+func _thief_grabs(combo: int, route := 0):
+	var thief = await _thief_here(route)
+	game.combo = combo
+	thief.position = cat.position + Vector2(80, 0)
+	_thief_beats(thief, 2)
+	return thief
+
+
+func _combo_thief_tests():
+	var Thief = load("res://scenes/enemies/combo_thief.gd")
+	var Courier = load("res://scenes/enemies/cheese_courier.gd")
+	var Endless = load("res://scenes/levels/endless.gd")
+	var conductor = root.get_node("Conductor")
+	var J = conductor.Judgement
+
+	# --- when he comes
+	for i in Levels.LEVELS.size():
+		var level: Dictionary = Levels.LEVELS[i]
+		var waves = range(level.waves.size()).filter(func(w): return Thief.visits(level, w, i))
+		if i < 2:
+			check(waves.is_empty(), "4b: planet %d has no thief yet" % (i + 1))
+			continue
+		var courier_wave = range(level.waves.size()).filter(func(w): return Courier.visits(level, w, i))[0]
+		check(waves.size() == 1 and waves[0] > 2 and waves[0] < level.waves.size() - 1 and absi(waves[0] - courier_wave) >= 2, "4b: planet %d has one thief, away from the courier and the boss (%s, %d)" % [i + 1, waves, courier_wave])
+		check(Levels.wave_shape(level.waves[waves[0]]) != "midboss" and Levels.wave_shape(level.waves[waves[0] + 1]) != "midboss", "4b: ...and from the mid-boss")
+	check(range(16).filter(func(w): return Endless.has_thief(w)) == [5, 10, 15] and not range(40).any(func(w): return Endless.has_thief(w) and (Endless.has_courier(w) or Endless.is_boss_wave(w))), "4b: Endless: with the first wave of a stage")
+
+	await _start_main()
+	await _clear_world()
+	conductor.stop()
+	conductor.seconds_per_beat = 0.5
+	conductor.time_override = 0.0
+	var keep = [game.assist, game.tips_seen.duplicate(), game.score, game.charges, game.cheese, game.combo, game.overdrive, game.run, game.mech_parts]
+	var hints: Array = []
+	var on_hint = func(t): hints.append(t)
+	game.hint.connect(on_hint)
+	var rewards: Array = []
+	var on_reward = func(kind): rewards.append(kind)
+	game.reward.connect(on_reward)
+	game.tips_seen.erase("thief")
+	game.tips_seen.erase("thief_run")
+	game.set_twist("")
+	game.end_cast_grace()
+	game.assist = 0
+	game.charges = 0
+	game.cheese = 0
+	cat.is_invulnerable = false
+	cat.position = Vector2(200, Thief.LANES[0])
+
+	# --- the box comes a step a beat; a hit makes it play dead for one beat
+	var thief = await _thief_here()
+	check(thief.here and hints == [Thief.HINT] and is_equal_approx(thief.position.x, Thief.RIGHT), "4b: the box arrives on a one, and the first ever says what to do")
+	_thief_beats(thief, 1)
+	var x: float = thief.position.x
+	check(is_equal_approx(x, Thief.RIGHT - Thief.STEP), "4b: a step a beat, towards the cat (%.0f)" % x)
+	check(not _tap_thief(thief, J.MISS, 1) and not _tap_thief(thief, -1, 2), "4b: off-beat and held shots fly through")
+	check(_tap_thief(thief, J.GOOD, 3) and not _tap_thief(thief, J.PERFECT, 4), "4b: an on-beat tap stops it; then shots fly through")
+	thief.take_skill_damage(50.0, "shockwave")
+	check(not thief.is_dead, "4b: a spell doesn't open the box")
+	_thief_beats(thief, 1)
+	check(is_equal_approx(thief.position.x, x), "4b: it plays dead for a beat")
+	_thief_beats(thief, 1)
+	check(thief.position.x < x and _tap_thief(thief, J.PERFECT, 5), "4b: ...then steps on, and can be stopped again")
+	_thief_beats(thief, 2)
+	var lives: int = game.lives
+	cat._on_hitbox_area_entered(thief)
+	check(game.lives == lives and not cat.is_dead, "4b: touching it costs no life")
+	thief.offbeat_repeat = true
+	x = thief.position.x
+	thief.on_beat(5)
+	thief.offbeat_repeat = false
+	check(thief.box_beats == 5, "4b: DOUBLE TIME doesn't hurry it (%d)" % thief.box_beats)
+
+	# --- the ring: one beat of warning, then he grabs half the combo
+	game.combo = 13
+	thief.position = cat.position + Vector2(190, 0)
+	_thief_beats(thief, 1)
+	check(thief.reaching and game.combo == 13 and not thief.running, "4b: with the cat in the ring he warns for a beat")
+	check(not _tap_thief(thief, J.PERFECT, 6), "4b: shots don't stop him now")
+	cat.position.y += 200
+	_thief_beats(thief, 1)
+	check(not thief.running and game.combo == 13, "4b: out of the ring in time: nothing is stolen")
+	thief.position = cat.position + Vector2(80, 0)
+	thief.reaching = false
+	_thief_beats(thief, 1)
+	game.drawing = true
+	_thief_beats(thief, 1)
+	check(not thief.running and not thief.reaching, "4b: he doesn't grab while she draws")
+	game.drawing = false
+	cat.is_invulnerable = true
+	_thief_beats(thief, 2)
+	check(not thief.running and not thief.reaching, "4b: ...nor while she blinks after a hit")
+	cat.is_invulnerable = false
+	cat.is_dead = true
+	_thief_beats(thief, 2)
+	check(not thief.running, "4b: ...nor while she is down")
+	cat.is_dead = false
+	_thief_beats(thief, 1)
+	check(thief.reaching and not thief.running, "4b: ...and then she gets the whole warning")
+	await frames(2)
+	check(thief._alarm.visible, "4b: MOVE!")
+	game.drawing = true
+	await frames(2)
+	game.drawing = false
+	check(not thief.reaching and not thief._alarm.visible, "4b: a spell drawn meanwhile takes the warning back")
+	_thief_beats(thief, 1)
+	thief.hold(8)
+	_thief_beats(thief, 8)
+	check(not thief.running and not thief.reaching, "4b: he waits while she reads a tip")
+	_thief_beats(thief, 2)
+	check(thief.running and game.combo == 7 and game.combo_stolen == 6 and thief._tag.text == "6", "4b: caught in it: half the combo is in his sack (%d, %d)" % [game.combo, game.combo_stolen])
+	check(hints.back() == Thief.RUN_HINT, "4b: ...and the first time says how to get it back")
+	await frames(2)
+	check("6 STOLEN" in main.hud.combo_label.text, "4b: the HUD says so (%s)" % main.hud.combo_label.text)
+
+	# --- a miss costs what she holds, not what he holds
+	game.register_judgement(J.MISS)
+	check(game.combo == 0 and game.combo_stolen == 6, "4b: a miss doesn't touch the sack")
+	await frames(2)
+	check(main.hud.combo_label.visible, "4b: ...and the HUD still shows it")
+
+	# --- three hits, one per beat, each gives a third back; the third catches him
+	check(thief.position.x > cat.position.x + 200, "4b: he leaps away with it (%.0f)" % thief.position.x)
+	check(_tap_thief(thief, J.GOOD, 10) and game.combo == 2 and game.combo_stolen == 4, "4b: a hit gives a third back")
+	check(not _tap_thief(thief, J.GOOD, 11), "4b: ...and only one hit counts until he has jumped")
+	var spot: Vector2 = thief.next_spot()
+	_thief_beats(thief, 1)
+	check(thief.position.is_equal_approx(spot) and thief.hops == 0, "4b: he jumps to the marked spot on the next beat")
+	conductor.time_override = 5.0
+	thief.take_hit(9.0, Vector2.RIGHT, J.PERFECT)
+	check(game.combo == 4, "4b: the overdrive beam counts too")
+	_thief_beats(thief, 1)
+	await _clear_pickups()
+	game.combo = 10
+	var before: int = game.score
+	check(_tap_thief(thief, J.PERFECT, 12) and thief.is_dead and game.combo == 12 and game.combo_stolen == 0, "4b: the third hit catches him, and the combo is whole again (%d)" % game.combo)
+	check(game.score == before + 3 * Thief.PRIZE, "4b: ...with a prize, at the multiplier that is back (%d)" % (game.score - before))
+	await frames(2)
+	check(get_nodes_in_group("pickups").map(func(p): return p.type) == [CHEESE, CHEESE, CHEESE], "4b: ...and three cheeses")
+	await wait(0.4)
+	check(not is_instance_valid(thief), "4b: ...then he is gone")
+	check(not "STOLEN" in main.hud.combo_label.text, "4b: ...and so is the note")
+
+	# --- milestones: nothing is paid twice for the same hits, nothing is skipped
+	var tap_on = func(count):
+		for i in count:
+			game.register_judgement(J.PERFECT)
+	for start in [24, 46, 60, 100]:
+		game.combo = start
+		game.combo_stolen = 0
+		game.overdrive = 0
+		rewards.clear()
+		tap_on.call(22)
+		var honest = [game.combo, rewards.duplicate().filter(func(r): return r == "battery"), game.overdrive]
+		game.combo = start
+		game.overdrive = 0
+		rewards.clear()
+		game.steal_combo()
+		tap_on.call(22)
+		game.return_combo(99)
+		var robbed = [game.combo, rewards.filter(func(r): return r == "battery"), game.overdrive]
+		check(robbed == honest, "4b: robbed at %d and paid back, she has earned the same (%s, %s)" % [start, robbed, honest])
+	game.fever_beats = 0
+	game.combo = 30
+	check(game.music_layers() == 4, "4b: the whole band at x4")
+	game.steal_combo()
+	game.combo = 24
+	check(game.music_layers() == 3, "4b: the melody is in his sack")
+	game.forget_stolen_combo()
+	check(game.music_layers() == 4 and game.combo_stolen == 0, "4b: ...until he is gone")
+	game.combo = 30
+	rewards.clear()
+	game.steal_combo()
+	game.return_combo(15)
+	check(game.combo == 30 and rewards.is_empty(), "4b: a battery earned before the theft isn't paid again")
+	game.combo = 48
+	game.overdrive = 0
+	game.steal_combo()
+	game.combo += 2
+	game.return_combo(99)
+	check(game.combo == 50 and game.overdrive == 1, "4b: a milestone the returned combo jumps over is paid")
+	game.return_combo(5)
+	check(game.combo == 50, "4b: an empty sack gives nothing back")
+	game.steal_combo()
+	game.reset()
+	check(game.combo_stolen == 0, "4b: a new game starts with nothing stolen")
+
+	# --- he gets away after eight hops
+	cat.position = Vector2(200, Thief.LANES[0])
+	thief = await _thief_grabs(20, 1)
+	check(game.combo_stolen == 10 and thief.loot == [3, 3, 4], "4b: uneven thirds add up (%s)" % [thief.loot])
+	_tap_thief(thief, J.GOOD, 20)
+	var on_screen = true
+	for i in 18:
+		_thief_beats(thief, 1)
+		on_screen = on_screen and thief.position.x < 1270 and thief.position.y > 100
+	check(on_screen and thief.hops == Thief.RUN_HOPS and not thief.leaving, "4b: he can be hit for eight hops (%d, x %.0f)" % [thief.hops, thief.position.x])
+	_thief_beats(thief, 2)
+	check(thief.leaving and game.combo_stolen == 0 and game.combo == 13, "4b: then he is off with the rest (%d)" % game.combo)
+	await frames(2)
+	check(not is_instance_valid(thief), "4b: ...for good")
+	await _clear_world()
+
+	# --- a boss scares him: the sack is dropped
+	thief = await _thief_grabs(20, 2)
+	thief.leave()
+	check(game.combo == 20 and game.combo_stolen == 0, "4b: sent off by a boss he drops everything")
+	thief.free()
+	await _clear_world()
+
+	# --- nothing to steal
+	await _clear_pickups()
+	var cheese: Array = [0]
+	var count_cheese = func(node): cheese[0] += int(node.get_script() == load("res://scenes/pickups/pickup.gd"))   # (they fly to the cat at once)
+	node_added.connect(count_cheese)
+	thief = await _thief_grabs(5)
+	await frames(2)
+	check(not is_instance_valid(thief) and game.combo == 5 and game.combo_stolen == 0 and cheese[0] == 1, "4b: a cat without a combo gets a cheese (%d)" % cheese[0])
+	await _clear_world()
+	thief = await _thief_grabs(6)
+	check(thief.running and thief.loot == [1, 1, 1], "4b: the smallest theft: every hit gives something back")
+	thief.free()
+	check(game.combo_stolen == 0, "4b: however he goes, nothing stays stolen")
+	node_added.disconnect(count_cheese)
+	await _clear_world()
+
+	# --- kept off long enough he gives up
+	for shots in [3, 2]:
+		thief = await _thief_here()
+		game.combo = 0
+		before = game.score
+		for i in Thief.BOX_BEATS:
+			cat.position = Vector2(200, 170) if thief.position.y > 360 else Vector2(200, 600)
+			if thief.position.distance_to(cat.position) < 260:
+				cat.position.x = 900.0 if thief.position.x < 500 else 100.0
+			if i % 3 == 0 and thief.box_hits < shots:
+				_tap_thief(thief, J.GOOD, 200 + i)
+			_thief_beats(thief, 1)
+		if shots == 3:
+			check(thief.is_dead and game.score == before + Thief.PRIZE and game.combo == 0, "4b: kept off for five bars he gives up, for the same prize (%d)" % (game.score - before))
+		else:
+			check(not is_instance_valid(thief) or not thief.is_dead and thief.leaving, "4b: ...if she hit the box three times")
+			check(game.score == before, "4b: ...walking away from it pays nothing")
+		await wait(0.4)
+	await _clear_world()
+
+	# --- the runner: he comes with his wave, one visitor at a time; in a trip they take turns
+	var runner = main.level_runner
+	runner.level_index = 2
+	runner.state = runner.State.WAVES
+	var his_wave = range(10).filter(func(w): return Thief.visits(Levels.LEVELS[2], w, 2))[0]
+	runner.wave_index = his_wave - 1
+	runner.alive = 0
+	runner._next_wave()
+	await frames(2)
+	var visitors = get_nodes_in_group("visitors")
+	check(visitors.size() == 1 and visitors[0].get_script() == Thief and runner.alive == get_nodes_in_group("enemies").size(), "4b: he comes with his wave and is not one of its mice (%s, %d)" % [visitors, runner.alive])
+	visitors[0].reaching = true
+	runner.alive = 0
+	runner.hold_break()
+	check(visitors[0].held == runner.bars_to_wait * 4 and visitors[0].held > 0 and not visitors[0].reaching, "4b: a tip between two waves holds him (%d beats)" % visitors[0].held)
+	visitors[0].reaching = true
+	visitors[0].here = true
+	runner._invite(Courier.create(0))
+	await frames(2)
+	check(visitors[0].leaving and not visitors[0]._alarm.visible, "4b: one visitor at a time")
+	await _clear_world()
+	for v in get_nodes_in_group("visitors"):
+		v.free()
+	var trip = load("res://scripts/zoomies_run.gd").create(5, 8)
+	game.run = trip
+	var guests: Array = []
+	for i in 2:
+		trip.stop = i
+		runner.level_index = trip.planets[i]
+		for w in 6:
+			if Levels.wave_shape(trip.level().waves[w]) == "midboss":
+				continue
+			runner.wave_index = w - 1
+			runner._next_wave()
+			await frames(1)
+			for v in get_nodes_in_group("visitors"):
+				guests.append(v.get_script() == Thief)
+				v.free()
+			await _clear_world()
+	game.run = null
+	game.endless_mode = true
+	runner.endless = true
+	runner.state = runner.State.WAVES
+	runner.wave_index = 4
+	runner._next_wave()
+	await frames(2)
+	visitors = get_nodes_in_group("visitors")
+	check(visitors.size() == 1 and visitors[0].get_script() == Thief, "4b: Endless invites him")
+	runner.endless = false
+	game.endless_mode = false
+	check(guests == [false, true], "4b: in a trip the courier and the thief take turns (%s)" % [guests])
+	runner.stop()
+
+	game.hint.disconnect(on_hint)
+	game.reward.disconnect(on_reward)
+	game.assist = keep[0]
+	game.tips_seen = keep[1]
+	game.score = keep[2]
+	game.charges = keep[3]
+	game.cheese = keep[4]
+	game.combo = keep[5]
+	game.overdrive = keep[6]
+	game.run = keep[7]
+	game.mech_parts = keep[8]
+	conductor.time_override = -1.0
 	await _start_main()
 
 
