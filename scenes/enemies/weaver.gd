@@ -10,7 +10,7 @@ class_name Weaver
 
 const WEAVE_AMPLITUDE = 70.0
 const WEAVE_BEATS = 4.0          # one full weave every 4 beats
-const WEAVE_IN_BEATS = 2.0       # from standing still in the slot to the full wave
+const WEAVE_IN_BEATS = 2.0       # from standing still in the slot to the full wave (longer while a spell is drawn)
 const DRIFT_SPEED = 14.0
 const SHOT_SPEED = 230.0
 

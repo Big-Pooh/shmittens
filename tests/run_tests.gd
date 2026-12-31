@@ -9594,10 +9594,10 @@ func _weave(at: Vector2, beat: float, beats: float) -> Array:
 
 func _weaver_landing_tests():
 	var conductor = root.get_node("Conductor")
-	var Weaver = load("res://scenes/enemies/weaver.gd")
+	var WeaverScript = load("res://scenes/enemies/weaver.gd")
 	await _start_main()
 	conductor.play("level3", 2)
-	var full: float = Weaver.WEAVE_AMPLITUDE * TAU / Weaver.WEAVE_BEATS / WEAVE_STEPS   # the wave's own fastest step
+	var full: float = WeaverScript.WEAVE_AMPLITUDE * TAU / WeaverScript.WEAVE_BEATS / WEAVE_STEPS   # the wave's own fastest step
 	var biggest = 0.0
 	var song_locked = true
 	for x in [840.0, 1000.0, 1190.0]:
@@ -9606,12 +9606,41 @@ func _weaver_landing_tests():
 			var heights = _weave(Vector2(x, 360), beat, 6.0)
 			for i in range(1, heights.size()):
 				biggest = maxf(biggest, absf(heights[i] - heights[i - 1]))
-				if i >= Weaver.WEAVE_IN_BEATS * WEAVE_STEPS:
-					var at: float = (beat + float(i) / WEAVE_STEPS) / Weaver.WEAVE_BEATS * TAU + x * 0.01
-					if absf(heights[i] - 360.0 - sin(at) * Weaver.WEAVE_AMPLITUDE) > 0.1:
+				if i >= WeaverScript.WEAVE_IN_BEATS * WEAVE_STEPS:
+					var at: float = (beat + float(i) / WEAVE_STEPS) / WeaverScript.WEAVE_BEATS * TAU + x * 0.01
+					if absf(heights[i] - 360.0 - sin(at) * WeaverScript.WEAVE_AMPLITUDE) > 0.1:
 						song_locked = false
 	check(biggest < full * 1.5, "37: a weaver starts its wave from the slot, without a jump (biggest step %.1f px, the wave's own %.1f)" % [biggest, full])
-	check(song_locked, "37: ...and two beats later it is on the song's full wave, so a group still makes one ribbon")
+	check(song_locked, "37: ...and two beats later it is on the song's full wave, so a group keeps its shape")
+
+	# whole flights, straight and in a spiral, also while a drawing slows the game but not the song
+	for entry in ["", "spiral"]:
+		for speed in [1.0, 0.3]:
+			var group: Dictionary = {"enemy": "weaver", "formation": "line", "count": 3, "health": 3, "x": 1100}
+			if entry != "":
+				group.entry = entry
+			var mice = Levels.create_group(group)
+			var spb: float = conductor.seconds_per_beat
+			var step_seconds: float = spb / WEAVE_STEPS
+			for e in mice:
+				main.add_child(e)
+				e.set_physics_process(false)
+			var jump = 0.0
+			var landed = 0
+			for step in int(16 * WEAVE_STEPS / speed):
+				conductor.time_override = 16.0 * spb + step * step_seconds + conductor.offset_ms / 1000.0
+				for e in mice:
+					var was: float = e.position.y
+					var flying: bool = e.entering
+					e._physics_process(step_seconds * speed)
+					if not flying:
+						jump = maxf(jump, absf(e.position.y - was))
+					elif not e.entering:
+						landed += 1
+			check(landed == 3 and jump > 0.5 and jump < full * 1.5, "37: %s landing at speed %.1f: no jump (%d landed, biggest step %.1f px)" % ["a straight" if entry == "" else "a spiral", speed, landed, jump])
+			for e in mice:
+				e.queue_free()
+			await frames(1)
 
 	# the music stops at a game over: nobody jumps
 	var weaver = load("res://scenes/enemies/weaver.tscn").instantiate()
@@ -9619,7 +9648,7 @@ func _weaver_landing_tests():
 	main.add_child(weaver)
 	weaver.set_physics_process(false)
 	for step in 3 * WEAVE_STEPS:
-		conductor.time_override = (21.0 + float(step) / WEAVE_STEPS) * conductor.seconds_per_beat
+		conductor.time_override = (21.0 + float(step) / WEAVE_STEPS) * conductor.seconds_per_beat + conductor.offset_ms / 1000.0
 		weaver._behave(conductor.seconds_per_beat / WEAVE_STEPS)
 	conductor.time_override = -1.0
 	var height: float = weaver.position.y
