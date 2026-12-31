@@ -3151,3 +3151,38 @@ Within noise. After these runs the first jumps of the popcorn were lowered by 30
 **Tests:** 1805 passing (57 more than phase 65's 1748).
 
 **Not proven:** no human has played them. PERFECT in the popcorn may be too easy: the speedrunner bot got it every time in game-balance's runs.
+
+## Phase 67: weavers land softly, backlog item 37 (auto-iteration loop, branch `auto/2026-12-31-0157-weaver-landing`)
+**Item:** a fix (the last run was new content). No new owner comments.
+
+**Step 0 of this run:** no open loop PRs, nothing to merge.
+
+**Why:** a weaver's swing follows the song, so on landing it can be anywhere in its wave. The mouse was put there in one frame: up to 70 px away (61 in the audit's probe). It hit planets 3 and 5-8 most (49 to 70 px in the worst waves); the first weavers a player meets, on planet 1, jumped 16 px.
+
+**Change** (`scenes/enemies/weaver.gd`):
+- The wave keeps its place in the song, and its height grows from nothing to full over `WEAVE_IN_BEATS` = 2 beats after landing. From then on every path is the same as before.
+- Without music the song's clock reads 0, so at a game over the weavers jumped once more, behind the text. Now they hold their height.
+
+**Measured** (the reviewers' probes, story groups flown in through the real code): the biggest step in one frame 16-70 px → 2.4-3.3 px, which is the wave's own top speed, also while a spell is drawn. The closest two weavers get: 39 → 64 px. Shot times are the same.
+
+**Bot playthroughs** (NORMAL, full games, 4 seeds each), main → branch:
+
+| Bot | Deaths a run | Deaths a minute | Game overs a run | Minutes a planet | Fun (mean of 8 planets) |
+|---|---|---|---|---|---|
+| noob | 39.00 → 38.25 | 0.65 → 0.63 | 7.75 → 8.00 | 7.5 → 7.7 | 75 → 73 |
+| average | 10.75 → 10.25 | 0.27 → 0.26 | 1.25 → 1.50 | 5.0 → 4.9 | 84 → 83 |
+| speedrunner | 0.25 → 0.00 | 0.01 → 0.00 | 0.00 → 0.00 | 2.2 → 2.2 | 81 → 81 |
+
+Within noise.
+
+**Reviewer panel** (6 independent agents, all: merge):
+- qa-bug-hunter, godot-code-reviewer: a new test failed with a saved beat offset of -200 ms. Fixed.
+- qa-bug-hunter, godot-code-reviewer, senior-game-designer: the tests called the movement directly. They now fly whole groups in, straight and in a spiral, at full speed and slowed down.
+- game-balance: a little easier to hit in the first two beats (at most about 0.6 extra LASER hits a wave by its model), then as before; no numbers to change.
+- rhythm-specialist, senior-game-designer: still on the song, and it reads as "lands, then starts dancing". While a spell is drawn the two beats take longer; left as it is.
+- Not done: the follow-ups under item 37, all older than this fix.
+- The tests changed after the review and were not re-checked by an agent; the game code changed only in a comment.
+
+**Tests:** 1812 passing (7 more than phase 66's 1805). With the fix taken out, the first version's jump and music-stop tests fail.
+
+**Not proven:** no human has seen it. Endless and the runs use the same mice but were not flown on their own.
