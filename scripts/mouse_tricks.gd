@@ -11,7 +11,10 @@ class_name MouseTricks
 #   - shield mouse: a steel plate. A GOOD hit only cracks it, a second one or a PERFECT breaks it; then
 #     the mouse has no plate at all, and marches faster;
 #   - splitter: its minis don't fly off at an angle. They stop, and one after the other they aim at the
-#     cat behind a line on one beat, and dash along it on the next.
+#     cat behind a line on one beat, and dash along it on the next;
+#   - weaver: its bullets weave up and down as it does (SnakeShot);
+#   - bomber: it throws its bomb at the spot where the cat is, behind a red target that closes with the
+#     beats (LobbedBomb).
 # Same number of bullets, bullet speed and health as before, and the same warnings: only when and where
 # changes. Which mice: a wave group in Levels with "trained": "half" (every second mouse: the plain and
 # the new attack take turns, which is harder than either alone) or "all". Being data, it holds in ZOOMIES RUNs and Endless too.
@@ -25,6 +28,8 @@ const HINTS = {   # the kinds that have a second trick (EnemyBase.source_name), 
 	"dasher": "RED HEADBAND:  DASHED lines are a bluff. Dodge the SOLID line!",
 	"shield_mouse": "RED HEADBAND:  STEEL plate! TAP on the beat: 1 PERFECT or 2 GOOD break it",
 	"splitter": "RED HEADBAND:  pop it and its minis dash at you. Get off the RED LINE!",
+	"weaver": "RED HEADBAND:  its shots SNAKE up and down. Let them swing past!",
+	"bomber": "RED HEADBAND:  its bomb lands on the RED TARGET. Get off it before beat 1!",
 }
 
 

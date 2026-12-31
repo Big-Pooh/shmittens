@@ -77,7 +77,7 @@ func _ready():
 
 
 # MICE THAT LEARN (MouseTricks): this mouse knows its second trick and wears the red headband. Set before
-# it enters the tree; gunners, dashers, shield mice and splitters act on it.
+# it enters the tree; every kind listed in MouseTricks.HINTS acts on it.
 var trained: bool = false
 var band: Sprite2D
 
@@ -384,11 +384,16 @@ func _drop():
 
 
 func fire_shot(direction: Vector2, speed: float = 320.0, kind: int = 0) -> EnemyShot:
-	var shot = EnemyShot.create(global_position + direction.normalized() * 24, direction, speed * Game.shot_speed_factor(), kind)
+	return launch(EnemyShot.create(global_position + direction.normalized() * 24, direction, speed * Game.shot_speed_factor(), kind))
+
+
+# Sends off a shot made by this enemy, under its name and with the planet's twist (not on a bomb that is
+# aimed at a spot).
+func launch(shot: EnemyShot, twisted: bool = true) -> EnemyShot:
 	shot.volley = "%d:%d" % [get_instance_id(), Engine.get_physics_frames()]
 	shot.source = shot_source()
 	shot.skin = shot_skin()
-	if not self is Boss:
+	if twisted and not self is Boss:
 		PlanetTwists.apply_to_shot(shot)
 	get_tree().current_scene.add_child(shot)
 	Sfx.play("enemy_shoot", -10.0)

@@ -50,8 +50,11 @@ var grazed = false
 # Boss bullets PULSE with the music (playtest 5: "tie patterns to the music"): they surge right
 # after every beat and glide before the next (average speed unchanged), and swell on the beat.
 var pulse = false
-# Beat-Bomber bombs: burst_ring > 0 -> on the next downbeat the bomb bursts into that many rice.
+# Beat-Bomber bombs: burst_ring > 0 -> on the next downbeat the bomb bursts into that many rice. That is
+# the downbeat of the bar after the one it was dropped in: it is dropped on a downbeat itself, whose `bar`
+# signal is still to come then, and bombs used to burst on it, in the frame they were made.
 var burst_ring = 0
+var burst_bar: int = -1
 # Pattern-diversity pass (danmaku building blocks, generic - no franchise patterns copied):
 var curve = 0.0        # radians/s the bullet's heading turns (curving "butterfly" streams)
 var accel = 0.0        # px/s^2 along its heading (slow start, then fast: "galaxy" spirals)
@@ -180,6 +183,11 @@ func freeze(after: float, hold: float, speed: float, aim: bool = true, turn: flo
 	return self
 
 
+# Where it will be in so many seconds, as far as a player can tell (the bots' look-ahead).
+func ahead(seconds: float) -> Vector2:
+	return global_position + velocity * seconds
+
+
 func _ready():
 	add_to_group("enemy_shots")
 	collision_layer = Game.LAYER_ENEMY_SHOT
@@ -208,6 +216,8 @@ func _ready():
 	_face()
 	if burst_ring > 0:
 		sprite.modulate = Color(0.6, 0.55, 0.8)
+		if burst_bar < 0:
+			burst_bar = next_bar()
 		Conductor.bar.connect(_burst)
 	_arm_split()
 	if hop != 0.0:
@@ -411,8 +421,12 @@ func _draws_cut() -> bool:
 	return false
 
 
-func _burst(_n: int):
-	if not is_inside_tree() or is_queued_for_deletion():
+static func next_bar() -> int:
+	return int(floorf(Conductor.beat_position() / Conductor.BEATS_PER_BAR)) + 1
+
+
+func _burst(n: int):
+	if n < burst_bar or not is_inside_tree() or is_queued_for_deletion():
 		return
 	for i in burst_ring:
 		var shot = EnemyShot.create(global_position, Vector2.from_angle(TAU * i / burst_ring), 170.0 * Game.shot_speed_factor(), Kind.RICE)

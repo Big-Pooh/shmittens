@@ -2843,7 +2843,7 @@ func _playtest3_tests():
 	main.add_child(bomb_shot)
 	await frames(1)
 	var before_burst = get_nodes_in_group("enemy_shots")
-	bomb_shot._burst(0)
+	bomb_shot._burst(bomb_shot.burst_bar)
 	var burst = get_nodes_in_group("enemy_shots").filter(func(x): return not before_burst.has(x))
 	check(burst.size() == 4 and burst.all(func(x): return x.source == "bomber"), "0.D5: a bomb's burst keeps the bomber's name")
 	await _clear_world()
@@ -3312,7 +3312,7 @@ func _designer7_tests():
 	var bombs = get_nodes_in_group("enemy_shots").filter(func(e): return e.burst_ring > 0)
 	check(bombs.size() == 1, "the beat-bomber drops a bomb")
 	shots = _count("enemy_shots")
-	bombs[0]._burst(1)
+	bombs[0]._burst(bombs[0].burst_bar)
 	await frames(1)
 	check(_count("enemy_shots") - shots >= 7, "the bomb bursts into a ring on the downbeat")
 	bomb_mouse.queue_free()
@@ -8447,6 +8447,152 @@ func _trained_mini_tests():
 	cat.position = Vector2(200, 300)
 
 
+# Sets the song to a beat; with `play`, what the mice hear on it (as the Conductor: beat, bar, 8th).
+func _song_at(beat: float, play: bool = false) -> void:
+	var conductor = root.get_node("Conductor")
+	conductor.time_override = beat * conductor.seconds_per_beat + conductor.offset_ms / 1000.0 + 0.002
+	if not play:
+		return
+	if is_equal_approx(beat, floorf(beat)):
+		conductor.beat.emit(int(beat))
+		if int(beat) % 4 == 0:
+			conductor.bar.emit(int(beat) / 4)
+	conductor.eighth.emit(int(beat * 2.0))
+
+
+# The 8ths, counted from the first, on which a weaver fires and flashes.
+func _weaver_steps(weaver, first: int, count: int) -> Array:
+	var steps = [[], []]
+	for n in range(first, first + count):
+		var before = _shot_ids()
+		weaver.sprite.modulate = Color.WHITE
+		_song_at(n / 2.0, true)
+		for shot in get_nodes_in_group("enemy_shots"):
+			if not before.has(shot.get_instance_id()):
+				steps[0].append(n - first)
+		if weaver.sprite.modulate != Color.WHITE:
+			steps[1].append(n - first)
+	return steps
+
+
+# Weavers: when they fire (backlog 20 and 37's follow-ups), and a trained one's bullets that snake.
+func _snake_tests():
+	var conductor = root.get_node("Conductor")
+	await _clear_world()
+	conductor.play("level5", 2)
+	_song_at(16.0)
+	conductor.reset_beats()
+	conductor.set_process(false)   # only the beats sent here
+	var weaver = _mouse("weaver", Vector2(900, 360), false)
+	weaver.set_physics_process(false)
+	check(_weaver_steps(weaver, 32, 16) == [[3, 7, 11, 15], [1, 5, 9, 13]], "20: a weaver fires after beats 2 and 4, and flashes a beat before each")
+	game.assist = 1
+	check(_weaver_steps(weaver, 48, 16) == [[7, 15], [5, 13]], "20: with help it fires once a bar (it never did)")
+	game.assist = 0
+	var fresh = _mouse("weaver", Vector2(900, 200), false)
+	fresh.set_physics_process(false)
+	weaver.queue_free()
+	await frames(1)
+	check(_weaver_steps(fresh, 66, 6) == [[5], [3]], "20: one that lands just before a shot is due gives a warning first")
+	fresh.queue_free()
+	await _clear_shots()
+
+	for side in [-1, 1]:
+		var trained = _mouse("weaver", Vector2(900, 360), true)
+		trained.set_physics_process(false)
+		trained.phase_offset = 0.0 if side > 0 else PI
+		_song_at(34.5, true)
+		_song_at(35.5, true)
+		var shots = get_nodes_in_group("enemy_shots").filter(func(s): return not s.is_queued_for_deletion())
+		check(shots.size() == 1 and shots[0].source == "weaver.snake", "2: a trained weaver fires one bullet too, under its own name")
+		var snake = shots[0]
+		snake.set_physics_process(false)
+		var speed: float = trained.SHOT_SPEED * game.shot_speed_factor()
+		var start: Vector2 = snake.position
+		var step: float = conductor.seconds_per_beat / 40.0
+		var seen: Vector2 = snake.ahead(step * 30)
+		var ys = []
+		for i in 160:
+			snake._physics_process(step)
+			ys.append(snake.position.y - start.y)
+			if i == 29:
+				check(snake.position.distance_to(seen) < 0.5, "2: the bots foresee its bend")
+		var reach: float = snake.SNAKE_REACH
+		check(absf(ys.max() - reach) < 1.0 and absf(ys.min() + reach) < 1.0 and absf(ys[79]) < 1.0 and absf(ys[159]) < 1.0, "2: it swings %d px to both sides in 4 beats and comes back to its line" % reach)
+		check(signf(ys[10]) == side * (1.0 if cos(35.5 / 4.0 * TAU) > 0.0 else -1.0), "2: it starts the way the mouse was moving (%d)" % side)
+		check(absf(start.x - snake.position.x - speed * step * 160) < 1.0, "2: at the usual speed")
+		# grazing asks where the bullet is, not where its middle is
+		snake.age = conductor.seconds_per_beat   # at its widest
+		snake.position = Vector2(600, 360 + snake.swing(snake.age))
+		snake.grazed = false
+		game.player_core = Vector2(600, 360 - snake.swing(snake.age) * 0.2)
+		game.player_alive = true
+		snake._check_graze()
+		var middle: Vector2 = snake.position
+		snake.position.y -= snake.swing(snake.age)
+		var beside: bool = snake.grazed
+		snake._check_graze()
+		check(not beside and not snake.grazed and middle != snake.position, "2: no graze for its middle passing by")
+		trained.queue_free()
+		await _clear_shots()
+	conductor.set_process(true)
+	conductor.stop()
+
+
+# Bombers: the bomb waits for the NEXT downbeat, and a trained one's lands where the cat was.
+func _lob_tests():
+	var conductor = root.get_node("Conductor")
+	await _clear_world()
+	conductor.play("level7", 2)
+	conductor.set_process(false)
+	cat.position = Vector2(300, 500)
+	await frames(1)
+	var live = func(): return get_nodes_in_group("enemy_shots").filter(func(s): return not s.is_queued_for_deletion())
+	for trained in [false, true]:
+		var bomber = _mouse("bomber", Vector2(1000, 200), trained)
+		bomber.set_physics_process(false)
+		var stood: Vector2 = cat.global_position
+		_song_at(16.0, true)
+		check(live.call().size() == 1 and live.call()[0].burst_ring == 8, "2: the bomb doesn't burst on the downbeat it is thrown on (trained %s)" % trained)
+		var bomb = live.call()[0]
+		bomb.set_physics_process(false)
+		for n in range(33, 40):
+			_song_at(n / 2.0, true)
+		check(live.call() == [bomb], "2: ...nor during the bar")
+		if trained:
+			cat.position = Vector2(300, 200)   # she leaves the target
+			_song_at(18.0)
+			bomb._physics_process(0.016)
+			check(bomb.source == "bomber.lob" and bomb.target == stood, "2: a trained one throws it at the cat's spot, and it doesn't follow her")
+			check(bomb.position.x > 300.0 and bomb.position.x < 1000.0 and bomb.ahead(10.0).is_equal_approx(bomb.target), "2: it is on its way")
+			_song_at(19.98)
+			bomb._physics_process(0.016)
+			check(bomb.position.distance_to(bomb.target) < 25.0, "2: and there on the next downbeat")
+		_song_at(20.0, true)
+		var ring = live.call()
+		check(ring.size() == 8 and ring.all(func(s): return s.source == bomber.shot_source()), "2: which bursts it into the same ring of 8 (%d)" % ring.size())
+		if trained:
+			check(ring.all(func(s): return s.position.distance_to(stood) < 1.0), "2: ...in the middle of the target")
+		bomber.queue_free()
+		await _clear_shots()
+	# a new song doesn't set it off somewhere on the way
+	cat.position = Vector2(300, 500)
+	var late = _mouse("bomber", Vector2(1000, 200), true)
+	_song_at(24.0, true)
+	var dud = live.call()[0]
+	dud.set_physics_process(false)
+	late.queue_free()
+	await frames(1)
+	_song_at(0.0, true)
+	check(live.call() == [dud], "2: a new song's first beat doesn't set it off")
+	dud._physics_process(0.016)
+	check(live.call().is_empty(), "2: ...it is gone")
+	conductor.set_process(true)
+	conductor.stop()
+	cat.position = Vector2(200, 300)
+	await _clear_world()
+
+
 func _trained_mice_tests():
 	var Tricks = load("res://scripts/mouse_tricks.gd")
 	await _start_main()
@@ -8468,10 +8614,10 @@ func _trained_mice_tests():
 			for group in Levels.LEVELS[i].waves[w]:
 				if group.has("trained"):
 					first_seen.get_or_add(group.enemy, [i + 1, w + 1])
-					kinds_ok = kinds_ok and group.enemy in ["gunner", "dasher", "shield", "splitter"] and group.trained in ["half", "all"]
-				elif i >= {"dasher": 5, "gunner": 5, "shield": 6, "splitter": 6}.get(group.enemy, 99):
+					kinds_ok = kinds_ok and group.enemy in ["gunner", "dasher", "shield", "splitter", "weaver", "bomber"] and group.trained in ["half", "all"]
+				elif i >= {"dasher": 5, "gunner": 5, "shield": 6, "splitter": 6, "weaver": 5, "bomber": 7}.get(group.enemy, 99):
 					kinds_ok = false
-	check(first_seen == {"dasher": [5, 6], "gunner": [5, 7], "shield": [6, 7], "splitter": [6, 8]}, "2: one new trick per wave: dashers and gunners after planet 5's mid-boss, shield mice and splitters after planet 6's (%s)" % [first_seen])
+	check(first_seen == {"dasher": [5, 6], "gunner": [5, 7], "shield": [6, 7], "splitter": [6, 8], "weaver": [5, 8], "bomber": [7, 4]}, "2: one new trick per wave: dashers, gunners and weavers after planet 5's mid-boss, shield mice and splitters after planet 6's, bombers on planet 7 (%s)" % [first_seen])
 	check(kinds_ok, "2: only kinds with a trick are trained, and later every group of them has some")
 	var count = func(group):
 		var made = Levels.create_group(group)
@@ -8483,7 +8629,7 @@ func _trained_mice_tests():
 	check(count.call(five) == [false, false, false, false, false], "2: a group without the mark is as before")
 	check(count.call(five.merged({"trained": "half"})) == [false, true, false, true, false], "2: half = every second mouse")
 	check(count.call(five.merged({"trained": "all"})) == [true, true, true, true, true], "2: all = everyone")
-	for kind in ["dasher", "shield", "splitter"]:
+	for kind in ["dasher", "shield", "splitter", "weaver", "bomber"]:
 		check(count.call(five.merged({"enemy": kind, "trained": "half"}, true)) == [false, true, false, true, false], "2: ...for the %s too" % kind)
 	check(not count.call(five.merged({"enemy": "grunt", "trained": "all"}, true)).any(func(t): return t), "2: a kind without a trick wears no headband")
 	game.assist = 1
@@ -8664,6 +8810,8 @@ func _trained_mice_tests():
 
 	await _steel_plate_tests()
 	await _trained_mini_tests()
+	await _snake_tests()
+	await _lob_tests()
 
 	# the banner: once per kind, only when somebody wears a headband
 	var hints = []
