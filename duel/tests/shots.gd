@@ -53,9 +53,9 @@ func _go():
 				if done.get("_" + key, 0) < (25 if key != "held" else 12): done["_" + key] = done.get("_" + key, 0) + 1; continue
 				done[key] = true; await snap("p%d_%s" % [job[0] + 1, key])
 	if OS.get_environment("LEVEL") != "": S.data.level = int(OS.get_environment("LEVEL"))
-	if "call" in what:   # CALL THE TUNE, every boss's weak spot; PLANET=2-8 for one of them, DARK=1 with the lights out (2: he has the medal), LEVEL=0-2
-		for p in ([int(OS.get_environment("PLANET")) - 1] if OS.get_environment("PLANET") != "" else range(1, 8)):
-			g.planet = p; S.data.called = p != 1; S.data.flops[p] = int(OS.get_environment("DARK")); S.data.told = ["trip_" + load("res://duel/worlds.gd").LIST[p].boss.trip] if S.data.flops[p] > 0 else []; g.bot = {"sd": 0.02, "miss": 0.0, "dodge": 1.0, "seed": 4, "call": 5}
+	if "call" in what:   # CALL THE TUNE, every boss's weak spot; PLANET=1-8 for one of them, DARK=1 with the lights out (2: he has the medal), LEVEL=0-2
+		for p in ([int(OS.get_environment("PLANET")) - 1] if OS.get_environment("PLANET") != "" else range(8)):
+			g.planet = p; S.data.called = p > 0; S.data.flops[p] = int(OS.get_environment("DARK")); S.data.told = ["trip_" + load("res://duel/worlds.gd").LIST[p].boss.trip] if S.data.flops[p] > 0 else []; g.bot = {"sd": 0.02, "miss": 0.0, "dodge": 1.0, "seed": 4, "call": 5}
 			g.fight("planet", {"powers": []})
 			for f in 60 * 130:
 				await physics_frame
