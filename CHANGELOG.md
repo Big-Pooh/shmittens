@@ -1,5 +1,10 @@
 # Changelog
 ## Unreleased
+- **Sho throws dumbbells!** The bullets of his big ring now fly in pairs, as the two plates of a dumbbell:
+  - they flip over on every beat, so on the beat all of them stand upright together. Only the plates hurt, and they never leave the ring drawn around them: keep outside it;
+  - shoot one plate and the other flies straight on, without turning;
+  - he starts with them when his song gets going and brings them back in his last card. On Mount Flexmore they are longer, and he juggles them;
+  - as many bullets as before. While you draw a spell the plates are pulled in, and with help the dumbbells are shorter.
 - **Weavers land softly:** the mice that swing up and down used to jump by up to 70 px in the very moment they arrived. Now they start from where they land and swing out within two beats, so you can aim at them from the start. At a game over they also stay where they are.
 - **Three new interludes** on the way between planets, so of a whole story's seven trips only the last one repeats:
   - **HIDE AND SQUEAK!** (after planet 2) Mice hide in cardboard boxes. A box wiggles, and on the next beat somebody peeks out: shoot whoever it is. At the end they all look out at once, in party hats;
