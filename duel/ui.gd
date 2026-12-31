@@ -414,7 +414,7 @@ func _pause() -> void:
 	dim(0.72)
 	var powers = game.battle.powers
 	var x = 460.0 if powers.is_empty() else PAUSE_RIGHT
-	words("PAUSED", Vector2(640, 190 if powers.is_empty() else 92), 70, GOLD)
+	words("PAUSED", Vector2(640, 190 if powers.is_empty() else 98), 70, GOLD)
 	button("resume", Rect2(x, 280, 360, 92), "KEEP PLAYING", MINT, 36)
 	button("restart", Rect2(x, 390, 360, 76), "START AGAIN", Color(0.8, 0.72, 1.0), 28)
 	button("quit", Rect2(x, 484, 360, 76), "LEAVE", PINK, 28)
@@ -944,19 +944,22 @@ func _cards(f) -> void:
 		panel(r, Color(0.55, 0.25, 0.55, here) if chosen else Color(0.17, 0.08, 0.22).lerp(Color(0.36, 0.16, 0.43), lit), Color(GOLD, here) if chosen else Color(0.42, 0.33, 0.48).lerp(PINK, lit), 6, 24)
 		var c = r.get_center()
 		var p = f.offer[i]
-		if p.id == "singers" and fly <= 0.0:
-			for n in 3:
-				pic(art(["companion_nori", "companion_kiwi", "companion_pip"][n]), Vector2(c.x + (n - 1) * 82, c.y - 62), 4.6)
+		var ease_ = fly * fly * (3.0 - 2.0 * fly)
+		var to = power_at(f.powers.size() - 1, f.kind)
+		if p.id == "singers":
+			for n in [0, 2, 1]:   # they fly as one: the kiwi is their icon
+				var t = art(["companion_nori", "companion_kiwi", "companion_pip"][n])
+				pic(t, Vector2(c.x + (n - 1) * 82, c.y - 62).lerp(to, ease_), lerpf(4.6, POWER_ICON * 1.6 / maxf(t.get_width(), t.get_height()), ease_), Color(1, 1, 1, 1.0 if n == 1 else here))
 		else:
 			var t = art(p.icon)
-			var ease_ = fly * fly * (3.0 - 2.0 * fly)
-			pic(t, Vector2(c.x, c.y - 62).lerp(power_at(f.powers.size() - 1, f.kind), ease_), lerpf(92.0, POWER_ICON * 1.6, ease_) / maxf(t.get_width(), t.get_height()))
+			pic(t, Vector2(c.x, c.y - 62).lerp(to, ease_), lerpf(92.0, POWER_ICON * 1.6, ease_) / maxf(t.get_width(), t.get_height()))
 		words(p.name, Vector2(c.x, c.y + 30), 27, Color(1, 1, 1, here))
 		var lines = p.text.split("\n")
 		for l in lines.size():
 			words(lines[l], Vector2(c.x, c.y + 74 + l * 34), POWER_SIZE, Color(1, 0.92, 0.98, here), 6)
 	if f.can_choose():
 		words("Tap one. Take your time!" if game.touch else "Click one. Take your time!", Vector2(640, 552), 30, Color.WHITE, 8)
+		words("PAUSE shows again what it does.", Vector2(640, 596), 27, Color(1, 0.92, 0.98), 7)
 
 
 func _banner() -> void:

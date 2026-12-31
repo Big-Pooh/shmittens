@@ -1369,6 +1369,10 @@ func _what_powers_do() -> void:
 		var ids = g.ui.buttons.map(func(x): return x[0])
 		check(ids == ["resume", "restart", "quit"] and g.ui.buttons.all(func(x): return x[1].position.x >= 0.0 and x[1].end.x <= 1280.0 and (job[1].is_empty() or not x[1].grow(6.0).intersects(box))), "%d power-ups: the pause buttons are clear of the list" % job[1].size())
 		check(box.position.x >= 0.0 and box.position.y >= 130.0 and box.end.y <= 710.0, "and all of it is on the screen")
+		for at in g.ui.buttons.map(func(x): return x[1].get_center()):
+			g._down(at, 0)
+		check(paused and g.resuming == 0.0 and g.screen == "battle", "a tap meant for a note, right after it stopped, presses nothing")
+		await frames(20)
 		g._down(g.ui.buttons[0][1].get_center(), 0)
 		check(g.resuming > 0.0, "KEEP PLAYING is where it is drawn")
 		await frames(3)
@@ -1385,6 +1389,12 @@ func _what_powers_do() -> void:
 	check(g.ui.landed_at < g.ui.clock - 5.0, "nothing has landed yet")
 	b.choose(0)
 	var from = g.song.beat()
+	await b.until(from + 1.1)   # a phone call while the picture flies
+	g.set_paused(true)
+	var up = g.song.beat()
+	await frames(30)
+	check(b.choosing and g.song.beat() == up, "a pause holds the flying picture")
+	g.set_paused(false)
 	while b.choosing:
 		await process_frame
 	check(g.song.beat() - from < 1.5 and g.ui.clock - g.ui.landed_at < 0.1, "the new power-up lands in its place as the cards go")

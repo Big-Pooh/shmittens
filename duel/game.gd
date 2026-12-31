@@ -20,6 +20,7 @@ var screen_at: float = 0.0     # ui.clock when it opened
 var came_from: String = "title"
 var planet: int = 0            # chosen on the map
 var paused: bool = false
+var paused_at: float = -1.0    # ui.clock when it was
 var side_b: bool = false       # the harder tunes, after the ending
 var resuming: float = 0.0      # seconds until the fight goes on
 var daily: bool = false
@@ -168,6 +169,7 @@ func set_paused(on: bool) -> void:
 	if paused == on:
 		return
 	paused = on
+	paused_at = ui.clock
 	resuming = 0.0
 	get_tree().paused = on
 	song.pause(on)
@@ -373,7 +375,8 @@ func _down(p: Vector2, finger: int) -> void:
 	cursor = p
 	var id = ui.hit(p)
 	if id != "":
-		if screen == "battle" or ui.clock - screen_at > 0.3:   # not with the second tap of a double tap
+		# not with the second tap of a double tap, nor with one meant for a note when the game stopped by itself
+		if ui.clock - (paused_at if paused else screen_at) > 0.3 or (screen == "battle" and not paused):
 			press(id)
 	elif screen == "battle" and battle and not paused and bot.is_empty():
 		_tap(finger)

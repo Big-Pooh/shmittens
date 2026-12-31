@@ -196,13 +196,13 @@ const ENDING = "The STAR OF PISITANIA shines again, and every planet plays its o
 # card and on the pause screen; "have" where the pause screen has to say it another way.
 const POWERS: Array[Dictionary] = [
 	{"id": "singers", "name": "BACKUP SINGERS", "text": "Three friends hit\nwith every note", "icon": "companion_kiwi", "after": 0},
-	{"id": "echo", "name": "ECHO", "text": "Gold star = spot on:\nthat note hits twice", "icon": "shot_fish", "after": 0},
-	{"id": "chance", "name": "SECOND CHANCE", "text": "One mistake a turn\nis forgiven", "icon": "yarn", "after": 0},
+	{"id": "echo", "name": "ECHO", "text": "Gold star = spot on:\none extra hit", "icon": "shot_fish", "after": 0},
+	{"id": "chance", "name": "SECOND CHANCE", "text": "Each turn, one bad\nnote is forgiven", "icon": "yarn", "after": 0},
 	{"id": "lives", "name": "NINE LIVES", "text": "3 more hearts,\nall filled right now", "have": "3 more hearts than usual", "icon": "cheese", "after": 0},
 	{"id": "metronome", "name": "METRONOME", "text": "More time to hit\nevery note", "icon": "battery", "after": 1},
 	{"id": "mic", "name": "HOT MIC", "text": "Your POWER SOLO\nfills much faster", "icon": "mech_core", "after": 2},
-	{"id": "tiny", "name": "TINY CAT", "text": "Harder to hit, and\nbullets are slower", "icon": "sock", "after": 3},
-	{"id": "crescendo", "name": "CRESCENDO", "text": "Perfect turns in a\nrow hit even harder", "icon": "hat_crown", "after": 4},
+	{"id": "tiny", "name": "TINY CAT", "text": "You are smaller, so\nbullets miss more", "icon": "sock", "after": 3},
+	{"id": "crescendo", "name": "CRESCENDO", "text": "Each perfect turn in\na row hits harder", "icon": "hat_crown", "after": 4},
 ]
 
 static func power(id: String) -> Dictionary:
