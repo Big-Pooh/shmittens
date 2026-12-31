@@ -907,6 +907,50 @@ def interlude_props_2():
     c.save("cardboard_box.png")
 
 
+def combo_thief():
+    # surprise visitor (backlog 4): a masked mouse with a loot sack, and the box he sneaks up in
+    c = Canvas(32, 24)
+    SACK, SACK_L, SACK_D = (196, 158, 110, 255), (224, 192, 146, 255), (150, 112, 72, 255)
+    c.ellipse(22, 9.5, 8.5, 8, SACK)                             # the sack over his shoulder
+    c.ellipse(20.5, 7.5, 5.5, 5, SACK_L)
+    c.poly([(12, 12), (17, 9), (18, 15)], SACK_D)
+    c.ellipse(13.5, 17, 6, 4.6, WHITE)                           # striped shirt
+    for x in (9, 12, 15, 18):
+        c.rect(x, 13, x, 21, INK)
+    c.ellipse(11, 7.6, 2.8, 2.8, LILAC)                          # ears, head
+    c.ellipse(11, 7.6, 1.5, 1.5, PINK)
+    c.ellipse(8, 12, 5.6, 4.8, LILAC)
+    c.ellipse(5, 7.2, 2.7, 2.7, LILAC)
+    c.ellipse(5, 7.2, 1.4, 1.4, PINK)
+    c.rect(3, 10, 13, 12, INK)                                   # the mask
+    c.rect(4, 10, 5, 12, WHITE)
+    c.rect(8, 10, 9, 12, WHITE)
+    c.set(4, 11, EYE)
+    c.set(8, 11, EYE)
+    c.set(2, 13, PINK_D)
+    c.set(3, 13, PINK)
+    c.line(5, 15, 8, 15, PINK_D)                                 # a grin
+    c.rect(10, 21, 12, 22, PINK_D)
+    c.rect(16, 21, 18, 22, PINK_D)
+    c.outline()
+    c.save("combo_thief.png")
+    c = Canvas(32, 24)
+    CARD, CARD_L, CARD_D = (222, 176, 122, 255), (240, 204, 154, 255), (180, 132, 88, 255)
+    c.rect(3, 3, 28, 19, CARD)
+    c.rect(3, 3, 28, 5, CARD_L)
+    c.rect(3, 5, 28, 5, CARD_D)
+    c.rect(19, 3, 22, 19, CARD_L)                                # tape
+    c.rect(5, 8, 16, 13, INK)                                    # a slot with two eyes
+    c.rect(6, 9, 9, 12, WHITE)
+    c.rect(12, 9, 15, 12, WHITE)
+    c.rect(6, 10, 7, 11, EYE)
+    c.rect(12, 10, 13, 11, EYE)
+    c.rect(8, 20, 11, 21, PINK_D)                                # toes
+    c.rect(20, 20, 23, 21, PINK_D)
+    c.outline()
+    c.save("combo_thief_box.png")
+
+
 def main():
     mouse("grunt.png", LILAC, LILAC_L, accessory=grunt_bits)
     mouse("gunner.png", PEACH, PEACH_L, accessory=gunner_bits)
@@ -947,6 +991,7 @@ def main():
     headband()
     cheese_courier()
     interlude_props_2()
+    combo_thief()
     print("wrote cute sprites to", os.path.normpath(OUT))
 
 

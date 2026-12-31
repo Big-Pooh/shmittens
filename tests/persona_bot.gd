@@ -168,7 +168,7 @@ func _release_all():
 
 
 func _enemies() -> Array:
-	return get_tree().get_nodes_in_group("enemies").filter(func(e): return not e.is_dead and not e is CheeseCourier and Game.SCREEN.has_point(e.global_position))
+	return get_tree().get_nodes_in_group("enemies").filter(func(e): return not e.is_dead and not e is Visitor and Game.SCREEN.has_point(e.global_position))
 
 
 # The cheese courier (backlog 4) is harmless: never dodged, and chased or not, decided once per visit

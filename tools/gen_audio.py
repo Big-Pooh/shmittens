@@ -73,6 +73,11 @@ def courier():
     return out
 
 
+def sneak(freq):
+    """Backlog 4: the combo thief's box tiptoes. A short pizzicato (the game pitches it to the song's key)."""
+    return mix(sweep(0.16, freq, freq, 0.34, tri, 4.0), sweep(0.05, freq * 3, freq * 3, 0.08, tri, 3.0))
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     write("shoot.wav", sweep(0.09, 1800, 900, 0.18))
@@ -109,6 +114,9 @@ def main():
     write("armor_break.wav", mix(sweep(0.5, 900, 120, 0.25, square, 1.0), noise(0.5, 0.3, 4)))
     write("dance.wav", sweep(0.07, 1319, 1319, 0.16, tri, 2.0))
     write("courier.wav", courier())
+    write("sneak_1.wav", sneak(220.0))
+    write("sneak_2.wav", sneak(329.63))
+    write("yoink.wav", sweep(0.16, 330, 880, 0.24, sine, 0.5) + sweep(0.14, 880, 440, 0.2, sine, 1.2))   # A, ends on an A
     write("pop.wav", mix(sweep(0.08, 280, 900, 0.3, sine, 1.2), noise(0.02, 0.12, 1)))   # popcorn, bubbles
     write_meows()
     print("wrote sounds to %s" % os.path.normpath(OUT))

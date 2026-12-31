@@ -462,6 +462,7 @@ func reset():
 	_forget_yarn_beats()
 	wave = 0
 	combo = 0
+	combo_stolen = 0
 	plain_kills = 0
 	fever_beats = 0
 	recent_deaths.clear()
@@ -1019,17 +1020,52 @@ func register_judgement(judgement: int):
 		_count_grace_hit()
 		_count_yarn_hit()
 		combo += 1
-		if combo % BATTERY_EVERY == 0:
-			reward.emit("battery")
-		if _starts_fever():
-			fever_beats = FEVER_BEATS
-			fever_changed.emit(true)
-		if combo % MECH_COMBO == 0:
-			add_mech_part("combo")
-		if combo % OVERDRIVE_COMBO == 0 and overdrive == 0:
-			set_overdrive(1)
-			track("overdrives_earned")
+		_pay_milestones(combo)
 	judged.emit(judgement)
+	combo_changed.emit(combo, multiplier())
+	Conductor.set_layers(music_layers())
+
+
+# What the combo earns as it reaches this many hits.
+func _pay_milestones(at: int) -> void:
+	if at % BATTERY_EVERY == 0:
+		reward.emit("battery")
+	if _starts_fever(at):
+		fever_beats = FEVER_BEATS
+		fever_changed.emit(true)
+	if at % MECH_COMBO == 0:
+		add_mech_part("combo")
+	if at % OVERDRIVE_COMBO == 0 and overdrive == 0:
+		set_overdrive(1)
+		track("overdrives_earned")
+
+
+# THE COMBO THIEF (backlog 4, combo_thief.gd) takes half the combo, as a hit in mid-spell does, and gives it
+# back in parts as he is hit. A miss or a lost life costs only what the player still holds.
+const THIEF_SHARE = 0.5
+var combo_stolen: int = 0    # in his sack
+var _combo_paid: int = 0     # the combo he took it from: its milestones are paid
+
+func steal_combo() -> int:
+	_combo_paid = combo
+	combo_stolen = int(combo * THIEF_SHARE)
+	combo -= combo_stolen
+	combo_changed.emit(combo, multiplier())
+	Conductor.set_layers(music_layers())
+	return combo_stolen
+
+
+# A part of it comes back. Milestones it jumps over are paid, unless they were before the theft.
+func return_combo(amount: int) -> void:
+	amount = mini(amount, combo_stolen)
+	if amount <= 0:
+		return
+	combo_stolen -= amount
+	var paid: int = maxi(combo, _combo_paid)
+	combo += amount
+	for at in range(paid + 1, combo + 1):
+		_pay_milestones(at)
+	_combo_paid = maxi(paid, combo)
 	combo_changed.emit(combo, multiplier())
 	Conductor.set_layers(music_layers())
 
@@ -1037,10 +1073,10 @@ func register_judgement(judgement: int):
 # QUICK FEVER (a treat): twice as often, with a rest in between so FEVER never becomes permanent.
 var _fever_rest: int = 0   # beats
 
-func _starts_fever() -> bool:
+func _starts_fever(at: int) -> bool:
 	if not has_treat("fever"):
-		return combo % FEVER_EVERY == 0
-	if combo % ZoomiesRun.FEVER_EVERY != 0 or _fever_rest > 0:
+		return at % FEVER_EVERY == 0
+	if at % ZoomiesRun.FEVER_EVERY != 0 or _fever_rest > 0:
 		return false
 	_fever_rest = ZoomiesRun.FEVER_REST_BEATS
 	return true
