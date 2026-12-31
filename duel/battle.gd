@@ -23,10 +23,12 @@ const BULLET_SPEED: Array[float] = [0.8, 1.0, 1.12]
 const SPARE: Array[int] = [3, 2, 2]  # taps a bar has beyond its notes: then the cat is out of breath
 const BOUNCE: float = 0.08           # two taps this close (s) are one finger that bounced
 const LET_GO: float = 0.22           # a hold may end this early (s)
+const BUNCH: float = 0.5             # how close together the bullets are that wait where a cat at full speed is going
 const CAT_HOME: Vector2 = Vector2(310, 330)
 const CAT_SPEED: float = 560.0
 const CAT_CORE: float = 12.0
 const AREA: Rect2 = Rect2(90, 90, 610, 420)   # where the cat flies
+const FAR: float = 1.4               # bullets for a cat that keeps its distance are up to this much faster and closer together
 const METER_FULL: float = 60.0
 const MAX_TRIES: int = 3             # times a group of mice repeats its tune before it gives up
 const CONSTELLATIONS: Array = [
@@ -81,7 +83,9 @@ var rng = RandomNumberGenerator.new()      # looks, cards, bots
 var maker = RandomNumberGenerator.new()    # the jam's tunes only: the same seed must give everybody the same jam
 
 # bots: {"sd": timing spread (s), "miss": share of notes skipped, "dodge": 0..1, "mash": taps a second
-# instead of playing the notes, "ear": share of notes forgotten when circles melt 4 beats early}; empty = a player
+# instead of playing the notes, "ear": share of notes forgotten when circles melt 4 beats early, "blind": never looks
+# at the bullets, 1 = flies up and down the left edge, 2 = parks in the top left corner, "tiny": has TINY CAT};
+# empty = a player
 var bot: Dictionary = {}
 var bot_plan: Array = []
 var bot_dodges: bool = true
@@ -124,6 +128,7 @@ var hat = Sprite2D.new()
 var cat_tex: Texture2D
 var cat_pos: Vector2 = Vector2(-160, 330)
 var cat_vel: Vector2 = Vector2.ZERO
+var going: Vector2 = Vector2.ZERO      # how fast it really flies, by finger or keys (a second), over the last moments
 var cat_kick: float = 0.0
 var cat_safe: float = 0.0
 var steering: bool = false     # the cat may fly
@@ -279,6 +284,8 @@ func run_planet(from_boss: bool = false, kept: Dictionary = {}) -> void:
 	song.mix({"drums_a": 1.0})
 	for k in kept:
 		set(k, kept[k])
+	if bot.get("tiny", 0.0) > 0.0 and not has("tiny"):
+		powers.append("tiny")
 	if "singers" in powers:
 		_call_friends()
 	if has("lives"):
@@ -612,8 +619,6 @@ func _sing(note: Dictionary) -> void:
 func _fire(p: Vector2, note: Dictionary) -> void:
 	var skin = world.boss.skin
 	var before = bullets.size()
-	var left = maxf((turn_len - note.b) * song.spb - 0.12, 0.1)
-	var speed = clampf(p.distance_to(cat_pos) / left, 580.0, 860.0) * _bullet_speed()
 	var what = "fan"
 	if in_boss:
 		what = world.boss.big if fmod(note.b, 4.0) == 0.0 or note.hold > 0.0 else world.boss.small
@@ -623,11 +628,20 @@ func _fire(p: Vector2, note: Dictionary) -> void:
 		what = "pair"
 	if mode == "blind" and what != "fan":
 		what = "pair"   # room to listen
+	# Every other note flies to where the cat is going: moving without looking is no safer than standing still
+	var to = cat_pos
+	if int(note.get("n", 1)) % 2 == 0 and lesson.is_empty() and not (_gentle() and hearts == 1):
+		for k in 3:   # it takes longer to get there than to here
+			to = _ahead(_flight(p, to, note, what))
+	var speed = _pace(p, to, note, what)
+	var close = 1.0 / _far(p, to)   # gaps are no wider at the edge...
+	if to != cat_pos:
+		close *= lerpf(1.0, BUNCH, going.length() / CAT_SPEED)   # ...and the faster it flies, the denser the bunch in its way
 	var fewer = 1 if level == 0 else 0
 	if _gentle():
 		fewer = 2 if planet <= 1 else 1
 	var more = 1 if level == 2 else 0
-	var aim = (cat_pos - p).normalized()
+	var aim = (to - p).normalized()
 	var turn_to = 1.0 if note.p % 2 == 0 else -1.0
 	# One bullet of every aimed volley flies straight at the cat, so standing still is never safe. Only
 	# on the last heart of the first four worlds is the cat between two bullets.
@@ -638,16 +652,17 @@ func _fire(p: Vector2, note: Dictionary) -> void:
 	match what:
 		"pair":
 			for k in 2:
-				_bullet(p, aim.rotated((k - miss_by) * 0.22 * turn_to) * speed * 1.08, skin + "_candy", 3.4, 10.0)
+				_bullet(p, aim.rotated((k - miss_by) * 0.22 * turn_to * close) * speed * 1.08, skin + "_candy", 3.4, 10.0)
 		"fan":
 			var count = 5 - fewer + more + (1 if in_boss else 0)
 			for k in count:
-				_bullet(p, aim.rotated((k - (count - 1) / 2 - miss_by) * 0.27 * turn_to) * speed, skin + "_orb", 3.2, 14.0)
+				_bullet(p, aim.rotated((k - (count - 1) / 2 - miss_by) * 0.27 * turn_to * close) * speed, skin + "_orb", 3.2, 14.0)
 		"wall":
-			var gap = clampi(int(cat_pos.y / 90.0) + (1 if note.p % 2 == 0 else -1), 1, 6)
-			for k in 8:
-				if k != gap and k != gap + 1:
-					_bullet(Vector2(p.x, 45.0 + k * 75.0), Vector2.LEFT * 660.0 * _bullet_speed(), skin + "_orb", 3.2, 14.0)
+			var row = _step_aside(to.y, 75.0, turn_to, AREA.position.y, AREA.end.y)
+			for k in range(-8, 9):
+				var y = to.y + k * 75.0
+				if k != row and k != row * 2 and y > 20.0 and y < 590.0:
+					_bullet(Vector2(p.x, y), Vector2.LEFT * speed, skin + "_orb", 3.2, 14.0)
 		"ring":
 			var count = 16 - 2 * fewer + 2 * more
 			for k in count:
@@ -657,20 +672,57 @@ func _fire(p: Vector2, note: Dictionary) -> void:
 				var b = _bullet(p + Vector2(0, (k - 1) * 120.0), Vector2.LEFT * speed * 0.95, skin + "_candy", 3.4, 10.0)
 				b.sway = 70.0
 		"rain":
-			var gap = clampi(int((cat_pos.x - 60.0) / 82.0) + (2 if note.p % 2 == 0 else -2), 0, 7)
-			for k in 9:
-				if k != gap and k != gap + 1:
-					_bullet(Vector2(60.0 + k * 82.0, -20.0 - (k % 2) * 40.0), Vector2(-30, 560.0 * _bullet_speed()), skin + "_orb", 3.0, 13.0)
+			var column = _step_aside(to.x, 82.0, turn_to, 230.0 if has("singers") else AREA.position.x, AREA.end.x)
+			var fall = Vector2(-30, 560.0 * _bullet_speed())
+			for k in range(-9, 10):
+				var x = to.x + k * 82.0
+				if k != column and k != column * 2 and x > 40.0 and x < 740.0:
+					var top = -20.0 - posmod(k, 2) * 40.0
+					_bullet(Vector2(x - fall.x * (to.y - top) / fall.y, top), fall, skin + "_orb", 3.0, 13.0)
 		"split":
 			var b = _bullet(p, aim * speed * 0.85, skin + "_orb", 5.6, 25.0)
-			b.split = clampf(p.distance_to(cat_pos) / speed * 0.5, 0.2, 0.55)
+			b.far = _far(p, to)
+			b.split = clampf(p.distance_to(to) / speed * 0.5, 0.2, 0.55)
 		"roll":
-			var b = _bullet(Vector2(p.x, clampf(cat_pos.y + (60.0 if note.p % 2 == 0 else -60.0), 110.0, 500.0)), Vector2.LEFT * 620.0 * _bullet_speed(), skin + "_orb", 8.6, 42.0)
+			var b = _bullet(Vector2(p.x, clampf(to.y + (60.0 if note.p % 2 == 0 else -60.0), 110.0, 500.0)), Vector2.LEFT * 620.0 / 580.0 * speed, skin + "_orb", 8.6, 42.0)
 			b.sway = 24.0
 			for k in 2:
 				_bullet(p, aim.rotated((k - 0.5) * 1.1) * speed, skin + "_candy", 3.4, 10.0)
 	for s in bullets.slice(before):
 		s.n = note.get("n", -1)
+		s.ahead = to.distance_to(cat_pos) > 80.0
+
+
+# How fast a volley flies: the last notes hurry to get there before the turn flips, and a cat that keeps its
+# distance is reached as soon as one in the middle: the edge buys no time.
+func _pace(p: Vector2, to: Vector2, note: Dictionary, what: String) -> float:
+	var left = maxf((turn_len - note.b) * song.spb - 0.12, 0.1)
+	var least = (660.0 if what == "wall" else 580.0) * _far(p, to)
+	return (least if what in ["wall", "roll"] else maxf(clampf(p.distance_to(to) / left, 580.0, 860.0), least)) * _bullet_speed()
+
+
+func _flight(p: Vector2, to: Vector2, note: Dictionary, what: String) -> float:   # seconds until it is there
+	if what == "rain":
+		return (to.y + 40.0) / (560.0 * _bullet_speed())
+	return p.distance_to(to) / _pace(p, to, note, what) / {"pair": 1.08, "roll": 1.07, "ring": 0.95, "wave": 0.95, "split": 0.85}.get(what, 1.0)
+
+
+func _far(p: Vector2, to: Vector2) -> float:
+	return clampf(p.distance_to(to) / p.distance_to(CAT_HOME), 1.0, FAR)
+
+
+# Where the cat will be in `t` seconds if it keeps flying the way it does. At an edge it turns round, as one that
+# sweeps up and down does.
+func _ahead(t: float) -> Vector2:
+	var to = cat_pos + going * t - AREA.position
+	return AREA.position + Vector2(pingpong(to.x, AREA.size.x), pingpong(to.y, AREA.size.y))
+
+
+# Walls and rain have a bullet right where the cat is, and their way out one step beside it (-1 or 1), on the
+# side where there is room for it.
+func _step_aside(at_: float, step: float, side: float, from: float, end: float) -> int:
+	var out = at_ + side * step * 1.5
+	return int(side if out >= from and out <= end else -side)
 
 
 func _bullet_speed() -> float:
@@ -679,7 +731,7 @@ func _bullet_speed() -> float:
 
 
 func _bullet(p: Vector2, v: Vector2, texture: String, px: float, r: float) -> Dictionary:
-	var b = {"p": p, "v": v, "t": pic("shot_" + texture), "s": px, "r": r, "age": 0.0, "sway": 0.0, "split": -1.0, "skin": texture, "n": -1}
+	var b = {"p": p, "v": v, "t": pic("shot_" + texture), "s": px, "r": r, "age": 0.0, "sway": 0.0, "split": -1.0, "far": 1.0, "ahead": false, "skin": texture, "n": -1}
 	bullets.append(b)
 	return b
 
@@ -701,14 +753,18 @@ func _step_bullets(delta: float) -> void:
 		shots[s.n] = s   # where it was last: it comes back from there
 		if s.split > 0.0 and s.age >= s.split:
 			for k in 6:
-				born.append([s.p, s.v.normalized().rotated(TAU * k / 6.0) * 520.0 * _bullet_speed(), s.skin.replace("_orb", "_candy"), s.n])
+				born.append([s.p, s.v.normalized().rotated(TAU * k / 6.0) * 520.0 * s.far * _bullet_speed(), s.skin.replace("_orb", "_candy"), s])
 			s.age = 99.0
 		elif clean and turn == "theirs" and not (in_boss and hp <= 0.0) and s.p.distance_to(cat_pos) < s.r + core:
 			_ouch()
+			if s.ahead:
+				_why_it_hit()
 			s.age = 99.0
 			lost.append(s.n)   # this one is not yours to throw
 	for b in born:
-		_bullet(b[0], b[1], b[2], 3.4, 10.0).n = b[3]
+		var s = _bullet(b[0], b[1], b[2], 3.4, 10.0)
+		s.n = b[3].n
+		s.ahead = b[3].ahead
 	bullets = bullets.filter(func(s): return s.age < 6.0 and s.p.x > -80.0 and s.p.y > -90.0 and s.p.y < 760.0)
 
 
@@ -819,6 +875,16 @@ func _ouch() -> void:
 	ui.pop("OW!  -1 HEART" if lesson.is_empty() else "OW!", _over_cat(), Color(1, 0.4, 0.45), 36, 0.9)
 	if lesson.is_empty():
 		_lose_heart()
+
+
+# The first two times a bullet was waiting where the cat was going. Gone before the 3-2-1, or not said at all.
+func _why_it_hit() -> void:
+	var time = (turn_start + turn_len + 0.8 - song.beat()) * song.spb
+	if DuelSave.data.told.count("ahead") >= 2 or time < 1.1 or turn_len < 4.0 or over:
+		return
+	DuelSave.data.told.append("ahead")
+	DuelSave.write()
+	ui.hint("They shoot where you're GOING! Stop or turn", PINK, 38, minf(time, 2.2), true)
 
 
 # For the third star: the tunes he shot at the cat, and how many it got through without a scratch. RAPID FIRE
@@ -2006,7 +2072,9 @@ func _process(delta: float) -> void:
 		_bot_step(heard)
 	if tracing and bot.is_empty():
 		_trace(heard)
+	var was = cat_pos
 	_move_cat(delta, heard)
+	going = going.lerp(((cat_pos - was) / maxf(delta, 0.001)).limit_length(CAT_SPEED), 1.0 - pow(0.0001, delta))   # about a tenth of a second
 	gloom = move_toward(gloom, 1.0 if unlit else 0.0, delta * 6.0)
 	if is_instance_valid(boss):
 		boss.tint = Color.WHITE.lerp(Color(0.3, 0.24, 0.45), gloom)   # a hit still lights him up
@@ -2112,6 +2180,16 @@ func _bot_step(heard: float) -> void:
 
 
 func _bot_dir() -> Vector2:
+	if bot.get("blind", 0.0) > 0.0:
+		if bot.blind == 2.0:
+			return Vector2(-1, -1)
+		var side = bot.get("side", 1.0)
+		if (AREA.end.y - cat_pos.y if side > 0.0 else cat_pos.y - AREA.position.y) < bot.get("turn", 8.0):   # no two trips the same
+			side = -side
+			bot.turn = rng.randf_range(8.0, 70.0)
+			bot.pace = rng.randf_range(0.75, 1.0)
+		bot.side = side
+		return Vector2(-1, side * bot.get("pace", 1.0))
 	if turn != "theirs" or bullets.is_empty() or not bot_dodges:
 		var back = CAT_HOME - cat_pos
 		return back.limit_length(120.0) / 120.0 if back.length() > 8.0 else Vector2.ZERO
