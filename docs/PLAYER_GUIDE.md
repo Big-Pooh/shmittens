@@ -57,6 +57,15 @@ she hops to the dashed ring. A spell, the Overdrive beam, the mech's saber or th
 cheese is lost. The last one is the jackpot: 2000 points times your combo's multiplier, and a battery (+1 spell charge). Off-beat and
 held shots fly through her. She leaves after 6 bars, or when a mid-boss or boss comes.
 
+## The combo thief
+Once per planet from planet 3 on (in Endless every 5 waves, on trips on every second planet) a cardboard box comes towards you, one step a
+beat. An on-beat hit makes it play dead for a beat, so it comes half as fast. When you are inside its ring it says "MOVE!": get out before
+the next beat, because shots don't stop it any more. If you don't, he takes half your combo (from a combo of 6 up; below that he leaves you a cheese).
+He zigzags to the right and shows each next spot with a dashed ring. Each on-beat hit gives a third back; the third one catches him:
+1500 points times your multiplier and 3 cheeses. A miss costs only what you still hold, not what is in his sack. After 8 hops he is gone with
+the rest. If you keep the box off for 5 bars and hit it at least 3 times, you get the same prize. He never costs a life, and doesn't grab
+while you draw or blink.
+
 ## Power-ups and helpers
 - **Cheese:** spell fuel. **Batteries** come from on-beat streaks (every 24 in a row).
 - **Yarn** (+1 gun level): every on-beat tap (one per beat) fills the thin pink bar under your gun level; a full bar (32 taps) is a yarn. An off-beat tap unravels 4, so you don't need a perfect streak. Getting hurt costs a gun level, not yarn. Bosses and mid-bosses also drop a yarn. A game over costs at most one gun level: on NORMAL and RELAXED you try again with the level you had when that wave or the boss began, minus one, but never more than you had before the hit that ended the game (from planet 2 at least level 2). HARD and BULLET HELL start the retry at level 1.
