@@ -3210,7 +3210,7 @@ Within noise.
 | average | 10.25 → 10.75 | 0.26 → 0.27 | 1.50 → 1.50 | 4.9 → 5.0 | 83 → 83 |
 | speedrunner | 0.00 → 0.00 | 0.00 → 0.00 | 0.00 → 0.00 | 2.2 → 2.2 | 81 → 81 |
 
-**Boss lab,** Sho MAX, average bot, the same 60 seeds: 0.88 ± 0.11 → 0.98 ± 0.12 deaths a fight; "Flex Supreme" 0.6 → 0.8 deaths a minute. Within noise, but the dumbbells dealt 4 of those deaths and the rose none, so they may be a little harder. Sho (planet 4, 20 runs) on the branch: 0.80 ± 0.22 deaths a fight, "Flex Parade" 0.4 on main (game-balance's run) → 0.6 a minute. The bots don't foresee the turn.
+**Boss lab,** Sho MAX, average bot, the same 60 seeds: 0.88 ± 0.11 → 0.98 ± 0.12 deaths a fight; "Flex Supreme" 0.6 → 0.8 deaths a minute. Within noise, but the dumbbells dealt 4 of those 59 deaths and the rose 1 of 53 on main, so they may be a little harder. Sho (planet 4, 20 runs) on the branch: 0.80 ± 0.22 deaths a fight, "Flex Parade" 0.4 on main (game-balance's run) → 0.6 a minute. The bots don't foresee the turn.
 
 **Reviewer panel** (6 independent agents on the first version: four "merge", rhythm-specialist and game-balance "fix first"; qa-bug-hunter again on the rework: merge):
 - qa-bug-hunter: while drawing a spell, a still cat was hit in 91% of passes instead of 61%. Fixed: the lane is 40 px wide now, 41 px in normal play (its probe).
