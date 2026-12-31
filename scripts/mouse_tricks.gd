@@ -14,7 +14,7 @@ class_name MouseTricks
 #     cat behind a line on one beat, and dash along it on the next;
 #   - weaver: its bullets weave up and down as it does (SnakeShot);
 #   - bomber: it throws its bomb at the spot where the cat is, behind a red target that closes with the
-#     beats (LobbedBomb). Two of them take turns, so that there is one target a bar, not two on one spot.
+#     beats (LobbedBomb). The bombers of a group take turns: one target a bar, never two on one spot.
 # Same number of bullets, bullet speed and health as before, and the same warnings: only when and where
 # changes. Which mice: a wave group in Levels with "trained": "half" (every second mouse: the plain and
 # the new attack take turns, which is harder than either alone) or "all". Being data, it holds in ZOOMIES RUNs and Endless too.
@@ -28,8 +28,8 @@ const HINTS = {   # the kinds that have a second trick (EnemyBase.source_name), 
 	"dasher": "RED HEADBAND:  DASHED lines are a bluff. Dodge the SOLID line!",
 	"shield_mouse": "RED HEADBAND:  STEEL plate! TAP on the beat: 1 PERFECT or 2 GOOD break it",
 	"splitter": "RED HEADBAND:  pop it and its minis dash at you. Get off the RED LINE!",
-	"weaver": "RED HEADBAND:  its shots SNAKE up and down. Let them swing past!",
-	"bomber": "RED HEADBAND:  its bomb lands on the RED TARGET when the ring closes. Get off it!",
+	"weaver": "RED HEADBAND:  its shots SNAKE! Let them come close, then dodge",
+	"bomber": "RED HEADBAND:  a bomb on the RED TARGET! Get FAR away from it",
 }
 
 
@@ -38,13 +38,12 @@ static func train_group(group: Dictionary, enemies: Array) -> void:
 	var share: String = group.get("trained", "")
 	if share == "" or enemies.is_empty() or not HINTS.has(enemies[0].source_name()) or Game.assist >= ASSIST_OFF:
 		return
-	var dressed: int = 0
-	for i in enemies.size():
-		if share == "all" or i % 2 == 1:
-			enemies[i].trained = true
-			if enemies[i] is Bomber:
-				enemies[i].second = dressed % 2 == 1
-			dressed += 1
+	var dressed = enemies.filter(func(mouse): return share == "all" or enemies.find(mouse) % 2 == 1)
+	for i in dressed.size():
+		dressed[i].trained = true
+		if dressed[i] is Bomber:
+			dressed[i].turn = i
+			dressed[i].turns = maxi(dressed.size(), 2)   # (a plain one drops a bomb every other bar)
 
 
 # The first trained mouse of each kind says what the headband means, once ever: as it comes in (after a

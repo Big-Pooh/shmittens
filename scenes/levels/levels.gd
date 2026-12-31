@@ -196,7 +196,7 @@ const LEVELS = [
 			 {"enemy": "splitter", "formation": "column", "count": 3, "health": 5, "x": 950}],
 			[{"enemy": "shield", "formation": "pincer", "count": 8, "health": 6, "x": 1060, "volleys": 2, "entry": "split"},
 			 {"enemy": "gunner", "formation": "column", "count": 3, "health": 6, "x": 1180, "trained": "all"}],
-			[{"enemy": "weaver", "formation": "sine", "count": 5, "health": 5, "x": 1100, "entry": "spiral", "trained": "half"},
+			[{"enemy": "weaver", "formation": "sine", "count": 5, "health": 5, "x": 1100, "entry": "spiral"},
 			 {"enemy": "bomber", "formation": "column", "count": 2, "health": 5, "x": 1180}],
 			[{"enemy": "grunt", "formation": "arc", "count": 7, "health": 6, "entry": "swoop", "from": "bottom"},
 			 {"enemy": "turret", "formation": "line", "count": 2, "health": 10, "x": 1190}],

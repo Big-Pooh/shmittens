@@ -11,7 +11,9 @@ class_name Bomber
 const DRIFT = 20.0
 const RING = 8
 
-var second: bool = false   # trained: throws on the other bar (MouseTricks)
+# trained: the bombers of a group throw one a bar, in turns (MouseTricks sets them)
+var turn: int = 0
+var turns: int = 2
 
 
 func _behave(delta):
@@ -19,23 +21,25 @@ func _behave(delta):
 
 
 func on_beat(n: int):
-	if second:
-		n -= Conductor.BEATS_PER_BAR
-	if n < 0 or n % 8 != 0:
+	if trained:
+		_throw_beat(n)
+		return
+	if n % 8 != 0:
 		return
 	if Game.assist > 0 and (n / 8) % 2 == 1:
 		return
-	if trained:
-		var player = Game.player_ref
-		var spot: Vector2 = player.global_position if player and is_instance_valid(player) else Vector2(200, 360)
-		launch(LobbedBomb.throw_at(global_position + Vector2(-10, 20), spot, Boss.dense(RING)), false)
-		return
 	var bomb = EnemyShot.create(global_position + Vector2(-10, 20), Vector2(-0.6, 1.0), 70.0 * Game.shot_speed_factor(), EnemyShot.Kind.ORB)
 	bomb.burst_ring = Boss.dense(RING)
-	bomb.source = shot_source()
-	PlanetTwists.apply_to_shot(bomb)
-	get_tree().current_scene.add_child(bomb)
-	Sfx.play("enemy_shoot", -8.0)
+	launch(bomb)
+
+
+func _throw_beat(n: int) -> void:
+	var every = turns * (2 if Game.assist > 0 else 1)   # beginner care, as above
+	if offbeat_repeat or n % Conductor.BEATS_PER_BAR != 0 or (n / Conductor.BEATS_PER_BAR) % every != turn:
+		return
+	var player = Game.player_ref
+	var spot: Vector2 = player.global_position if player and is_instance_valid(player) else Vector2(200, 360)
+	launch(LobbedBomb.throw_at(global_position + Vector2(-10, 20), spot, Boss.dense(RING)), false)
 
 
 func shot_source() -> String:

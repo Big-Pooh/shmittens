@@ -19,10 +19,10 @@ var side: float = 1.0            # +1: swings down first, -1: up
 var swing_rate: float = PI       # rad a second
 
 
-static func weave(at: Vector2, speed: float, first_side: float) -> SnakeShot:
+static func weave(at: Vector2, flight: Vector2, first_side: float) -> SnakeShot:
 	var shot = SnakeShot.new()
 	shot.position = at
-	shot.velocity = Vector2.LEFT * speed
+	shot.velocity = flight
 	shot.kind = Kind.RICE
 	shot.side = first_side
 	shot.swing_rate = TAU / (SNAKE_BEATS * maxf(Conductor.seconds_per_beat, 0.1))
@@ -49,6 +49,8 @@ func _physics_process(delta):
 
 # (Asked while the parent class moves its middle.)
 func _check_graze():
+	if grazed:
+		return
 	var middle = position
 	position.y += swing(age)
 	super()

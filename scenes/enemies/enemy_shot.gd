@@ -55,6 +55,8 @@ var pulse = false
 # signal is still to come then, and bombs used to burst on it, in the frame they were made.
 var burst_ring = 0
 var burst_bar: int = -1
+var feeds: bool = true    # erased by a SPREAD pellet, it pays towards a spell charge (see edible)
+const LAST_BEAT = Color(1.7, 0.9, 0.5)   # a bomb glows on the beat before it bursts
 # Pattern-diversity pass (danmaku building blocks, generic - no franchise patterns copied):
 var curve = 0.0        # radians/s the bullet's heading turns (curving "butterfly" streams)
 var accel = 0.0        # px/s^2 along its heading (slow start, then fast: "galaxy" spirals)
@@ -392,7 +394,7 @@ func _roll() -> void:
 
 # Rolling bullets don't feed spell charges when Spread erases them (see wheel_break).
 func edible() -> bool:
-	return wheel_break < 0
+	return feeds and wheel_break < 0
 
 
 func _wheel_eighth(n: int) -> void:
@@ -428,14 +430,27 @@ static func next_bar() -> int:
 func _burst(n: int):
 	if n < burst_bar or not is_inside_tree() or is_queued_for_deletion():
 		return
-	for i in burst_ring:
-		var shot = EnemyShot.create(global_position, Vector2.from_angle(TAU * i / burst_ring), 170.0 * Game.shot_speed_factor(), Kind.RICE)
+	for angle in ring_angles():
+		var shot = EnemyShot.create(global_position, Vector2.from_angle(angle), 170.0 * Game.shot_speed_factor(), Kind.RICE)
 		shot.pulse = true
 		shot.source = source
 		shot.skin = skin
+		shot.feeds = feeds
 		get_tree().current_scene.add_child(shot)
+	Sfx.play("pop", -12.0)
 	Game.shake(4.0)
 	queue_free()
+
+
+# Where a bomb's rice flies.
+func ring_angles() -> Array:
+	return range(burst_ring).map(func(i): return TAU * i / burst_ring)
+
+
+# A bomb glows once its last beat has begun.
+func _last_beat_glow() -> void:
+	if sprite.modulate != LAST_BEAT and Conductor.beat_position() >= burst_bar * Conductor.BEATS_PER_BAR - 1.0:
+		sprite.modulate = LAST_BEAT
 
 
 # Drawn behind the bullet sprite (pictures only; the hitbox never changes):
@@ -507,6 +522,8 @@ func _physics_process(delta):
 		dumbbell = null   # the other plate is gone: this one flies straight on
 		_face()
 		queue_redraw()
+	if burst_ring > 0:
+		_last_beat_glow()
 	if stop_after >= 0.0 and age >= stop_after:
 		if age < stop_after + stop_for:
 			# frozen: shiver a little so it reads as "about to go"

@@ -8494,6 +8494,13 @@ func _snake_tests():
 	weaver.queue_free()
 	await frames(1)
 	check(_weaver_steps(fresh, 66, 6) == [[5], [3]], "20: one that lands just before a shot is due gives a warning first")
+	# a hitch sends the warning and the shot at once: no shot
+	var had = _shot_ids()
+	_song_at(37.4)
+	conductor.eighth.emit(73)
+	conductor.eighth.emit(74)
+	conductor.eighth.emit(75)
+	check(_shot_ids().size() == had.size(), "20: ...also when a hitch swallows the beat of warning")
 	fresh.queue_free()
 	await _clear_shots()
 
@@ -8508,6 +8515,8 @@ func _snake_tests():
 		var snake = shots[0]
 		snake.set_physics_process(false)
 		var speed: float = trained.SHOT_SPEED * game.shot_speed_factor()
+		check(absf(snake.velocity.angle_to(Vector2.LEFT)) <= trained.SNAKE_TILT + 0.001 and is_equal_approx(snake.velocity.length(), speed), "2: at the usual speed, hardly tilted")
+		snake.velocity = Vector2.LEFT * speed
 		var start: Vector2 = snake.position
 		var step: float = conductor.seconds_per_beat / 40.0
 		var seen: Vector2 = snake.ahead(step * 30)
@@ -8520,19 +8529,17 @@ func _snake_tests():
 		var reach: float = snake.SNAKE_REACH
 		check(absf(ys.max() - reach) < 1.0 and absf(ys.min() + reach) < 1.0 and absf(ys[79]) < 1.0 and absf(ys[159]) < 1.0, "2: it swings %d px to both sides in 4 beats and comes back to its line" % reach)
 		check(signf(ys[10]) == side * (1.0 if cos(35.5 / 4.0 * TAU) > 0.0 else -1.0), "2: it starts the way the mouse was moving (%d)" % side)
-		check(absf(start.x - snake.position.x - speed * step * 160) < 1.0, "2: at the usual speed")
+		check(absf(start.x - snake.position.x - speed * step * 160) < 1.0, "2: ...and its middle goes on at that speed")
 		# grazing asks where the bullet is, not where its middle is
 		snake.age = conductor.seconds_per_beat   # at its widest
-		snake.position = Vector2(600, 360 + snake.swing(snake.age))
-		snake.grazed = false
-		game.player_core = Vector2(600, 360 - snake.swing(snake.age) * 0.2)
-		game.player_alive = true
-		snake._check_graze()
-		var middle: Vector2 = snake.position
-		snake.position.y -= snake.swing(snake.age)
-		var beside: bool = snake.grazed
-		snake._check_graze()
-		check(not beside and not snake.grazed and middle != snake.position, "2: no graze for its middle passing by")
+		var wide: float = snake.swing(snake.age)
+		for near in [false, true]:
+			snake.position = Vector2(600, 360)   # (the parent class asks with its middle in place)
+			snake.grazed = false
+			game.player_core = Vector2(600, 360 + (wide * 1.2 if near else -wide * 0.2))
+			game.player_alive = true
+			snake._check_graze()
+			check(snake.grazed == near and snake.position == Vector2(600, 360), "2: a snake is grazed where it is, not where its middle passes (%s)" % near)
 		trained.queue_free()
 		await _clear_shots()
 	conductor.set_process(true)
@@ -8565,31 +8572,63 @@ func _lob_tests():
 			bomb._physics_process(0.016)
 			check(bomb.source == "bomber.lob" and bomb.target == stood, "2: a trained one throws it at the cat's spot, and it doesn't follow her")
 			check(bomb.position.x > 300.0 and bomb.position.x < 1000.0 and bomb.ahead(10.0).is_equal_approx(bomb.target), "2: it is on its way")
+			check(bomb.position.y < lerpf(bomb.from.y, bomb.target.y, bomb.flown()) - 50.0, "2: ...in an arc")
 			_song_at(19.98)
 			bomb._physics_process(0.016)
 			check(bomb.position.distance_to(bomb.target) < 25.0, "2: and there on the next downbeat")
+			_song_at(18.5)
+			bomb._physics_process(0.016)   # (a hitch from here to the downbeat: it still bursts on the target)
 		_song_at(20.0, true)
 		var ring = live.call()
 		check(ring.size() == 8 and ring.all(func(s): return s.source == bomber.shot_source()), "2: which bursts it into the same ring of 8 (%d)" % ring.size())
+		check(ring.all(func(s): return s.edible() != trained), "2: a thrown one's rice doesn't feed spell charges (trained %s)" % trained)
 		if trained:
 			check(ring.all(func(s): return s.position.distance_to(stood) < 10.0), "2: ...in the middle of the target")   # (a shake moves the whole scene a few px)
+			check(ring.filter(func(s): return not s.grazed).size() == 2, "2: ...and only 2 of it can be grazed")
+			var straight = ring.map(func(s): return absf(fposmod(s.velocity.angle() + PI / 4.0, PI / 2.0) - PI / 4.0)).min()
+			check(straight > 0.35, "2: ...none flies straight up, down, left or right, where she steps off (%.2f)" % straight)
 		bomber.queue_free()
 		await _clear_shots()
-	# a trained group takes turns: one target a bar
-	var pair = Levels.create_group({"enemy": "bomber", "formation": "column", "count": 3, "health": 5, "trained": "all"})
-	check(pair.map(func(e): return e.second) == [false, true, false], "2: every second trained bomber throws on the other bar")
-	for e in pair:
-		e.free()
-	var other = _mouse("bomber", Vector2(1000, 200), true)
-	other.second = true
-	var bars = []
-	for bar in range(4, 8):
-		var had = _shot_ids()
-		other.on_beat(bar * 4)
-		if live.call().any(func(s): return not had.has(s.get_instance_id())):
-			bars.append(bar)
-	check(bars == [5, 7], "2: ...which is as often as before (%s)" % [bars])
-	other.queue_free()
+	# a trained group takes turns: one target a bar, never two on one spot
+	for count in [1, 2, 3]:
+		var group = Levels.create_group({"enemy": "bomber", "formation": "column", "count": count, "health": 5, "trained": "all"})
+		for e in group:
+			main.add_child(e)
+			e.entering = false
+			e.set_physics_process(false)
+		for help in [0, 1]:
+			game.assist = help
+			var throws = []
+			for bar in range(24, 36):
+				_song_at(bar * 4.0)
+				for e in group:
+					e.on_beat(bar * 4)
+				throws.append(live.call().size())
+				for shot in live.call():
+					shot.free()
+			check(throws.max() == 1 and throws.count(1) == [6, 12, 12][count - 1] / (1 + help), "2: %d trained bombers throw at most one bomb a bar (help %d: %s)" % [count, help, throws])
+		game.assist = 0
+		for e in group:
+			e.free()
+	# a downbeat that never comes (the clock caught up with the music), and a throw that comes late
+	for at in [16.0, 19.0]:
+		_song_at(at)
+		var stray = load("res://scenes/enemies/lobbed_bomb.gd").throw_at(Vector2(1000, 200), Vector2(300, 500), 8)
+		main.add_child(stray)
+		stray.set_physics_process(false)
+		check(stray.lands == (20.0 if at < 18.0 else 24.0), "2: a bomb flies for at least 2 beats (%.0f -> %.0f)" % [at, stray.lands])
+		_song_at(stray.lands + 0.1)
+		stray._physics_process(0.016)
+		check(live.call() == [stray], "2: it waits for its downbeat")
+		_song_at(stray.lands + 0.4)
+		stray._physics_process(0.016)
+		check(live.call().size() == 8, "2: ...and bursts without it, when it was skipped")
+		await _clear_shots()
+	game.high_contrast = true
+	var bright = load("res://scenes/enemies/lobbed_bomb.gd").throw_at(Vector2(1000, 200), Vector2(300, 500), 8)
+	main.add_child(bright)
+	check(bright.sprite.modulate != bright.BOMB_TINT, "2: high contrast keeps the bomb yellow")
+	game.high_contrast = false
 	await _clear_shots()
 	# a new song doesn't set it off somewhere on the way
 	cat.position = Vector2(300, 500)
@@ -8633,7 +8672,7 @@ func _trained_mice_tests():
 					kinds_ok = kinds_ok and group.enemy in ["gunner", "dasher", "shield", "splitter", "weaver", "bomber"] and group.trained in ["half", "all"]
 				elif i >= {"dasher": 5, "gunner": 5, "shield": 6, "splitter": 6, "weaver": 5, "bomber": 7}.get(group.enemy, 99):
 					kinds_ok = false
-	check(first_seen == {"dasher": [5, 6], "gunner": [5, 7], "shield": [6, 7], "splitter": [6, 8], "weaver": [5, 8], "bomber": [7, 4]}, "2: one new trick per wave: dashers, gunners and weavers after planet 5's mid-boss, shield mice and splitters after planet 6's, bombers on planet 7 (%s)" % [first_seen])
+	check(first_seen == {"dasher": [5, 6], "gunner": [5, 7], "shield": [6, 7], "splitter": [6, 8], "weaver": [6, 1], "bomber": [7, 4]}, "2: one new trick per wave: dashers and gunners after planet 5's mid-boss, weavers as planet 6 opens, shield mice and splitters after its mid-boss, bombers on planet 7 (%s)" % [first_seen])
 	check(kinds_ok, "2: only kinds with a trick are trained, and later every group of them has some")
 	var count = func(group):
 		var made = Levels.create_group(group)
