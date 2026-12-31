@@ -8494,6 +8494,13 @@ func _snake_tests():
 	weaver.queue_free()
 	await frames(1)
 	check(_weaver_steps(fresh, 66, 6) == [[5], [3]], "20: one that lands just before a shot is due gives a warning first")
+	# the glow lasts a beat of the song, also in the slow motion of a drawing
+	Engine.time_scale = 0.3
+	_song_at(36.5, true)
+	var glows: bool = fresh.sprite.modulate.b < 0.5
+	await create_timer(conductor.seconds_per_beat + 0.1, false, false, true).timeout   # (real time)
+	check(glows and fresh.sprite.modulate.is_equal_approx(Color.WHITE), "20: the warning glow is over with its beat, also while a spell is drawn")
+	Engine.time_scale = 1.0
 	# a hitch sends the warning and the shot at once: no shot
 	var had = _shot_ids()
 	_song_at(37.4)
@@ -8624,6 +8631,11 @@ func _lob_tests():
 		stray._physics_process(0.016)
 		check(live.call().size() == 8, "2: ...and bursts without it, when it was skipped")
 		await _clear_shots()
+	for pieces in [8, 11, 16]:   # NORMAL, HARD, BULLET HELL
+		var dense = load("res://scenes/enemies/lobbed_bomb.gd").throw_at(Vector2(1000, 200), Vector2(300, 500), pieces)
+		var nearest = dense.ring_angles().map(func(a): return absf(fposmod(a + PI / 4.0, PI / 2.0) - PI / 4.0)).min()
+		check(absi(dense.burst_ring - pieces) <= 1 and is_equal_approx(nearest, PI / dense.burst_ring), "2: the gaps are up, down, left and right with %d rice too" % pieces)
+		dense.free()
 	game.high_contrast = true
 	var bright = load("res://scenes/enemies/lobbed_bomb.gd").throw_at(Vector2(1000, 200), Vector2(300, 500), 8)
 	main.add_child(bright)

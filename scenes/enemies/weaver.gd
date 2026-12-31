@@ -52,7 +52,7 @@ func _on_eighth(n: int):
 	if (n + 2) % every == every - SHOT_EVERY + SHOT_STEP:
 		warned_for = n + 2
 		warned_at = Conductor.beat_position()
-		telegraph()
+		_glow()
 	elif n == warned_for and Conductor.beat_position() - warned_at > 0.5:   # (a hitch can send both at once)
 		if trained:
 			var rising = cos(Conductor.beat_position() / WEAVE_BEATS * TAU + phase_offset) < 0.0
@@ -62,10 +62,10 @@ func _on_eighth(n: int):
 			fire_shot(Vector2.LEFT.rotated(randf_range(-0.15, 0.15)), SHOT_SPEED, EnemyShot.Kind.RICE)
 
 
-# Orange for the whole beat before the shot.
-func telegraph():
+# Orange for the whole beat before the shot (a beat of the song, also while a spell is drawn).
+func _glow() -> void:
 	sprite.modulate = WARN
-	create_tween().tween_property(sprite, "modulate", Color.WHITE, Conductor.seconds_per_beat).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUART)
+	create_tween().set_ignore_time_scale(true).tween_property(sprite, "modulate", Color.WHITE, Conductor.seconds_per_beat).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUART)
 
 
 func shot_source() -> String:

@@ -4,7 +4,7 @@ class_name LobbedBomb
 
 # MICE THAT LEARN (backlog item 2, slice 3): a trained bomber doesn't drop its bomb, it throws it at the
 # spot where the cat is. A red target marks that spot from the start: four brackets close on it with the
-# beats and meet the disc on the downbeat, when the bomb lands and bursts into as many rice as a plain one.
+# beats and meet the disc on the downbeat, when the bomb lands and bursts into as many rice as a plain one (HARD: 12, not 11).
 # Ticks on the disc show where they will fly: turned by half a gap, so that straight up, down, left and
 # right (where a player steps off) lie between two of them.
 # The flight follows the song's clock, because the burst does: at any time scale the bomb is on the target
@@ -36,7 +36,7 @@ static func throw_at(start: Vector2, spot: Vector2, pieces: int) -> LobbedBomb:
 	bomb.from = start
 	bomb.target = spot
 	bomb.kind = Kind.ORB
-	bomb.burst_ring = pieces
+	bomb.burst_ring = maxi(roundi(pieces / 4.0), 1) * 4   # (11 on HARD: one would fly straight at who steps aside)
 	bomb.feeds = false
 	bomb.thrown = Conductor.beat_position()
 	bomb.burst_bar = next_bar()
