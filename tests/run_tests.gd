@@ -6468,7 +6468,7 @@ func _demo_tests():
 		var key = held.duplicate()
 		key.echo = false
 		var pad = InputEventJoypadButton.new()
-		pad.button_index = JOY_BUTTON_A
+		pad.button_index = JOY_BUTTON_B if demo else JOY_BUTTON_A   # (the demo's last screen doesn't leave on a tap for the beat)
 		pad.pressed = true
 		# empty space, a captured card, the line itself, a key, a gamepad button
 		for event in [_click(Vector2(200, 400)), _click(Vector2(640, 300)), _click(Vector2(640, 700)), key, pad]:
@@ -9911,6 +9911,16 @@ func _pad(button: int, wait := true) -> void:
 			await process_frame
 
 
+func _stick(value: float, axis := JOY_AXIS_LEFT_Y) -> void:
+	var event = InputEventJoypadMotion.new()
+	event.axis = axis
+	event.axis_value = value
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	await process_frame
+	await process_frame
+
+
 func _focused() -> Control:
 	return root.gui_get_focus_owner()
 
@@ -9940,6 +9950,13 @@ func _pad_menu_tests():
 	for i in 4:
 		await process_frame
 	var title: Node = current_scene
+	title.time = 0.0
+	_press("ui_accept")
+	await _pad(JOY_BUTTON_A)
+	check(current_scene == title and title.get_node_or_null("DifficultyChoice") == null, "28: a tap left over from the ending doesn't start a new game")
+	title.time = title.ACCEPT_GUARD
+	game.using_pad = false
+	await process_frame
 	check("WASD" in title.controls.text, "28: the title's help line is about keys at first")
 	await _pad(JOY_BUTTON_DPAD_DOWN)
 	check(title.is_ancestor_of(_focused()) and _focused() != title.start, "28: the D-pad moves through the title's buttons")
@@ -10017,12 +10034,27 @@ func _pad_menu_tests():
 	await _clear_world()
 	var pause: Node = main.get_node("PauseMenu")
 	var gun: Node = cat.get_node("Gun")
+	var conductor = root.get_node("Conductor")
 	await _pad(JOY_BUTTON_START)
 	check(paused and _focused() == null, "28: START pauses, and nothing is selected at once")
 	await _pad(JOY_BUTTON_A)
 	check(paused, "28: ...so a tap meant for the beat doesn't resume")
-	await create_timer(0.6, true, false, true).timeout
+	await _stick(0.9)   # still held from the fight, or pushed
+	await _stick(0.93)
+	check(paused and _focused() == null, "28: ...and neither does the stick select it early")
+	await _stick(0.0)
+	pause._opened_msec = Time.get_ticks_msec() - int(1000.0 * conductor.seconds_per_beat)
+	await process_frame
+	check(_focused() == null, "28: ...nor a tap one beat later, at any tempo")
+	pause._opened_msec -= int(1000.0 * conductor.seconds_per_beat)
+	await process_frame
+	await process_frame
 	check(_focused() == pause.resume, "28: ...then Resume is")
+	var offset: float = conductor.offset_ms
+	pause.offset_slider.grab_focus()
+	await _stick(0.9, JOY_AXIS_LEFT_X)
+	await _stick(0.0, JOY_AXIS_LEFT_X)
+	check(conductor.offset_ms == offset, "28: the stick doesn't move the beat offset on its way past")
 	check(_out_of_reach(pause).is_empty(), "28: every button of the pause menu can be reached")
 	pause.settings.open()
 	await process_frame
@@ -10048,6 +10080,20 @@ func _pad_menu_tests():
 	await _pad(JOY_BUTTON_B)
 	check(not paused, "28: B leaves the pause menu")
 
+	# --- the texts of a fight and of the tutorial follow the device
+	game.using_pad = true
+	check("Y for" in main.hud._for_device(main.hud.TIPS.overdrive) and "Hold LT" in main.hud._for_device(main.hud.TIPS.bomb), "28: the tips name the gamepad's buttons")
+	game.using_pad = false
+	check("F for" in main.hud._for_device(main.hud.TIPS.overdrive) and "RIGHT-CLICK" in main.hud._for_device(main.hud.TIPS.bomb), "28: ...and the keys without one")
+	await _start_main()
+	var tutorial = load("res://scenes/tutorial.gd").new()
+	main.add_child(tutorial)
+	await process_frame
+	check("W A S D" in tutorial.panel_label.text and "TAB" in tutorial.hint_label.text, "28: the tutorial opens with keys")
+	await _stick(0.9)
+	await _stick(0.0)
+	check("left stick" in tutorial.panel_label.text and "BACK" in tutorial.hint_label.text, "28: ...and changes as soon as the stick moves")
+
 	# --- a game over: A and Y, but not the taps that were meant for the beat
 	for button in [JOY_BUTTON_A, JOY_BUTTON_Y]:
 		await _start_main()
@@ -10070,11 +10116,24 @@ func _pad_menu_tests():
 	game.demo_override = true
 	game.using_pad = true
 	await _open_ending()
+	current_scene.can_leave = false
+	await _stick(0.9)
+	await _stick(0.93)
+	check(_focused() == null, "28: a stick still held from the fight selects nothing on the ending")
 	current_scene.can_leave = true
-	await process_frame
+	await _stick(0.95)
+	await _pad(JOY_BUTTON_A)
+	check(_focused() == null and current_scene.name != "Title", "28: ...also later, and a tap on A doesn't skip the demo's last screen")
+	await _stick(0.0)
 	check(_focused() == null, "28: the ending doesn't select WISHLIST under a player who still taps A")
 	await _pad(JOY_BUTTON_DPAD_DOWN)
 	check(current_scene.name != "Title" and _focused() == current_scene.first, "28: the D-pad selects it instead of leaving")
+	var presses: Array = []
+	for connection in current_scene.first.pressed.get_connections():
+		current_scene.first.pressed.disconnect(connection.callable)   # (it would open a browser)
+	current_scene.first.pressed.connect(func(): presses.append(true))
+	await _pad(JOY_BUTTON_A)
+	check(presses.size() == 1 and current_scene.name != "Title", "28: ...and A presses it, and stays")
 	await _pad(JOY_BUTTON_DPAD_RIGHT)
 	await _pad(JOY_BUTTON_DPAD_UP)
 	check(current_scene.name != "Title" and _focused().text == "FEEDBACK", "28: ...and moves on to FEEDBACK")

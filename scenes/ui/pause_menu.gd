@@ -21,8 +21,9 @@ var away: Label       # says why the game paused by itself
 const CLICK_GUARD_MSEC = 250
 const CLICK_GUARD_FRAMES = 3
 const AWAY = 1_000_000_000
-# A is also the shoot button, tapped on every beat: no button is selected for it right after START.
-const PAD_GUARD_MSEC = 500
+# A is also the shoot button, tapped on every beat: until this many beats after START no button is
+# selected for it, so the next tap can't resume.
+const PAD_GUARD_BEATS = 1.5
 var _opened_msec: int = 0
 var _click_guard_until: int = 0
 var _click_guard_frame: int = 0
@@ -65,6 +66,8 @@ func _build():
 	offset_slider.max_value = 200
 	offset_slider.step = 5
 	offset_slider.value_changed.connect(set_beat_offset)
+	# on the way from Resume to Settings the stick would change it: only the D-pad does
+	offset_slider.gui_input.connect(func(e): if e is InputEventJoypadMotion and (e.is_action("ui_left") or e.is_action("ui_right")): offset_slider.accept_event())
 	box.add_child(offset_slider)
 	var hint = Label.new()
 	hint.text = "If on-beat shots feel early, move right; if late, move left.\nOr let the game set it: Title screen > Settings > Tune the beat."
@@ -140,8 +143,8 @@ func is_open() -> bool:
 	return panel.visible
 
 
-func menu_focus(asked: bool) -> Control:
-	return resume if asked or Time.get_ticks_msec() - _opened_msec >= PAD_GUARD_MSEC else null
+func menu_focus(_asked: bool) -> Control:
+	return resume if Time.get_ticks_msec() - _opened_msec >= PAD_GUARD_BEATS * Conductor.seconds_per_beat * 1000.0 else null
 
 
 func toggle():

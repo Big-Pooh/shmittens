@@ -35,7 +35,7 @@ static func is_direction(event: InputEvent) -> bool:
 
 func top_menu() -> Node:
 	var top: Node = null
-	for menu in get_tree().get_nodes_in_group(GROUP):
+	for menu: CanvasLayer in get_tree().get_nodes_in_group(GROUP):
 		if top == null or menu.layer >= top.layer:
 			top = menu
 	if top == null:
@@ -58,10 +58,15 @@ func _input(event: InputEvent) -> void:
 		Game.using_pad = true
 	elif event is InputEventKey or event is InputEventMouseButton:
 		Game.using_pad = false
-	if DIRECTIONS.any(func(action): return event.is_action_pressed(action)):
+	if _asks(event):
 		var menu: Node = top_menu()
 		if menu and not _has_focus(menu) and _select(menu, true):
 			get_viewport().set_input_as_handled()   # this press shows where you are, the next one moves
+
+
+# A stick sends an event for every small move: only pushing it counts, not still holding it from the fight.
+func _asks(event: InputEvent) -> bool:
+	return DIRECTIONS.any(func(action): return event.is_action_pressed(action) and (not event is InputEventJoypadMotion or Input.is_action_just_pressed(action)))
 
 
 func _has_focus(menu: Node) -> bool:

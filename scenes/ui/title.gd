@@ -5,8 +5,10 @@ extends Control
 const MAIN_SCENE = "res://scenes/main.tscn"
 const INTRO_SCENE = "res://scenes/ui/intro_story.tscn"
 const GOLD = Color(1, 0.82, 0.25)
+const ACCEPT_GUARD = 1.0   # who taps A or SPACE through the ending must not start a new game with the next tap
 
 var cat: Sprite2D
+var hat: Sprite2D
 var settings: SettingsMenu
 var start: Button
 var controls: Label
@@ -45,16 +47,11 @@ func _ready():
 	cat.scale = Vector2(3, 3)
 	cat.position = Vector2(640, 340)
 	add_child(cat)
-	var hat = Sprite2D.new()
+	hat = Sprite2D.new()
 	hat.position = Vector2(14, -17)
-	var hat_path = "res://Art/Generated/%s.png" % Game.hat
-	hat.texture = load(hat_path) if Game.hat != "none" and ResourceLoader.exists(hat_path) else null
+	_show_hat(Game.hat)
 	cat.add_child(hat)
-	Game.hat_changed.connect(func(id):
-		if not is_instance_valid(hat):
-			return
-		var p = "res://Art/Generated/%s.png" % id
-		hat.texture = load(p) if id != "none" and ResourceLoader.exists(p) else null)
+	Game.hat_changed.connect(_show_hat)
 	# two columns so every button fits on screen (playtest 4 added STORY + more levels)
 	var buttons = GridContainer.new()
 	buttons.columns = 2
@@ -173,6 +170,11 @@ func _maybe_auto_tutorial():
 		start_tutorial()
 
 
+func _show_hat(id: String):
+	var path = "res://Art/Generated/%s.png" % id
+	hat.texture = load(path) if id != "none" and ResourceLoader.exists(path) else null
+
+
 func _label(text: String, size: int, color: Color) -> Label:
 	var label = Label.new()
 	label.text = text
@@ -269,6 +271,9 @@ func open_planets():
 # (v0.12 playtest: it didn't work - the menu layout swallowed the click; now checked in _input
 # unless a button is under the mouse)
 func _input(event):
+	if time < ACCEPT_GUARD and event.is_action_pressed("ui_accept"):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and cat and event.position.distance_to(cat.position) < 80.0:
 		if get_viewport().gui_get_hovered_control() is BaseButton:
 			return

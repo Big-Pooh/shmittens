@@ -97,12 +97,16 @@ func _process(delta):
 
 # Only once the player reaches for a button: A is still being tapped on the beat when this opens.
 func menu_focus(asked: bool) -> Control:
-	return first if asked else null
+	return first if asked and can_leave else null
 
 
 func _unhandled_input(event):
 	if first and MenuFocus.is_direction(event):
 		return   # looking for a button, not leaving
+	if get_viewport().gui_get_focus_owner() and event.is_action("ui_accept"):
+		return   # pressing it (the button acts when it is let go)
+	if first and event is InputEventJoypadButton and event.button_index == JOY_BUTTON_A:
+		return   # a tap for the beat: B leaves, so the demo's last screen isn't skipped by accident
 	var click = event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]   # not the wheel
 	if can_leave and (click or event is InputEventKey or event is InputEventJoypadButton) and event.is_pressed() and not event.is_echo():
 		get_tree().change_scene_to_file(TITLE_SCENE)

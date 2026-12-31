@@ -146,7 +146,7 @@ func _on_boss_incoming(boss_name: String):
 	var explained = hud.show_card_tip()
 	if explained:
 		level_runner.hold_break()
-	var tip = "" if explained or Game.weapon == Game.Weapon.LASER else "\nTip: press 2 for the LASER POINTER - made for bosses"
+	var tip = "" if explained or Game.weapon == Game.Weapon.LASER else "\nTip: %s for the LASER POINTER - made for bosses" % Game.btn("press 2", "LB / RB")
 	hud.show_message("WARNING!\n%s%s" % [boss_name, tip])
 	Sfx.play("siren")
 
@@ -365,14 +365,20 @@ func switch_to_relaxed():
 func _unhandled_input(event):
 	if not Game.is_game_over:
 		return
-	# a gamepad has no R and T: A and Y, once the player has stopped tapping the beat
-	var pad: int = event.button_index if event is InputEventJoypadButton and event.pressed and Time.get_ticks_msec() - _game_over_msec >= RunSummary.PAD_GUARD * 1000.0 else -1
+	var pad: int = _pad_choice(event)
 	if event.is_action_pressed("restart") or pad == JOY_BUTTON_A:
 		retry()
 	elif (event.is_action_pressed("relax") or pad == JOY_BUTTON_Y) and offers_relaxed():
 		switch_to_relaxed()
 	elif event.is_action_pressed("pause"):
 		get_tree().change_scene_to_file(TITLE_SCENE)
+
+
+# A gamepad has no R and T: A and Y, once the player has stopped tapping the beat (-1: none).
+func _pad_choice(event: InputEvent) -> int:
+	if event is InputEventJoypadButton and event.pressed and Time.get_ticks_msec() - _game_over_msec >= RunSummary.PAD_GUARD * 1000.0:
+		return event.button_index
+	return -1
 
 
 # Game over -> retry from the checkpoint with one more assist level (beginner care).

@@ -27,6 +27,7 @@ const GRUNT = preload("res://scenes/enemies/grunt.tscn")
 const GOLD = Color(1, 0.82, 0.25)
 
 var step = 0
+var _pad_texts = false   # the texts name the gamepad's buttons
 var moved = 0.0
 var last_cat_position: Vector2
 var beat_clicks = 0
@@ -123,9 +124,14 @@ func _build_ui():
 	layer.add_child(guide)
 
 
+func _write_hint():
+	_pad_texts = Game.using_pad
+	hint_label.text = "TUTORIAL  -  press %s to skip" % Game.btn("TAB", "BACK")
+
+
 func _show_step():
 	step_changed.emit(step)
-	hint_label.text = "TUTORIAL  -  press %s to skip" % Game.btn("TAB", "BACK")
+	_write_hint()
 	guide.show_focus("")
 	# the boss step's text goes below the boss's health bar and card line, and smaller: it is long
 	panel_label.position.y = 160.0 if step == STEP_CARD else 100.0
@@ -187,6 +193,10 @@ func _process(delta):
 			pick.done = true   # answered in Settings, under the pause menu: the cards must not undo it
 			_start_story()
 		return
+	if Game.using_pad != _pad_texts:   # the game opens here, before any button is pressed
+		_write_hint()
+		if step <= STEP_WEAPONS:   # (the later steps also bring mice, charges and a boss)
+			_show_step()
 	var cat = _cat()
 	if step == 0 and cat:
 		moved += cat.global_position.distance_to(last_cat_position)

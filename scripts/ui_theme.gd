@@ -71,6 +71,7 @@ static func make() -> Theme:
 		t.set_color("font_focus_color", cls, Color(0.28, 0.06, 0.22))
 		t.set_color("font_disabled_color", cls, Color(0.78, 0.66, 0.74))
 		t.set_constant("outline_size", cls, 0)
+	t.set_stylebox("pressed", "CheckButton", box(INK, LILAC, 2))   # switched on: a quiet frame, not to be taken for the selected one
 	t.set_stylebox("panel", "PanelContainer", box(PLUM, LILAC, 3, 16, 16))
 	t.set_stylebox("panel", "Panel", box(PLUM, LILAC, 3, 16, 16))
 	t.set_stylebox("slider", "HSlider", box(INK, LILAC, 2, 6, 2))

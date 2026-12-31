@@ -24,7 +24,7 @@ func _ready():
 	bg.size = Game.SCREEN.size
 	add_child(bg)
 	var title = Label.new()
-	title.text = "CONTROLS  -  click an action, then press a key"
+	title.text = Game.btn("CONTROLS  -  click an action, then press a key", "KEYBOARD CONTROLS  -  the gamepad's buttons stay as they are  -  B goes back")
 	title.position = Vector2(0, 30)
 	title.size = Vector2(1280, 40)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -47,7 +47,7 @@ func _ready():
 		grid.add_child(l)
 		var b = Button.new()
 		b.custom_minimum_size = Vector2(240, 40)
-		b.pressed.connect(func(): waiting = a[0]; b.text = "press a key..."; get_viewport().gui_release_focus())
+		b.pressed.connect(func(): waiting = a[0]; b.text = Game.btn("press a key...", "press a key (B: back)"); get_viewport().gui_release_focus())
 		grid.add_child(b)
 		buttons[a[0]] = b
 	var row = HBoxContainer.new()

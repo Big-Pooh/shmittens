@@ -107,6 +107,10 @@ func choose(i: int):
 	for k in cards.size():
 		cards[k].scale = Vector2.ONE * (1.06 if k == i else 1.0)
 		cards[k].z_index = int(k == i)
+		if k == i:
+			cards[k].add_theme_stylebox_override("normal", UiTheme.box(UiTheme.LILAC, UiTheme.GOLD, 5))
+		else:
+			cards[k].remove_theme_stylebox_override("normal")
 
 
 func take(i: int):
