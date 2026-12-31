@@ -1,6 +1,6 @@
 extends SceneTree
 # Real screenshots (needs a display or xvfb): OUT=dir $GODOT --rendering-driver opengl3 --audio-driver Dummy
-#   --fixed-fps 60 --resolution 1560x720 --path . -s duel/tests/shots.gd -- menus | fights | call | chorus | memory | breath | hud | cards | ammo
+#   --fixed-fps 60 --resolution 1560x720 --path . -s duel/tests/shots.gd -- menus | fights | call | chorus | memory | breath | hud | cards | ammo | powers
 var g
 func _initialize(): _go.call_deferred()
 func snap(n):
@@ -102,6 +102,26 @@ func _go():
 		for at in [-1.6, -0.8, -0.1, 0.06, 0.3, 1.0]:
 			await b.until(b.cards_open + at); await snap("cards_p%d_%+.2f" % [g.planet + 1, at])
 		b.choose(1); await wait(20); await snap("cards_p%d_taken" % (g.planet + 1))
+	if "powers" in what:   # what the power-ups do: every card, one flying to its place, and the pause screen with 0 to 4 of them
+		var P = load("res://duel/worlds.gd").POWERS
+		g.touch = true
+		for job in [["planet", [0, 1, 2]], ["planet", [3, 4, 5]], ["planet", [6, 7, 1]], ["planet", [0, 1, 2], "fly"], ["jam", [6, 3, 4], "fly"]]:
+			g.bot = {}; g.planet = 1
+			g.fight(job[0]); var b = g.battle; b.next_beat = 0.0
+			if job.size() > 2 and job[0] == "jam": b.powers.assign(["chance", "metronome", "lives"])
+			b._pick_power()
+			while not b.choosing: await physics_frame
+			g.ui.title_ = []   # they come much too early here
+			b.offer = job[1].map(func(i): return P[i])
+			await b.until(b.cards_open + 1.0)
+			if job.size() == 2: await snap("powers_cards_%d" % job[1][0]); continue
+			b.choose(0)
+			for n in 14: await wait(5); await snap("powers_fly_%s_%02d" % [job[0], n])
+		for job in [["planet", []], ["planet", ["echo"]], ["planet", ["singers", "lives"]], ["planet", ["mic", "crescendo"]], ["jam", ["chance", "metronome", "lives", "tiny"]]]:
+			g.bot = {}; g.planet = 4
+			g.fight(job[0], {"powers": job[1]} if job[0] == "planet" else {}); g.battle.powers.assign(job[1])
+			await wait(120); await snap("powers_hud_%s_%d" % [job[0], job[1].size()])
+			g.set_paused(true); await process_frame; await snap("powers_pause_%s_%s" % [job[0], "_".join(job[1])]); g.set_paused(false)
 	if "ammo" in what:   # YOUR BULLETS NOW: they freeze, line up, are thrown back, fall; PLANET=1-8, BOSS=1, MISS=share of notes missed, STILL=1 the cat gets hit, SEED, TURNS=how many
 		g.planet = maxi(int(OS.get_environment("PLANET")), 1) - 1; g.bot = {"sd": 0.02, "miss": float(OS.get_environment("MISS")), "dodge": 1.0 if OS.get_environment("STILL") == "" else 0.0, "seed": maxi(int(OS.get_environment("SEED")), 1) if OS.get_environment("SEED") != "" else 4}
 		g.fight("planet", {"powers": []} if OS.get_environment("BOSS") != "" else {})
