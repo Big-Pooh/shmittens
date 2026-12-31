@@ -20,7 +20,6 @@ From `docs/audits/2026-12-27.md` (evidence, files and lines there), in the order
      - One `Conductor.real_delta(delta)` for the five copies of `delta / max(Engine.time_scale, 0.01)` (code reviewer; with item 38).
 31. `done (PR #42, AUDIT_LOG phase 53)` **Ask first-time players for a difficulty** (audit 9). At the end of the tutorial (also after TAB) two cards ask "HOW DO YOU WANT TO PLAY?": RELAXED ("NEW TO THIS? START HERE!") or NORMAL. The title's first START shows the same cards with HARD. T (RELAXED) is offered from the first game over on NORMAL, and R says that it brings a little help too.
    - Follow-ups from the panel (not done):
-     - A gamepad has no button for R or T on the game over screen, only START, which goes to the title (game-balance and designer, older; `project.godot` `restart` / `relax`). Do it with item 28.
      - A or D for steering and SPACE on the next beat can pick a card once the 1.5 s guard is over: ignore SPACE for one beat after choosing (rhythm, low; also the treat cards).
      - After a pick, bump the card on each beat and start planet 1 on the next bar line, so its intro always has three whole bars (rhythm, polish).
      - T, then RELAXED off in the pause menu, keeps 5 lives where R gives 4, and planet 2 can start with the spare life (game-balance, low; the untrimmed lives of item 18).
@@ -59,7 +58,7 @@ From `docs/audits/2026-12-27.md` (evidence, files and lines there), in the order
      - While a spell is drawn everything slows down but the weavers' swing, which follows the song: they look about 3 times as fast as the rest (designer, first-time player, rhythm). Ask at the owner's playtest first.
      - The weavers of a group count their hats one by one, so in 6 of 20 groups a mouse that landed late shoots on other beats than its group: fire by the song's own count instead (rhythm; together with item 20).
      - Their shots come without a warning (first-time player). On planet 1 the full swing is hard to hit with an aimed shot: a smaller one there, or a hint to shoot where they are going (first-time player; measure).
-38. `open` **Code health** (audit 14): a performance test that times the frame's work itself (item 9 depends on it); unused code; one path for capturing a card; title screens still connected to `Game.hat_changed`.
+38. `open` **Code health** (audit 14): a performance test that times the frame's work itself (item 9 depends on it); unused code; one path for capturing a card. (Title screens still connected to `Game.hat_changed`: done in phase 69.)
 39. `open`, **after a human playtest** (balance): **boss patterns mirror every 4 bars again** (audit 11): `mirror` flips once per 32-bar loop, so most bosses never mirror. Measure it in the boss lab.
 
 ## 0. Balance and formations (owner, human playtest 2026-11-29) — do these first
@@ -282,7 +281,15 @@ E. `owner-only` decisions from PR #3: click-rate limit (input change), whether c
    - The title still says the Princess is kidnapped after she is freed, and NEW GAME keeps the focus once the story is finished (first-time player).
    - QUIT on the web probably leaves a dead canvas: hide it there (designer; not checked in a browser).
    - The 3.5 s before the ending cuts the boss song in the middle of a bar: wait for bar lines. FEVER left over from the fight can end on the title and change its music layers (rhythm).
-28. `open`, **next fix** (designer, PR of item 37) **A gamepad can't press menu buttons** (QA, PR of phase 47; confirmed: `ui_accept` has only Enter, Keypad Enter and Space). A pad player is stuck on the title, and can't use WISHLIST or FEEDBACK on the ending. Add button A to `ui_accept` in the menus and check that it doesn't fire the gun or press a button by accident in play.
+28. `done (PR #68, AUDIT_LOG phase 69)` **A gamepad can't press menu buttons.** A presses, B goes back, in every menu; the selected button has a gold frame (`scripts/menu_focus.gd`). A and Y on the game over screen (item 31), BACK skips the tutorial, and the title, the tutorial, the tips and the prompts name the gamepad's buttons. Also fixed: the controls screen was dead over the pause menu, with the mouse too.
+   - Follow-ups from the panel (not done):
+     - The game over screen offers A and Y while they are still ignored (2.5 s): dim that line until they work, also on the end cards of the runs (first-time player and designer, low-medium).
+     - The weapon slots say "1 SPREAD 2 LASER 3 FISH" to a gamepad player too: "LB / RB" (first-time player, low; `hud.gd`). "CHARGES FULL!" keeps the wording of the device it first showed for (QA, cosmetic).
+     - "rank C at best" on the game over screen means nothing to a first-time player (first-time player, low; older).
+     - After Resume, light the beat ring for two beats without punishing a miss, so the player finds the beat again (rhythm; an idea).
+     - ENTER twice on "Controls" opens two controls screens (QA, low; older; `settings_menu.gd`).
+     - In a browser Godot itself doesn't hold a gamepad back while another tab is open (code reviewer, from Godot's source): try it when somebody has a gamepad and the web build.
+41. `open`, **next fix** (first-time player, PR of item 28: serious; older) **A gamepad player doesn't see where they aim.** The crosshair and its beat pulse stay at the mouse (`crosshair.gd` `_process`): put them at the pen while drawing with a gamepad, else at `Game.aim_override` when the stick has the aim. (The same point is in the follow-ups of item 30.)
 12. `open` **Show the card's slice on the boss bar** (first-time player, PR #10): a 2 px tick at `card_floor`, so "empty the bar" means something you can see. The tip says "slice", the timeout line says "bar".
 
 ## 3. Long-term depth (owner, 2026-12-07): the streamlined 80/20 path toward a 5–10 h Early Access game

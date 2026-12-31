@@ -9952,9 +9952,12 @@ func _pad_menu_tests():
 	var title: Node = current_scene
 	title.time = 0.0
 	_press("ui_accept")
+	title.time = title.ACCEPT_GUARD * 0.9   # one beat later, and the next one
+	await _pad(JOY_BUTTON_A)
+	title.time = title.ACCEPT_GUARD * 1.6
 	await _pad(JOY_BUTTON_A)
 	check(current_scene == title and title.get_node_or_null("DifficultyChoice") == null, "28: a tap left over from the ending doesn't start a new game")
-	title.time = title.ACCEPT_GUARD
+	title.time = title.ACCEPT_GUARD * 3.0
 	game.using_pad = false
 	await process_frame
 	check("WASD" in title.controls.text, "28: the title's help line is about keys at first")
@@ -10079,6 +10082,11 @@ func _pad_menu_tests():
 	await _pad(JOY_BUTTON_START)
 	await _pad(JOY_BUTTON_B)
 	check(not paused, "28: B leaves the pause menu")
+	pause.toggle()
+	root.push_input(arrow, true)
+	check(_focused() == pause.resume, "28: with keys the first arrow selects Resume at once")
+	pause.toggle()
+	await process_frame
 
 	# --- the texts of a fight and of the tutorial follow the device
 	game.using_pad = true

@@ -144,7 +144,8 @@ func is_open() -> bool:
 
 
 func menu_focus(_asked: bool) -> Control:
-	return resume if Time.get_ticks_msec() - _opened_msec >= PAD_GUARD_BEATS * Conductor.seconds_per_beat * 1000.0 else null
+	var early: bool = Time.get_ticks_msec() - _opened_msec < PAD_GUARD_BEATS * Conductor.seconds_per_beat * 1000.0
+	return null if early and Game.using_pad else resume
 
 
 func toggle():

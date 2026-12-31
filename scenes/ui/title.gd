@@ -14,6 +14,7 @@ var start: Button
 var controls: Label
 var rush_button: Button
 var time = 0.0
+var accept_from = ACCEPT_GUARD
 
 
 func _ready():
@@ -271,7 +272,8 @@ func open_planets():
 # (v0.12 playtest: it didn't work - the menu layout swallowed the click; now checked in _input
 # unless a button is under the mouse)
 func _input(event):
-	if time < ACCEPT_GUARD and event.is_action_pressed("ui_accept"):
+	if time < accept_from and event.is_action_pressed("ui_accept"):
+		accept_from = time + ACCEPT_GUARD   # still tapping
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and cat and event.position.distance_to(cat.position) < 80.0:

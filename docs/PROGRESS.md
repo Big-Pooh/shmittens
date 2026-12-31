@@ -32,6 +32,7 @@ Resume a session by reading this file and `docs/PLAN.md` only. The full history 
   - run state: score, lives, charges, cheese, gun level, wave;
   - physics layer constants;
   - `SCREEN` rect.
+- **`scripts/menu_focus.gd`** (`MenuFocus`, a child of `Game`): keeps a button of the top menu selected for a gamepad and tracks the device in use. A new menu joins the group `overlay_menus` and has `menu_focus(asked)`.
 - **`scripts/autoload/sfx.gd`** (`Sfx`): sound effects.
 - **`scripts/autoload/conductor.gd`** (`Conductor`): music layers, beat clock (`scripts/beat_clock.gd`: wall clock steered to the music's position), `beat`/`bar` signals, `judge()`, offset, muffle. Tap-to-calibrate: `scenes/ui/beat_calibration.gd`.
 - **`scenes/ui/beat_bar.gd`:** the rhythm guide in the HUD.

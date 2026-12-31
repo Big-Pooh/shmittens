@@ -10,6 +10,10 @@
 | Bomb / Overdrive | X (one per planet, in Endless one every 5 waves; needs 2 charges) / F (after 50 on-beat hits in a row) |
 | Pause and settings | Esc (beat offset, volumes, meows, difficulty). Switching to another window or browser tab pauses by itself |
 
+**Gamepad:** left stick moves, right stick aims, **A** shoots, **B** focus, **LB / RB** change weapon, hold **LT** and draw with the
+right stick to cast, **X** bomb, **Y** overdrive, **START** pauses. In the menus **A** presses the selected button (gold frame) and
+**B** goes back. After a game over **A** tries again. **BACK** skips the tutorial.
+
 ## Cats
 Pick your cat with the arrows next to her on the title screen (from your first cleared planet on).
 - **Shmitten:** strong shots, on the beat or off it.
@@ -108,7 +112,7 @@ menu) starts again from the first boss. HARD and rushes with help (RELAXED) keep
 ## Difficulty
 RELAXED (fewer, slower shots, extra life, guardian) · NORMAL · HARD (denser, faster, no help) ·
 BULLET HELL (unlocked by beating the whole last planet on HARD: twice the bullets, a bomb per life, graze ×3).
-- **You pick one after the tutorial** (or on your first START): 1, 2 or a click. Change it at any time with Esc, then Settings. After a game over on NORMAL, T tries again on RELAXED.
+- **You pick one after the tutorial** (or on your first START): 1, 2 or a click. Change it at any time with Esc, then Settings. After a game over on NORMAL, T (Y on a gamepad) tries again on RELAXED.
 - **The first planets ease you in.** On NORMAL, a tap counts as on the beat (GOOD) up to ±200 ms off on planet 1 and ±180 ms on planet 2, then ±150 ms; PERFECT is ±70 ms. RELAXED and assist keep ±220 ms everywhere. HARD, BULLET HELL and Endless are strict: ±100 ms, and ±50 ms for PERFECT.
 - **Assist** (NORMAL and RELAXED): each game over on a planet adds a level of help, up to 3, for the retry; RELAXED always has at least one. Enemy shots are 18% slower per level (at most 45%, and never below half speed), in waves grunts rest on the last bar of every 4 and gunners and turrets fire every other bar, bosses' falling rows of bullets have one column fewer per level with a wider safe gap, you get +1 life per level (up to +2), beams and dashes warn a beat earlier, casting a spell clears the bullets near you, mice have 15% less health per level (up to 30%), and mice are as tough as if your gun were one level lower. Help drops a level on the next planet. HARD and BULLET HELL give no help.
 - **Ranks:** clear a planet without a game over for a B. With at least 50% PERFECT taps it is an **A**, with 70% an **S**, as long as you don't dawdle: planet 1 in 4:15 for an A and 2:26 for an S, and each planet has its own times. Only taps are judged, not held fire; taps before GO are a warm-up. The planet-clear card says what the next rank asks for.
