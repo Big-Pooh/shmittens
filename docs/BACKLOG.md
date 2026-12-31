@@ -318,9 +318,17 @@ Owner goal: grow replay value through systems, not by making levels longer. Each
    - Tidy-ups (code reviewer): a `PICKING` state instead of `WAIT_FOR_PICK`; the run's state changes in `run.advance()` / `run.take()`; `Levels.current(index)` ignores its index in a run; the HUD's treat line is rebuilt every frame.
    - For the owner's playtest: is NORMAL tense enough (the average bot ends with about 6 of 9 lives), is HARD winnable (2 bot runs, both lost), which treats are never picked? The last planet cost the average bot 0-1 lives, so the finale may lack tension (designer).
    - Runs take 5-15 minutes, not the 30 above; the designer would keep it.
-14. `open`, slice 1 done (PR #60 phase 64) **Cats as builds (MVP): one second playable cat.** First make cats data-driven (a cat = spell set + weapon + one passive), then add one cat that plays clearly differently, reusing existing sprites with a palette swap. More cats later become data, not code.
+14. `open`, slices 1 and 2 done (PR #60 phase 64, PR #73 phase 72) **Cats as builds (MVP): one second playable cat.** First make cats data-driven (a cat = spell set + weapon + one passive), then add one cat that plays clearly differently, reusing existing sprites with a palette swap. More cats later become data, not code.
    - Slice 1 done: cats are data (`scripts/cats.gd`), a picker on the title, and **ECHO**: an on-beat tap leaves a shadow that shoots again one beat later. Same weapons and spells as Shmitten.
-   - **Next slice** (designer; the owner should first play LASER with both cats): make the shadow's place matter with every weapon, for example a bonus when the tap and its echo hit the same mouse from two sides. With FISH and LASER she still feels like Shmitten with a delayed second shot. After that a spell of her own.
+   - Slice 2 done: **CROSSFIRE** (`scripts/crossfire.gd`): a tap and the shadow of the tap before it that hit one mouse from two sides burst on it, with every weapon; an X shows when it will work.
+   - **Next slice:** a spell of her own, after the owner has played her for one planet each with FISH and LASER (designer).
+   - Follow-ups of slice 2 (panel, not done):
+     - The best way to play Echo is now to fly up and down on every beat. Does that compete with dodging, or replace it, or become a chore? (designer, game-balance; for the owner's playtest)
+     - The burst looks bigger than it is with FISH and SPREAD (about 0.5 damage at gun 3, mice have 4-7 health): the designer would give it at least 1.0. game-balance finds 0.4 right: every crossfire is +26% of a Shmitten tap, x1.41 when crossing on every beat. If a human crosses on most beats and BOSS RUSH becomes hers: 0.3.
+     - With SPREAD right at a boss crossing costs damage, as the side pellets miss while she flies (game-balance).
+     - Echo earns less cheese than Shmitten (102 against 122 over the same waves with LASER, 90 when crossing); most of it is slice 1's (game-balance).
+     - The notes are always the key's own chord: shift them by the bar's chord root, exported to `MusicPatterns` (rhythm).
+     - "CROSSFIRE!" stacks on "CRIT!" (designer, first-time player): no CRIT label on the marked mouse.
    - Follow-ups of slice 1 (panel, not done):
      - Best scores and the daily score don't say which cat made them (designer; game-balance would keep them shared).
      - The echo needs a sound of its own: at -16 dB it hides under the next tap; louder, it would expose output latency (designer, rhythm).
