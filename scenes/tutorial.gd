@@ -231,7 +231,7 @@ func _process(delta):
 		last_cat_position = cat.global_position
 		# a gamepad's right stick is as new as the left one: wait until it was tried (not forever: there may be none)
 		aim_wait += delta if moved >= MOVE_DISTANCE else 0.0
-		if moved >= MOVE_DISTANCE and (not Game.using_pad or cat.stick_aimed or aim_wait >= AIM_WAIT_MAX):
+		if moved >= MOVE_DISTANCE and (not Game.using_pad or cat.stick_aimed or Game.mouse_aimed or aim_wait >= AIM_WAIT_MAX):
 			advance()
 	elif step == STEP_MICE and (Game.charges >= 1 or get_tree().get_nodes_in_group("enemies").is_empty()):
 		# balance pass: 6 practice mice can't fill a 20-cheese charge, so clearing them earns one
@@ -266,6 +266,8 @@ func _on_player_hit(cause: String, source: String):
 
 
 func _on_bombed():
+	if step == STEP_GESTURES:
+		Game.add_charge(Game.MAX_CHARGES)   # it took them all
 	_spoil_card("BOOM! A bomb saves you, but it costs the CAPTURE.")
 
 

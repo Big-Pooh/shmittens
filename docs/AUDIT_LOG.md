@@ -3311,3 +3311,35 @@ The average bot dies more, and that is a real difference (12 paired seeds). In t
 **Tests:** 1977 passing (76 more than phase 69's 1901).
 
 **Not proven:** no human has played it. Whether the box is funny or a nuisance in a full fight, and whether anybody ever loses the chase, is for a playtest.
+
+## Phase 71: a gamepad player sees where they aim, backlog item 41 (auto-iteration loop, branch `auto/2026-12-31-1357-gamepad-crosshair`)
+**Item:** fix (the last run was new content). No new owner comments.
+
+**Step 0 of this run:** no open loop PRs, nothing to merge.
+
+**Why:** the crosshair always stood at the mouse. A gamepad player shot blind, and the beat's pulse was somewhere else.
+
+**Change:**
+- The crosshair (`crosshair.gd` `aim_position`) stands at the stick's aim, 450 px ahead of the cat. When that is outside the screen, it is at the last point on the screen along the shots' way (`Game.aim_on_screen`). While the stick draws it is at the pen. It stays steady when the world shakes, is see-through over the beat bar, and gone over cards and menus. With a mouse nothing changed.
+- **The aim keeps its direction** when the stick is let go. It was worked out again from the old point on every frame, so it turned as the cat flew.
+- **Straight ahead by default:** whoever plays with a gamepad and has touched neither the right stick nor the mouse aims ahead, not at the spot where the mouse was left.
+- **The pen** starts at the crosshair, at least 200 px from the edges (`GestureInput.pen_start`). It could start outside the screen. A nudged mouse neither tears the stroke nor takes the aim. LT with a mouse that aims draws from the mouse.
+- **Tutorial:** step 1 names the aiming stick and waits until it was tried (8 s at most), steps 5 and 6 follow the device, the outline of step 6 begins where the pen does, wrong shapes and a bomb can't leave you without charges, and three texts fit on the screen.
+
+**Decisions:** no button, judgement window or spell shape changed (the core loop is frozen). The kept direction and the pen's start are part of "seeing where you aim": with a visible crosshair both looked broken.
+
+**Bot playthroughs** (NORMAL, full games, 3 bots, 4 seeds each): 12 of 12 runs byte-identical to main. Two lines in the tutorial, which the bots don't play, changed after it.
+
+**Reviewer panel** (5 independent agents on the first version, all "fix first"; qa-bug-hunter again on the rework: merge). No game-balance: no numbers changed.
+- qa-bug-hunter, godot-code-reviewer: a first version sent Echo's shadow at the visible crosshair; at the right edge it shot backwards. Taken back, she aims as before.
+- qa-bug-hunter, godot-code-reviewer: the crosshair lay over a trip's treat cards. Fixed.
+- rhythm-specialist, godot-code-reviewer: it shook against the pen, and at the edges. Fixed.
+- senior-game-designer, first-time-player, rhythm-specialist: white on white over the beat bar. Fixed.
+- senior-game-designer: shapes begun near an edge were cut off (at x 1100 0 of 16 circles, 8 of 16 with the first version, 16 of 16 with the 200 px). Fixed.
+- first-time-player: tracing the tutorial's outline from the pen worked in 2 of 11 tries, and the line about aiming was gone after 0.8 s. Both fixed.
+- QA re-check: a bomb in step 6 took all charges, and mouse aimers waited 8 s in step 1. Fixed afterwards, not re-checked by an agent.
+- Not done: the follow-ups under item 41. The other four did not see the rework.
+
+**Tests:** 2024 passing (47 more than phase 70's 1977).
+
+**Not proven:** no real gamepad was used, here or in phase 69; the tests feed in the stick's values. Screenshots of a fight and of tutorial steps 1, 5 and 6 were checked.

@@ -73,7 +73,7 @@ Resume a session by reading this file and `docs/PLAN.md` only. The full history 
 - **BOSS RUSH:** `scripts/boss_rush.gd` (`BossRush` extends `ZoomiesRun`, so it lives in `Game.run` too: check `Game.run is BossRush` where the two differ), `scenes/ui/rush_pick.gd`, `rush_summary.gd`; `LevelRunner.start_rush()` goes from boss to boss and runs the clock. Best splits in `Game.best_rushes`. Bots: `tests/playthrough.gd -- average 1 rush=4`.
 - **`scenes/ui/`:**
   - `hud.gd`: built in code;
-  - `crosshair.gd`: the sprite cursor, confined to the window.
+  - `crosshair.gd`: the sprite cursor, confined to the window. `aim_position()`: at the mouse, where a gamepad's stick aims (`Shmitten.aim_with_stick`, `Game.aim_on_screen`), or at the pen while the stick draws (`GestureInput.pen_start`).
 
 ## Current state
 - **`main`:** includes the tooling and the 10 tuning commits, merged from `tuning/personas` (see `docs/KPI.md` and the audit log). Revert any single decision with `git revert <commit>`.

@@ -1395,6 +1395,9 @@ func _tutorial_tests():
 	game.charges = 0
 	gestures.cast_skill("laser", false, Vector2.RIGHT)
 	check(tutorial.gesture_index == 0 and game.charges == game.MAX_CHARGES, "41: ...and never leaves you without charges")
+	game.charges = 0
+	gestures.bombed.emit()
+	check(game.charges == game.MAX_CHARGES, "41: ...nor does a bomb")
 	for skill in ["shockwave", "laser", "lightning", "shield"]:
 		gestures.cast_skill(skill, false, Vector2.RIGHT)
 	check(tutorial.step == 6 and tutorial.practice_boss != null, "after the spells comes the spell-card step (a practice boss)")
@@ -10695,6 +10698,12 @@ func _pad_crosshair_tests():
 	tutorial.moved = tutorial.MOVE_DISTANCE
 	await process_frame
 	check(tutorial.step == 0, "41: with a gamepad, step 1 also waits for the stick that aims")
+	tutorial.aim_wait = tutorial.AIM_WAIT_MAX
+	await process_frame
+	check(tutorial.step == 1, "41: ...but not forever")
+	tutorial.step = 0
+	tutorial.aim_wait = 0.0
+	tutorial._show_step()
 	tutorial_cat.aim_with_stick(Vector2.UP)
 	check("aim with the right stick" in tutorial.panel_label.text and narrow.call(), "41: the tutorial's first step names the stick that aims")
 	tutorial.step = tutorial.STEP_MICE

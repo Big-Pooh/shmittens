@@ -11,7 +11,7 @@
 | Pause and settings | Esc (beat offset, volumes, meows, difficulty). Switching to another window or browser tab pauses by itself |
 
 **Gamepad:** left stick moves, right stick aims, **A** shoots, **B** focus, **LB / RB** change weapon, hold **LT** and draw with the
-right stick to cast, **X** bomb, **Y** overdrive, **START** pauses. In the menus **A** presses the selected button (gold frame) and
+right stick to cast (the pen starts at the crosshair), **X** bomb, **Y** overdrive, **START** pauses. In the menus **A** presses the selected button (gold frame) and
 **B** goes back. After a game over **A** tries again. **BACK** skips the tutorial.
 
 ## Cats

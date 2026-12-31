@@ -13,7 +13,6 @@ From `docs/audits/2026-12-27.md` (evidence, files and lines there), in the order
    - Follow-ups from the panel (not done, all older):
      - Nothing on screen while drawing says that releasing on the beat makes the spell stronger: "RELEASE ON THE BEAT = STRONGER" under the shapes, and in tutorial step 6 (first-time player: medium-high; the best next step here).
      - An off-beat release never says EARLY or LATE, the spell just lacks "EMPOWERED" (designer, medium; `gesture_input.gd` `finish`).
-     - On a gamepad the crosshair and its pulse stay at the mouse, not at the pen (designer, medium; `crosshair.gd` `_process`).
      - The guide's pen looks like a background star: bigger, on a darker panel, above all in the small boss strip (first-time player, medium).
      - The stroke ends by itself after 2 s with no warning: fade the trail in the last 0.5 s (first-time player). Brighten the trail on the beat, so the release beat shows at the pen (rhythm).
      - Mice and bosses dance on slowed time, so at 0.3 speed a sway lasts 3 beats and overlaps the next (rhythm, low; `enemy_base.gd` `_anim_beat`).
@@ -296,7 +295,17 @@ E. `owner-only` decisions from PR #3: click-rate limit (input change), whether c
      - After Resume, light the beat ring for two beats without punishing a miss, so the player finds the beat again (rhythm; an idea).
      - ENTER twice on "Controls" opens two controls screens (QA, low; older; `settings_menu.gd`).
      - In a browser Godot itself doesn't hold a gamepad back while another tab is open (code reviewer, from Godot's source): try it when somebody has a gamepad and the web build.
-41. `open`, **next fix** (first-time player, PR of item 28: serious; older) **A gamepad player doesn't see where they aim.** The crosshair and its beat pulse stay at the mouse (`crosshair.gd` `_process`): put them at the pen while drawing with a gamepad, else at `Game.aim_override` when the stick has the aim. (The same point is in the follow-ups of item 30.)
+41. `done (PR #PRNUM, AUDIT_LOG phase 71)` **A gamepad player sees where they aim.** The crosshair stands where the stick aims (always on the screen), and at the pen while the stick draws. The aim keeps its direction when the stick is let go; the pen has room for a whole shape; the tutorial teaches the aiming stick.
+   - Follow-ups from the panel (not done):
+     - After a spell the aim stays where the stroke ended, often behind the cat: keep the old aim until the stick has been let go once (designer, medium; older; `shmitten.gd` `aim_with_stick`). The same for a mouse that aimed before LT and the stick drew: the aim should go back to the mouse (QA, rare).
+     - A stick still held when LT is pulled draws a stray first line; from 0.2 s of leftover push most circles fail (designer, simulated; older). Hold the pen until the stick turns or is let go, at most 0.15 s. Changes how drawing feels: try it on a real gamepad.
+     - A nudge of 1 px on the mouse takes the aim from the stick: ask for about 12 px within 0.3 s (designer; older; `game.gd` `_input`).
+     - LT let go during a right-click stroke ends it (QA, rare; older; `gesture_input.gd`).
+     - Unplugging the gamepad freezes the aim until the mouse moves (code reviewer; older).
+     - The crosshair is white among white stars: a dark outline or gold (first-time player). Next to the cat at the right edge it competes with her beat ring (rhythm, low).
+     - While the pen draws, close a thin ring onto it with the beat, so the release beat is visible there (rhythm; with item 30's follow-up).
+     - Echo's texts say "at your cursor": "crosshair" (designer, cosmetic; `gun.gd`, `cats.gd`).
+     - For the owner: a second shoot button on the right trigger, because A and the aiming stick need the same thumb (designer; controls are frozen).
 12. `open` **Show the card's slice on the boss bar** (first-time player, PR #10): a 2 px tick at `card_floor`, so "empty the bar" means something you can see. The tip says "slice", the timeout line says "bar".
 
 ## 3. Long-term depth (owner, 2026-12-07): the streamlined 80/20 path toward a 5–10 h Early Access game
