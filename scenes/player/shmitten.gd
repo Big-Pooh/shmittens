@@ -109,8 +109,9 @@ func _wear(id: String):
 func _ready():
 	add_to_group("player")
 	Game.player_ref = self
+	Game.mouse_aimed = false
 	if Game.pad_aim:   # a new cat (retry, next game) aims ahead until the stick moves
-		Game.aim_override = global_position + Vector2(PAD_AIM_DISTANCE, 0)
+		_aim_ahead()
 	sprite_base = sprite.position
 	sprite.texture = Game.cat_sheet()
 	focus_marker = Node2D.new()
@@ -170,18 +171,34 @@ func _process(delta):
 # Dance break: hop on every beat, sway left/right on alternate beats, spin on the bar.
 # GAMEPAD AIM (right stick): when a pad is connected and the stick is pushed, aim that way.
 const PAD_AIM_DISTANCE = 450.0
+var pad_direction: Vector2 = Vector2.RIGHT   # kept when the stick is let go, wherever she flies
+var stick_aimed: bool = false   # the player has found the stick (tutorial step 1)
 
 
 func _pad_aim():
-	if Input.get_connected_joypads().is_empty():
-		return
-	var v = Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down")
+	if not Input.get_connected_joypads().is_empty():
+		aim_with_stick(Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down"))
+
+
+func _aim_ahead():
+	Game.pad_aim = true
+	pad_direction = Vector2.RIGHT
+	Game.aim_override = global_position + pad_direction * PAD_AIM_DISTANCE
+
+
+# Whoever plays with a gamepad and hasn't touched the right stick yet aims ahead, not at the spot where the
+# mouse was left. A mouse that has moved keeps the aim until the stick is pushed.
+func aim_with_stick(v: Vector2):
 	if v.length() > 0.3:
 		Game.pad_aim = true
+		stick_aimed = true
 		if not Game.drawing:
-			Game.aim_override = global_position + v.normalized() * PAD_AIM_DISTANCE
-	elif Game.pad_aim and not Game.drawing and Game.aim_override != null:
-		Game.aim_override = global_position + (Game.aim_override - global_position).normalized() * PAD_AIM_DISTANCE
+			pad_direction = v.normalized()
+			Game.aim_override = global_position + pad_direction * PAD_AIM_DISTANCE
+	elif Game.pad_aim and not Game.drawing:
+		Game.aim_override = global_position + pad_direction * PAD_AIM_DISTANCE
+	elif Game.using_pad and not Game.mouse_aimed and not Game.drawing and Game.aim_override == null:
+		_aim_ahead()
 
 
 func _dance():

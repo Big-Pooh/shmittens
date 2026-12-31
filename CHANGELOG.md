@@ -1,5 +1,11 @@
 # Changelog
 ## Unreleased
+- **With a gamepad you see where you aim.** The crosshair used to stay wherever the mouse was; now it stands where the right stick points, and your shots fly through it:
+  - it never leaves the screen, and it's see-through over the beat bar;
+  - let go of the stick and the aim keeps its direction, wherever you fly. If you haven't touched the stick yet, you shoot straight ahead;
+  - while you draw a spell it is at your pen. The pen starts at the crosshair, with enough room for a whole shape, and a bumped mouse no longer tears the drawing;
+  - the tutorial tells you how to aim, waits until you've tried, and puts the shape to trace right where your pen starts.
+- **You can't run out of spell charges in the tutorial's drawing step** any more, and three of its texts no longer run off the screen.
 - **THE COMBO THIEF!** From planet 3 on, once per planet, a cardboard box tiptoes towards you, one step on every beat. Under it sits a masked mouse who wants your combo:
   - when the box says "MOVE!", get out of its ring before the next beat, or he grabs half your combo and runs, and the song's melody goes with him;
   - tap him on the beat to shake it out of his sack, a third with each hit. The third hit catches him: 1500 points times your multiplier and 3 cheeses;

@@ -289,6 +289,27 @@ var tutorial_mode = false
 # Where the gamepad's right stick (pad_aim) or an automated playthrough aims (null = use the mouse)
 var aim_override = null
 var pad_aim: bool = false   # the stick has the aim, until the mouse moves; also from one cat to the next
+var mouse_aimed: bool = false   # the mouse has moved since this cat came (Shmitten.aim_with_stick)
+
+const AIM_MARGIN = 32.0   # px: the crosshair stays this far inside the screen (half its size on a downbeat)
+
+
+# Where the crosshair stands for aim_override. The stick aims Shmitten.PAD_AIM_DISTANCE ahead of the cat,
+# often past the edge of the screen: then it is the last point on the screen along the shots' way (from:
+# where they start). shake: how far the world is off right now; the crosshair doesn't shake with it.
+func aim_on_screen(from: Vector2, shake := Vector2.ZERO) -> Vector2:
+	var safe: Rect2 = SCREEN.grow(-AIM_MARGIN)
+	var aim: Vector2 = aim_override - shake
+	if safe.has_point(aim):
+		return aim
+	from = (from - shake).clamp(safe.position, safe.end)
+	var way: Vector2 = aim - from
+	var share: float = 1.0
+	for i in 2:
+		if way[i] != 0.0:
+			share = minf(share, ((safe.end if way[i] > 0.0 else safe.position)[i] - from[i]) / way[i])
+	return from + way * share
+
 
 # ---- settings + saved progress (user://settings.cfg, shared with the Conductor's beat offset)
 const SETTINGS_PATH = "user://settings.cfg"
@@ -406,9 +427,12 @@ var using_pad = false
 
 
 func _input(event):
-	if pad_aim and event is InputEventMouseMotion and event.relative != Vector2.ZERO:   # (not: the cursor was hidden)
-		pad_aim = false
-		aim_override = null   # the mouse takes over again
+	# (not when the cursor was only hidden, and not a nudge while the stick draws)
+	if event is InputEventMouseMotion and event.relative != Vector2.ZERO and not (drawing and pad_aim):
+		mouse_aimed = true
+		if pad_aim:
+			pad_aim = false
+			aim_override = null   # the mouse takes over again
 
 
 # A button prompt: btn("SPACE", "A") -> "A" when the last input came from a gamepad.

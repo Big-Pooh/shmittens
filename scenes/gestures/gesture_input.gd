@@ -115,27 +115,45 @@ func _unhandled_input(event):
 		if trigger_held == was_held:
 			return
 	if event.is_action_pressed("draw"):
+		if drawing:
+			return   # one stroke at a time: the trigger doesn't take over what the mouse draws
 		pad_drawing = event is InputEventJoypadMotion or event is InputEventJoypadButton
 		if pad_drawing:
-			var player = _player()
-			pad_pen = Game.aim_override if Game.aim_override != null else (player.global_position + Vector2(300, 0) if player else Vector2(640, 360))
+			pad_pen = pen_start()
 			begin(pad_pen)
 		else:
 			begin()
 	elif event.is_action_released("draw") and drawing:
 		finish()
-	elif drawing and event is InputEventMouseMotion:
+	elif drawing and event is InputEventMouseMotion and not (pad_drawing and Game.pad_aim):   # (a nudge doesn't tear the stick's stroke)
+		if pad_drawing:
+			pad_pen = get_global_mouse_position()   # LT, and a trackpad or mouse that draws
 		add_point(get_global_mouse_position())
 	elif event.is_action_pressed("bomb"):
 		bomb()
 
 
 # GAMEPAD DRAWING: hold LT and trace the shape with the right stick (a virtual pen that starts
-# where you are aiming).
+# at the crosshair).
 const PAD_PEN_SPEED = 900.0
 var pad_pen = Vector2.ZERO
 var pad_drawing = false
 var trigger_held = false
+
+
+const PEN_ROOM = 200.0   # px to the edges: enough for a whole shape, whichever way it goes
+
+# At the crosshair, or a bit further in when that is near an edge: shapes begun there were cut off, and a pen
+# that started outside the screen began every one with a stray line.
+func pen_start() -> Vector2:
+	var player = _player()
+	if player == null:
+		return Game.SCREEN.get_center()
+	if Game.aim_override == null and Game.mouse_aimed:
+		return get_global_mouse_position()
+	var aim: Vector2 = Game.aim_on_screen(player.get_node("Gun").global_position) if Game.aim_override != null else player.global_position + Vector2(300, 0)
+	var room: Rect2 = Game.SCREEN.grow(-PEN_ROOM)
+	return aim.clamp(room.position, room.end)
 
 
 func _process(_delta):
