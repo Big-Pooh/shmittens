@@ -1353,10 +1353,6 @@ func is_touhou() -> bool:
 	return challenge == Challenge.TOUHOU
 
 
-func difficulty_name() -> String:
-	return "RELAXED" if relaxed_mode else CHALLENGE_NAMES[challenge]
-
-
 # Sets the difficulty: "relaxed", "normal", "hard" or "touhou". Also used in the middle of a planet
 # (pause menu): help earned by game overs stays on RELAXED / NORMAL; HARD and TOUHOU have none.
 func set_difficulty(name: String):

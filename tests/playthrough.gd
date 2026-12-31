@@ -393,8 +393,8 @@ func _count_card(timed_out: bool, captured: bool, progress: float) -> void:
 	level_stats.card_progress.append(snappedf(progress, 0.01) if timed_out else 1.0)
 
 
-# Every card, the last one included, emits card_ended once (a beaten boss emits it right after
-# died), so this only counts how the boss went down.
+# Every card, the last one included, emits card_ended once (always before died), so this only counts
+# how the boss went down.
 func _on_boss_died(boss) -> void:
 	level_stats["boss_timeouts" if boss.card_timed_out else "boss_kills"] += 1
 

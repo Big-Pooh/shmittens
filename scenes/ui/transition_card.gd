@@ -14,7 +14,6 @@ const QUEEN = preload("res://Art/Generated/queen.png")
 const GOLD = Color(1, 0.82, 0.25)
 # playtest 4: a planet map (Mario Galaxy style): home -> 4 planets -> the Princess on Flexor.
 # Stop 0 is home (Pisitania); stop i + 1 is level i.
-const HOME = "PISITANIA"
 const HOME_COLOR = Color(1, 0.7, 0.55)
 const MAP_Y = 420.0
 const MAP_X0 = 170.0
