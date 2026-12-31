@@ -8575,6 +8575,22 @@ func _lob_tests():
 			check(ring.all(func(s): return s.position.distance_to(stood) < 1.0), "2: ...in the middle of the target")
 		bomber.queue_free()
 		await _clear_shots()
+	# a trained group takes turns: one target a bar
+	var pair = Levels.create_group({"enemy": "bomber", "formation": "column", "count": 3, "health": 5, "trained": "all"})
+	check(pair.map(func(e): return e.second) == [false, true, false], "2: every second trained bomber throws on the other bar")
+	for e in pair:
+		e.free()
+	var other = _mouse("bomber", Vector2(1000, 200), true)
+	other.second = true
+	var bars = []
+	for bar in range(4, 8):
+		var had = _shot_ids()
+		other.on_beat(bar * 4)
+		if live.call().any(func(s): return not had.has(s.get_instance_id())):
+			bars.append(bar)
+	check(bars == [5, 7], "2: ...which is as often as before (%s)" % [bars])
+	other.queue_free()
+	await _clear_shots()
 	# a new song doesn't set it off somewhere on the way
 	cat.position = Vector2(300, 500)
 	var late = _mouse("bomber", Vector2(1000, 200), true)

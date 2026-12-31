@@ -11,13 +11,17 @@ class_name Bomber
 const DRIFT = 20.0
 const RING = 8
 
+var second: bool = false   # trained: throws on the other bar (MouseTricks)
+
 
 func _behave(delta):
 	position.x -= DRIFT * delta
 
 
 func on_beat(n: int):
-	if n % 8 != 0:
+	if second:
+		n -= Conductor.BEATS_PER_BAR
+	if n < 0 or n % 8 != 0:
 		return
 	if Game.assist > 0 and (n / 8) % 2 == 1:
 		return

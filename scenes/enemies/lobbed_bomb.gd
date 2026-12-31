@@ -12,6 +12,7 @@ const TARGET_RADIUS = 34.0
 const TARGET_WIDE = 62.0         # px the outer ring starts outside the inner one
 const LOB_HEIGHT = 90.0          # px the arc rises over a straight line
 const TARGET = Color(1.0, 0.3, 0.35, 0.95)
+const BOMB_TINT = Color(1.0, 0.45, 0.5)            # the headband's red (a plain bomb is dark blue)
 const TARGET_EDGE = Color(0.12, 0.05, 0.2, 0.7)
 
 var from: Vector2
@@ -59,6 +60,11 @@ func _physics_process(delta):
 	velocity = (position - before) / maxf(delta, 0.001)
 	_check_graze()
 	queue_redraw()
+
+
+func _ready():
+	super()
+	sprite.modulate = BOMB_TINT
 
 
 # On the target, whatever the last physics frame made of it.
