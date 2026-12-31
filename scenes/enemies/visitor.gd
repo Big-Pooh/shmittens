@@ -38,13 +38,18 @@ func _knock(_by_tap: bool = true) -> void:
 	pass
 
 
-# Override: still busy with the latest hit: nothing but a tap counts.
+# Override: still busy with the latest hit: spells, beams and the like don't count.
 func _reeling() -> bool:
 	return false
 
 
 # Override: what it does as it goes (time is up, or a boss is coming).
 func _on_leave() -> void:
+	pass
+
+
+# Override: a tip is up for this many beats, and nothing may happen to the reader (LevelRunner.hold_break).
+func hold(_beats: int) -> void:
 	pass
 
 

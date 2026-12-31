@@ -30,6 +30,7 @@ const SOUNDS = {
 	"courier": preload("res://Audio/courier.wav"),
 	"sneak_1": preload("res://Audio/sneak_1.wav"),
 	"sneak_2": preload("res://Audio/sneak_2.wav"),
+	"alert": preload("res://Audio/alert.wav"),
 	"yoink": preload("res://Audio/yoink.wav"),
 	"pop": preload("res://Audio/pop.wav"),
 	"dance": preload("res://Audio/dance.wav"),

@@ -211,6 +211,8 @@ func hold_break():
 		return
 	for shot in get_tree().get_nodes_in_group("enemy_shots"):
 		shot.queue_free()
+	for visitor in get_tree().get_nodes_in_group("visitors"):
+		visitor.hold(bars_to_wait * Conductor.BEATS_PER_BAR)
 	_pop_leftovers()
 
 

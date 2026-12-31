@@ -9030,7 +9030,7 @@ func _thief_here(route := 0):
 func _thief_beats(thief, count: int) -> void:
 	for i in count:
 		if is_instance_valid(thief) and not thief.is_dead:
-			thief._on_conductor_beat(100)
+			thief._on_conductor_beat(thief.beats_alive + 1)
 			if thief._hop and thief._hop.is_valid():
 				thief._hop.custom_step(10.0)
 
@@ -9131,9 +9131,29 @@ func _combo_thief_tests():
 	_thief_beats(thief, 1)
 	game.drawing = true
 	_thief_beats(thief, 1)
-	check(not thief.running, "4b: he doesn't grab while she draws")
+	check(not thief.running and not thief.reaching, "4b: he doesn't grab while she draws")
 	game.drawing = false
+	cat.is_invulnerable = true
+	_thief_beats(thief, 2)
+	check(not thief.running and not thief.reaching, "4b: ...nor while she blinks after a hit")
+	cat.is_invulnerable = false
+	cat.is_dead = true
+	_thief_beats(thief, 2)
+	check(not thief.running, "4b: ...nor while she is down")
+	cat.is_dead = false
 	_thief_beats(thief, 1)
+	check(thief.reaching and not thief.running, "4b: ...and then she gets the whole warning")
+	await frames(2)
+	check(thief._alarm.visible, "4b: MOVE!")
+	game.drawing = true
+	await frames(2)
+	game.drawing = false
+	check(not thief.reaching and not thief._alarm.visible, "4b: a spell drawn meanwhile takes the warning back")
+	_thief_beats(thief, 1)
+	thief.hold(8)
+	_thief_beats(thief, 8)
+	check(not thief.running and not thief.reaching, "4b: he waits while she reads a tip")
+	_thief_beats(thief, 2)
 	check(thief.running and game.combo == 7 and game.combo_stolen == 6 and thief._tag.text == "6", "4b: caught in it: half the combo is in his sack (%d, %d)" % [game.combo, game.combo_stolen])
 	check(hints.back() == Thief.RUN_HINT, "4b: ...and the first time says how to get it back")
 	await frames(2)
@@ -9168,6 +9188,32 @@ func _combo_thief_tests():
 	check(not "STOLEN" in main.hud.combo_label.text, "4b: ...and so is the note")
 
 	# --- milestones: nothing is paid twice for the same hits, nothing is skipped
+	var tap_on = func(count):
+		for i in count:
+			game.register_judgement(J.PERFECT)
+	for start in [24, 46, 60, 100]:
+		game.combo = start
+		game.combo_stolen = 0
+		game.overdrive = 0
+		rewards.clear()
+		tap_on.call(22)
+		var honest = [game.combo, rewards.duplicate().filter(func(r): return r == "battery"), game.overdrive]
+		game.combo = start
+		game.overdrive = 0
+		rewards.clear()
+		game.steal_combo()
+		tap_on.call(22)
+		game.return_combo(99)
+		var robbed = [game.combo, rewards.filter(func(r): return r == "battery"), game.overdrive]
+		check(robbed == honest, "4b: robbed at %d and paid back, she has earned the same (%s, %s)" % [start, robbed, honest])
+	game.fever_beats = 0
+	game.combo = 30
+	check(game.music_layers() == 4, "4b: the whole band at x4")
+	game.steal_combo()
+	game.combo = 24
+	check(game.music_layers() == 3, "4b: the melody is in his sack")
+	game.forget_stolen_combo()
+	check(game.music_layers() == 4 and game.combo_stolen == 0, "4b: ...until he is gone")
 	game.combo = 30
 	rewards.clear()
 	game.steal_combo()
@@ -9191,7 +9237,7 @@ func _combo_thief_tests():
 	check(game.combo_stolen == 10 and thief.loot == [3, 3, 4], "4b: uneven thirds add up (%s)" % [thief.loot])
 	_tap_thief(thief, J.GOOD, 20)
 	var on_screen = true
-	for i in 17:
+	for i in 18:
 		_thief_beats(thief, 1)
 		on_screen = on_screen and thief.position.x < 1270 and thief.position.y > 100
 	check(on_screen and thief.hops == Thief.RUN_HOPS and not thief.leaving, "4b: he can be hit for eight hops (%d, x %.0f)" % [thief.hops, thief.position.x])
@@ -9210,22 +9256,38 @@ func _combo_thief_tests():
 
 	# --- nothing to steal
 	await _clear_pickups()
-	thief = await _thief_grabs(3)
+	var cheese: Array = [0]
+	var count_cheese = func(node): cheese[0] += int(node.get_script() == load("res://scenes/pickups/pickup.gd"))   # (they fly to the cat at once)
+	node_added.connect(count_cheese)
+	thief = await _thief_grabs(5)
 	await frames(2)
-	check(not is_instance_valid(thief) and game.combo == 3 and game.combo_stolen == 0 and get_nodes_in_group("pickups").size() == 1, "4b: a cat without a combo gets a cheese")
+	check(not is_instance_valid(thief) and game.combo == 5 and game.combo_stolen == 0 and cheese[0] == 1, "4b: a cat without a combo gets a cheese (%d)" % cheese[0])
+	await _clear_world()
+	thief = await _thief_grabs(6)
+	check(thief.running and thief.loot == [1, 1, 1], "4b: the smallest theft: every hit gives something back")
+	thief.free()
+	check(game.combo_stolen == 0, "4b: however he goes, nothing stays stolen")
+	node_added.disconnect(count_cheese)
 	await _clear_world()
 
 	# --- kept off long enough he gives up
-	thief = await _thief_here()
-	game.combo = 0
-	before = game.score
-	for i in Thief.BOX_BEATS:
-		cat.position = Vector2(200, 170) if thief.position.y > 360 else Vector2(200, 600)
-		if thief.position.distance_to(cat.position) < 260:
-			cat.position.x = 900.0 if thief.position.x < 500 else 100.0
-		_thief_beats(thief, 1)
-	check(thief.is_dead and game.score == before + Thief.PRIZE and game.combo == 0, "4b: kept off for five bars he gives up, for the same prize (%d)" % (game.score - before))
-	await wait(0.4)
+	for shots in [3, 2]:
+		thief = await _thief_here()
+		game.combo = 0
+		before = game.score
+		for i in Thief.BOX_BEATS:
+			cat.position = Vector2(200, 170) if thief.position.y > 360 else Vector2(200, 600)
+			if thief.position.distance_to(cat.position) < 260:
+				cat.position.x = 900.0 if thief.position.x < 500 else 100.0
+			if i % 3 == 0 and thief.box_hits < shots:
+				_tap_thief(thief, J.GOOD, 200 + i)
+			_thief_beats(thief, 1)
+		if shots == 3:
+			check(thief.is_dead and game.score == before + Thief.PRIZE and game.combo == 0, "4b: kept off for five bars he gives up, for the same prize (%d)" % (game.score - before))
+		else:
+			check(not is_instance_valid(thief) or not thief.is_dead and thief.leaving, "4b: ...if she hit the box three times")
+			check(game.score == before, "4b: ...walking away from it pays nothing")
+		await wait(0.4)
 	await _clear_world()
 
 	# --- the runner: he comes with his wave, one visitor at a time; in a trip they take turns
@@ -9260,6 +9322,17 @@ func _combo_thief_tests():
 				guests.append(v.get_script() == Thief)
 				v.free()
 			await _clear_world()
+	game.run = null
+	game.endless_mode = true
+	runner.endless = true
+	runner.state = runner.State.WAVES
+	runner.wave_index = 4
+	runner._next_wave()
+	await frames(2)
+	visitors = get_nodes_in_group("visitors")
+	check(visitors.size() == 1 and visitors[0].get_script() == Thief, "4b: Endless invites him")
+	runner.endless = false
+	game.endless_mode = false
 	check(guests == [false, true], "4b: in a trip the courier and the thief take turns (%s)" % [guests])
 	runner.stop()
 

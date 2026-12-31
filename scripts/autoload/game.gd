@@ -1020,7 +1020,8 @@ func register_judgement(judgement: int):
 		_count_grace_hit()
 		_count_yarn_hit()
 		combo += 1
-		_pay_milestones(combo)
+		if combo_stolen == 0 or combo > _combo_paid:   # (not twice for climbing back while he has the rest)
+			_pay_milestones(combo)
 	judged.emit(judgement)
 	combo_changed.emit(combo, multiplier())
 	Conductor.set_layers(music_layers())
@@ -1053,6 +1054,12 @@ func steal_combo() -> int:
 	combo_changed.emit(combo, multiplier())
 	Conductor.set_layers(music_layers())
 	return combo_stolen
+
+
+# He is gone, with whatever is left in his sack.
+func forget_stolen_combo() -> void:
+	combo_stolen = 0
+	Conductor.set_layers(music_layers())
 
 
 # A part of it comes back. Milestones it jumps over are paid, unless they were before the theft.
@@ -1228,11 +1235,13 @@ func resume_combo() -> void:
 
 
 # The music's layers for this combo: drums + bass, one more per multiplier tier, all of them in FEVER.
-# Calm while the combo is paused.
+# Calm while the combo is paused. The COMBO THIEF has the melody in his sack, too.
 func music_layers() -> int:
 	if combo_paused():
 		return 2
-	return 4 if is_fever() else multiplier() + 1
+	if is_fever():
+		return 4
+	return mini(multiplier() + 1, 3 if combo_stolen > 0 else 4)
 
 
 func reset_combo():

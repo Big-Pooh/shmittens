@@ -116,6 +116,7 @@ def main():
     write("courier.wav", courier())
     write("sneak_1.wav", sneak(220.0))
     write("sneak_2.wav", sneak(329.63))
+    write("alert.wav", sweep(0.07, 880, 880, 0.24, tri, 0.8) + sweep(0.16, 1318.5, 1318.5, 0.24, tri, 1.5))   # get out of his ring!
     write("yoink.wav", sweep(0.16, 330, 880, 0.24, sine, 0.5) + sweep(0.14, 880, 440, 0.2, sine, 1.2))   # A, ends on an A
     write("pop.wav", mix(sweep(0.08, 280, 900, 0.3, sine, 1.2), noise(0.02, 0.12, 1)))   # popcorn, bubbles
     write_meows()
