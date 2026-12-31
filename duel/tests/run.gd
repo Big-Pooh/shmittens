@@ -585,8 +585,18 @@ func _blind() -> void:
 				b.going = Vector2.from_angle(TAU * way / 8.0) * b.CAT_SPEED
 				ok = ok and area.grow(0.1).has_point(b._ahead(1.3))
 	check(ok, "it is never expected outside its part of the screen")
+	b.powers = ["singers"]
+	b.cat_pos = Vector2(400, 330)
+	b.going = Vector2(-560, 0)
+	check(b._ahead(0.4).x >= 230.0 and b._ahead(0.303).x < 231.0, "nor among the backup singers")
+	b.powers = []
 	b.cat_pos = b.CAT_HOME
 	b.going = Vector2(0, -90)
+	var first = Worlds.parse("0.......")[0]
+	first.n = 0
+	b._fire(from, first)
+	check(b.bullets.any(func(s): return absf(s.v.angle_to(b.cat_pos - from)) < 0.001) and not b.bullets.any(func(s): return s.ahead), "the very first mice don't do it yet")
+	b.planet = 1
 	for n in 2:
 		b.bullets.clear()
 		var note = Worlds.parse("0.......")[0]
@@ -610,6 +620,7 @@ func _blind() -> void:
 		var hit = 0
 		var free = 0
 		var spots = 0
+		var quick = INF
 		for x in 6:
 			for y in 8:
 				b.cat_pos = area.position + area.size * Vector2(x / 5.0, y / 7.0)
@@ -617,7 +628,10 @@ func _blind() -> void:
 				b._fire(from, Worlds.parse(job[1] + ".......")[0])
 				var side = Vector2(0, 75.0 * 1.5) if job[2] == "wall" else Vector2(82.0 * 1.5, 0)
 				var near = {"it": INF, "a": INF, "b": INF}
-				for f in 150:
+				if job[2] == "rain":
+					var soon = b.bullets.map(func(s): return (b.cat_pos.y - s.p.y) / s.v.y).min()
+					quick = minf(quick, soon)
+				for f in 200:
 					for s in b.bullets:
 						var p = s.p + s.v * f / 60.0
 						near.it = minf(near.it, p.distance_to(b.cat_pos) - s.r)
@@ -627,19 +641,63 @@ func _blind() -> void:
 				hit += 1 if near.it < b.CAT_CORE * 0.55 else 0
 				free += 1 if (near.a > b.CAT_CORE and area.grow(0.1).has_point(b.cat_pos + side)) or (near.b > b.CAT_CORE and area.grow(0.1).has_point(b.cat_pos - side)) else 0
 		check(hit == spots and free == spots, "%s, pitch %s: hits a TINY CAT that stands still on %d of %d spots, a way out on %d" % [job[2], job[1], hit, spots, free])
+		check(quick >= 0.44, "...and at least %.2f s to see it" % quick)
+	# with a cat on the move the way out is still near
 	b.powers = []
+	for job in [[2, "wall", Vector2(0, 560)], [2, "wall", Vector2(0, -560)], [6, "rain", Vector2(560, 0)], [6, "rain", Vector2(-560, 0)]]:
+		b.world = Worlds.LIST[job[0]]
+		b.planet = job[0]
+		var worst = 0.0
+		for x in 6:
+			for y in 8:
+				b.cat_pos = area.position + area.size * Vector2(x / 5.0, y / 7.0)
+				b.going = job[2]
+				b.bullets.clear()
+				var note = Worlds.parse("0.......")[0]
+				note.n = 0
+				b._fire(from, note)
+				var row = b.bullets.map(func(s): return s.p.y if job[1] == "wall" else s.p.x + s.v.x * (b.cat_pos.y - s.p.y) / s.v.y)
+				var at_ = b.cat_pos.y if job[1] == "wall" else b.cat_pos.x
+				var lo = area.position.y if job[1] == "wall" else area.position.x
+				var hi = area.end.y if job[1] == "wall" else area.end.x
+				var best = INF
+				for spot in range(int(lo), int(hi) + 1, 2):
+					if row.all(func(q): return absf(q - spot) > 28.0):
+						best = minf(best, absf(spot - at_))
+				worst = maxf(worst, best)
+		check(worst < 300.0, "%s, flying %s: a gap at most %.0f away" % [job[1], job[2], worst])
+	b.going = Vector2.ZERO
+	# a last heart is spared at the usual speed, and the Saucer's wave, which aims at nobody, gives no lecture
+	b.world = Worlds.LIST[2]
+	b.planet = 2
+	b.hearts = 1
+	b.cat_pos = b.CAT_HOME
+	b.bullets.clear()
+	b._fire(from, Worlds.parse("0.......")[0])
+	check(b.bullets.size() < 6 and b.bullets.all(func(s): return s.v.length() < 600.0), "Ratbert's shot at a last heart is no faster")
+	b.hearts = 5
+	b.world = Worlds.LIST[1]
+	b.planet = 1
+	b.going = Vector2(0, 400)
+	b.bullets.clear()
+	var ba = Worlds.parse(".0......")[0]
+	ba.n = 0
+	b._fire(from, ba)
+	check(b.bullets.size() == 3 and not b.bullets.any(func(s): return s.ahead), "the wave aims at nobody")
+	b.going = Vector2.ZERO
 	# far away is not later, and the gaps are no wider
 	b.in_boss = false
 	var times = []
+	b.turn_len = 4.0
 	for at_ in [b.CAT_HOME, area.position]:
 		b.cat_pos = at_
 		b.bullets.clear()
-		b._fire(from, Worlds.parse("0.......")[0])
+		b._fire(from, Worlds.parse("......0.")[0])
 		times.append(from.distance_to(at_) / b.bullets[0].v.length())
 		times.append(absf(b.bullets[0].v.angle_to(b.bullets[1].v)) * from.distance_to(at_))
 	check(times[2] < times[0] * 1.02 and times[3] < times[1] * 1.02, "the corner buys no time (%.2f s, %.2f at home) and no room (%.0f, %.0f)" % [times[2], times[0], times[3], times[1]])
 	# told twice why it hit, not in the count-in and not in RAPID FIRE
-	for job in [["0...3...", 1.5, 1], ["0...3...", 3.6, 1], ["0.3.", 0.5, 1], ["0...3...", 1.5, 2], ["0...3...", 1.5, 2]]:
+	for job in [["0...3...", 0.9, 1], ["0...3...", 2.6, 1], ["0.3.", 0.5, 1], ["0...3...", 0.9, 2], ["0...3...", 0.9, 2]]:
 		b = _turn(job[0])
 		b.turn = "theirs"
 		b.turn_len = Worlds.beats(job[0])
