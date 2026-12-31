@@ -263,6 +263,7 @@ func _run():
 	await _cat_tests()
 	_demo_music_tests()
 	await _interlude_tests()
+	await _weaver_landing_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -9565,4 +9566,65 @@ func _interlude_tests():
 	var bonus = il.finish()
 	await wait(0.4)
 	check(not bonus and get_nodes_in_group("interlude").is_empty(), "5: a chain or a split that outlives its interlude leaves nothing behind")
+	await _start_main()
+
+
+# ---------------------------------------------------------------- Backlog 37: weavers land softly
+
+const WEAVE_STEPS = 40   # physics steps per beat in these tests
+
+
+# A weaver that landed on `at` when the song was at `beat`, after `beats` more beats. Returns its height
+# after each step.
+func _weave(at: Vector2, beat: float, beats: float) -> Array:
+	var conductor = root.get_node("Conductor")
+	var spb: float = conductor.seconds_per_beat
+	var weaver = load("res://scenes/enemies/weaver.tscn").instantiate()
+	weaver.position = at
+	main.add_child(weaver)
+	weaver.set_physics_process(false)
+	var heights: Array = [at.y]
+	for step in int(beats * WEAVE_STEPS):
+		conductor.time_override = (beat + (step + 1.0) / WEAVE_STEPS) * spb + conductor.offset_ms / 1000.0
+		weaver._behave(spb / WEAVE_STEPS)
+		heights.append(weaver.position.y)
+	weaver.queue_free()
+	return heights
+
+
+func _weaver_landing_tests():
+	var conductor = root.get_node("Conductor")
+	var Weaver = load("res://scenes/enemies/weaver.gd")
+	await _start_main()
+	conductor.play("level3", 2)
+	var full: float = Weaver.WEAVE_AMPLITUDE * TAU / Weaver.WEAVE_BEATS / WEAVE_STEPS   # the wave's own fastest step
+	var biggest = 0.0
+	var song_locked = true
+	for x in [840.0, 1000.0, 1190.0]:
+		for eighth in 8:   # wherever in its wave the song is
+			var beat: float = 16.0 + eighth * 0.5
+			var heights = _weave(Vector2(x, 360), beat, 6.0)
+			for i in range(1, heights.size()):
+				biggest = maxf(biggest, absf(heights[i] - heights[i - 1]))
+				if i >= Weaver.WEAVE_IN_BEATS * WEAVE_STEPS:
+					var at: float = (beat + float(i) / WEAVE_STEPS) / Weaver.WEAVE_BEATS * TAU + x * 0.01
+					if absf(heights[i] - 360.0 - sin(at) * Weaver.WEAVE_AMPLITUDE) > 0.1:
+						song_locked = false
+	check(biggest < full * 1.5, "37: a weaver starts its wave from the slot, without a jump (biggest step %.1f px, the wave's own %.1f)" % [biggest, full])
+	check(song_locked, "37: ...and two beats later it is on the song's full wave, so a group still makes one ribbon")
+
+	# the music stops at a game over: nobody jumps
+	var weaver = load("res://scenes/enemies/weaver.tscn").instantiate()
+	weaver.position = Vector2(900, 360)
+	main.add_child(weaver)
+	weaver.set_physics_process(false)
+	for step in 3 * WEAVE_STEPS:
+		conductor.time_override = (21.0 + float(step) / WEAVE_STEPS) * conductor.seconds_per_beat
+		weaver._behave(conductor.seconds_per_beat / WEAVE_STEPS)
+	conductor.time_override = -1.0
+	var height: float = weaver.position.y
+	conductor.stop()
+	weaver._behave(0.016)
+	check(absf(height - 360.0) > 5.0 and weaver.position.y == height, "37: ...and it stays where it is when the music stops")
+	weaver.queue_free()
 	await _start_main()

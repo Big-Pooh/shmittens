@@ -5,14 +5,18 @@ class_name Weaver
 # Weaver mouse (playtest 7 content): weaves up and down in a sine wave while drifting slowly
 # left, and fires one small rice bullet on every off-beat hi-hat - a moving, rhythmic target
 # that rewards aiming (or Fish). Each weaver's wave is phase-shifted so a group forms a ribbon.
+# The wave belongs to the song, not to the mouse, so on landing it can be anywhere: it grows out of
+# the slot over WEAVE_IN_BEATS instead of throwing the mouse up to 70 px in one frame (backlog 37).
 
 const WEAVE_AMPLITUDE = 70.0
 const WEAVE_BEATS = 4.0          # one full weave every 4 beats
+const WEAVE_IN_BEATS = 2.0       # from standing still in the slot to the full wave
 const DRIFT_SPEED = 14.0
 const SHOT_SPEED = 230.0
 
 var base_y = 0.0
 var phase_offset = 0.0
+var weave_in = 0.0               # 0 = in the slot, 1 = the full wave
 var hat_count = 0
 
 
@@ -22,12 +26,15 @@ func _ready():
 
 
 func _behave(delta):
-	if base_y == 0.0:
+	if weave_in == 0.0:
 		base_y = position.y
 		phase_offset = position.x * 0.01
-	var t = Conductor.beat_position() / WEAVE_BEATS * TAU + phase_offset
-	position.y = base_y + sin(t) * WEAVE_AMPLITUDE
 	position.x -= DRIFT_SPEED * delta
+	if not Conductor.playing:
+		return   # game over: without music the song's clock reads 0, and the wave would jump there
+	weave_in = minf(weave_in + delta / (WEAVE_IN_BEATS * Conductor.seconds_per_beat), 1.0)
+	var t = Conductor.beat_position() / WEAVE_BEATS * TAU + phase_offset
+	position.y = base_y + sin(t) * WEAVE_AMPLITUDE * smoothstep(0.0, 1.0, weave_in)
 
 
 func _on_eighth(n: int):
