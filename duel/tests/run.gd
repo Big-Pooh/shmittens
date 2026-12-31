@@ -966,18 +966,18 @@ func _weak_spots() -> void:
 		var tune = range(8).filter(func(k): return bits & (1 << k))
 		if tune.size() <= Battle.CALL_NOTES:
 			all.append(tune)
+	var wide = func(t, size): return g.ui.bold.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	for rule in Worlds.TRIPS:
 		var way = Worlds.TRIPS[rule]
 		var gaps = Worlds.gaps(rule)   # he trips over what is left empty: every note is a bullet
 		var bullets = func(t): return t.size() - (0 if gaps else count.call(rule, t))
 		var there = all.filter(func(t): return t.size() <= way.get("notes", Battle.CALL_NOTES) and t.all(func(k): return k % way.get("step", 1) == 0))
 		if gaps:
-			check(Worlds.stumbles(rule, way.demo.slice(0, -1)) == [way.demo[-1]], "%s: the last beat of the demo is the hole he steps into" % rule)
+			check(count.call(rule, way.demo) == 2 and wide.call("Last hint: " + way.dark, 30) <= 540.0 and wide.call(way.dark.to_upper(), 25) <= 430.0 and wide.call(way.once, 25) <= 760.0, "%s: his demo shows both falls, and its words fit" % rule)
 		else:
 			check(count.call(rule, way.demo) == 1 and count.call(rule, way.demo.slice(0, -1)) == 0, "%s: the last note of the demo is the one that trips him" % rule)
 		check(way.call in there and count.call(rule, way.call) >= 2 and bullets.call(way.call) >= 1 and way.call.size() >= way.get("tune", Battle.OWN_NOTES), "%s: there is a call that floors him, with something to dodge" % rule)
 		check(there.all(func(t): return count.call(rule, t) <= 3 and bullets.call(t) >= 1), "%s: never more than three trips, never without a bullet" % rule)
-		var wide = func(t, size): return g.ui.bold.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		check(wide.call(way.short, 25) <= 430.0 and wide.call(way.tip, 30) <= 540.0 and wide.call(way.phew, 25) <= 760.0, "%s: its words fit" % rule)
 	var rules = Worlds.LIST.map(func(w): return w.boss.trip)
 	for w in Worlds.LIST:
@@ -991,8 +991,8 @@ func _weak_spots() -> void:
 func _silence() -> void:
 	Save.data = Save.DEFAULTS.duplicate(true)
 	# the taps; what he sings; what he falls into; the tune he learns
-	for job in [[[0, 4], [0, 4], [2, 6], "0...3..."], [[0, 2, 4], [0, 2, 4], [6], "0.2.3..."], [[2, 4, 6], [2, 4, 6], [], "..2.3.5."], [[0], [0], [2], ""], [[6], [6], [], ""], [[], [], [], ""],
-			[[0, 1, 4], [0, 4], [2, 6], "0...3..."], [[0, 1, 3, 4], [0], [2], ""], [[0, 2, 4, 6], [0, 2, 4], [6], "0.2.3..."]]:   # a tap between the beats is lost, a fourth note too
+	for job in [[[0, 4], [0, 4], [2, 6], "0...1..."], [[0, 2, 4], [0, 2, 4], [6], "0.3.1..."], [[2, 4, 6], [2, 4, 6], [], "..3.1.5."], [[0], [0], [2], ""], [[6], [6], [], ""], [[], [], [], ""],
+			[[0, 1, 4], [0, 4], [2, 6], "0...1..."], [[0, 1, 3, 4], [0], [2], ""], [[0, 2, 4, 6], [0, 2, 4], [6], "0.3.1..."]]:   # a tap between the beats is lost, a fourth note too
 		var b = _turn("0...3...")
 		b.boss = b.singers[0]
 		b.in_boss = true
@@ -1025,7 +1025,7 @@ func _silence() -> void:
 		b._call_verdict()
 		var line = g.ui.says[-1].t
 		check(b.stats.trips == job[2].size() and Save.data.flops[0] == (1 if job[2].size() == 2 else 0), "...%d trips count" % job[2].size())
-		check((line.contains("LIGHTS OUT") if job[2].size() == 2 else line.begins_with("I MEANT") if job[2].size() == 1 else line == Worlds.TRIPS.march.phew if got.size() > 1 else line.begins_with("That's all") if got.size() == 1 else line.begins_with("Cat got")), "...and he says so (%s)" % line)
+		check((line.contains("LIGHTS OUT") if job[2].size() == 2 else line == Worlds.TRIPS.march.once if job[2].size() == 1 else line == Worlds.TRIPS.march.phew if got.size() > 1 else line.begins_with("That's all") if got.size() == 1 else line.begins_with("Cat got")), "...and he says so (%s)" % line)
 		Save.data.flops[0] = 0
 	# a beginner's thumb: a good part of a beat either side, but never two circles
 	var b = _turn("0...3...")
@@ -1037,6 +1037,13 @@ func _silence() -> void:
 		b.call_left = 3
 		b.tap(102.0 + off[0])
 		check((b.notes.size() == 1 and b.notes[0].b == 2.0) == off[1] and b.call_left == 2, "Tanky: a tap %.2f beats off %s" % [off[0], "lands" if off[1] else "is lost"])
+	b.notes = []
+	b.call_left = 3
+	b.tap(99.65)
+	check(b.notes.is_empty() and b.call_left == 3, "Tanky: a tap just before the bar costs nothing")
+	for at in [100.0, 101.0, 102.0]:
+		b.tap(at)
+	check(b.call_left == 0 and b.trap(6), "Tanky: the hole on 4 is there when the notes are used up")
 	# tapping blindly must not floor him
 	var worst = 0
 	for rate in range(20, 100, 3):

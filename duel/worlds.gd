@@ -29,7 +29,7 @@ const LIST: Array[Dictionary] = [
 		"boss": {"name": "TANKY", "sub": "Mecha-Mouse of Mousetronica", "art": "boss_tank", "px": 6.0, "skin": "gear", "big": "fan", "small": "pair",
 			"taunt": "BEEP. INTRUDER CAT. PREPARE TO BE OUT-DRUMMED.", "reply": "I only play purr-fect notes.", "last": "BEEP... boop...",
 			"learned": "BEEP. YOUR TUNE: DOWNLOADED.",
-			"trip": "march", "brag": "BEEP. I STEP WHERE YOU STEP. LEAVE NO GAPS.",
+			"trip": "march", "brag": "BEEP. I STEP WHERE YOU STEP. NO TAP, NO FLOOR.",
 			"dark": "BEEP. TRICK KNOWN. SWITCHING OFF THE LIGHTS."},
 		"phrases": ["0...1.2.", "3.2...0.", "5.4.3...", "0.1...3.", "5.4.3.0."],
 	},
@@ -164,12 +164,16 @@ const LIST: Array[Dictionary] = [
 #   call   a call that floors him (for the bots)
 # and only where it differs from the others:
 #   gaps   he trips over the beats the cat leaves EMPTY: a spot that would trip him is a hole, not a light
+#          (his demo is what he plays; he falls into every hole in it)
+#   dark   the last hint, when the tip is the whole answer      once   he fell a single time
+#   pitch  instead of DuelBattle.CALL_TUNE
 #   step   circles this many eighths apart   notes  how many the cat may play
 #   tune   how many of them make a tune he can learn   near  how far from a circle a tap may be (half beats)
 const TRIPS: Dictionary = {
 	"march": {"tip": "Tap, SKIP, tap, SKIP: he falls in!", "short": "TAP, SKIP, TAP, SKIP!",
-		"phew": "BEEP. TAP, THEN A GAP, AND I'D HAVE FALLEN IN. BOOP.", "demo": [0, 2], "call": [0, 4],
-		"gaps": true, "step": 2, "notes": 3, "tune": 2, "near": 0.6},
+		"phew": "BEEP. TAP, THEN A GAP, AND I'D HAVE FALLEN IN. BOOP.", "demo": [0, 4], "call": [0, 4],
+		"dark": "He falls into GAPS!", "once": "ONE gap? Leave TWO and I'd have flopped!",
+		"gaps": true, "step": 2, "notes": 3, "tune": 2, "near": 0.6, "pitch": [0, 0, 3, 0, 1, 0, 5, 0]},
 	"follow": {"tip": "WHITE, then the GOLD next to it!", "short": "TAP: WHITE, THEN GOLD!",
 		"phew": "Phew! WHITE, then GOLD, and I'd have tripped.", "demo": [0, 1], "call": [0, 1, 4, 5]},
 	"claps": {"tip": "Tap 1 first. Then 2 and 4 trip him!", "short": "TAP 1, THEN 2 AND 4!",

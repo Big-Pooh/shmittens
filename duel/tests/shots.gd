@@ -31,7 +31,7 @@ func _go():
 			g.better = job[5] == 3
 			g.result = {"won": true, "planet": 7, "kind": "planet", "score": 28498, "accuracy": job[1], "stats": {"perfect_turns": 11, "best_combo": 48, "memory": 16, "extra": 12 if job[1] < 0.9 else 0, "tunes": job[3], "dodged": job[2]}, "stars": job[5], "kos": job[4], "at_boss": true, "side_b": false, "encore": true, "powers": []}
 			g.show_screen("results"); await wait(200); await snap("results_star_" + job[0])
-		g.planet = 2; g._to_map(); await wait(10); await snap("map_lights")
+		g.planet = 2; S.data.told = ["trip_claps"]; g._to_map(); await wait(10); await snap("map_lights")
 	if "fights" in what:
 		for job in [[0, 0, 0], [4, 1, 0]]:   # planet, boss?
 			g.planet = job[0]; g.bot = {"sd": 0.02, "miss": 0.1, "dodge": 1.0, "seed": 4}
