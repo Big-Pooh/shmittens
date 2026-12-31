@@ -400,7 +400,8 @@ var auto_start_tutorial = true
 # 2026-12-07); tests turn it off so the tutorial runs straight into level 1.
 var offer_calibration = true
 var tutorial_auto_started = false
-# Button prompts follow the last input device (store page claims gamepad support). Not the aim: pad_aim.
+# Button prompts follow the last input device (store page claims gamepad support; set by MenuFocus, as this
+# node sleeps in the pause menu). Not the aim: pad_aim.
 var using_pad = false
 
 
@@ -408,10 +409,6 @@ func _input(event):
 	if pad_aim and event is InputEventMouseMotion and event.relative != Vector2.ZERO:   # (not: the cursor was hidden)
 		pad_aim = false
 		aim_override = null   # the mouse takes over again
-	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5):
-		using_pad = true
-	elif event is InputEventKey or event is InputEventMouseButton:
-		using_pad = false
 
 
 # A button prompt: btn("SPACE", "A") -> "A" when the last input came from a gamepad.
@@ -1402,6 +1399,7 @@ func is_fever() -> bool:
 
 
 func _ready():
+	add_child(MenuFocus.new())
 	Conductor.beat.connect(_on_beat)
 	Conductor.track_started.connect(_forget_yarn_beats)
 	# sprint 3: the pastel UI theme everywhere + soft menu sounds on every button

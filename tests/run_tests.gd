@@ -265,6 +265,7 @@ func _run():
 	_demo_music_tests()
 	await _interlude_tests()
 	await _weaver_landing_tests()
+	await _pad_menu_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -9892,4 +9893,205 @@ func _weaver_landing_tests():
 	weaver._behave(0.016)
 	check(absf(height - 360.0) > 5.0 and weaver.position.y == height, "37: ...and it stays where it is when the music stops")
 	weaver.queue_free()
+	await _start_main()
+
+
+# Backlog 28: a gamepad button, the whole way in (Input knows what is held, then the menus, then the game).
+func _pad(button: int, wait := true) -> void:
+	for down in [true, false]:
+		var event = InputEventJoypadButton.new()
+		event.button_index = button
+		event.pressed = down
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		if wait:
+			await process_frame
+	if wait:
+		for i in 3:
+			await process_frame
+
+
+func _focused() -> Control:
+	return root.gui_get_focus_owner()
+
+
+# Buttons of a menu that no way of pressing the D-pad leads to.
+func _out_of_reach(menu: Node) -> Array:
+	var seen: Array = [_focused()]
+	for control in seen:   # (it grows while we walk)
+		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			var next = control.find_valid_focus_neighbor(side) if control else null
+			if next and next not in seen:
+				seen.append(next)
+	var strays = seen.filter(func(c): return c == null or not menu.is_ancestor_of(c))
+	return strays + menu.find_children("*", "BaseButton", true, false).filter(func(b): return b.is_visible_in_tree() and not b.disabled and b not in seen)
+
+
+func _pad_menu_tests():
+	var keep = [game.unlocked_level, game.planet_records.duplicate(true), game.demo_override, game.difficulty_chosen, game.hat, game.using_pad, game.story_complete, game.start_level, game.start_wave, game.assist, game.relaxed_mode, game.challenge, game.skip_intro]
+	var focus: Node = game.get_node("MenuFocus")
+	game.unlocked_level = 7
+	game.demo_override = false
+	game.challenge = game.Challenge.NORMAL
+	game.relaxed_mode = false
+
+	# --- the title: every button can be reached, and A presses it
+	change_scene_to_file("res://scenes/ui/title.tscn")
+	for i in 4:
+		await process_frame
+	var title: Node = current_scene
+	check("WASD" in title.controls.text, "28: the title's help line is about keys at first")
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	check(title.is_ancestor_of(_focused()) and _focused() != title.start, "28: the D-pad moves through the title's buttons")
+	check("left stick" in title.controls.text, "28: ...and the help line is about the gamepad then")
+	check(_out_of_reach(title).is_empty(), "28: every button of the title can be reached (not: %s)" % [_out_of_reach(title)])
+
+	var find = func(text: String) -> Button:
+		return title.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with(text))[0]
+	# (not by class name: this file is compiled before the autoloads those scripts use)
+	var AlbumScript = load("res://scenes/ui/card_album.gd")
+	var WardrobeScript = load("res://scenes/ui/wardrobe.gd")
+	var ControlsScript = load("res://scenes/ui/controls_menu.gd")
+	find.call("PLANETS").grab_focus()
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	check(_focused() == find.call("ZOOMIES RUN"), "28: right of PLANETS is the next button of its row")
+	for screen in [["PLANETS", load("res://scenes/ui/level_select.gd")], ["WARDROBE", WardrobeScript], ["CARD ALBUM", AlbumScript]]:
+		var button: Button = find.call(screen[0])
+		button.grab_focus()
+		await _pad(JOY_BUTTON_A)
+		var menu: Node = focus.top_menu()
+		check(is_instance_of(menu, screen[1]) and menu.is_ancestor_of(_focused()), "28: A opens %s with something selected" % screen[0])
+		check(_out_of_reach(menu).is_empty(), "28: everything in %s can be reached, and nothing behind it (%s)" % [screen[0], _out_of_reach(menu)])
+		if is_instance_of(menu, AlbumScript):
+			await _pad(JOY_BUTTON_DPAD_RIGHT)
+			var card: Control = _focused()
+			await _pad(JOY_BUTTON_A)
+			check(menu.inspect != null and card != menu.first, "28: A looks closer at the selected card")
+			await _pad(JOY_BUTTON_DPAD_RIGHT)
+			check(_focused() == card, "28: ...the D-pad doesn't move behind it")
+			await _pad(JOY_BUTTON_A)
+			check(menu.inspect == null and is_instance_valid(menu), "28: ...and A goes back to the album")
+		if is_instance_of(menu, WardrobeScript):
+			check(_focused() == menu.worn, "28: the wardrobe starts at the hat she wears")
+			await _pad(JOY_BUTTON_A)   # (it builds itself again)
+			check(is_instance_of(focus.top_menu(), WardrobeScript) and focus.top_menu().is_ancestor_of(_focused()), "28: ...and has something selected after a hat was put on")
+		await _pad(JOY_BUTTON_B)
+		check(focus.top_menu() == title and _focused() == button, "28: B goes back from %s to the button it came from" % screen[0])
+
+	# --- the settings: B, Esc, and what opens on top of them
+	find.call("SETTINGS").grab_focus()
+	await _pad(JOY_BUTTON_A)
+	check(title.settings.is_open() and _focused() == title.settings.music, "28: A opens the settings")
+	check(_out_of_reach(title.settings).is_empty(), "28: every setting can be reached (%s)" % [_out_of_reach(title.settings)])
+	title.settings.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with("Controls"))[0].grab_focus()
+	await _pad(JOY_BUTTON_A)
+	var controls: Node = focus.top_menu()
+	check(is_instance_of(controls, ControlsScript) and _focused() == controls.buttons["move_up"], "28: ...and the controls on top of them")
+	check(_out_of_reach(controls).is_empty(), "28: every button of the controls can be reached")
+	await _pad(JOY_BUTTON_A)
+	check(controls.waiting == "move_up", "28: A on an action waits for a key")
+	await _pad(JOY_BUTTON_B)
+	check(is_instance_valid(controls) and controls.waiting == "" and _focused() == controls.buttons["move_up"] and _focused().text == "W", "28: ...and B stops waiting, without a new key")
+	await _pad(JOY_BUTTON_B)
+	check(focus.top_menu() == title.settings and _focused().text.begins_with("Controls"), "28: B goes back to the settings")
+	await _pad(JOY_BUTTON_B)
+	check(not title.settings.is_open() and _focused() == find.call("SETTINGS"), "28: ...and to the title")
+
+	# --- with keys nothing is selected behind the player's back, but an arrow finds a button
+	find.call("PLANETS").pressed.emit()
+	focus.top_menu().queue_free()
+	await process_frame
+	root.gui_release_focus()
+	_press("move_down")   # (S, a key)
+	var arrow = InputEventKey.new()
+	arrow.keycode = KEY_DOWN
+	arrow.pressed = true
+	game.using_pad = false
+	await process_frame
+	check(_focused() == null, "28: with keys nothing is selected by itself (SPACE taps the beat)")
+	root.push_input(arrow, true)
+	check(_focused() != null, "28: ...an arrow key does it")
+
+	# --- the pause menu in a fight
+	await _start_main()
+	await _clear_world()
+	var pause: Node = main.get_node("PauseMenu")
+	var gun: Node = cat.get_node("Gun")
+	await _pad(JOY_BUTTON_START)
+	check(paused and _focused() == null, "28: START pauses, and nothing is selected at once")
+	await _pad(JOY_BUTTON_A)
+	check(paused, "28: ...so a tap meant for the beat doesn't resume")
+	await create_timer(0.6, true, false, true).timeout
+	check(_focused() == pause.resume, "28: ...then Resume is")
+	check(_out_of_reach(pause).is_empty(), "28: every button of the pause menu can be reached")
+	pause.settings.open()
+	await process_frame
+	await process_frame
+	pause.settings.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with("Controls"))[0].grab_focus()
+	await _pad(JOY_BUTTON_A)
+	controls = focus.top_menu()
+	check(is_instance_of(controls, ControlsScript) and controls.is_ancestor_of(_focused()), "28: the controls open over the pause menu too")
+	await _pad(JOY_BUTTON_A)
+	check(controls.waiting != "", "28: ...and work while the game is paused")
+	await _pad(JOY_BUTTON_B)
+	await _pad(JOY_BUTTON_B)
+	await _pad(JOY_BUTTON_B)
+	check(paused and pause.is_open() and not pause.settings.is_open() and focus.top_menu() == pause, "28: B goes back one step at a time")
+	pause.resume.grab_focus()
+	var clicked: int = gun.last_click_msec
+	await _pad(JOY_BUTTON_A)
+	check(not paused and gun.last_click_msec == clicked, "28: A on Resume goes on, without a shot")
+	check(_focused() == null and focus.top_menu() == null, "28: nothing is selected in a fight")
+	await _pad(JOY_BUTTON_A)
+	check(not paused and gun.last_click_msec != clicked, "28: ...where A shoots")
+	await _pad(JOY_BUTTON_START)
+	await _pad(JOY_BUTTON_B)
+	check(not paused, "28: B leaves the pause menu")
+
+	# --- a game over: A and Y, but not the taps that were meant for the beat
+	for button in [JOY_BUTTON_A, JOY_BUTTON_Y]:
+		await _start_main()
+		game.relaxed_mode = false
+		game.using_pad = true
+		game.is_game_over = true
+		main._on_game_over()
+		var text: String = main.hud.message_body.text
+		check("A - try again" in text and "Y - too hard" in text and "START - title" in text, "28: the game over names the gamepad's buttons")
+		await _pad(button)
+		check(current_scene == main and is_instance_valid(main), "28: a tap right after the last hit doesn't choose")
+		main._game_over_msec -= int(load("res://scenes/ui/run_summary.gd").PAD_GUARD * 1000.0)
+		await _pad(button)
+		for i in 3:
+			await process_frame
+		check(not is_instance_valid(main) and not game.is_game_over and game.relaxed_mode == (button == JOY_BUTTON_Y), "28: %s tries again" % ("A" if button == JOY_BUTTON_A else "Y (on RELAXED)"))
+		main = current_scene
+
+	# --- the demo's ending: nothing is selected until the player looks for a button
+	game.demo_override = true
+	game.using_pad = true
+	await _open_ending()
+	current_scene.can_leave = true
+	await process_frame
+	check(_focused() == null, "28: the ending doesn't select WISHLIST under a player who still taps A")
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	check(current_scene.name != "Title" and _focused() == current_scene.first, "28: the D-pad selects it instead of leaving")
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	await _pad(JOY_BUTTON_DPAD_UP)
+	check(current_scene.name != "Title" and _focused().text == "FEEDBACK", "28: ...and moves on to FEEDBACK")
+	await _pad(JOY_BUTTON_B)
+	check(current_scene.name == "Title", "28: B goes back to the title")
+
+	game.unlocked_level = keep[0]
+	game.planet_records = keep[1]
+	game.demo_override = keep[2]
+	game.difficulty_chosen = keep[3]
+	game.hat = keep[4]
+	game.using_pad = keep[5]
+	game.story_complete = keep[6]
+	game.start_level = keep[7]
+	game.start_wave = keep[8]
+	game.assist = keep[9]
+	game.relaxed_mode = keep[10]
+	game.challenge = keep[11]
+	game.skip_intro = keep[12]
 	await _start_main()

@@ -45,6 +45,16 @@ static func box(bg: Color, border: Color, width: int = 2, radius: int = 12, pad:
 	return s
 
 
+# Drawn over the selected button: a gold frame around it, and nothing on it (a shadow or a filled centre
+# darkens the button, which then looks switched off).
+static func selected() -> StyleBoxFlat:
+	var s = box(Color.TRANSPARENT, GOLD, 4, 14)
+	s.draw_center = false
+	s.shadow_size = 0
+	s.set_expand_margin_all(4)
+	return s
+
+
 static func make() -> Theme:
 	var t = Theme.new()
 	t.default_font_size = 18
@@ -52,7 +62,7 @@ static func make() -> Theme:
 		t.set_stylebox("normal", cls, box(LILAC, INK))
 		t.set_stylebox("hover", cls, box(LILAC_HI, CREAM, 3))
 		t.set_stylebox("pressed", cls, box(INK, PINK_LIGHT, 3))
-		t.set_stylebox("focus", cls, box(Color(0, 0, 0, 0), CREAM, 3))
+		t.set_stylebox("focus", cls, selected())
 		t.set_stylebox("disabled", cls, box(Color(0.42, 0.3, 0.4), INK))
 		# dark berry text on pink reads far better than white (v0.12 screenshot check)
 		t.set_color("font_color", cls, Color(0.28, 0.06, 0.22))
@@ -65,7 +75,10 @@ static func make() -> Theme:
 	t.set_stylebox("panel", "Panel", box(PLUM, LILAC, 3, 16, 16))
 	t.set_stylebox("slider", "HSlider", box(INK, LILAC, 2, 6, 2))
 	t.set_stylebox("grabber_area", "HSlider", box(MINT, MINT, 0, 6, 2))
-	t.set_stylebox("grabber_area_highlight", "HSlider", box(GOLD, GOLD, 0, 6, 2))
+	var slider_selected = box(GOLD, GOLD, 0, 6, 2)   # thicker: a selected slider has no frame
+	slider_selected.expand_margin_top = 4
+	slider_selected.expand_margin_bottom = 4
+	t.set_stylebox("grabber_area_highlight", "HSlider", slider_selected)
 	t.set_stylebox("background", "ProgressBar", box(Color(0.1, 0.08, 0.16), INK, 2, 6, 0))
 	t.set_stylebox("panel", "PopupMenu", box(PLUM, LILAC, 2, 10, 6))
 	t.set_color("font_color", "Label", TEXT)

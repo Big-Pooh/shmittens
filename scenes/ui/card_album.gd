@@ -8,6 +8,7 @@ class_name CardAlbum
 signal closed
 
 
+var first: Control     # the first card
 var inspect: Control   # the enlarged card being inspected (v0.12 playtest)
 
 
@@ -40,10 +41,16 @@ func _ready():
 		var entry = Game.card_album[c.name] if have else c
 		var view = SpellCardView.make(entry, false, not have)
 		view.mouse_filter = Control.MOUSE_FILTER_STOP
-		view.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: _inspect(entry, have))
+		view.focus_mode = Control.FOCUS_ALL   # for the gamepad and the arrow keys: the card stands out, A looks closer
+		view.pivot_offset = SpellCardView.CARD_SIZE / 2.0
+		view.focus_entered.connect(_stand_out.bind(view, true))
+		view.focus_exited.connect(_stand_out.bind(view, false))
+		if first == null:
+			first = view
+		view.gui_input.connect(func(e): if e.is_action_pressed("ui_accept") or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT): _inspect(entry, have))
 		grid.add_child(view)
 	var hint = Label.new()
-	hint.text = "Click a card to inspect it.  Capture a boss's spell card (no hits, no bomb) to add it here.   %s - back" % Game.btn("Esc / right-click", "B")
+	hint.text = Game.btn("Click a card", "Press A on a card") + " to inspect it.  Capture a boss's spell card (no hits, no bomb) to add it here.   %s - back" % Game.btn("Esc / right-click", "B")
 	hint.position = Vector2(0, 680)
 	hint.size = Vector2(1280, 24)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -82,7 +89,7 @@ func _inspect(entry: Dictionary, have: bool):
 		info.text = "???\n\nBoss: %s\n\nNot captured yet. Clear this spell card without getting hit or bombing to win it." % str(entry.get("boss", "?")).capitalize()
 	inspect.add_child(info)
 	var hint = Label.new()
-	hint.text = "click anywhere to go back"
+	hint.text = Game.btn("click anywhere", "press A") + " to go back"
 	hint.position = Vector2(0, 640)
 	hint.size = Vector2(1280, 24)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -97,7 +104,21 @@ func _close_inspect():
 		inspect = null
 
 
+func _stand_out(view: Control, on: bool):
+	view.scale = Vector2.ONE * (1.14 if on else 1.0)
+	view.z_index = int(on)
+
+
+func menu_focus(_asked: bool) -> Control:
+	return first
+
+
 func _input(event):
+	if inspect and (event.is_action_pressed("ui_accept") or MenuFocus.is_direction(event)):
+		get_viewport().set_input_as_handled()
+		if event.is_action_pressed("ui_accept"):
+			_close_inspect()
+		return
 	var back = event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("focus") or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT)
 	if back:
 		get_viewport().set_input_as_handled()

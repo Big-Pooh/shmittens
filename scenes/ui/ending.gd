@@ -11,6 +11,7 @@ var cat: Sprite2D
 var queen: Sprite2D
 var time = 0.0
 var can_leave = false
+var first: Button   # WISHLIST, in the demo
 
 
 func _ready():
@@ -52,9 +53,11 @@ func _ready():
 			btn.custom_minimum_size = Vector2(160, 40)
 			btn.pressed.connect(b[1])
 			row.add_child(btn)
-		add_child(_label("click anywhere else or press any key to return to the title", 16, Color(0.7, 0.7, 0.8), 688))
+			if first == null:
+				first = btn
+		add_child(_label(Game.btn("click anywhere else or press any key to return to the title", "D-pad: choose a button   ·   B: back to the title"), 16, Color(0.7, 0.7, 0.8), 688))
 	else:
-		add_child(_label("Thanks for playing!  -  click to return to the title", 18, Color(0.7, 0.7, 0.8), 640))
+		add_child(_label("Thanks for playing!  -  %s to return to the title" % Game.btn("click", "press A"), 18, Color(0.7, 0.7, 0.8), 640))
 	cat = Sprite2D.new()
 	cat.texture = Game.cat_sheet()
 	cat.hframes = 10
@@ -92,7 +95,14 @@ func _process(delta):
 	queen.position.y = 390 + sin(time * 2.0 + 1.0) * 8.0
 
 
+# Only once the player reaches for a button: A is still being tapped on the beat when this opens.
+func menu_focus(asked: bool) -> Control:
+	return first if asked else null
+
+
 func _unhandled_input(event):
+	if first and MenuFocus.is_direction(event):
+		return   # looking for a button, not leaving
 	var click = event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]   # not the wheel
 	if can_leave and (click or event is InputEventKey or event is InputEventJoypadButton) and event.is_pressed() and not event.is_echo():
 		get_tree().change_scene_to_file(TITLE_SCENE)

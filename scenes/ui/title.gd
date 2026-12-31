@@ -9,6 +9,7 @@ const GOLD = Color(1, 0.82, 0.25)
 var cat: Sprite2D
 var settings: SettingsMenu
 var start: Button
+var controls: Label
 var rush_button: Button
 var time = 0.0
 
@@ -158,7 +159,7 @@ func _ready():
 	version.size = Vector2(170, 20)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(version)
-	var controls = _label("WASD move  ·  mouse aims  ·  SPACE on the beat to shoot  ·  hold a mouse button and draw to cast spells  ·  Esc pause", 16, Color(0.7, 0.7, 0.8))
+	controls = _label("", 16, Color(0.7, 0.7, 0.8))
 	controls.position = Vector2(0, 670)
 	add_child(controls)
 
@@ -239,6 +240,22 @@ func _relayout(grid: GridContainer):
 	grid.queue_free()
 	layout.custom_minimum_size = Vector2(760, 0)
 	layout.position = Vector2(640 - 380, 412 - 24 * max(middle.size() - 1, 0))
+	_keep_to_rows(top.get_children(), top.get_child_count())
+	_keep_to_rows(rest.get_children(), rest.columns)
+
+
+# Left and right stay in the row: by itself Godot picks the nearest button, so right of PLANETS was NEW GAME.
+func _keep_to_rows(buttons: Array, columns: int):
+	for i in buttons.size():
+		var column: int = i % columns
+		var before: Control = buttons[i - 1] if column > 0 else buttons[i]
+		var after: Control = buttons[i + 1] if column < columns - 1 and i + 1 < buttons.size() else buttons[i]
+		buttons[i].focus_neighbor_left = buttons[i].get_path_to(before)
+		buttons[i].focus_neighbor_right = buttons[i].get_path_to(after)
+
+
+func menu_focus(_asked: bool) -> Control:
+	return start
 
 
 func open_planets():
@@ -255,7 +272,7 @@ func _input(event):
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and cat and event.position.distance_to(cat.position) < 80.0:
 		if get_viewport().gui_get_hovered_control() is BaseButton:
 			return
-		if get_tree().get_nodes_in_group("overlay_menus").is_empty() and not (settings and settings.is_open()):
+		if get_tree().get_nodes_in_group("overlay_menus").is_empty():
 			pet_cat()
 
 
@@ -284,6 +301,8 @@ func _process(delta):
 	time += delta
 	cat.frame = int(time * 12.0) % 10
 	cat.position.y = 340 + sin(time * 2.0) * 8.0
+	controls.text = Game.btn("WASD move  ·  mouse aims  ·  SPACE on the beat to shoot  ·  hold a mouse button and draw to cast spells  ·  Esc pause",
+		"left stick moves  ·  right stick aims  ·  A on the beat to shoot  ·  hold LT and draw with the right stick to cast spells  ·  START pause")
 
 
 # First time: the tutorial runs before Level 1 (it can be skipped with Tab).
