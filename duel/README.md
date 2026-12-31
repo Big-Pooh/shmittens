@@ -2,6 +2,7 @@
 A game of its own, next to the shooter: the mice play a rhythm while you dodge their bullets, a 3-2-1, then you play it back.
 YOUR BULLETS NOW: when the turn flips, one bullet of every volley you got past goes grey and lines up in front of the cat; every note you play turns its own to gold and throws it back at whoever shot it. The one that hit you is missing, the ones you don't play fall down.
 8 planets, each with its own song, boss and twist; power-ups; CALL THE TUNE (once per boss the cat goes first and the boss has to copy, and every boss trips on something else: the first one, Tanky, over the beats you leave empty; in the last chorus he has learned that tune and it comes back); a boss who has flopped turns the LIGHTS OUT the next time you play him: no hints, and flopping him in the dark wins a medal on the map; after a perfect turn the boss's next circles melt and his tune is played FROM MEMORY; a power solo; stars, hats, saves; Side B after the ending; an endless and a daily jam.
+Every other note is shot AHEAD of a moving cat (amber glow), the rest right at it; hanging back at the edge buys no time. Not from planet 1's mice.
 Three stars are for both halves: 90% of the notes played, half of the tunes dodged without a hit (RAPID FIRE doesn't count), no knock-out.
 Built for phones first (one thumb: drag to fly, tap to play), also mouse + keyboard and gamepad.
 
@@ -15,7 +16,7 @@ Built for phones first (one thumb: drag to fly, tap to play), also mouse + keybo
 | `save.gd` | progress, `user://musical_duel.cfg` |
 | `tools/gen_music.py` | makes the songs and the boss's stumble into `duel/audio/` (not in git: run it once) |
 | `tools/build_web.sh` | the web build |
-| `tools/bots.py` | bots (three players, one who never moves, two mashers) play every planet: the balance table |
+| `tools/bots.py` | bots (three players, one who never moves, two mashers, two who never look at the bullets) play every planet: the balance table |
 | `tests/run.gd` | tests; `tests/shots.gd` takes real screenshots |
 
 First time: `python3 duel/tools/gen_music.py` (numpy, scipy), then `$GODOT --headless --path . --import`.
