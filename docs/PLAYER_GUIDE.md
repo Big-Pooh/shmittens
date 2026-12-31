@@ -44,6 +44,7 @@ that fly along its ticks. Captain Frostbite's hailstones speed up and shatter on
 DJ Squeak's music notes jump up or down on every clap (the white arrows show where) but never leave the
 faint lines; with help on (after a game over, or RELAXED) they stay put. The Big Cheese rolls a cheese
 wheel out of himself; on beat 4 it breaks and its slices fly straight out from the middle: fly through the gaps.
+Sho throws dumbbells that flip over on every beat: keep outside the rings around them. If you shoot one plate, the other flies straight on.
 
 ## Cheese delivery
 Once per planet (in Endless once every 5 waves) a mouse in a flying cheese wheel visits in the middle of a wave. She never shoots and

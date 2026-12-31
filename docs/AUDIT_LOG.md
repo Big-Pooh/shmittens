@@ -3186,3 +3186,43 @@ Within noise.
 **Tests:** 1812 passing (7 more than phase 66's 1805). With the fix taken out, the first version's jump and music-stop tests fail.
 
 **Not proven:** no human has seen it. Endless and the runs use the same mice but were not flown on their own.
+
+## Phase 68: Sho throws dumbbells, backlog item H2 (auto-iteration loop, branch `auto/2026-12-31-0457-sho-dumbbells`)
+**Item:** new content (the last run was a fix). No new owner comments.
+
+**Step 0 of this run:** no open loop PRs, nothing to merge.
+
+**Why:** the owner asked for boss patterns that fit the boss (playtest 2026-11-30). DJ Squeak, Captain Frostbite and The Big Cheese have theirs; Sho, the last boss of both worlds, still threw plain rings.
+
+**Change** (`scenes/enemies/dumbbell.gd`, `Boss.dumbbells`):
+- The bullets of his roses ("Flex Parade", "Muscle Supernova", Sho MAX's "Flex Supreme") fly in pairs, as the plates of a dumbbell. The middle flies straight on at the pair's mean speed; the plates turn half a turn a beat by the music clock, so on every beat all dumbbells stand upright. A ring shows how far they reach. Shoot one plate and the other flies straight on.
+- Plain roses in the song's calm bars and on odd bars of its first A section (`Boss.signature_bar`, now shared with The Big Cheese).
+- Plates 26 px from the middle; 32 px on Sho MAX, where neighbours turn opposite ways.
+- The same bullets per card and kind as before (counted over 16 bars, with and without help, against numbers from main).
+- While a spell is drawn the flight slows down but the music doesn't, so the plates are pulled in to half; with help the dumbbells are shorter by as much as they fly slower.
+- One-time tip, ahead of waiting banners. New sprite from `tools/gen_boss_shots.py`.
+
+**Bot playthroughs** (NORMAL, full games, 4 seeds each), main → branch:
+
+| Bot | Deaths a run | Deaths a minute | Game overs a run | Minutes a planet | Fun (mean of 8 planets) |
+|---|---|---|---|---|---|
+| noob | 38.25 → 38.75 | 0.64 → 0.65 | 8.00 → 7.75 | 7.7 → 7.7 | 73 → 73 |
+| average | 10.25 → 10.75 | 0.26 → 0.27 | 1.50 → 1.50 | 4.9 → 5.0 | 83 → 83 |
+| speedrunner | 0.00 → 0.00 | 0.00 → 0.00 | 0.00 → 0.00 | 2.2 → 2.2 | 81 → 81 |
+
+**Boss lab,** Sho MAX, average bot, the same 60 seeds: 0.88 ± 0.11 → 0.98 ± 0.12 deaths a fight; "Flex Supreme" 0.6 → 0.8 deaths a minute. Within noise, but the dumbbells dealt 4 of those 59 deaths and the rose 1 of 53 on main, so they may be a little harder. Sho (planet 4, 20 runs) on the branch: 0.80 ± 0.22 deaths a fight, "Flex Parade" 0.4 on main (game-balance's run) → 0.6 a minute. The bots don't foresee the turn.
+
+**Reviewer panel** (6 independent agents on the first version: four "merge", rhythm-specialist and game-balance "fix first"; qa-bug-hunter again on the rework: merge):
+- qa-bug-hunter: while drawing a spell, a still cat was hit in 91% of passes instead of 61%. Fixed: the lane is 40 px wide now, 41 px in normal play (its probe).
+- game-balance: with help the plates swept a wider lane than without; 38 px was too long on Sho MAX. Both fixed.
+- rhythm-specialist, senior-game-designer: the turn never settled on the beat. It has its own easing now.
+- rhythm-specialist, first-time-player, senior-game-designer: the tip came late, "the circles" could mean the cat's own, the ring was hard to see, the harmless handle was the brightest part. All fixed.
+- qa-bug-hunter: the tip was lost if the first card ended early. Fixed.
+- godot-code-reviewer: six deliberate mistakes passed the tests. Direction, speed, turning side and graze are tested now; the drawing is checked by eye on screenshots.
+- Accepted: a spell started inside a ring can pull a plate onto the cat.
+- Not done: the follow-ups under H2c.
+- The other five did not see the rework.
+
+**Tests:** 1839 passing (27 more than phase 67's 1812).
+
+**Not proven:** no human has played it. HARD and BULLET HELL were only simulated by game-balance, for the first version.

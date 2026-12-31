@@ -68,7 +68,7 @@ func _ready():
 	Game.weapon_changed.connect(_on_weapon)
 	# hints are sentences: on screen long enough to read (first-time player, phase 43: 1.1 s was not)
 	# (what a trained mouse does can't wait for the banners of the same wave: it attacks within a bar)
-	Game.hint.connect(func(t): queue_banner(t, Color(0.6, 1, 0.75), 22, HINT_SHOW, t in MouseTricks.HINTS.values()))
+	Game.hint.connect(func(t): queue_banner(t, Color(0.6, 1, 0.75), 22, HINT_SHOW, t in MouseTricks.HINTS.values() or t == Boss.DUMBBELL_HINT))
 	Game.dance_changed.connect(_on_dance)
 	Game.twist_changed.connect(_on_twist)
 	boss_box.add_child(card_label)

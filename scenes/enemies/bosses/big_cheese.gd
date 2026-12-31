@@ -19,7 +19,6 @@ const TEXTURE = preload("res://Art/Generated/boss_big_cheese.png")
 const WHEEL_RADIUS = 52.0
 const WEDGES = 4                         # at least; about one per 4 bullets on the denser rings
 const WEDGE_FILL = 0.71                  # a wedge's bullets spread over this share of its arc (the rest is the cut)
-const FIRST_A = Vector2i(4, 12)          # [first, end) loop bars of the first A section (EnemyShot.HOP_BEAT4_BARS)
 # Once ever, when "Wheel of Fortune" starts (first-time player: the action first, no "clap", and
 # say they are bullets: gold cheese wedges are pickups).
 const WHEEL_HINT = "DODGE THE CHEESE WHEEL!  on beat 4 it breaks into slices of bullets - fly through the gaps"
@@ -42,7 +41,7 @@ func on_beat(n: int):
 	match card:
 		0:
 			if beat == 0:
-				if not wheel_bar(bar):
+				if not signature_bar(bar):
 					ring(16, 160.0, bar * 0.13 * mirror)   # intro, bridge, half the first A section: the plain ring
 				else:
 					wheel(16, 160.0, bar * 0.13 * mirror, n)
@@ -64,14 +63,6 @@ func on_beat(n: int):
 		drift_to(360.0 + 140.0 * sin(bar * 0.7), Conductor.seconds_per_beat * 8.0)
 	if beat == 3:
 		telegraph()
-
-
-# The bars that roll a wheel (see above): not the calm bars; in the first A section the even ones.
-static func wheel_bar(bar: int) -> bool:
-	if PlanetTwists.calm_bar(bar):
-		return false
-	var loop_bar = bar % MusicPatterns.BARS
-	return bar % 2 == 0 or loop_bar < FIRST_A.x or loop_bar >= FIRST_A.y
 
 
 # Wedges for a wheel of `count` bullets: 4, or about one per 4 bullets on the denser rings.
