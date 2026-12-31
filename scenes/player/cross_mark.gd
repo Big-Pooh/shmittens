@@ -102,6 +102,6 @@ func _draw():
 	var colors: Array[Color] = [UiTheme.GOLD, ShadowCat.COLOR]
 	for i in ways.size():
 		var arm: Vector2 = ways[i] * reach
-		draw_line(-arm, arm, Color(colors[i], 0.85 * left), 12.0 * left if gone_off else 3.0)
+		draw_line(-arm, arm, Color(colors[i], 0.85 * left), 16.0 * left if gone_off else 3.0)
 		if gone_off and not Game.reduce_effects:
-			draw_line(-arm, arm, Color(1, 1, 1, 0.9 * left), 4.0 * left)
+			draw_line(-arm, arm, Color(1, 1, 1, 0.9 * left), 6.0 * left)

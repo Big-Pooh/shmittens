@@ -21,6 +21,7 @@ var judgement: int = 0   # of the tap
 var fired: bool = false
 var time: float = 0.0
 var sprite: Sprite2D
+var cross: Node2D = Node2D.new()
 
 
 # at: the cat; her picture is copied as it is right now.
@@ -47,6 +48,10 @@ static func create(cat: Shmitten, beat: int, dmg: float, judged: int) -> ShadowC
 func _ready():
 	z_index = -1   # behind the cat
 	add_to_group("shadows")
+	cross.z_as_relative = false
+	cross.z_index = 39   # under a crossfire's own (CrossMark)
+	cross.draw.connect(_draw_cross)
+	add_child(cross)
 	Conductor.beat.connect(_on_beat)
 	Conductor.track_started.connect(_on_track)   # beats count from 0 again
 
@@ -65,6 +70,7 @@ func _on_beat(n: int):
 	time = 0.0
 	sprite.modulate = Color(1.6, 1.3, 2.0, 0.9)
 	queue_redraw()
+	cross.queue_redraw()
 	gun.shadow_volley(self, global_position + gun.position)
 	Game.track("echo_shots")
 
@@ -77,19 +83,29 @@ func _process(delta: float):
 		queue_free()
 	elif not fired:
 		queue_redraw()
+		cross.queue_redraw()
+
+
+func _will_cross() -> bool:
+	return not fired and Conductor.playing and not Game.drawing and gun.crossing(global_position + gun.position)
+
+
+# ...and a cross at the crosshair, over the mice.
+func _draw_cross():
+	if _will_cross():
+		var at: Vector2 = gun.aim_point() - global_position
+		for from in [gun.position, gun.global_position - global_position]:
+			var arm: Vector2 = from.direction_to(at) * 30.0
+			cross.draw_line(at - arm, at + arm, Color(COLOR, 0.8), 3.0)
 
 
 # A ring closes in on it, as on the cat (gold for a downbeat): it lands when the shadow fires. Not next to
 # the cat's own, where two rings would blur the beat.
-# While the cat is far enough off to the side for a CROSSFIRE: where the shadow will shoot, and a cross there.
+# While the cat is far enough off to the side for a CROSSFIRE: the way the shadow will shoot.
 func _draw():
-	if not fired and Conductor.playing and not Game.drawing and gun.crossing(global_position + gun.position):
-		var from: Vector2 = gun.position
+	if _will_cross():
 		var to: Vector2 = gun.aim_point() - global_position
-		draw_dashed_line(from + from.direction_to(to) * 40.0, to, Color(COLOR, 0.4), 2.0, 12.0)
-		var to_cat: Vector2 = to.direction_to(gun.global_position - global_position)
-		for way in [to.direction_to(from), to_cat]:
-			draw_line(to - way * 26.0, to + way * 26.0, Color(COLOR, 0.8), 3.0)
+		draw_dashed_line(gun.position + gun.position.direction_to(to) * 40.0, to, Color(COLOR, 0.55), 2.0, 12.0)
 	if fired or not Conductor.playing or not Game.beat_ring or gun.player.global_position.distance_to(global_position) < RING_GAP:
 		return
 	var left: float = clampf(tap + 1 - Conductor.beat_position(), 0.0, 1.0)
