@@ -29,7 +29,7 @@ func _go():
 		# the third star, one thing missing at a time, and the longest words there can be
 		for job in [["dodge", 0.97, 2, 14, 0, 2], ["all", 0.8, 3, 21, 1, 2], ["three", 0.97, 11, 14, 0, 3], ["ko", 0.97, 11, 14, 1, 2]]:   # name, played, dodged, tunes, knock-outs, stars
 			g.better = job[5] == 3
-			g.result = {"won": true, "planet": 7, "kind": "planet", "score": 28498, "accuracy": job[1], "stats": {"perfect_turns": 11, "best_combo": 48, "memory": 16, "extra": 12 if job[1] < 0.9 else 0, "tunes": job[3], "dodged": job[2]}, "stars": job[5], "kos": job[4], "at_boss": true, "side_b": false, "encore": true, "powers": []}
+			g.result = {"won": true, "planet": 7, "kind": "planet", "score": 28498, "accuracy": job[1], "stats": {"perfect_turns": 11, "best_combo": 48, "memory": 16, "giants": 8, "extra": 12 if job[1] < 0.9 else 0, "tunes": job[3], "dodged": job[2]}, "stars": job[5], "kos": job[4], "at_boss": true, "side_b": false, "encore": true, "powers": []}
 			g.show_screen("results"); await wait(200); await snap("results_star_" + job[0])
 		g.planet = 2; S.data.told = ["trip_claps"]; g._to_map(); await wait(10); await snap("map_lights")
 	if "fights" in what:
@@ -102,8 +102,8 @@ func _go():
 		for at in [-1.6, -0.8, -0.1, 0.06, 0.3, 1.0]:
 			await b.until(b.cards_open + at); await snap("cards_p%d_%+.2f" % [g.planet + 1, at])
 		b.choose(1); await wait(20); await snap("cards_p%d_taken" % (g.planet + 1))
-	if "ammo" in what:   # YOUR BULLETS NOW: they freeze, line up, are thrown back, fall; PLANET=1-8, BOSS=1, MISS=share of notes missed, STILL=1 the cat gets hit, TURNS=how many
-		g.planet = maxi(int(OS.get_environment("PLANET")), 1) - 1; g.bot = {"sd": 0.02, "miss": float(OS.get_environment("MISS")), "dodge": 1.0 if OS.get_environment("STILL") == "" else 0.0, "seed": 4}
+	if "ammo" in what:   # YOUR BULLETS NOW: they freeze, line up, are thrown back, fall; PLANET=1-8, BOSS=1, MISS=share of notes missed, STILL=1 the cat gets hit, SEED, TURNS=how many
+		g.planet = maxi(int(OS.get_environment("PLANET")), 1) - 1; g.bot = {"sd": 0.02, "miss": float(OS.get_environment("MISS")), "dodge": 1.0 if OS.get_environment("STILL") == "" else 0.0, "seed": maxi(int(OS.get_environment("SEED")), 1) if OS.get_environment("SEED") != "" else 4}
 		g.fight("planet", {"powers": []} if OS.get_environment("BOSS") != "" else {})
 		var b = g.battle
 		RenderingServer.render_loop_enabled = false   # much faster; needs --fixed-fps

@@ -436,7 +436,8 @@ func _results() -> void:
 		words(halves[i][0], at, 32, GOLD if halves[i][1] else Color.WHITE)
 		star(at - Vector2(bold.get_string_size(halves[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x / 2.0 + 26.0, 0), 15.0, GOLD if halves[i][1] else Color(1, 1, 1, 0.25))
 	var extra = r.stats.get("extra", 0)
-	fit("%d perfect turns   -   best streak %d notes" % [r.stats.perfect_turns, r.stats.best_combo] + ("   -   %d from memory" % r.stats.memory if r.stats.get("memory", 0) > 0 else "")
+	var giants = r.stats.get("giants", 0)
+	fit("%d perfect turns   -   " % r.stats.perfect_turns + ("%d GIANT hits   -   " % giants if giants > 1 else "1 GIANT hit   -   " if giants == 1 else "") + "best streak %d notes" % r.stats.best_combo + ("   -   %d from memory" % r.stats.memory if r.stats.get("memory", 0) > 0 else "")
 		+ ("   -   %d extra taps count as misses" % extra if extra > 1 else ""), Vector2(640, 364), 26, 1200.0, Color(1, 1, 1, 0.9))
 	words("SCORE  %d" % int(r.score * clampf(k * 0.8, 0.0, 1.0)), Vector2(640, 420), 42, MINT)
 	if game.better:

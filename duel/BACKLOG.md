@@ -38,12 +38,15 @@ The scheduled loop takes the top open item, alternating between the two lists (l
 32. **The boss's copy in CALL THE TUNE never shoots ahead of the cat** (its notes have no number), yet it counts for the third star.
 33. **"OW! -1 HEART" prints over the POWER SOLO label** when the cat is near the top left corner.
 34. **Is the amber glow understood?** Bullets that aim ahead of the cat glow amber, and a line explains it twice. Nobody but bots has met them yet; a sound of their own could help the ear too.
+35. **The boss can die in CALL THE TUNE before his last chorus,** so the cat's own tune is never played back (balance review, computed: 8 of 152 planet and power-up pairs on NORMAL, 14 with THE GIANT, mostly with CRESCENDO). Idea: when the call is long enough to learn, his copy leaves him 10% health. That ends "he fell over his own feet and lost" for such calls.
+36. **Gold means a lot now:** PERFECT, THE GIANT, the streak, headlines. Before another gold reward, give one of them another colour.
+37. **THE GIANT is unseen by people:** is the gold ring understood, is "Giant lost!" enough, how often do real players get one (bots: skilled 80%, average 50% of the turns)?
 
 ## NEW CONTENT (ranked, each one leaves the game complete)
-1. **Full set:** dodge everything and play everything, and the last note throws all the bullets at once as a giant one, with a little extra damage (check with `bots.py`). Now such a turn only gets a name: ALL SENT BACK!
-2. **The holes stay open:** in Tanky's last chorus the beats you left empty trip him again, if you leave them silent again: your silence is part of the weapon. In the bar where the cat hums it he flinches at every hole. Now the best call gives the thinnest last chorus (two notes).
-3. **Catch the star:** one note of a tune comes as a harmless star. Fly into it and that note hits double, if you play it back. Must look nothing like the fake notes.
-4. **Signature tune:** at the end of the lesson you tap three notes of your own; Tanky opens with them as his first attack, and later bosses quote it.
+1. **The holes stay open:** in Tanky's last chorus the beats you left empty trip him again, if you leave them silent again: your silence is part of the weapon. In the bar where the cat hums it he flinches at every hole. Now the best call gives the thinnest last chorus (two notes).
+2. **Catch the star:** one note of a tune comes as a harmless star. Fly into it and that note hits double, if you play it back. Must look nothing like the fake notes.
+3. **Signature tune:** at the end of the lesson you tap three notes of your own; Tanky opens with them as his first attack, and later bosses quote it.
+4. **Keep it:** hold the last note and THE GIANT is not thrown but carried into the next tune: it grows further, and one hit loses it. Skilled players get a giant in 4 of 5 turns; this makes it a decision.
 5. **Side B swaps the weak spots:** every boss has another boss's weak spot (`trip` in `worlds.gd`) and only his brag gives it away. Goes with gossip: he laughs at the tune that felled the boss before him ("Heard that one!").
 6. **Your tune, his twist:** in the last chorus Frostbite freezes your own tune (play it by heart), Sho Max turns it back to front, Ratbert slips a fake into it.
 7. **Shelter in the rests:** a mouse that fires a wall on every beat, with a way through only where the tune rests: you dodge by knowing the silence.
@@ -61,3 +64,6 @@ The scheduled loop takes the top open item, alternating between the two lists (l
 19. **Greed pays:** every copied note you dodge makes the next trip hurt more, so a longer set-up means more bullets and a bigger fall. Now one five-note call gets the heart and the trips without a choice.
 20. **Hats for LIGHTS OUT medals:** a nightcap at 3 medals, one more for the full set (`DuelSave.medals()`; hats now only know stars).
 21. **Rematch:** straight to a cleared boss from the results or the map, for the medal, no stars. Now the whole planet has to be played again for one call in the dark.
+22. **Rally:** in the last chorus the boss bats THE GIANT back on the beat; dodge it, then tap to return it.
+23. **Cracked armour (Side B):** a boss's armour halves the damage until a giant breaks it, or falls off after three tunes.
+24. **THE GIANT ends a drum fill:** a tom on every note that makes it grow, a step higher each time, in the song's key.
