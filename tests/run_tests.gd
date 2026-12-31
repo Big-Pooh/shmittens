@@ -3373,6 +3373,17 @@ func _designer7_tests():
 	check(Engine.time_scale < 0.1, "hit-pause freezes the action on big impacts")
 	await create_timer(0.12, true, false, true).timeout
 	check(is_equal_approx(Engine.time_scale, 1.0), "...for a moment only")
+	for early in [true, false]:   # a drawing begun in the impact's frame, or while the action is frozen
+		game.hit_pause(0.05)
+		if not early:
+			for i in 2:
+				await process_frame
+		game.drawing = true
+		Engine.time_scale = 0.3
+		await create_timer(0.12, true, false, true).timeout
+		check(is_equal_approx(Engine.time_scale, 0.3), "38: a hit-pause leaves the drawing's slow motion alone (%s)" % ("same frame" if early else "during it"))
+		game.drawing = false
+		Engine.time_scale = 1.0
 	await _clear_world()
 	# GTM: gamepad mappings, feedback links, demo flag
 	var pad_ok = true

@@ -57,7 +57,17 @@ From `docs/audits/2026-12-27.md` (evidence, files and lines there), in the order
      - While a spell is drawn everything slows down but the weavers' swing, which follows the song: they look about 3 times as fast as the rest (designer, first-time player, rhythm). Ask at the owner's playtest first.
      - The weavers of a group count their hats one by one, so in 6 of 20 groups a mouse that landed late shoots on other beats than its group: fire by the song's own count instead (rhythm; together with item 20).
      - Their shots come without a warning (first-time player). On planet 1 the full swing is hard to hit with an aimed shot: a smaller one there, or a hint to shoot where they are going (first-time player; measure).
-38. `open` **Code health** (audit 14): a performance test that times the frame's work itself (item 9 depends on it); unused code; one path for capturing a card. (Title screens still connected to `Game.hat_changed`: done in phase 69.)
+42. `open` **The clear card hides the win** (first-time player and designer, PR #75; older; the next fix). It covers the screen in the very frame a planet's boss falls, so nobody sees the boss burst, "SPELL CARD CAPTURED!" or the battery, and the SPACE tap still going from the fight closes it at the next bar. Show it about two beats later (check that the state is still CLEARED), and ignore input for its first second (like `card_pick.gd` `GUARD`; also item 35's follow-up).
+38. `done (PR #75, AUDIT_LOG phase 73)` **Code health** (audit 14). Every card ends in `Boss._end_card()`, the last one too, before the boss dies. That fixed a real bug: "Capture every card" could never be earned. `tests/perf_test.gd` times the frames themselves (`--fixed-fps 60`), and the unused names are gone.
+   - Follow-ups from the panel (not done):
+     - The HUD's card star goes out when the boss comes ("cards 2/2 ★", then "2/3 ☆"), and nothing says when it is lost: show the planet's whole number of cards and grey it after a miss (first-time player).
+     - "NO CAPTURE" doesn't say why ("you were hit", "bomb used"), and is a sour line for a boss that is down (first-time player, designer).
+     - BOSS RUSH never shows "SPELL CARD CAPTURED!" for a last card: it waits behind "BOSS n OF m DOWN!" and is cleared by the next WARNING. Put it into that message (designer, rhythm; older).
+     - The capture's meow covers its jingle, 7-9 dB louder: play the meow an 8th or two later (rhythm). Or play `chain_1` to `chain_4` on the next four 8th notes (rhythm).
+     - After a checkpoint retry the clear card counts only the cards since the checkpoint (QA, cosmetic; the line above it says why there is no star).
+     - One `Conductor.real_delta(delta)` for the copies of `delta / max(Engine.time_scale, 0.01)` (item 30; only tidying up now that a hit-pause can't disturb them).
+     - `.claude/agents/godot-code-reviewer.md` gives the perf test's command without `--fixed-fps 60` and its old numbers (the loop may not edit `.claude/`; the test says what is missing).
+   - For a human playtest: do players sit at 3 charges after a mid-boss? If so, `CARD_END_CHEESE` 6 → 3 (game-balance).
 39. `open`, **after a human playtest** (balance): **boss patterns mirror every 4 bars again** (audit 11): `mirror` flips once per 32-bar loop, so most bosses never mirror. Measure it in the boss lab.
 
 ## 0. Balance and formations (owner, human playtest 2026-11-29) — do these first
@@ -242,7 +252,7 @@ E. `owner-only` decisions from PR #3: click-rate limit (input change), whether c
 ## 2. Polish and tech
 7. `open` **Localisation prep:** move inline texts to a CSV and use `tr()` (English only for now).
 8. `open` **Session-stat review tool:** a script that summarises the owner's playtest session files into a short report the reviewers can read.
-9. `open` **Pooled enemy bullets (MultiMesh)** only if a new pattern pushes BULLET HELL past 8 ms average in `tests/perf_test.gd`.
+9. `open` **Pooled enemy bullets (MultiMesh)** only if a new pattern pushes BULLET HELL past 8 ms average in `tests/perf_test.gd`. (That limit was set with the old, wrong measurement. Measured again in phase 73, without drawing: a BULLET HELL fight takes 0.5 ms a frame, 600 more bullets add 1.4 ms. Scripts are not the problem; before doing this, measure the drawing in a real browser and set a new limit.)
 10. `done (branch auto/2026-12-17-honest-records, AUDIT_LOG phase 38)` **Medal stars after a checkpoint retry** (game-balance, PR #9; confirmed in the code by game-balance and the designer in the PR of item 18). `Game.set_level` resets the hit and card counters on every checkpoint retry, and `record_planet` ignores the checkpoint, so losing at the boss and beating only the boss unhit earns "No hits" (and "Capture every card" if its cards are captured). Fix: skip those two stars and the `no_hit_planets` count for a run that did not start at wave 1 (`from_wave > 0`). Judge help by earned help, not `level_had_help`, which would shut RELAXED out of stars (designer); whether RELAXED may earn stars is the owner's call.
 
 11. `open` **Spread cracks beat armour per pellet** (game-balance, PR #10; existing before it). Each Spread pellet calls `take_hit` and cracks armour separately (`player_shot.gd`). At gun level 5, one close PERFECT click can break all 5 pips and stun the boss. Fix: crack armour once per `fire()`.

@@ -1,5 +1,10 @@
 # Changelog
 ## Unreleased
+- **The star for "Capture every card" can be won.** It never could: the boss's last card was counted a moment too late. Capture every card on a planet and it's yours:
+  - the planet-clear card shows the last card with the others, counts them ("SPELL CARDS WON: 2 OF 3") and says how to win the missing ones. The 3000 points for it now count for the planet's best score too;
+  - stars from before can't be given back, because only single cards were saved. Play the planet again from wave 1.
+- **A boss's last card ends like all the others,** and so does a mid-boss's: its bullets turn into cheese instead of flying on, and a capture brings a jingle, a meow and a battery. The jingle is in tune with the song now.
+- **Beat sparkles and crossfire bursts no longer skip** when a big hit freezes the action for a moment.
 - **CROSSFIRE! Echo has a trick that only she can do.** Tap, fly up or down, and tap again: your new shot and your shadow's hit the same mouse from two sides:
   - a cross bursts on that mouse in time with the music and hurts every mouse next to it too. Do it on beats in a row and the notes climb: "CROSSFIRE x3!";
   - an X closes on a mouse whenever it will work, and lands on the beat. That's your moment to tap;
