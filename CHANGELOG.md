@@ -1,5 +1,9 @@
 # Changelog
 ## Unreleased
+- **CROSSFIRE! Echo has a trick that only she can do.** Tap, fly up or down, and tap again: your new shot and your shadow's hit the same mouse from two sides:
+  - a cross bursts on that mouse in time with the music and hurts every mouse next to it too. Do it on beats in a row and the notes climb: "CROSSFIRE x3!";
+  - an X closes on a mouse whenever it will work, and lands on the beat. That's your moment to tap;
+  - it works with all three weapons. Even a mouse that the first shot pops still counts if the second one flies through the spot.
 - **With a gamepad you see where you aim.** The crosshair used to stay wherever the mouse was; now it stands where the right stick points, and your shots fly through it:
   - it never leaves the screen, and it's see-through over the beat bar;
   - let go of the stick and the aim keeps its direction, wherever you fly. If you haven't touched the stick yet, you shoot straight ahead;

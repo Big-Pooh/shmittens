@@ -55,6 +55,14 @@ func frames(n: int):
 		await physics_frame
 
 
+# After change_scene_to_file() or reload_current_scene(): the switch comes with a rendered frame, and after a
+# hitch several physics frames pass before that one.
+func _new_scene():
+	for i in 3:
+		await process_frame
+	await frames(1)
+
+
 func _start_main():
 	# CI has no saved settings (tutorial "not done"): a title Start earlier in the run would leave
 	# tutorial mode on, so every main-scene test starts outside the tutorial explicitly.
@@ -9846,9 +9854,6 @@ func _crossfire_tests():
 	# --- the worse of the two taps; a boss's armour; a mouse that is gone; the end
 	clear.call()
 	var tank = await _make_boss("res://scenes/enemies/bosses/mecha_tank.gd")
-	tank.phase = 2
-	tank.armor = 3.0
-	tank.stunned_beats = 0
 	var none = Array([], TYPE_OBJECT, "Area2D", PlayerShot)
 	var rules = Rules.new()
 	var spy = PlayerShot.create(up, Vector2.RIGHT)
@@ -9874,6 +9879,10 @@ func _crossfire_tests():
 	gun._crossfire.add_tap(80, none, J.GOOD, 1.0)
 	gun._crossfire.add_tap(80 + Rules.KEEP_BEATS + 1, none, J.GOOD, 1.0)
 	check(not gun._crossfire.volleys.has(80), "14b: old volleys are forgotten")
+	tank.phase = 2
+	tank.armor = 3.0
+	tank.stunned_beats = 0
+	tank.card_intro = 0
 	var health: float = tank.health
 	for judged in [J.GOOD, J.PERFECT]:
 		mark = Mark.create(tank.position, up, down, 2.0, judged, 1, tank)
@@ -9931,6 +9940,11 @@ func _crossfire_tests():
 	check(gun.crossing(waiting) == Vector2.INF, "14b: no cross over empty space")
 	mouse = mouse_at.call(spot + Vector2(20, 0), 1000.0)
 	check(gun.crossing(waiting) == mouse.position, "14b: a cross on the mouse at the crosshair")
+	game.aim_override = mouse.position + Vector2(0, -45)
+	check(gun.crossing(waiting) == Vector2.INF, "14b: ...not when both shots would fly over it")
+	game.aim_override = mouse.position + Vector2(45, 0)
+	check(gun.crossing(waiting) == mouse.position, "14b: ...but when they hit it on the way")
+	game.aim_override = spot
 	cat.position = up
 	check(gun.crossing(waiting) == Vector2.INF, "14b: ...not next to her shadow")
 	cat.position = down
@@ -10020,18 +10034,18 @@ func _cat_tests():
 	# --- the title screen
 	game.unlocked_level = 0
 	change_scene_to_file("res://scenes/ui/title.tscn")
-	await frames(3)
+	await _new_scene()
 	check(current_scene.find_child("CatPicker", true, false) == null, "14: a first-time player sees no choice of cats")
 	game.unlocked_level = 1
 	reload_current_scene()
-	await frames(3)
+	await _new_scene()
 	var picker = current_scene.get_node("CatPicker")
 	picker.get_node("NextCat").pressed.emit()
 	check(picker.shown == "echo" and game.cat == "shmitten" and picker.what.text.contains("planet 2") and picker.who.text == "???", "14: a locked cat is a shape with what unlocks her")
 	game.unlocked_level = 7
 	game.tips_seen.erase("cat_echo")
 	reload_current_scene()
-	await frames(3)
+	await _new_scene()
 	picker = current_scene.get_node("CatPicker")
 	check(picker.what.text.contains("NEW CAT"), "14: the title points to the new cat")
 	picker.get_node("PreviousCat").pressed.emit()

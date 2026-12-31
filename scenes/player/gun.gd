@@ -250,13 +250,17 @@ func crossing(shadow: ShadowCat) -> Vector2:
 	return mouse.global_position
 
 
-# The mouse that a shot from here goes for: a fish the nearest one, the others the one at the crosshair.
+# The mouse that a shot from here goes for: a fish the nearest one, the others the one at the crosshair, if
+# the straight way there touches it.
 const AT_CROSSHAIR = 60.0        # px
 const AT_CROSSHAIR_BOSS = 110.0
+const OFF_LINE = 26.0            # px from the middle of the mouse
+const OFF_LINE_BOSS = 80.0
 
 func _mouse_for(from: Vector2, weapon: int) -> EnemyBase:
 	var fish: bool = weapon == Game.Weapon.FISH
 	var to: Vector2 = from if fish else aim_now()
+	var line: Vector2 = from.direction_to(to)
 	var best: EnemyBase = null
 	var best_d: float = INF
 	for enemy in get_tree().get_nodes_in_group("enemies"):
@@ -265,6 +269,8 @@ func _mouse_for(from: Vector2, weapon: int) -> EnemyBase:
 		var d: float = enemy.global_position.distance_to(to)
 		var reach: float = PlayerShot.FISH_SEEK_RANGE if fish else (AT_CROSSHAIR_BOSS if enemy is Boss else AT_CROSSHAIR)
 		if weapon == Game.Weapon.SPREAD and enemy.global_position.distance_to(from) > PlayerShot.BOLT_RANGE:
+			continue
+		if not fish and absf(line.cross(enemy.global_position - from)) > (OFF_LINE_BOSS if enemy is Boss else OFF_LINE):
 			continue
 		if d < best_d and d <= reach:
 			best_d = d

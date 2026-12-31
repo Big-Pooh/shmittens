@@ -17,7 +17,7 @@ right stick to cast (the pen starts at the crosshair), **X** bomb, **Y** overdri
 ## Cats
 Pick your cat with the arrows next to her on the title screen (from your first cleared planet on).
 - **Shmitten:** strong shots, on the beat or off it.
-- **Echo** (clear planet 2): an on-beat tap leaves her **shadow** where she stood. One beat later it shoots the same shot again, at your cursor. Her own shots do 65% of Shmitten's damage and the shadow's 50%: together a little more than Shmitten, but only on the beat. Holding Space makes no shadow. The shadow's shots get past plates; they crack no beat armour, erase no bullets and take no cheese from the courier. In BOSS RUSH she has best times of her own. The tutorial is Shmitten's.
+- **Echo** (clear planet 2): an on-beat tap leaves her **shadow** where she stood. One beat later it shoots the same shot again, at your cursor. Her own shots do 65% of Shmitten's damage and the shadow's 50%: together a little more than Shmitten, but only on the beat. Holding Space makes no shadow. **CROSSFIRE:** fly between two taps, so that your new shot and the shadow's hit the same mouse from two sides. An X closes on a mouse when it will work: tap on the beat. The cross goes off on the next half beat and hurts that mouse and all around it (40% of your own shot, once a beat). The shadow's shots get past plates; they crack no beat armour, erase no bullets and take no cheese from the courier. In BOSS RUSH she has best times of her own. The tutorial is Shmitten's.
 
 ## Spells (cost 1 charge; 15 cheese = 1 charge, max 3)
 Spells only erase the bullets they touch. The bomb (X) clears every bullet on screen.
