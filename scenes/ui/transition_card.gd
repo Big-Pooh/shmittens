@@ -14,7 +14,6 @@ const QUEEN = preload("res://Art/Generated/queen.png")
 const GOLD = Color(1, 0.82, 0.25)
 # playtest 4: a planet map (Mario Galaxy style): home -> 4 planets -> the Princess on Flexor.
 # Stop 0 is home (Pisitania); stop i + 1 is level i.
-const HOME = "PISITANIA"
 const HOME_COLOR = Color(1, 0.7, 0.55)
 const MAP_Y = 420.0
 const MAP_X0 = 170.0
@@ -102,7 +101,8 @@ func _show_cards(won: Array, y: float, size: float):
 	if won.is_empty():
 		_text("No spell cards captured here - capture one (no hits, no bomb) to start your album!", 16, Color(0.7, 0.7, 0.85), y + 70)
 		return
-	_text("SPELL CARDS WON", 16, Color(1, 0.75, 0.95), y)
+	var how: String = "" if won.size() >= Game.level_cards_met else "      (empty a boss's bar in time, no hits, no bomb)"
+	_text("SPELL CARDS WON: %d OF %d%s" % [won.size(), maxi(Game.level_cards_met, won.size()), how], 16, Color(1, 0.75, 0.95), y)
 	var shown = won.slice(0, 7)
 	var gap = 14.0
 	var total = shown.size() * SpellCardView.CARD_SIZE.x + (shown.size() - 1) * gap

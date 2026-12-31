@@ -82,6 +82,9 @@ Resume a session by reading this file and `docs/PLAN.md` only. The full history 
 - **Open issues:** the beginner at the final boss (L3: 55% clear); the speedrunner L2 fun dip.
 
 ## How to check performance
+`$GODOT --headless --fixed-fps 60 --path . -s tests/perf_test.gd` times the scripts and physics of a BULLET HELL boss fight (0.5 ms a frame; 1.9 ms with 600 more bullets).
+
+With drawing:
 `~/Desktop/Godot_v4.7.2.app/Contents/MacOS/Godot --path . -s tests/perf_benchmark.gd` (needs a window). Last result: 8.3 ms average, 9.7 ms worst frame, 42 MB, no leftover nodes.
 
 ## Known issues / notes

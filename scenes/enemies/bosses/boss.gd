@@ -47,7 +47,6 @@ const CRACK = {
 	Conductor.Judgement.MISS: 0.15,
 	-1: 0.1,   # held fire
 }
-const SKILL_CRACK = 1.0
 const STUN_BEATS = 8
 const STUN_DAMAGE = 1.5
 const STAFF_SPACING = 30.0   # pixels per scale step for staff notes
@@ -241,6 +240,8 @@ func _start_card(index: int):
 	card_started.emit(index, cards[index].name, card_time)
 
 
+# Every card ends here, exactly once, the last one too: right before the boss dies, so that the planet's
+# record, the clear card and the best score (all made in `died`) know about it.
 func _end_card(captured: bool):
 	var ended = card
 	Game.hit_pause()
@@ -252,7 +253,7 @@ func _end_card(captured: bool):
 		Game.add_score(CAPTURE_SCORE)
 		if spell_this_card:
 			Game.add_mech_part("spell_capture")
-		Sfx.play("jingle")
+		Sfx.play_in_key("jingle")
 		Sfx.meow("capture")
 		var scene = get_tree().current_scene
 		scene.add_child.call_deferred(Pickup.create(Pickup.Type.BATTERY, global_position + Vector2(-70, 0)))
@@ -382,22 +383,14 @@ func take_bomb(charges: int):
 func take_damage(amount: float, judgement: int = -1):
 	if is_dead or card_intro > 0:
 		return
-	if card >= 0 and not is_last_card():
+	if card >= 0:
 		amount = min(amount, health - card_floor)   # damage never spills into the next card
+		if is_last_card() and amount >= health:
+			_end_card(card_clean)   # super() kills it now (or the tutorial has, on card_ended: then super() does nothing)
 	super(amount, judgement)
 	health_changed.emit(max(health, 0.0), max_health)
 	if not is_dead and card >= 0 and not is_last_card() and health <= card_floor + 0.001:
 		_end_card(card_clean)
-	elif is_dead and card >= 0:
-		Game.track("cards_captured" if card_clean else "cards_missed")
-		if card_clean:
-			captures += 1
-			Game.level_cards_captured += 1
-			Game.collect_card(cards[card].name, boss_name, cards[card].get("weak", ""), get_script().resource_path)
-			Game.add_score(CAPTURE_SCORE)
-			if spell_this_card:
-				Game.add_mech_part("spell_capture")
-		card_ended.emit(card, card_clean)
 
 
 func _crack(amount: float):

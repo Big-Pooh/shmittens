@@ -3384,3 +3384,45 @@ The average bot dies more, and that is a real difference (12 paired seeds). In t
 **Tests:** 2084 passing (60 more than phase 71's 2024).
 
 **Not proven:** no human has played it. Whether flying up and down on every beat is fun, and stays compatible with dodging, is for a playtest.
+
+## Phase 73: the star for every card, backlog item 38 (auto-iteration loop, branch `auto/2026-12-31-1957-every-card`)
+**Item:** fix (the last run was new content). No new owner comments.
+
+**Step 0 of this run:** no open loop PRs, nothing to merge.
+
+**Why:** item 38 was code health: two copies of "a card ends", a performance test that couldn't see a slowdown, unused code. The two copies hid a bug that players could notice.
+
+**The bug (since 2026-11-22):** a boss's last card was counted after its `died` signal, but the planet's record, the clear card and the best score are made during that signal. Shown on main by fighting the real boss: 2 of 2 cards captured, star saved as false. So "Capture every card" could not be earned on any planet, the clear card never showed the last card, and the best score missed its 3000 points (times the combo).
+
+**Change:**
+- `Boss._end_card()` ends every card, the last one before the boss dies. So last cards, and those of mid-bosses, now also bring what the others always did: bullets turn into cheese (until now only when the time ran out), and for a capture the jingle, the meow and a battery.
+- The clear card says "SPELL CARDS WON: 2 OF 3", and how to win the missing ones.
+- `Game.hit_pause()` starts when the frame is over. Set in the middle of a frame, the slow time made everything that works out real time count that frame as 0.33 s (measured): beat sparkles jumped, and a crossfire that landed the last blow never drew its burst. Older, but this change brought more such pauses. The bots' simulated song also skipped half a beat each time.
+- The capture jingle, a G major chord, is moved so that it belongs to the song's minor chord (`Sfx.SOUND_NOTE`); the courier's and the thief's as well.
+- `tests/perf_test.gd` times each frame with a clock, in a fight where the boss attacks. It needs `--fixed-fps 60` and says so. Three runs agree within 0.02 ms.
+- Gone: `SKILL_CRACK`, `HOME`, `PANEL_Y_BOTTOM`, `difficulty_name()` (`play_story` was gone already).
+
+**Decisions:** old saves don't get the star: the album knows each card was captured once, not in one attempt. Star Collector stays at 12 stars, now of 24 that can be earned instead of 16.
+
+**Bot playthroughs** (NORMAL, full games, 4 seeds each, main → branch, a run). The bots' clock no longer jumps, so the runs differ from the start:
+
+| Bot | Deaths | Game overs | Minutes | Spells cast | Cards captured / timed out | Bosses beaten |
+|---|---|---|---|---|---|---|
+| noob | 39.8 → 37.5 | 8.0 → 7.5 | 60 (cap) | 97 → 100 | 1.5 / 19.5 → 0.5 / 20.8 | 1.0 → 0.5 |
+| average | 13.2 → 11.5 | 1.5 → 1.5 | 42.0 → 39.2 | 140 → 164 | 14.8 / 8.0 → 20.2 / 3.5 | 7.0 → 7.8 of 8 |
+| speedrunner | 0 → 0 | 0 → 0 | 17.8 → 17.8 | 191 → 203 | 24 / 0 → 24 / 0 | 8 → 8 |
+
+Deaths are within noise at 4 runs. The average bot casts more and times out less; how much of that is the new batteries and how much the repaired clock was not separated (the first version, with the batteries and the old clock: 152 spells, 5.2 timeouts, 11.2 deaths).
+
+**Reviewer panel** (6 independent agents on the first version; qa-bug-hunter again on the rework: merge):
+- qa-bug-hunter: ship; one test proved nothing (a mid-boss always drops 5 cheeses). Fixed.
+- godot-code-reviewer: the boss never attacked in the new performance test. Fixed. `take_damage` made flatter.
+- rhythm-specialist: the skipped frame hides a crossfire's burst; the jingle was in tune but unresolved. Both fixed.
+- game-balance: no exploit; a captured last card is worth up to 1.4 charges, once.
+- first-time-player: the clear card doesn't say why the star is missing. Fixed with the count and the hint.
+- senior-game-designer, first-time-player: the clear card covers the boss's fall at once. Older; new item 42, the next fix.
+- Not done: the follow-ups under item 38. The other five did not see the rework.
+
+**Tests:** 2104 passing (20 more than phase 72's 2084). Against the old boss code 8 of them fail.
+
+**Not proven:** no human has played it. The performance numbers leave out drawing and the web.

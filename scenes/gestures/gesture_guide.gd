@@ -19,7 +19,6 @@ const COLORS = {
 	"triangle": Color(0.4, 1.0, 0.6),
 }
 const PANEL_Y_TOP = 150.0
-const PANEL_Y_BOTTOM = 480.0   # during boss fights, so it never covers the boss bar
 var PANEL_Y = PANEL_Y_TOP
 # during boss fights the guide is a small half-transparent strip at the bottom, so it never
 # covers the boss bar or the space you dodge in

@@ -927,8 +927,16 @@ func eat_bullet():
 # shattered, a spell card ending). The music clock runs on real time, so the beat never slips.
 const HIT_PAUSE = 0.05
 
+# It starts when the frame of the impact is over (timers run last in a frame). That frame's delta is already
+# made: with the slow time scale set in the middle of it, everything that works out real time as
+# delta / Engine.time_scale took it for a third of a second (a crossfire's burst was over before it was drawn).
 func hit_pause(seconds: float = HIT_PAUSE):
-	if drawing or reduce_effects or Engine.time_scale < 0.99 or not is_inside_tree():
+	if is_inside_tree():
+		get_tree().create_timer(0.0, true, false, true).timeout.connect(_start_hit_pause.bind(seconds))
+
+
+func _start_hit_pause(seconds: float):
+	if drawing or reduce_effects or Engine.time_scale < 0.99:
 		return
 	Engine.time_scale = 0.05
 	get_tree().create_timer(seconds, true, false, true).timeout.connect(func(): if not drawing: Engine.time_scale = 1.0)
@@ -1351,10 +1359,6 @@ func density() -> float:
 
 func is_touhou() -> bool:
 	return challenge == Challenge.TOUHOU
-
-
-func difficulty_name() -> String:
-	return "RELAXED" if relaxed_mode else CHALLENGE_NAMES[challenge]
 
 
 # Sets the difficulty: "relaxed", "normal", "hard" or "touhou". Also used in the middle of a planet

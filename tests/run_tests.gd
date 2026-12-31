@@ -276,6 +276,7 @@ func _run():
 	await _weaver_landing_tests()
 	await _pad_menu_tests()
 	await _pad_crosshair_tests()
+	await _every_card_tests()
 
 	game.difficulty_chosen = original.chosen
 	game.relaxed_mode = original.relaxed
@@ -2089,15 +2090,15 @@ func _boss_assist_tests():
 	await frames(2)
 	check(timed_out_seen == [true] and assisted_tank.card == 1 and not assisted_tank.card_timed_out,
 		"a timed-out card says so when it ends (HUD: survived, not failed) and the flag resets for the next card")
-	# 0.D3 bot stats: a boss beaten on its last card emits card_ended exactly once (after died)
+	# 0.D3 bot stats: a boss beaten on its last card emits card_ended exactly once (before died, item 38)
 	assisted_tank._start_card(assisted_tank.cards.size() - 1)
 	assisted_tank.card_intro = 0
 	var last_card_events = []
 	assisted_tank.card_ended.connect(func(_i, _c): last_card_events.append("card"))
 	assisted_tank.died.connect(func(_b): last_card_events.append("died"))
 	assisted_tank.take_damage(assisted_tank.max_health * 2.0)
-	check(last_card_events == ["died", "card"] and not assisted_tank.card_timed_out,
-		"0.D3: beating a boss ends its last card once, after died, not as a timeout")
+	check(last_card_events == ["card", "died"] and not assisted_tank.card_timed_out,
+		"0.D3: beating a boss ends its last card once, before died, not as a timeout")
 	if is_instance_valid(assisted_tank):
 		assisted_tank.queue_free()
 	game.assist = 0
@@ -3366,9 +3367,23 @@ func _designer7_tests():
 	game.drawing = false
 	Engine.time_scale = 1.0
 	game.hit_pause(0.05)
+	check(is_equal_approx(Engine.time_scale, 1.0), "38: a hit-pause waits for the end of the frame, whose delta is already made")
+	for i in 2:
+		await process_frame
 	check(Engine.time_scale < 0.1, "hit-pause freezes the action on big impacts")
 	await create_timer(0.12, true, false, true).timeout
 	check(is_equal_approx(Engine.time_scale, 1.0), "...for a moment only")
+	for early in [true, false]:   # a drawing begun in the impact's frame, or while the action is frozen
+		game.hit_pause(0.05)
+		if not early:
+			for i in 2:
+				await process_frame
+		game.drawing = true
+		Engine.time_scale = 0.3
+		await create_timer(0.12, true, false, true).timeout
+		check(is_equal_approx(Engine.time_scale, 0.3), "38: a hit-pause leaves the drawing's slow motion alone (%s)" % ("same frame" if early else "during it"))
+		game.drawing = false
+		Engine.time_scale = 1.0
 	await _clear_world()
 	# GTM: gamepad mappings, feedback links, demo flag
 	var pad_ok = true
@@ -11083,4 +11098,179 @@ func _pad_crosshair_tests():
 	game.using_pad = keep[0]
 	game.pad_aim = keep[1]
 	game.aim_override = keep[2]
+	await _start_main()
+
+
+# ---------------------------------------------------------------- item 38: one path for the end of a card
+
+# Fights the real boss of planet 1 from the start of the planet: each card is emptied at once, after a hit if
+# it is in `spoiled`. `timeout`: the last one runs out of time instead.
+func _fight_boss_1(spoiled: Array = [], timeout: bool = false) -> Node:
+	var runner = main.level_runner
+	runner.start_level(0, 0)
+	game.set_wave(-1)
+	runner.boss = Levels.create_boss(0)
+	var boss = runner.boss
+	runner._spawn_boss()
+	boss.position = boss.slot_position
+	boss.entering = false
+	for i in 20:
+		if boss.card == 0:
+			break
+		await process_frame
+	for i in boss.cards.size():
+		boss.card_intro = 0
+		boss.card_clean = not i in spoiled
+		if boss.is_last_card():
+			boss.fan(5, 40.0, 60.0)
+			game.lifetime["meows"] = 0.0
+			game.lifetime["hit_pauses"] = 0.0
+			Engine.time_scale = 1.0
+			root.get_node("Sfx")._last_meow = -100.0
+			root.get_node("Sfx")._last_event = {}
+			if timeout:
+				boss._timeout()
+				break
+		boss.take_damage(boss.max_health)
+	return boss
+
+
+func _clear_card_text() -> String:
+	return " ".join(main.transition_card.get_children().filter(func(c): return c is Label).map(func(c): return c.text))
+
+
+func _reveal_count() -> int:
+	return main.transition_card.get_children().filter(func(c): return c.get_script() and "spell_card_view" in c.get_script().resource_path).size()
+
+
+func _batteries() -> int:
+	return get_nodes_in_group("pickups").filter(func(p): return p.type == BATTERY).size()
+
+
+func _every_card_tests():
+	await _start_main()
+	var keep = [game.challenge, game.relaxed_mode, game.unlocked_level, game.reduce_effects, game.score]
+	var saved = [game.planet_records, game.best_scores, game.best_scores_help, game.ranks, game.lifetime, game.card_album, game.level_cards_won]
+	game.planet_records = {}
+	game.best_scores = {}
+	game.best_scores_help = {}
+	game.ranks = game.ranks.duplicate()
+	game.lifetime = game.lifetime.duplicate()
+	game.card_album = {}
+	game.set_difficulty("normal")
+	game.clear_assist()
+	game.reduce_effects = false
+
+	# --- every card captured: the last one counts for the star, the clear card and the best score
+	await _clear_world()
+	cat.position = Vector2(80, 680)   # far from what the boss drops
+	cat.is_invulnerable = true
+	game.score = 0
+	var boss = await _fight_boss_1()
+	check(game.level_cards_met == 2 and game.level_cards_captured == 2 and boss.is_dead, "38: (both cards of the first boss captured, and it is down)")
+	check(game.planet_records.level1.all_cards, "38: capturing every card, the boss's last one too, earns the star")
+	check("★ Capture every card" in _clear_card_text(), "38: ...and the clear card shows it")
+	check(_reveal_count() == 2 and game.card_album.size() == 2, "38: the clear card reveals the last card with the others (%d)" % _reveal_count())
+	check(game.best_scores.get("level1", 0) == game.score and game.score > 0, "38: the planet's best score has the last capture's bonus (%s of %d)" % [game.best_scores.get("level1", 0), game.score])
+	check("SPELL CARDS WON: 2 OF 2" in _clear_card_text() and not "no bomb" in _clear_card_text(), "38: ...and counts them")
+	for i in 2:
+		await process_frame
+	await frames(2)
+	check(game.lifetime.meows == 1.0 and game.lifetime.hit_pauses == 1.0, "38: the last capture gets its meow and its hit-pause, once (%s, %s)" % [game.lifetime.meows, game.lifetime.hit_pauses])
+	check(_batteries() == 3, "38: ...and its battery: one for each card and the boss's own (%d)" % _batteries())
+	Engine.time_scale = 1.0
+
+	# --- a hit during the last card: no star, no battery for it, but the planet is cleared
+	await _start_main()
+	cat.position = Vector2(80, 680)
+	cat.is_invulnerable = true
+	game.planet_records = {}
+	boss = await _fight_boss_1([1])
+	await frames(2)
+	check(not game.planet_records.level1.all_cards and game.level_cards_captured == 1 and boss.is_dead and _batteries() == 2,
+		"38: a hit during the last card costs its capture (%d captured, %d batteries: the first card's and the boss's)" % [game.level_cards_captured, _batteries()])
+	check(_reveal_count() == 1 and "SPELL CARDS WON: 1 OF 2" in _clear_card_text() and "no hits, no bomb" in _clear_card_text(), "38: ...and the clear card shows the one that was won, and how to win them all")
+
+	# --- the last card runs out of time: ended once, no capture
+	await _start_main()
+	cat.position = Vector2(80, 680)
+	cat.is_invulnerable = true
+	game.planet_records = {}
+	var missed: float = game.lifetime.get("cards_missed", 0.0)
+	boss = await _fight_boss_1([], true)
+	check(boss.is_dead and boss.card_timed_out and game.lifetime.cards_missed == missed + 1.0 and not game.planet_records.level1.all_cards,
+		"38: outlasting the last card ends it once, without a capture")
+
+	# --- a mid-boss goes down in the middle of a fight: its bullets turn into cheese like after any other card
+	await _start_main()
+	await _clear_world()
+	cat.position = Vector2(80, 680)
+	cat.is_invulnerable = true
+	var mid = Levels.create_midboss({"enemy": "midboss", "boss": "tanky_jr"})
+	mid.position = mid.slot_position
+	mid.drops = false
+	main.add_child(mid)
+	await frames(2)
+	mid.entering = false
+	for i in 20:
+		if mid.card == 0:
+			break
+		await process_frame
+	var ends: Array = []
+	mid.card_ended.connect(func(i, captured): ends.append([i, captured]))
+	for i in mid.cards.size():
+		mid.card_intro = 0
+		if mid.is_last_card():
+			mid.fan(9, 80.0, 60.0)
+			await frames(1)
+			check(_count("enemy_shots") > 0, "38: (the mid-boss's bullets are in the air)")
+		mid.take_damage(mid.max_health)
+	await frames(2)
+	check(ends.size() == mid.cards.size() and ends.all(func(e): return e[1]) and mid.is_dead, "38: each card of a mid-boss ends once (%s)" % [ends])
+	var cheese: int = get_nodes_in_group("pickups").filter(func(p): return p.type == CHEESE).size()
+	check(_count("enemy_shots") == 0 and cheese > 5, "38: a beaten mid-boss's bullets turn into cheese, more than the 5 it always drops (%d bullets, %d cheeses)" % [_count("enemy_shots"), cheese])
+
+	# --- however the last card ends, it ends once: a bomb (no capture), and a tap with its echo and a spell on top
+	for way in ["bomb", "pile"]:
+		await _clear_world()
+		game.set_level(2, 10)
+		game.mech_parts = 0
+		game.lifetime["mech_part_spell_capture"] = 0.0
+		var target = await _make_boss("res://scenes/enemies/bosses/rat_king.gd")
+		target._start_card(target.cards.size() - 1)
+		target.card_intro = 0
+		target.armor = 0.0
+		target.health = 1.0
+		ends = []
+		target.card_ended.connect(func(_i, captured): ends.append(captured))
+		target.died.connect(func(_b): ends.append("died"))
+		if way == "bomb":
+			target.take_bomb(3)
+		else:
+			target.take_skill_damage(50.0, "laser")
+			target.take_hit(50.0, Vector2.RIGHT, root.get_node("Conductor").Judgement.PERFECT)
+			target.take_echo(50.0, root.get_node("Conductor").Judgement.PERFECT)
+		check(ends == [way == "pile", "died"] and game.level_cards_captured == int(way == "pile") and game.lifetime.mech_part_spell_capture == float(way == "pile"),
+			"38: the last card ends once, before the boss is gone (%s: %s)" % [way, ends])
+
+	# --- the capture's jingle is in the song's key: its G lands on the song's minor third
+	var conductor = root.get_node("Conductor")
+	var track = conductor.track
+	conductor.track = "level1"   # in A: the third is a C
+	check(is_equal_approx(root.get_node("Sfx").key_pitch(root.get_node("Sfx").SOUND_NOTE.jingle), pow(2.0, 5.0 / 12.0)), "38: the jingle's G is a C in A minor")
+	conductor.track = track
+
+	Engine.time_scale = 1.0
+	game.planet_records = saved[0]
+	game.best_scores = saved[1]
+	game.best_scores_help = saved[2]
+	game.ranks = saved[3]
+	game.lifetime = saved[4]
+	game.card_album = saved[5]
+	game.level_cards_won = saved[6]
+	game.challenge = keep[0]
+	game.relaxed_mode = keep[1]
+	game.unlocked_level = keep[2]
+	game.reduce_effects = keep[3]
+	game.score = keep[4]
 	await _start_main()

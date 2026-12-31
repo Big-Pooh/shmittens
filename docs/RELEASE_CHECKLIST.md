@@ -8,9 +8,10 @@
 - ✅ Demo build flag (`demo` export feature): the story stops after world 1, then a wishlist and feedback screen
 - ✅ Two web presets: **Web** is the demo (planets 1-4, without the music of planets 5-8), **Web full game** has everything (from the command line: `mkdir -p build/web-full` first). Don't make one from the other by hand: planets 5-8 would be silent
 - 👤 `tools/release.sh` empties `gh-pages` and publishes the demo there: keep `/duel/` and `/musical-duel/`, and decide whether `/` is the demo or the full game
-- ✅ **Performance** (`tests/perf_test.gd`, debug build, M1):
-  - a real BULLET HELL fight against Sho MAXIMUM FLEX peaks at **53 bullets**, at **4.3 ms average** (12.8 ms p95) of game processing per frame;
-  - the synthetic worst case of 600 bullets is 22 ms (over budget). That's about 10× more than any pattern spawns.
+- ✅ **Performance** (`tests/perf_test.gd` with `--fixed-fps 60`, debug build, cloud Linux machine, 2026-12-31; scripts and physics only, no drawing or sound; the older numbers were measured wrongly):
+  - 20 seconds of BULLET HELL against Sho MAXIMUM FLEX peak at **111 bullets**, at **0.5 ms average** (0.7 ms p95) per frame;
+  - with 600 bullets more it is 1.9 ms (2.2 ms p95).
+  - Drawing, and the web build, are not measured yet.
   - If denser modes are ever added, move enemy bullets to a pooled MultiMesh manager.
 - ✅ Platform layer (`scripts/platform.gd`): achievements and stats forward to Steam when the GodotSteam extension is present; otherwise a no-op
 - ⬜ macOS notarization and a Windows code-signing certificate, to avoid "unidentified developer" warnings (needs Apple and Microsoft developer accounts)
