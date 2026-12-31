@@ -81,7 +81,15 @@ func _process(delta: float):
 
 # A ring closes in on it, as on the cat (gold for a downbeat): it lands when the shadow fires. Not next to
 # the cat's own, where two rings would blur the beat.
+# While the cat is far enough off to the side for a CROSSFIRE: where the shadow will shoot, and a cross there.
 func _draw():
+	if not fired and Conductor.playing and not Game.drawing and gun.crossing(global_position + gun.position):
+		var from: Vector2 = gun.position
+		var to: Vector2 = gun.aim_point() - global_position
+		draw_dashed_line(from + from.direction_to(to) * 40.0, to, Color(COLOR, 0.4), 2.0, 12.0)
+		var to_cat: Vector2 = to.direction_to(gun.global_position - global_position)
+		for way in [to.direction_to(from), to_cat]:
+			draw_line(to - way * 26.0, to + way * 26.0, Color(COLOR, 0.8), 3.0)
 	if fired or not Conductor.playing or not Game.beat_ring or gun.player.global_position.distance_to(global_position) < RING_GAP:
 		return
 	var left: float = clampf(tap + 1 - Conductor.beat_position(), 0.0, 1.0)

@@ -54,7 +54,7 @@ const SABER_DAMAGE = 6.0
 func _ready():
 	Conductor.beat.connect(_on_beat)
 	Conductor.bar.connect(_on_bar)
-	Conductor.track_started.connect(func(_track): _big_one_beat = -1; _shadow_beat = Game.NO_BEAT)   # beats count from 0 again
+	Conductor.track_started.connect(func(_track): _big_one_beat = -1; _shadow_beat = Game.NO_BEAT; _crossfire.clear())   # beats count from 0 again
 
 
 func _on_bar(_n: int):
@@ -201,6 +201,8 @@ var _held_in_a_row: int = 0
 var _aim_point: Vector2 = Vector2.ZERO   # the last aim that was not a spell being drawn
 var _shadow: ShadowCat = null            # the latest one
 var _shadow_beat: int = Game.NO_BEAT
+var _crossfire: Crossfire = Crossfire.new()
+var _shadows_fired: int = 0
 
 func _leave_shadow(judgement: int) -> void:
 	var share: float = Game.cat_data().echo
@@ -223,15 +225,29 @@ func _leave_shadow(judgement: int) -> void:
 # The shadow's shots, on its beat.
 func shadow_volley(shadow: ShadowCat, at: Vector2) -> void:
 	var direction: Vector2 = _aim_point - at if Game.drawing and _aim_point.distance_to(at) >= 1.0 else _aim_from(at)
-	for shot in _volley(at, direction, shadow.weapon, shadow.gun_level, shadow.damage, -1, shadow.judgement == Conductor.Judgement.PERFECT):
+	var shots: Array[PlayerShot] = _volley(at, direction, shadow.weapon, shadow.gun_level, shadow.damage, -1, shadow.judgement == Conductor.Judgement.PERFECT)
+	_crossfire.add(shadow.tap + 1, shots, shadow.judgement)
+	for shot in shots:
 		shot.echo_of = shadow.judgement
 		shot.tap = shadow.tap
 		get_tree().current_scene.add_child(shot)
+	_shadows_fired += 1
+	if _shadows_fired >= Crossfire.HINT_AFTER:
+		Crossfire.teach()
 	Sfx.play(SOUNDS[shadow.weapon], -16.0)
 
 
+# A tap now and the shadow standing there would meet at the crosshair from two sides.
+func crossing(shadow_at: Vector2) -> bool:
+	return not player.is_mech() and player.can_shoot() and Crossfire.two_sides(global_position, shadow_at, aim_point())
+
+
+func aim_point() -> Vector2:
+	return Game.aim_override if Game.aim_override != null else get_global_mouse_position()
+
+
 func _aim_from(at: Vector2) -> Vector2:
-	var aim: Vector2 = Game.aim_override if Game.aim_override != null else get_global_mouse_position()
+	var aim: Vector2 = aim_point()
 	return aim - at if aim.distance_to(at) >= 1.0 else Vector2.RIGHT
 
 
@@ -252,7 +268,12 @@ func fire(damage: float = CLICK_DAMAGE, judgement: int = -1):
 		scene.add_child(rifle)
 		Sfx.play("shoot_laser", -3.0)
 		return
-	for shot in _volley(global_position, direction, Game.weapon, Game.gun_level, damage * Game.cat_data().tap, judgement, judgement == Conductor.Judgement.PERFECT):
+	var shots: Array[PlayerShot] = _volley(global_position, direction, Game.weapon, Game.gun_level, damage * Game.cat_data().tap, judgement, judgement == Conductor.Judgement.PERFECT)
+	if Game.cat_data().cross > 0.0 and judgement > Conductor.Judgement.MISS:
+		# (SPREAD: one pellet's worth. Up close its many pellets are strong enough.)
+		var whole: float = shots[0].damage * (1 if Game.weapon == Game.Weapon.SPREAD else shots.size())
+		_crossfire.add(shots[0].tap, shots, judgement, whole * Game.cat_data().cross)
+	for shot in shots:
 		scene.add_child(shot)
 	Sfx.play(SOUNDS[Game.weapon], -4.0 if judgement == Conductor.Judgement.PERFECT else -8.0)
 

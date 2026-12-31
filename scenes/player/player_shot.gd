@@ -38,6 +38,9 @@ var from_bowl: bool = false
 # on-beat hit: an echo cracks no beat armour, counts for no visitor and erases no bullets. Plates
 # don't stop it, and a mouse it pops drops one cheese.
 var echo_of: int = -1   # the judgement of that tap; -1: not an echo
+# Set by the gun on the shots of a cat with an echo: who to tell when it hurts a mouse (scripts/crossfire.gd).
+var crossfire: Crossfire = null
+var cross_beat: int = 0   # the beat it flies on
 var pierce = false          # FEVER shots go through enemies (each enemy hit once)
 var already_hit = {}
 
@@ -90,6 +93,8 @@ func _physics_process(delta):
 	if kind == Kind.FISH:
 		_home(delta)
 	position += velocity * delta
+	if crossfire:
+		crossfire.fly(self, velocity * delta)
 	if kind == Kind.BOLT and position.distance_to(origin) > BOLT_RANGE:
 		queue_free()
 	if not Game.SCREEN.grow(60).has_point(position):
@@ -123,6 +128,16 @@ func _crit_popup(at: Vector2):
 
 
 func _on_area_entered(area):
+	if crossfire == null or not area is EnemyBase or area is Visitor or area is InterludeTarget:
+		_touch(area)
+		return
+	var before: float = area.health
+	_touch(area)
+	if area.health < before:
+		crossfire.hit(self, area)
+
+
+func _touch(area):
 	if area is Visitor:
 		if not spent and area.tapped(self) and not pierce:
 			spent = true

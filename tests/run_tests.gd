@@ -9672,6 +9672,241 @@ func _clear_pickups():
 	await frames(2)
 
 
+# Backlog 14, slice 2: CROSSFIRE. Echo is in play, on planet 1, with the conductor's clock in our hands.
+func _crossfire_tests():
+	var conductor = root.get_node("Conductor")
+	var J = conductor.Judgement
+	var Rules = load("res://scripts/crossfire.gd")
+	var Mark = load("res://scenes/player/cross_mark.gd")
+	var gun = cat.get_node("Gun")
+	var spb: float = conductor.seconds_per_beat
+	var shots = func(): return main.get_children().filter(func(n): return is_instance_of(n, PlayerShot) and not n.is_queued_for_deletion())
+	var marks = func(): return get_nodes_in_group("cross_marks").filter(func(n): return not n.is_queued_for_deletion())
+	var mouse_at = func(at: Vector2, hp: float, scene := "grunt"):
+		var e = load("res://scenes/enemies/%s.tscn" % scene).instantiate()
+		main.add_child(e)
+		e.set_physics_process(false)
+		e.position = at
+		e.health = hp
+		return e
+	var clear = func():
+		for n in shots.call() + marks.call() + get_nodes_in_group("shadows") + get_nodes_in_group("enemies"):
+			n.free()
+		gun._crossfire.clear()
+		gun._shadow_beat = game.NO_BEAT
+		conductor.time_override = -1.0 * spb
+	# a tap from a on beat n, then one from b on the next, with the shadow's shot: [her second shots, the echoes]
+	var pair = func(a: Vector2, b: Vector2, beat: int) -> Array:
+		cat.position = a
+		conductor.time_override = beat * spb
+		gun.click()
+		for s in shots.call():
+			s.free()
+		cat.position = b
+		conductor.time_override = (beat + 1) * spb
+		gun.click()
+		var own = shots.call()
+		for sh in get_nodes_in_group("shadows"):
+			if sh.tap == beat:
+				sh._on_beat(beat + 1)
+		return [own, shots.call().filter(func(s): return not own.has(s))]
+	var spot = Vector2(800, 360)
+	var up = Vector2(300, 220)
+	var down = Vector2(300, 500)
+	var hints: Array = []
+	var on_hint = func(text): hints.append(text)
+	game.hint.connect(on_hint)
+	game.tips_seen.erase("crossfire")
+	game.combo_rests = false
+	game.safe_phase = false
+	game.aim_override = spot
+	game.gun_level = 1
+	game.set_weapon(game.Weapon.LASER)
+	clear.call()
+
+	# --- who counts as "two sides"
+	check(Rules.two_sides(up, down, spot) and Rules.two_sides(down, up, spot), "14b: from above and from below are two sides")
+	check(not Rules.two_sides(up, up + Vector2(0, 90), spot + Vector2(-400, 0)), "14b: too close to the shadow is one side")
+	check(not Rules.two_sides(Vector2(100, 360), Vector2(400, 360), spot), "14b: so is behind each other")
+
+	# --- the crossfire
+	var mouse = mouse_at.call(spot, 1000.0)
+	var near = mouse_at.call(spot + Vector2(60, 60), 1000.0)
+	var far = mouse_at.call(spot + Vector2(0, 160), 1000.0)
+	var flown: Array = pair.call(up, down, 40)
+	check(flown[0].size() == 1 and flown[1].size() == 1 and flown[0][0].cross_beat == 41 and flown[1][0].cross_beat == 41, "14b: her tap and the shadow of the tap before fly as a pair")
+	var whole: float = flown[0][0].damage
+	flown[0][0]._on_area_entered(mouse)
+	await frames(1)
+	check(marks.call().is_empty() and gun._crossfire.in_a_row == 0, "14b: one hit is no crossfire")
+	flown[1][0]._on_area_entered(mouse)
+	flown[1][0]._on_area_entered(near)
+	flown[0][0]._on_area_entered(near)
+	await frames(1)
+	check(marks.call().size() == 1 and marks.call()[0].mouse == mouse, "14b: both on one mouse, from two sides: a cross on it, once a beat")
+	check(hints.size() == 1 and hints[0].contains("TWO SIDES"), "14b: the first one is explained")
+	var mark = marks.call()[0]
+	check(is_equal_approx(mark.damage, whole * load("res://scripts/cats.gd").ALL.echo.cross), "14b: it is worth a share of her tap (%s)" % mark.damage)
+	mouse.position += Vector2(30, 0)
+	var before: Array = [mouse.health, near.health, far.health]
+	mark._process(0.01)
+	check(mark.position == mouse.position and mouse.health == before[0], "14b: it follows the mouse and waits")
+	conductor.eighth.emit(83)
+	check(is_equal_approx(before[0] - mouse.health, mark.damage) and is_equal_approx(before[1] - near.health, mark.damage) and far.health == before[2], "14b: on the next 8th note it hurts the mouse and its neighbours")
+	conductor.eighth.emit(84)
+	check(is_equal_approx(before[0] - mouse.health, mark.damage), "14b: ...once")
+	mark._process(1.0)
+	check(mark.is_queued_for_deletion(), "14b: ...and fades")
+
+	# --- the next beat's is the second in a row; after a pause it is the first again
+	for s in shots.call():
+		s.free()
+	for sh in get_nodes_in_group("shadows"):
+		if sh.fired:
+			sh.free()
+	var cross = func(flying: Array, e):
+		for side in flying:
+			side[0]._on_area_entered(e)
+		await frames(1)
+	cat.position = up
+	conductor.time_override = 42 * spb
+	gun.click()
+	get_nodes_in_group("shadows").filter(func(s): return s.tap == 41)[0]._on_beat(42)
+	var all: Array = shots.call()
+	await cross.call([all.filter(func(s): return s.echo_of < 0), all.filter(func(s): return s.echo_of >= 0)], mouse)
+	check(gun._crossfire.in_a_row == 2, "14b: crossfires on beats in a row are counted")
+	check(hints.size() == 1, "14b: ...and not explained again")
+	clear.call()
+	mouse = mouse_at.call(spot, 1000.0)
+	await cross.call(pair.call(up, down, 50), mouse)
+	check(gun._crossfire.in_a_row == 1, "14b: ...from one again after a break")
+
+	# --- a mouse that the first shot pops: the second one flies through the spot
+	for first in [0, 1]:
+		clear.call()
+		mouse = mouse_at.call(spot, 0.1)
+		near = mouse_at.call(spot + Vector2(80, 0), 1000.0)
+		flown = pair.call(up, down, 56)
+		flown[first][0]._on_area_entered(mouse)
+		var other = flown[1 - first][0]
+		other.position = spot + Vector2(0, 60)
+		gun._crossfire.fly(other, Vector2(10, 0))
+		await frames(1)
+		check(mouse.is_dead and marks.call().is_empty(), "14b: a popped mouse: not yet (%d)" % first)
+		other.set_physics_process(false)
+		other.position = spot + Vector2(20, 10)
+		gun._crossfire.fly(other, Vector2(20, 0))
+		await frames(1)
+		check(marks.call().size() == 1 and marks.call()[0].position == spot and marks.call()[0].ways[0].y > 0 == (down.y < spot.y), "14b: ...when the other shot flies through the spot (%d)" % first)
+		conductor.eighth.emit(1)
+		check(near.health < 1000.0, "14b: ...and its neighbours feel it (%d)" % first)
+
+	# --- what is none
+	for case in [["from one spot", up, up], ["behind each other", Vector2(100, 360), Vector2(420, 360)]]:
+		clear.call()
+		mouse = mouse_at.call(spot, 1000.0)
+		await cross.call(pair.call(case[1], case[2], 60), mouse)
+		check(mouse.health < 1000.0 and marks.call().is_empty(), "14b: no crossfire %s" % case[0])
+	clear.call()
+	mouse = mouse_at.call(spot, 1000.0)
+	flown = pair.call(up, down, 60)
+	cat.position = down
+	gun.fire(gun.HELD_DAMAGE)
+	conductor.time_override = 61.5 * spb
+	gun.click()
+	check(shots.call().filter(func(s): return s.crossfire != null).size() == 2, "14b: held fire and taps off the beat can't cross")
+	clear.call()
+	var plated = mouse_at.call(spot, 1000.0, "shield_mouse")
+	flown = pair.call(up, down, 64)
+	flown[0][0].judgement = -1   # (the plate stops it)
+	flown[0][0].velocity = Vector2(1500, 0)
+	await cross.call(flown, plated)
+	check(plated.health < 1000.0 and marks.call().is_empty(), "14b: nor does a shot that a plate stopped")
+	clear.call()
+	game.cat = "shmitten"
+	conductor.time_override = 70.0 * spb
+	gun.click()
+	check(shots.call()[0].crossfire == null, "14b: Shmitten's shots know nothing of it")
+	game.cat = "echo"
+
+	# --- every weapon
+	game.gun_level = 5
+	for w in [game.Weapon.FISH, game.Weapon.SPREAD]:
+		clear.call()
+		game.set_weapon(w)
+		mouse = mouse_at.call(spot, 1000.0)
+		flown = pair.call(up, down, 72)
+		var worth: float = flown[0][0].damage * (flown[0].size() if w == game.Weapon.FISH else 1)
+		await cross.call(flown, mouse)
+		check(marks.call().size() == 1 and is_equal_approx(marks.call()[0].damage, worth * 0.4), "14b: a crossfire with weapon %d" % w)
+	game.set_weapon(game.Weapon.LASER)
+	game.gun_level = 1
+
+	# --- the worse of the two taps; a boss's armour; a mouse that is gone; the end
+	clear.call()
+	var tank = await _make_boss("res://scenes/enemies/bosses/mecha_tank.gd")
+	tank.phase = 2
+	tank.armor = 3.0
+	tank.stunned_beats = 0
+	var none = Array([], TYPE_OBJECT, "Area2D", PlayerShot)
+	gun._crossfire.add(80, none, J.PERFECT)
+	gun._crossfire.add(80, none, J.GOOD, 1.0)
+	check(gun._crossfire.volleys[80].judgement == J.GOOD, "14b: a crossfire is as good as the worse of the two taps")
+	gun._crossfire.add(80 + Rules.KEEP_BEATS + 1, none, J.GOOD)
+	check(not gun._crossfire.volleys.has(80), "14b: old volleys are forgotten")
+	var health: float = tank.health
+	for judged in [J.GOOD, J.PERFECT]:
+		mark = Mark.create(tank.position, up, down, 2.0, judged, 1, tank)
+		main.add_child(mark)
+		conductor.eighth.emit(3)
+	check(is_equal_approx(tank.health, health - 2.0) and tank.armor == 3.0, "14b: beat armour stops a GOOD crossfire, not a PERFECT one; neither cracks it")
+	tank.free()
+	mouse = mouse_at.call(spot, 1000.0)
+	near = mouse_at.call(spot + Vector2(50, 0), 1000.0)
+	mark = Mark.create(mouse.position, up, down, 2.0, J.PERFECT, 1, mouse)
+	main.add_child(mark)
+	mouse.free()
+	mark._process(0.01)
+	conductor.eighth.emit(5)
+	check(is_equal_approx(near.health, 998.0), "14b: when its mouse is gone it goes off where that was")
+	var last = Mark.create(near.position, up, down, 2.0, J.PERFECT, 1, near)
+	main.add_child(last)
+	game.is_game_over = true
+	conductor.eighth.emit(7)
+	game.is_game_over = false
+	check(near.health == 998.0 and last.is_queued_for_deletion(), "14b: a game over takes it away")
+	last = Mark.create(near.position, up, down, 2.0, J.PERFECT, 1, near)
+	main.add_child(last)
+	conductor.track_started.emit("level1")
+	check(last.is_queued_for_deletion() and gun._crossfire.volleys.is_empty(), "14b: ...and so does a new song")
+
+	# --- whoever never crosses is told how
+	clear.call()
+	hints.clear()
+	game.tips_seen.erase("crossfire")
+	gun._shadows_fired = 0
+	cat.position = up
+	for i in Rules.HINT_AFTER:
+		check(hints.is_empty(), "14b: not yet a word about crossfire (%d)" % i)
+		conductor.time_override = (100 + i) * spb
+		gun.click()
+		gun._shadow._on_beat(101 + i)
+	check(hints.size() == 1 and hints[0].contains("CROSSFIRE"), "14b: twelve shadows without one: a hint")
+
+	# --- what the shadow shows before it fires
+	clear.call()
+	game.aim_override = spot
+	cat.position = up
+	conductor.time_override = 120 * spb
+	gun.click()
+	var waiting = gun._shadow
+	check(not gun.crossing(waiting.global_position + gun.position), "14b: next to her shadow nothing will cross")
+	cat.position = down
+	check(gun.crossing(waiting.global_position + gun.position), "14b: ...from the other side it will")
+	game.hint.disconnect(on_hint)
+	clear.call()
+
+
 # Backlog 14: the playable cats, and ECHO's shadow.
 func _cat_tests():
 	var CatsScript = load("res://scripts/cats.gd")
@@ -9905,6 +10140,9 @@ func _cat_tests():
 	var pellet = make.call(PlayerShot.Kind.BOLT, J.PERFECT)
 	check(pellet.collision_mask & game.LAYER_ENEMY_SHOT == 0, "14: an echo's pellets pass through bullets")
 	wipe.call()
+
+	await _crossfire_tests()
+	game.cat = "echo"
 
 	# --- best times are her own, and the choice is saved
 	var Rush = load("res://scripts/boss_rush.gd")
